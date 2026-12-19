@@ -66,16 +66,20 @@ pub(super) fn opener(el: El, p: &Pal, current: bool, run: impl Fn(&mut App, &mut
     })
 }
 
-/// What a tree row is, for Left, Right and F2.
+/// What a tree row is, for Left, Right, F2 and Delete.
 pub(super) enum Branch {
-    /// A note, by path, so F2 renames it from the tree.
+    /// A note, by path, so F2 renames it and Delete trashes it from the tree.
     Note { path: String },
-    /// A folder, by path, whether it is open, and its first row inside when it has one.
-    Folder { path: String, open: bool, first: Option<String> },
+    /// A canvas, by path, so F2 renames it and Delete trashes it from the tree.
+    Canvas { path: String },
+    /// A folder, by path, whether it is open, its first row inside when it has one, and whether
+    /// it is a Quire-managed special folder (which ignores F2 and Delete).
+    Folder { path: String, open: bool, first: Option<String>, special: bool },
 }
 
-/// A tree row's Left, Right and F2: Right opens a closed folder or moves into an open one; Left
-/// closes an open folder or moves to the row's folder, keyed `parent`; F2 renames a note.
+/// A tree row's Left, Right, F2 and Delete: Right opens a closed folder or moves into an open one;
+/// Left closes an open folder or moves to the row's folder, keyed `parent`; F2 renames and Delete
+/// trashes notes, canvases, and regular folders.
 pub(super) fn tree_arrows(el: El, branch: Branch, parent: Option<String>) -> El {
     el.on_key(move |s: &mut App, ev: &KeyEvent, tx| {
         if ev.mods != Mods::default() {
@@ -91,14 +95,21 @@ pub(super) fn tree_arrows(el: El, branch: Branch, parent: Option<String>) -> El 
             }
             (Key::Right, _) => {}
             (Key::Function(2), Branch::Note { path }) => s.rename_note_path(path, tx),
-            (Key::Function(2), Branch::Folder { path, .. }) => s.start_rename_folder(path, tx),
+            (Key::Function(2), Branch::Canvas { path }) => s.rename_canvas_path(path, tx),
+            (Key::Function(2), Branch::Folder { path, special: false, .. }) => s.start_rename_folder(path, tx),
+            (Key::Function(2), Branch::Folder { special: true, .. }) => {}
             (Key::Delete, Branch::Note { path }) => {
                 s.delete_path(path);
                 s.row_deleted(tx);
             }
-            (Key::Delete, Branch::Folder { path, .. }) => {
+            (Key::Delete, Branch::Canvas { path }) => {
+                s.delete_canvas(path);
+                s.row_deleted(tx);
+            }
+            (Key::Delete, Branch::Folder { path, special: false, .. }) => {
                 s.ask_delete_folder(path, (120.0, 180.0), tx);
             }
+            (Key::Delete, Branch::Folder { special: true, .. }) => {}
             _ => return false,
         }
         true

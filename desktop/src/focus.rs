@@ -448,8 +448,18 @@ impl App {
             }).all(|d| self.expanded.contains(&d))
         };
         match self.active.as_deref() {
-            Some(a) if shows(a) => Some(crate::folders::row_key("file", a)),
-            _ if !self.files().is_empty() || self.vault.as_ref().is_some_and(|v| !v.folders.is_empty()) => Some("tree".into()),
+            Some(a) if a == crate::attachments::ATTACHMENTS_TAB && self.has_attachments_folder() => {
+                Some(crate::folders::row_key("dir", crate::images::ATTACHMENTS))
+            }
+            Some(a) if crate::canvas::is_canvas(a) && self.canvases().contains_key(a) && shows(a) => {
+                Some(crate::folders::row_key("canvas", a))
+            }
+            Some(a) if self.files().contains_key(a) && shows(a) => Some(crate::folders::row_key("file", a)),
+            _ if !self.files().is_empty()
+                || self.vault.as_ref().is_some_and(|v| !v.folders.is_empty() || !v.canvases().is_empty()) =>
+            {
+                Some("tree".into())
+            }
             _ => None,
         }
     }

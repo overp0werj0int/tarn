@@ -729,12 +729,7 @@ fn move_to_entries(v: V, note_path: &str, key_prefix: &str) -> Vec<Entry> {
     folders.insert(String::new());
     if let Some(vault) = &v.s.vault {
         for f in &vault.folders {
-            if !f.is_empty()
-                && f != crate::images::ATTACHMENTS
-                && !f.starts_with(&format!("{}/", crate::images::ATTACHMENTS))
-                && f != crate::canvas::CANVASES_DIR
-                && !f.starts_with(&format!("{}/", crate::canvas::CANVASES_DIR))
-            {
+            if !f.is_empty() && !crate::folders::is_special_folder(f) {
                 folders.insert(f.clone());
             }
         }
@@ -902,6 +897,12 @@ fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
                     "Copy path",
                     Box::new(|s, tx| s.copy_shelved_path(&crate::app::Shelved::Attachments, tx)),
                 )
+            }),
+        ],
+        MenuOn::Folder(f) if f == crate::canvas::CANVASES_DIR => vec![
+            entry(Item {
+                key: Some("menu-new-canvas"),
+                ..item(&icons::CANVAS, "New canvas", Box::new(|s, tx| s.new_canvas(None, tx)))
             }),
         ],
         MenuOn::Folder(f) => {

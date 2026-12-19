@@ -233,11 +233,23 @@ fn find_note_slot(root: &Folder, parent: &str, rel: &str) -> Option<usize> {
     cur.notes.iter().position(|n| n == rel)
 }
 
-/// The vault's tree, kept until a note is added or taken out, folders change, the sort mode
-/// changes, or relevant timestamps change, so the view does not re-sort on every frame.
+/// Whether `path` is a Quire-managed special folder (`Attachments`, `Canvases`, or inside one).
+pub fn is_special_folder(path: &str) -> bool {
+    for special in [crate::images::ATTACHMENTS, crate::canvas::CANVASES_DIR] {
+        if path == special
+            || (path.starts_with(special) && path.as_bytes().get(special.len()) == Some(&b'/'))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// The vault's tree, kept until a note or canvas is added or taken out, folders change, the sort
+/// mode changes, or relevant timestamps change, so the view does not re-sort on every frame.
 #[derive(Default)]
 pub struct Tree {
-    at: Option<(u64, u64, Vec<String>, crate::sidebar::NoteSort, u64)>,
+    at: Option<(u64, u64, u64, Vec<String>, crate::sidebar::NoteSort, u64)>,
     root: std::rc::Rc<Folder>,
 }
 
@@ -253,12 +265,28 @@ impl Tree {
             crate::sidebar::NoteSort::Modified => v.modified_gen(),
             crate::sidebar::NoteSort::Created => v.born_gen(),
         };
-        let fresh = self.at.as_ref().is_some_and(|(id, paths, folders, s, tg)| {
-            *id == v.id() && *paths == v.paths() && *folders == v.folders && *s == sort && *tg == time_gen
+        let fresh = self.at.as_ref().is_some_and(|(id, paths, cpaths, folders, s, tg)| {
+            *id == v.id()
+                && *paths == v.paths()
+                && *cpaths == v.canvas_paths()
+                && *folders == v.folders
+                && *s == sort
+                && *tg == time_gen
         });
         if !fresh {
-            self.root = std::rc::Rc::new(Folder::tree_sorted(v.files().keys(), &v.folders, sort, &v.modified, &v.born));
-            self.at = Some((v.id(), v.paths(), v.folders.clone(), sort, time_gen));
+            let folders_with_canvases;
+            let folder_slice: &[String] = if !v.canvases().is_empty()
+                && !v.folders.iter().any(|f| f == crate::canvas::CANVASES_DIR)
+            {
+                let mut f = v.folders.clone();
+                f.push(crate::canvas::CANVASES_DIR.to_string());
+                folders_with_canvases = f;
+                &folders_with_canvases
+            } else {
+                &v.folders
+            };
+            self.root = std::rc::Rc::new(Folder::tree_sorted(v.files().keys(), folder_slice, sort, &v.modified, &v.born));
+            self.at = Some((v.id(), v.paths(), v.canvas_paths(), v.folders.clone(), sort, time_gen));
         }
         self.root.clone()
     }
@@ -278,6 +306,9 @@ pub fn folder_at(path: &str) -> Option<String> {
             return Some(p.replace('|', "/"));
         }
         if let Some(p) = seg.strip_prefix("file:") {
+            return Some(md::dir(&p.replace('|', "/")).to_string());
+        }
+        if let Some(p) = seg.strip_prefix("canvas:") {
             return Some(md::dir(&p.replace('|', "/")).to_string());
         }
     }
@@ -305,8 +336,16 @@ impl App {
             return;
         }
         let mut base_folder = match folder {
+            Some(f) if is_special_folder(f) => String::new(),
             Some(f) => f.to_string(),
-            None => self.active.as_deref().filter(|a| self.tabs.iter().any(|t| t == a)).map_or_else(String::new, |a| md::dir(a).to_string()),
+            None => self
+                .active
+                .as_deref()
+                .filter(|a| self.tabs.iter().any(|t| t == a))
+                .map(md::dir)
+                .filter(|d| !is_special_folder(d))
+                .unwrap_or("")
+                .to_string(),
         };
         let (sub, bn) = match name {
             Some(n) if n.contains('/') => {
@@ -412,7 +451,7 @@ impl App {
 
     /// Starts renaming folder `path` inline in the sidebar tree (`F2` or context menu).
     pub fn start_rename_folder(&mut self, path: &str, tx: &mut Tx) {
-        if self.refuse_in_note_mode() || path.is_empty() {
+        if self.refuse_in_note_mode() || path.is_empty() || is_special_folder(path) {
             return;
         }
         if !self.vault.as_ref().is_some_and(|v| v.folders.iter().any(|f| f == path)) {
@@ -651,13 +690,7 @@ impl App {
                         s.canvas.drop_hover = None;
                         let target = picked.and_then(|p| folder_at(p.path()));
                         if let Some(dn) = &mut s.dragging {
-                            dn.target = target.filter(|f| {
-                                *f != md::dir(&dn.path)
-                                    && *f != crate::images::ATTACHMENTS
-                                    && !f.starts_with(&format!("{}/", crate::images::ATTACHMENTS))
-                                    && *f != crate::canvas::CANVASES_DIR
-                                    && !f.starts_with(&format!("{}/", crate::canvas::CANVASES_DIR))
-                            });
+                            dn.target = target.filter(|f| *f != md::dir(&dn.path) && !is_special_folder(f));
                         }
                     });
                 }
@@ -748,6 +781,9 @@ impl App {
     /// asks first, with the keyboard on Cancel, its ring showing, so Enter never deletes by
     /// surprise.
     pub fn ask_delete_folder(&mut self, folder: &str, at: (f32, f32), tx: &mut Tx) {
+        if is_special_folder(folder) {
+            return;
+        }
         if self.notes_in(folder).is_empty() {
             self.delete_folder(folder);
             self.row_deleted(tx);
@@ -760,7 +796,7 @@ impl App {
     /// Moves a folder, with every file in it, to `.trash` in the notes folder. Unsaved notes
     /// go to disk first, so the trash holds their last text.
     pub fn delete_folder(&mut self, folder: &str) {
-        if self.refuse_in_note_mode() {
+        if self.refuse_in_note_mode() || is_special_folder(folder) {
             return;
         }
         self.flush_notes();
@@ -1416,6 +1452,118 @@ mod tests {
             s.poll(7.05, tx);
             assert!(s.deleted.is_none(), "6 s Undo toast expires at 6 s");
         });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn special_folder_predicate_matches_exact_and_nested_only() {
+        assert!(is_special_folder("Attachments"));
+        assert!(is_special_folder("Attachments/2026"));
+        assert!(is_special_folder("Canvases"));
+        assert!(is_special_folder("Canvases/Archive"));
+        assert!(!is_special_folder(""));
+        assert!(!is_special_folder("AttachmentsExtra"));
+        assert!(!is_special_folder("Canvases2"));
+        assert!(!is_special_folder("Notes/Attachments"));
+        assert!(!is_special_folder("Notes/Canvases"));
+    }
+
+    #[test]
+    fn new_note_on_attachments_or_canvas_creates_in_vault_root_and_canvases_shows_in_notes_tree() {
+        let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!(
+            "quire-special-folders-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("notes");
+        std::fs::create_dir_all(root.join("Attachments")).unwrap();
+        std::fs::create_dir_all(root.join("Canvases")).unwrap();
+        std::fs::write(root.join("Home.md"), "# Home\n").unwrap();
+        std::fs::write(root.join("Attachments/pic.png"), b"img").unwrap();
+        unsafe {
+            std::env::set_var("HOME", &dir);
+            std::env::set_var("XDG_CONFIG_HOME", dir.join("cfg"));
+            std::env::set_var("XDG_DATA_HOME", dir.join("data"));
+        }
+
+        let mut rt = rune::Runtime::new(crate::app::init(), crate::ui::view, (1280.0, 800.0), rune::Env { system_dark: false, scale: 1.0 });
+        rt.on_key = Some(crate::keys::on_key);
+        rt.update(|s, tx| {
+            s.open_vault(root.clone(), tx);
+            s.persist.left_open = true;
+            s.open_attachments(tx);
+        });
+        for _ in 0..4 {
+            rt.frame(1.0 / 60.0);
+        }
+
+        // Empty `Canvases/` folder renders inside Notes with its icon, no standalone section, and no footer button.
+        assert!(rt.find("dir:Canvases").is_some(), "Canvases folder renders in Notes tree even when empty");
+        assert!(rt.find("folder-canvases").is_some(), "Canvases folder renders canvas icon");
+        assert!(rt.find("canvases-section").is_none(), "separate CANVASES section is removed");
+        assert_eq!(rt.state.tree_stop().as_deref(), Some("dir:Attachments"));
+
+        // Creating a new note while on Attachments tab writes to vault root, never Attachments/.
+        rt.update(|s, tx| {
+            s.new_note(Some("FromAtt"), tx);
+        });
+        assert_eq!(rt.state.active.as_deref(), Some("FromAtt.md"));
+        assert!(!rt.state.files().contains_key("Attachments/FromAtt.md"));
+
+        // Explicit special folder arguments also fall back to vault root.
+        rt.update(|s, tx| {
+            s.new_note_in(Some("Attachments"), Some("ExplicitAtt"), tx);
+            s.new_note_in(Some("Canvases"), Some("ExplicitCanv"), tx);
+        });
+        assert!(rt.state.files().contains_key("ExplicitAtt.md"));
+        assert!(rt.state.files().contains_key("ExplicitCanv.md"));
+
+        // Clicking the + button (`new-canvas`) on `dir:Canvases` creates a canvas and lists it under `Canvases`.
+        let (cx, cy) = rt.find("dir:Canvases").expect("dir:Canvases");
+        rt.pointer_move(cx, cy);
+        rt.frame(1.0 / 60.0);
+        let (px, py) = rt.find("new-canvas").expect("new-canvas + button on Canvases folder");
+        rt.pointer_move(px, py);
+        rt.pointer_down(px, py);
+        rt.pointer_up(px, py);
+        for _ in 0..4 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert_eq!(rt.state.active.as_deref(), Some("Canvases/Untitled.canvas"));
+        assert!(rt.state.expanded.contains("Canvases"), "creating a canvas expands Canvases folder");
+        assert!(rt.find("canvas:Canvases|Untitled.canvas").is_some(), "new canvas appears under Canvases folder");
+        assert_eq!(rt.state.tree_stop().as_deref(), Some("canvas:Canvases|Untitled.canvas"));
+
+        // Creating a new note while on a canvas tab writes to vault root, never Canvases/.
+        rt.update(|s, tx| {
+            s.cancel_rename(tx);
+            s.new_note(Some("FromCanvas"), tx);
+        });
+        assert_eq!(rt.state.active.as_deref(), Some("FromCanvas.md"));
+        assert!(!rt.state.files().contains_key("Canvases/FromCanvas.md"));
+
+        // Special folders ignore rename and delete requests.
+        rt.update(|s, tx| {
+            s.start_rename_folder("Canvases", tx);
+            assert!(s.renaming_folder.is_none());
+            s.start_rename_folder("Attachments", tx);
+            assert!(s.renaming_folder.is_none());
+            s.ask_delete_folder("Canvases", (100.0, 100.0), tx);
+            s.ask_delete_folder("Attachments", (100.0, 100.0), tx);
+            assert!(s.vault.as_ref().unwrap().folders.iter().any(|f| f == "Canvases"));
+            assert!(s.vault.as_ref().unwrap().folders.iter().any(|f| f == "Attachments"));
+        });
+
+        // Right-clicking `dir:Canvases` offers only `New canvas`.
+        rt.update(|s, tx| {
+            s.open_menu(crate::layer::MenuOf::Tree(MenuOn::Folder("Canvases".into())), (40.0, 120.0), tx);
+        });
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("menu-new-canvas").is_some(), "Canvases context menu offers New canvas");
+        assert!(rt.find("menu-rename-folder").is_none(), "Canvases context menu omits Rename folder");
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

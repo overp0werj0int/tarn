@@ -2862,13 +2862,15 @@ impl App {
             .collect();
         self.tree_reveal = None;
         // Preserve a saved session's explicitly empty `expanded: []` (SB-134). Only auto-expand
-        // ancestors when no saved session exists for this vault (or via `open_startup` / `open_file`).
-        if !has_saved
-            && self.expanded.is_empty()
-            && let Some(a) = self.active.clone()
-        {
-            self.expand_ancestors(&a);
-            self.tree_reveal = Some(a);
+        // ancestors (and `Canvases` when canvases exist) when no saved session exists for this vault.
+        if !has_saved && self.expanded.is_empty() {
+            if let Some(a) = self.active.clone() {
+                self.expand_ancestors(&a);
+                self.tree_reveal = Some(a);
+            }
+            if v.scope == Scope::Folder && !v.canvases().is_empty() {
+                self.expanded.insert(crate::canvas::CANVASES_DIR.to_string());
+            }
         }
         if v.scope == Scope::Folder {
             self.persist.vaults.retain(|r| r.path != path);
@@ -3168,7 +3170,7 @@ impl App {
     }
 
     /// Expands every ancestor folder of `path` in the vault tree.
-    fn expand_ancestors(&mut self, path: &str) {
+    pub(crate) fn expand_ancestors(&mut self, path: &str) {
         let mut d = md::dir(path).to_string();
         while !d.is_empty() {
             self.expanded.insert(d.clone());
@@ -3206,6 +3208,8 @@ impl App {
         let Some(path) = self.tree_reveal.take() else { return };
         if self.files().contains_key(&path) && self.ancestors_expanded(&path) {
             tx.scroll_into_view_in("side-scroll", crate::folders::row_key("file", &path));
+        } else if self.canvases().contains_key(&path) && self.ancestors_expanded(&path) {
+            tx.scroll_into_view_in("side-scroll", crate::folders::row_key("canvas", &path));
         }
     }
 

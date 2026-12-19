@@ -628,7 +628,7 @@ impl App {
         self.vault.as_ref().map_or(&EMPTY, |v| v.canvases())
     }
 
-    /// Sorted list of canvas paths for the sidebar `CANVASES` section.
+    /// Sorted list of canvas paths for the `Canvases` folder in the sidebar tree.
     pub fn sorted_canvases(&self) -> Vec<String> {
         let mut paths: Vec<String> = self.canvases().keys().cloned().collect();
         paths.sort_by(|a, b| {
@@ -637,6 +637,13 @@ impl App {
             na.to_lowercase().cmp(&nb.to_lowercase()).then_with(|| a.cmp(b))
         });
         paths
+    }
+
+    /// True when the open Folder-mode vault has a `Canvases/` folder or any `.canvas` files.
+    pub fn has_canvases_folder(&self) -> bool {
+        let Some(v) = &self.vault else { return false };
+        v.scope == crate::vault::Scope::Folder
+            && (!v.canvases().is_empty() || v.folders.iter().any(|f| f == CANVASES_DIR))
     }
 
     /// True when the active workspace tab is a `.canvas` file.
@@ -862,6 +869,8 @@ impl App {
             self.tabs.push(rel.to_string());
         }
         self.active = Some(rel.to_string());
+        self.expand_ancestors(rel);
+        self.tree_reveal = Some(rel.to_string());
         self.canvas.canvas_stack.clear();
         self.renaming = None;
         self.recent.retain(|r| r != rel);

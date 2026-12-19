@@ -1,0 +1,10 @@
+Creating a new note while on the Attachments gallery tab creates the note at the vault root, not inside Attachments/.
+note: Overview.md
+state: {"left_open": true}
+file: Attachments/alpha-small.png ../map/fixtures/small.png
+events: tap:dir:Attachments@0.3 tap:new-note@0.8 type:RootNote@1.2 key:Enter@1.8
+expect: text:crumb-file: 'RootNote'
+expect: file:RootNote.md: RootNote.md (0 bytes)
+expect: file:Attachments/*.md: none
+--- before
+# Overview

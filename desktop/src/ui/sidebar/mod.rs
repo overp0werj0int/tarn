@@ -430,7 +430,7 @@ fn foot(v: V) -> El {
         }
         None => el().grow(1.0),
     };
-    let new_canvas = (!s.note_mode() && s.sorted_canvases().is_empty()).then(|| {
+    let new_canvas = (!s.note_mode() && !s.has_canvases_folder()).then(|| {
         IconButton::new(p, "new-canvas", &super::icons::CANVAS, "New canvas")
             .size(IconButtonSize::Sm)
             .zone(Zone::Panel)

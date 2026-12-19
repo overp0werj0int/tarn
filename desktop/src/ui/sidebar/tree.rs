@@ -7,7 +7,7 @@ use super::super::V;
 use super::super::lists::{self, Branch};
 use super::super::panel;
 use super::super::styles::{medium, nav};
-use super::super::icons::{FILE_TEXT, FOLDER, FOLDER_OPEN, IMAGE, PIN, PLUS};
+use super::super::icons::{CANVAS, FILE_TEXT, FOLDER, FOLDER_OPEN, IMAGE, PIN, PLUS};
 use super::super::components::{
     Hint, Button, EmptyState, IconButton, IconButtonSize, UndoRow, active_bar, drain_remaining, input_focus_ring, label,
     name_tip, note_status_icons, popup_frame,
@@ -58,6 +58,8 @@ pub(super) fn tree(v: V) -> El {
             &s.settings().panel_font,
         )
             .hash(&mut h);
+        vault.canvas_paths().hash(&mut h);
+        s.is_canvas_tab().then(|| vault.canvas_writes()).hash(&mut h);
         for (p, t) in vault.files() {
             if crate::lock::is_locked(t) {
                 p.hash(&mut h);
@@ -119,6 +121,47 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
     let parent = (!n.path.is_empty()).then(|| row_key("dir", &n.path));
     for f in &n.folders {
         if f.path == crate::canvas::CANVASES_DIR {
+            let canvases = s.sorted_canvases();
+            let open = s.expanded.contains(&f.path);
+            let first = canvases.first().map(|p| row_key("canvas", p));
+            let path = f.path.clone();
+            let menu_path = f.path.clone();
+            let branch = Branch::Folder { path: f.path.clone(), open, first, special: true };
+            let r = lists::item(canvases_folder_row(v, f, depth, open, canvases.len()), v.p, false, move |s: &mut App, _| {
+                s.toggle_folder(&path);
+            });
+            rows.push((
+                depth,
+                ancestors.clone(),
+                false,
+                lists::tree_arrows(r, branch, parent.clone()).on_secondary_press(move |s: &mut App, at, tx| {
+                    s.open_menu(MenuOf::Tree(MenuOn::Folder(menu_path.clone())), (at.x, at.y), tx)
+                }),
+            ));
+            if open {
+                ancestors.push(f.path.clone());
+                let canvas_parent = Some(row_key("dir", &f.path));
+                for cpath in &canvases {
+                    let on = s.active.as_deref() == Some(cpath.as_str());
+                    let open_path = cpath.clone();
+                    let menu_path = cpath.clone();
+                    let branch_path = cpath.clone();
+                    let r = lists::opener(canvas_row(v, cpath, depth + 1, on), v.p, on, move |s: &mut App, tx| {
+                        s.open_canvas(&open_path, tx);
+                    });
+                    rows.push((
+                        depth + 1,
+                        ancestors.clone(),
+                        on,
+                        lists::tree_arrows(r, Branch::Canvas { path: branch_path }, canvas_parent.clone()).on_secondary_press(
+                            move |s: &mut App, at, tx| {
+                                s.open_menu(MenuOf::Tree(MenuOn::Canvas(menu_path.clone())), (at.x, at.y), tx)
+                            },
+                        ),
+                    ));
+                }
+                ancestors.pop();
+            }
             continue;
         }
         let is_att = f.path == crate::images::ATTACHMENTS;
@@ -146,7 +189,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
             let path = f.path.clone();
             let drag_path = f.path.clone();
             let menu_path = f.path.clone();
-            let branch = Branch::Folder { path: f.path.clone(), open, first: first_row(f) };
+            let branch = Branch::Folder { path: f.path.clone(), open, first: first_row(f), special: false };
             let r = lists::item(folder_row(v, f, depth, open), v.p, false, move |s: &mut App, _| s.toggle_folder(&path));
             rows.push((
                 depth,
@@ -297,26 +340,92 @@ fn folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
         .child(el().w(lead(depth) - ICON_IN - INSET))
         .child(icon(glyph, ICON).key(icon_key).color(if open { c.dim } else { c.faint }))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
-    r.child(head).child(count_or_add(v, f))
+    let path = f.path.clone();
+    r.child(head).child(count_or_add(
+        v,
+        f.count,
+        "add",
+        "New note in this folder",
+        move |s: &mut App, tx| s.new_note_in(Some(&path), None, tx),
+    ))
+}
+
+/// The `Canvases/` folder row in the vault tree: uses the `&CANVAS` icon, expands to list canvases
+/// underneath, shows an active tick while collapsed on an open canvas, and swaps its count for a
+/// `"new-canvas"` `+` button on hover.
+fn canvases_folder_row(v: V, f: &Folder, depth: usize, open: bool, count: usize) -> El {
+    let p = v.p;
+    let c = Roles::panel(p);
+    let key = row_key("dir", &f.path);
+    let holds_active = !open && v.s.is_canvas_tab();
+    let mut r = shade(v, &key).pr(0.0).gap(4.0).hover_group().role("treeitem").label(f.name().to_string()).expanded(open);
+    if holds_active {
+        r = r.child(active_bar("folder-active-tick", c.accent_text, 8.0));
+    }
+    let head = row()
+        .key("head")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .center_y()
+        .clip_rounded(0.0)
+        .child(el().w(lead(depth) - ICON_IN - INSET))
+        .child(icon(&CANVAS, ICON).key("folder-canvases").color(if open { c.dim } else { c.faint }))
+        .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
+    r.child(head).child(count_or_add(
+        v,
+        count,
+        "new-canvas",
+        "New canvas",
+        |s: &mut App, tx| s.new_canvas(None, tx),
+    ))
+}
+
+/// A canvas row under the `Canvases` folder in the vault tree: matches `note_row`'s alignment and
+/// active bar at `depth`, preserving the `"canvas:<path>"` element key.
+fn canvas_row(v: V, path: &str, depth: usize, on: bool) -> El {
+    let c = Roles::panel(v.p);
+    let key = row_key("canvas", path);
+    let title = crate::canvas::canvas_name(path);
+    let mut r = shade(v, &key).role("treeitem").label(title.to_string());
+    if on {
+        r = r.child(active_bar("active-tree-bar", v.p.acc, 6.0));
+    }
+    let head = row()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .center_y()
+        .clip_rounded(0.0)
+        .child(el().w(lead(depth) - INSET))
+        .child(name(title, path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
+    r.child(head)
 }
 
 /// A folder's count, at the row's right in faint (hidden when zero to keep empty folders quiet),
-/// and the "+" that takes its place while the pointer is over the row: a 24 pt target that makes
-/// a note in the folder and leaves the folder as it was (SB-51, SB-53, SB-08).
-fn count_or_add(v: V, f: &Folder) -> El {
+/// and the "+" that takes its place while the pointer is over the row: a 24 pt target that runs
+/// `on_add` and leaves the folder as it was (SB-51, SB-53, SB-08).
+fn count_or_add(
+    v: V,
+    count: usize,
+    add_key: &'static str,
+    add_tip: &'static str,
+    on_add: impl Fn(&mut App, &mut rune::Tx) + 'static,
+) -> El {
     let c = Roles::panel(v.p);
-    let path = f.path.clone();
     // Phosphor's PLUS glyph ends 1.75 pt inside its 14 pt box (224/256), so in a 24 pt target at
     // the row's end the drawn '+' ends where the count it replaces does (`END_TEXT`).
-    let add = IconButton::new(v.p, "add", &PLUS, "New note in this folder")
+    let add = IconButton::new(v.p, add_key, &PLUS, add_tip)
         .size(IconButtonSize::Sm)
         .zone(Zone::Panel)
         .inner_radius()
         .tint(c.dim, c.text)
         .group_opacity(0.0, 1.0)
-        .on_press_pointer(move |s: &mut App, tx| s.new_note_in(Some(&path), None, tx))
+        .on_press_pointer(on_add)
         .pin(None, Some(0.0), Some(0.0), None);
-    let count_lbl = if f.count > 0 { f.count.to_string() } else { String::new() };
+    let count_lbl = if count > 0 { count.to_string() } else { String::new() };
     let count = text(count_lbl).key("count").font(nav(COUNT_TEXT, false).features(super::super::styles::INTER_FEATURES_COUNT)).color(c.faint).group_opacity(1.0, 0.0);
     row().min_w(TARGET).h(TARGET).center_y().justify_end().pr(END_TEXT).child(count).child(add)
 }

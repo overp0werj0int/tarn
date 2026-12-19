@@ -1,0 +1,15 @@
+Canvases renders as a special expandable folder in Notes with its icon, lists canvases underneath, creates a new canvas from its + button, and creating a new note while on a canvas writes it at the vault root.
+note: Overview.md
+state: {"left_open": true}
+file: Canvases/Board.canvas base64:eyJub2RlcyI6W10sImVkZ2VzIjpbXX0=
+events: tap:dir:Canvases@0.3 tap:dir:Canvases@0.7 hover:dir:Canvases@1.0 tap:new-canvas@1.2 type:Roadmap@1.6 key:Enter@2.2 tap:new-note@2.7 type:FromCanvas@3.1 key:Enter@3.7
+expect: rect:canvases-section: None
+expect: rect:folder-canvases: [13.0, 87.0, 14.0, 14.0]
+expect: rect:dir:Canvases: [8.0, 80.0, 232.0, 28.0]
+expect: rect:canvas:Canvases|Board.canvas: [8.0, 109.0, 232.0, 28.0]
+expect: rect:canvas:Canvases|Roadmap.canvas: [8.0, 138.0, 232.0, 28.0]
+expect: file:Canvases/Roadmap.canvas: Canvases/Roadmap.canvas (46 bytes)
+expect: file:FromCanvas.md: FromCanvas.md (0 bytes)
+expect: file:Canvases/*.md: none
+--- before
+# Overview
