@@ -10,24 +10,27 @@ use rune::{
 
 use super::V;
 use super::components::{
-    BarAction, Button, CanvasOverview, CanvasOverviewSize, CanvasToolItem, CanvasToolbar,
-    CanvasToolbarSize, ConnectionDot, Hint, IconButton, IconButtonSize, InputSize, OverviewItem,
-    checkbox_box, choice_pill, dialog_frame, input_focus_ring_when, input_frame, popup_frame,
-    section_header, seg, segmented_sm, selection_bar, selection_overlay, switch,
+    BarAction, Button, CanvasOverview, CanvasOverviewSize, ConnectionDot, Hint, IconButton,
+    IconButtonSize, InputSize, MINI_BAR_GAP, MINI_BAR_H, MINI_BAR_PX, MINI_BTN, OverviewItem,
+    ToggleKind, bar_sep, checkbox_box, choice_pill, dialog_frame, input_focus_ring_when,
+    input_frame, mini_bar, popup_frame, section_header, selection_bar, selection_overlay,
 };
 use super::icons::{
-    CANVAS, CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CIRCLE, CLOSE, COPY, CURSOR, DIAMOND, EXTERNAL,
-    FILE_PLUS, FILE_TEXT, FIT, FOLDER, HAND, LINE_SEGMENT, MINUS, PLAY, PLUS, RECTANGLE, ROWS,
-    SCRIBBLE, SEARCH, SIDEBAR_RIGHT, STICKY, TRASH,
+    CANVAS, CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CIRCLE, CLOSE, CODE, COPY, CURSOR, DIAMOND,
+    EXTERNAL, FILE_PLUS, FILE_TEXT, FIT, FOLDER, FONT, FONT_SERIF, FRAME_OFF, FRAME_ON, HAND,
+    LAYER_BACK, LAYER_BACKWARD, LAYER_FORWARD, LAYER_FRONT, LINE_SEGMENT, MINUS, PLAY, PLUS,
+    RECTANGLE, RESET, ROWS, SCRIBBLE, SEARCH, SELECTION_ALL, SIDEBAR_RIGHT, STICKY, STROKE_BOLD,
+    STROKE_EXTRA, STROKE_THIN, TRASH,
 };
 use super::styles::{self, medium, mono, mono_line, sans, scale, weight};
 use super::tokens::{Elevation, Zone, radius, size, space};
 use crate::app::{App, Mode};
 use crate::canvas::{self, CanvasEdge, CanvasNode};
 use crate::canvas_app::{
-    CanvasDrag, CanvasFillColor, CanvasFont, CanvasFontSize, CanvasInkColor, CanvasNodeStyle,
-    CanvasStrokeWidth, CanvasTool, LOD_ZOOM, PortSide, ResizeHandle, WORLD_HALF, in_group_scope,
-    is_note_path, mode_label, node_text, node_view_and_layout,
+    CanvasDrag, CanvasFillColor, CanvasFont, CanvasFontSize, CanvasFormatSub, CanvasInkColor,
+    CanvasLayerOp, CanvasNodeStyle, CanvasStrokeWidth, CanvasTool, LOD_ZOOM, PortSide,
+    ResizeHandle, WORLD_HALF, in_group_scope, is_note_path, mode_label, node_text,
+    node_view_and_layout,
 };
 use crate::md;
 use crate::note_view::NoteViewSpec;
@@ -145,45 +148,49 @@ pub(super) fn crumb(v: V) -> El {
 pub(super) fn layout_tools(v: V, mut r: El) -> El {
     let p = v.p;
     let s = v.s;
-    let c = Roles::new(p);
     if s.canvas.parse_error.is_none() && !s.canvas_path_order().is_empty() {
         let playing = s.canvas.play.is_some();
         r = r.child(
-            Button::ghost(p, "canvas-play-btn", if playing { "Stop" } else { "Play" })
-                .sm()
-                .zone(Zone::Chrome)
-                .leading(icon(&PLAY, 11.0).color(if playing { c.accent } else { c.dim }))
-                .on_press(|s: &mut App, tx: &mut Tx| {
-                    if s.canvas.play.is_some() {
-                        s.canvas_play_stop(tx);
-                    } else {
-                        s.canvas_play_start(tx);
-                    }
-                })
-                .no_window_drag(),
+            IconButton::new(
+                p,
+                "canvas-play-btn",
+                &PLAY,
+                if playing { "Stop path (Esc)" } else { "Play path (Ctrl+Shift+P)" },
+            )
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Chrome)
+            .toggle(ToggleKind::AccentSwitch(playing))
+            .no_window_drag()
+            .on_press(|s: &mut App, tx: &mut Tx| {
+                if s.canvas.play.is_some() {
+                    s.canvas_play_stop(tx);
+                } else {
+                    s.canvas_play_start(tx);
+                }
+            }),
         );
     }
     if s.canvas.parse_error.is_none() && s.canvas.doc.is_some() {
         let dark = v.dark;
         r = r.child(
-            Button::ghost(p, "canvas-export-png", "Export")
-                .sm()
+            IconButton::new(p, "canvas-export-png", &EXTERNAL, "Export PNG")
+                .size(IconButtonSize::Sm)
                 .zone(Zone::Chrome)
+                .no_window_drag()
                 .on_press(move |s: &mut App, tx: &mut Tx| {
                     s.canvas_export_png(dark, tx);
-                })
-                .no_window_drag(),
+                }),
         );
     }
     if s.canvas.parse_error.is_none() && s.canvas_can_undo() {
         r = r.child(
-            Button::ghost(p, "canvas-undo", "Undo")
-                .sm()
+            IconButton::new(p, "canvas-undo", &RESET, "Undo (Ctrl+Z)")
+                .size(IconButtonSize::Sm)
                 .zone(Zone::Chrome)
+                .no_window_drag()
                 .on_press(|s: &mut App, tx: &mut Tx| {
                     s.canvas_undo(tx);
-                })
-                .no_window_drag(),
+                }),
         );
     }
     r
@@ -588,129 +595,72 @@ pub(super) fn view(v: V) -> El {
         );
     }
 
-    let tools = vec![
-        CanvasToolItem {
-            key: "canvas-tool-select".into(),
-            glyph: &CURSOR,
-            label: "Select".into(),
-            shortcut: "V",
-            active: s.canvas.tool == CanvasTool::Select,
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Select;
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-hand".into(),
-            glyph: &HAND,
-            label: "Move canvas".into(),
-            shortcut: "H",
-            active: s.canvas.tool == CanvasTool::Hand,
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Hand;
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-note".into(),
-            glyph: &FILE_PLUS,
-            label: "New note".into(),
-            shortcut: "N",
-            active: false,
-            on_press: Box::new(|s, tx| s.canvas_new_note(tx)),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-text".into(),
-            glyph: &FILE_TEXT,
-            label: "Text card".into(),
-            shortcut: "T",
-            active: false,
-            on_press: Box::new(|s, tx| {
-                let center = s.canvas_view_center_world();
-                s.canvas_new_text_card(center, "", true, tx);
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-sticky".into(),
-            glyph: &STICKY,
-            label: "Sticky note".into(),
-            shortcut: "S",
-            active: false,
-            on_press: Box::new(|s, tx| {
-                let center = s.canvas_view_center_world();
-                s.canvas_new_sticky(center, "sand", true, tx);
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-rect".into(),
-            glyph: &RECTANGLE,
-            label: "Rectangle".into(),
-            shortcut: "R",
-            active: s.canvas.tool == CanvasTool::Shape("rect"),
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Shape("rect");
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-ellipse".into(),
-            glyph: &CIRCLE,
-            label: "Ellipse".into(),
-            shortcut: "O",
-            active: s.canvas.tool == CanvasTool::Shape("ellipse"),
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Shape("ellipse");
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-diamond".into(),
-            glyph: &DIAMOND,
-            label: "Diamond".into(),
-            shortcut: "D",
-            active: s.canvas.tool == CanvasTool::Shape("diamond"),
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Shape("diamond");
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-pen".into(),
-            glyph: &SCRIBBLE,
-            label: "Freehand pen".into(),
-            shortcut: "P",
-            active: s.canvas.tool == CanvasTool::Pen,
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Pen;
-                s.canvas.connect_from = None;
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-connect".into(),
-            glyph: &LINE_SEGMENT,
-            label: "Connect".into(),
-            shortcut: "C",
-            active: s.canvas.tool == CanvasTool::Connect,
-            on_press: Box::new(|s, _| {
-                s.canvas.tool = CanvasTool::Connect;
-                s.canvas.connect_from = s.canvas.selected.last().cloned();
-            }),
-        },
-        CanvasToolItem {
-            key: "canvas-tool-insert".into(),
-            glyph: &PLUS,
-            label: "Insert".into(),
-            shortcut: "I",
-            active: false,
-            on_press: Box::new(|s, tx| s.canvas_open_insert(tx)),
-        },
-    ];
-    let tool_count = tools.len() as f32;
-    let tb_md_w = tool_count * 32.0 + (tool_count - 1.0).max(0.0) * space::PX_4 + 2.0 * space::PX_6 + 2.0;
-    let tb_sm_w = tool_count * 24.0 + (tool_count - 1.0).max(0.0) * space::PX_2 + 2.0 * space::PX_4 + 2.0;
-    let narrow_bottom = sw < 432.0 + tb_md_w;
-    let compact_toolbar = sw < tb_md_w + 196.0;
-    let stack_zoom_hud = sw < tb_sm_w + 196.0;
+    // Standard Quire floating `mini_bar` for Canvas tools (same component family as Map & Preview).
+    let tool_btn = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, active: bool, run: fn(&mut App, &mut Tx)| {
+        IconButton::new(p, key, glyph, help)
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Page)
+            .inner_radius()
+            .toggle(ToggleKind::Radio(active))
+            .cursor_pointer(true)
+            .focus_stop()
+            .on_press(run)
+    };
+    let act_btn = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, run: fn(&mut App, &mut Tx)| {
+        IconButton::new(p, key, glyph, help)
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Page)
+            .inner_radius()
+            .cursor_pointer(true)
+            .focus_stop()
+            .on_press(run)
+    };
+    let toolbar = mini_bar(p, "canvas-toolbar")
+        .label("Canvas tools")
+        .child(tool_btn("canvas-tool-select", &CURSOR, "Select (V)", s.canvas.tool == CanvasTool::Select, |s, _| {
+            s.canvas.tool = CanvasTool::Select;
+            s.canvas.connect_from = None;
+        }))
+        .child(tool_btn("canvas-tool-hand", &HAND, "Move canvas (H)", s.canvas.tool == CanvasTool::Hand, |s, _| {
+            s.canvas.tool = CanvasTool::Hand;
+            s.canvas.connect_from = None;
+        }))
+        .child(bar_sep(p, "canvas-tb-sep-1", 14.0).mx(2.0))
+        .child(act_btn("canvas-tool-note", &FILE_PLUS, "New note (N)", |s, tx| s.canvas_new_note(tx)))
+        .child(act_btn("canvas-tool-text", &FILE_TEXT, "Text card (T)", |s, tx| {
+            let center = s.canvas_view_center_world();
+            s.canvas_new_text_card(center, "", true, tx);
+        }))
+        .child(act_btn("canvas-tool-sticky", &STICKY, "Sticky note (S)", |s, tx| {
+            let center = s.canvas_view_center_world();
+            s.canvas_new_sticky(center, "sand", true, tx);
+        }))
+        .child(bar_sep(p, "canvas-tb-sep-2", 14.0).mx(2.0))
+        .child(tool_btn("canvas-tool-rect", &RECTANGLE, "Rectangle (R)", s.canvas.tool == CanvasTool::Shape("rect"), |s, _| {
+            s.canvas.tool = CanvasTool::Shape("rect");
+            s.canvas.connect_from = None;
+        }))
+        .child(tool_btn("canvas-tool-ellipse", &CIRCLE, "Ellipse (O)", s.canvas.tool == CanvasTool::Shape("ellipse"), |s, _| {
+            s.canvas.tool = CanvasTool::Shape("ellipse");
+            s.canvas.connect_from = None;
+        }))
+        .child(tool_btn("canvas-tool-diamond", &DIAMOND, "Diamond (D)", s.canvas.tool == CanvasTool::Shape("diamond"), |s, _| {
+            s.canvas.tool = CanvasTool::Shape("diamond");
+            s.canvas.connect_from = None;
+        }))
+        .child(tool_btn("canvas-tool-pen", &SCRIBBLE, "Freehand pen (P)", s.canvas.tool == CanvasTool::Pen, |s, _| {
+            s.canvas.tool = CanvasTool::Pen;
+            s.canvas.connect_from = None;
+        }))
+        .child(tool_btn("canvas-tool-connect", &LINE_SEGMENT, "Connect (C)", s.canvas.tool == CanvasTool::Connect, |s, _| {
+            s.canvas.tool = CanvasTool::Connect;
+            s.canvas.connect_from = s.canvas.selected.last().cloned();
+        }))
+        .child(bar_sep(p, "canvas-tb-sep-3", 14.0).mx(2.0))
+        .child(act_btn("canvas-tool-insert", &PLUS, "Insert (I)", |s, tx| s.canvas_open_insert(tx)));
+    let tb_w = 11.0 * MINI_BTN + 10.0 * MINI_BAR_GAP + 3.0 * 7.0 + 2.0 * MINI_BAR_PX;
+    let narrow_bottom = sw < 420.0 + tb_w;
+    let stack_zoom_hud = sw < tb_w + 196.0;
 
     // Floating Overview minimap (bottom-left; stacks cleanly above the bottom bar on narrow windows).
     if !doc.nodes.is_empty() {
@@ -793,22 +743,10 @@ pub(super) fn view(v: V) -> El {
         );
     }
 
-    if let Some(fmt) = format_sidebar(v, doc, sh) {
-        stage = stage.child(
-            el().pin(Some(space::PX_16), Some(space::PX_16), None, None)
-                .paint_order(51)
-                .child(fmt),
-        );
+    if let Some(fmt) = format_minibar(v, doc, sw, sh) {
+        stage = stage.child(fmt);
     }
 
-    // Floating Tool Bar (bottom-center on wide canvases, bottom-left beside Zoom HUD on narrow ones).
-    let toolbar = CanvasToolbar::new(p, "canvas-toolbar", tools)
-        .size(if compact_toolbar {
-            CanvasToolbarSize::Sm
-        } else {
-            CanvasToolbarSize::Md
-        })
-        .el();
     // Stage 8: Floating Play HUD (`← N of M →` + close) when playing a path (`Ctrl+Shift+P`).
     if let Some(play) = &s.canvas.play {
         let label = format!("{} of {}", play.idx + 1, play.steps.len());
@@ -863,37 +801,40 @@ pub(super) fn view(v: V) -> El {
         );
     }
 
-    // Floating Zoom HUD (bottom-right: - | % | + | Fit).
-    let pct = format!("{}%", (cam.zoom * 100.0).round() as i32);
-    let zoom_hud = popup_frame(row(), p)
-        .key("canvas-zoom-hud")
-        .px(space::PX_4)
-        .py(space::PX_4)
-        .gap(space::PX_2)
-        .center_y()
-        .radius(radius::FIELD)
+    // Standard Quire bottom-right zoom pill (same `mini_bar` + `IconButton(Sm)` + `bar_sep` as Map's `zoom_hud`).
+    let pct_num = (cam.zoom * 100.0).round() as i32;
+    let pct = format!("{pct_num}%");
+    let hud_ink = Roles::readable_on(c.dim, p.bg, 4.8);
+    let zoom_icon = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, disabled: bool, run: fn(&mut App, &mut Tx)| {
+        IconButton::new(p, key, glyph, help)
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Chrome)
+            .inner_radius()
+            .tint(hud_ink, c.text)
+            .cursor_pointer(true)
+            .focus_stop()
+            .disabled(disabled)
+            .on_press(run)
+    };
+    let zoom_hud = mini_bar(p, "canvas-zoom-hud")
+        .child(zoom_icon("canvas-zoom-out", &MINUS, "Zoom out", false, |s, tx| s.canvas_zoom_step(1.0 / 1.2, tx)))
         .child(
-            IconButton::new(p, "canvas-zoom-out", &MINUS, "Zoom out")
+            IconButton::text(p, "canvas-zoom-pct", pct.clone(), "Reset zoom to 100%")
                 .size(IconButtonSize::Sm)
-                .on_press(|s: &mut App, tx: &mut Tx| s.canvas_zoom_step(1.0 / 1.2, tx)),
+                .zone(Zone::Chrome)
+                .inner_radius()
+                .tint(hud_ink, c.text)
+                .cursor_pointer(true)
+                .focus_stop()
+                .on_press(|s: &mut App, tx: &mut Tx| s.canvas_zoom_reset(tx))
+                .w(48.0)
+                .px(5.0),
         )
-        .child(
-            Button::ghost(p, "canvas-zoom-pct", pct)
-                .sm()
-                .on_press(|s: &mut App, tx: &mut Tx| s.canvas_zoom_reset(tx)),
-        )
-        .child(
-            IconButton::new(p, "canvas-zoom-in", &PLUS, "Zoom in")
-                .size(IconButtonSize::Sm)
-                .on_press(|s: &mut App, tx: &mut Tx| s.canvas_zoom_step(1.2, tx)),
-        )
-        .child(
-            Button::ghost(p, "canvas-fit", "Fit")
-                .sm()
-                .leading(icon(&FIT, 12.0).color(c.dim))
-                .on_press(|s: &mut App, tx: &mut Tx| s.canvas_fit_glide(true, tx)),
-        );
-    let zoom_bottom = if stack_zoom_hud { 58.0 } else { space::PX_16 };
+        .child(zoom_icon("canvas-zoom-in", &PLUS, "Zoom in", false, |s, tx| s.canvas_zoom_step(1.2, tx)))
+        .child(bar_sep(p, "canvas-zoom-sep", 14.0).mx(2.0))
+        .child(zoom_icon("canvas-zoom-reset", &RESET, "Zoom 100%", pct_num == 100, |s, tx| s.canvas_zoom_reset(tx)))
+        .child(zoom_icon("canvas-fit", &FIT, "Fit to view", false, |s, tx| s.canvas_fit_glide(true, tx)));
+    let zoom_bottom = if stack_zoom_hud { 50.0 } else { space::PX_16 };
     stage = stage.child(
         el().pin(None, None, Some(space::PX_16), Some(zoom_bottom))
             .paint_order(50)
@@ -1848,7 +1789,7 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         .border(border_w, border_col)
         .border_layout()
         .opacity(card_opacity)
-        .paint_order(if stepped_in { 25 } else if selected { 18 } else { 10 })
+        .paint_order(if stepped_in { 25 } else { 10 })
         .child(
             el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .radius(card_radius)
@@ -2157,7 +2098,11 @@ fn file_card_body(
     }
 
     // Stage 6: Lifted block or section card (`props.blocks: [BlockRef]`).
-    if let Some(brefs) = node.blocks() {
+    // When `props.view == "map"`, render as a live branch-only Map card via the single real Map builder.
+    let lifted_map_branch = s.canvas_lifted_map_branch_node_id(node);
+    if let Some(brefs) = node.blocks()
+        && lifted_map_branch.is_none()
+    {
         return lifted_card_body(v, node, rel, &display_name, &brefs, nw, nh, stepped_in, style, card_fill);
     }
 
@@ -2167,6 +2112,7 @@ fn file_card_body(
     let mut spec = NoteViewSpec::card(node.id.clone(), rel.to_string(), mode, layout, [nw, view_h]);
     spec.zoom = zoom;
     spec.interactive = stepped_in;
+    spec.branch_only = lifted_map_branch;
     if style.font_explicit {
         spec.font_override = Some(style.font);
     }
@@ -2721,9 +2667,38 @@ fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeSty
         .child(rune::canvas(shape).size(nw, nh).inert())
 }
 
-/// Excalidraw-style left formatting side toolbar shown while one or more formattable canvas
-/// elements are selected in Select mode. Composed strictly from canonical `ui/components/`.
-fn format_sidebar(v: V, doc: &canvas::CanvasDoc, stage_h: f32) -> Option<El> {
+fn ink_swatch_dot(p: &crate::theme::Pal, ink: CanvasInkColor, side: f32) -> El {
+    let c = Roles::new(p);
+    let col = canvas_ink_color(p, ink).unwrap_or(c.strong);
+    el().size(side, side)
+        .radius(radius::INNER)
+        .fill(col)
+        .border(1.0, c.hairline)
+}
+
+fn fill_swatch_dot(p: &crate::theme::Pal, fill: CanvasFillColor, side: f32) -> El {
+    let c = Roles::new(p);
+    if fill == CanvasFillColor::Transparent {
+        let mut slash = Shape::new();
+        let pad = (side * 0.16).max(2.0);
+        slash = slash.stroke(vec![[pad, side - pad], [side - pad, pad]], 1.2, c.dim);
+        el().size(side, side)
+            .radius(radius::INNER)
+            .fill(p.bg)
+            .border(1.0, c.hairline)
+            .child(rune::canvas(slash).size(side, side).inert())
+    } else {
+        el().size(side, side)
+            .radius(radius::INNER)
+            .fill(canvas_fill_color(p, fill))
+            .border(1.0, c.hairline)
+    }
+}
+
+/// Standard Quire floating `mini_bar` for formatting, layers, and actions anchored below the
+/// selected canvas element(s). Flips above the element when its bottom sits below the window
+/// clearance, and opens a matching sub-`mini_bar` when a formatting option icon is clicked.
+fn format_minibar(v: V, doc: &canvas::CanvasDoc, stage_w: f32, stage_h: f32) -> Option<El> {
     let s = v.s;
     if s.canvas.selected.is_empty()
         || s.canvas.tool != CanvasTool::Select
@@ -2731,193 +2706,519 @@ fn format_sidebar(v: V, doc: &canvas::CanvasDoc, stage_h: f32) -> Option<El> {
         || s.canvas.play.is_some()
         || s.canvas.drag.is_some()
     {
+        s.canvas.fmt_anchor.set(None);
         return None;
     }
-    let nodes: Vec<&CanvasNode> = s
+    let selected_nodes: Vec<&CanvasNode> = s
         .canvas
         .selected
         .iter()
-        .filter_map(|id| doc.nodes.iter().find(|n| &n.id == id && CanvasNodeStyle::is_formattable(n)))
+        .filter_map(|id| doc.nodes.iter().find(|n| &n.id == id))
         .collect();
-    let first = *nodes.first()?;
-    let style = CanvasNodeStyle::from_node(first);
-    let has_text_like = nodes.iter().any(|n| n.kind != "ink");
-    let has_fill_like = nodes.iter().any(|n| n.kind != "ink");
-    let has_stroke_like = nodes.iter().any(|n| matches!(n.kind.as_str(), "shape" | "ink"));
-    let has_frame_like = nodes.iter().any(|n| !matches!(n.kind.as_str(), "shape" | "ink"));
-    let p = v.p;
-    let c = Roles::new(p);
-
-    // 1. Color (Text / Stroke ink) swatches.
-    let mut ink_row = row().w_full().gap(space::PX_4).center_y();
-    for ink in CanvasInkColor::ALL {
-        let active = style.text_color == ink;
-        let swatch_col = canvas_ink_color(p, ink).unwrap_or(c.strong);
-        let dot = el()
-            .size(14.0, 14.0)
-            .radius(radius::INNER)
-            .fill(swatch_col)
-            .border(1.0, c.hairline);
-        let pill = choice_pill(
-            p,
-            format!("canvas-fmt-ink-{}", ink.id()),
-            format!("Color: {}", ink.name()),
-            active,
-            true,
-            move |s, _| s.canvas_format_selected_text_color(ink),
-        )
-        .size(22.0, 22.0)
-        .px(0.0)
-        .py(0.0)
-        .center()
-        .keeps_text_selection()
-        .child(dot);
-        ink_row = ink_row.child(pill);
+    if selected_nodes.is_empty() {
+        s.canvas.fmt_anchor.set(None);
+        return None;
     }
 
-    let mut content = col()
-        .w_full()
-        .gap(space::PX_8)
-        .child(
-            col()
-                .w_full()
-                .gap(space::PX_4)
-                .child(section_header(p, "COLOR", false))
-                .child(ink_row),
-        );
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for n in &selected_nodes {
+        let nx = n.x as f32;
+        let ny = n.y as f32;
+        let nw = n.width as f32;
+        let nh = effective_node_height(n);
+        min_x = min_x.min(nx);
+        min_y = min_y.min(ny);
+        max_x = max_x.max(nx + nw);
+        max_y = max_y.max(ny + nh);
+    }
+    let cam = s.canvas_camera();
 
-    // 2. Background fill swatches (omitted for ink-only selections).
-    if has_fill_like {
-        let mut fill_row = row().w_full().gap(space::PX_4).center_y();
-        for fill in CanvasFillColor::ALL {
-            let active = style.fill_color == fill;
-            let dot = if fill == CanvasFillColor::Transparent {
-                let mut slash = Shape::new();
-                slash = slash.stroke(vec![[2.0, 12.0], [12.0, 2.0]], 1.2, c.dim);
-                el().size(14.0, 14.0)
-                    .radius(radius::INNER)
-                    .fill(p.bg)
-                    .border(1.0, c.hairline)
-                    .child(rune::canvas(slash).size(14.0, 14.0).inert())
-            } else {
-                el().size(14.0, 14.0)
-                    .radius(radius::INNER)
-                    .fill(canvas_fill_color(p, fill))
-                    .border(1.0, c.hairline)
-            };
-            let pill = choice_pill(
+    let formattable: Vec<&CanvasNode> = selected_nodes
+        .iter()
+        .copied()
+        .filter(|n| CanvasNodeStyle::is_formattable(n))
+        .collect();
+    let p = v.p;
+    let active_sub = s.canvas.format_sub;
+
+    let mut top = mini_bar(p, "canvas-format-bar")
+        .label("Element formatting and actions")
+        .on_press(|_: &mut App| {});
+    let mut top_btns: usize = 0;
+    let mut top_seps: usize = 0;
+    let mut sub_bar: Option<(El, f32)> = None;
+
+    if let Some(&first) = formattable.first() {
+        let style = CanvasNodeStyle::from_node(first);
+        let has_text_like = formattable.iter().any(|n| n.kind != "ink");
+        let has_fill_like = formattable.iter().any(|n| n.kind != "ink");
+        let has_stroke_like = formattable.iter().any(|n| matches!(n.kind.as_str(), "shape" | "ink"));
+        let has_frame_like = formattable.iter().any(|n| !matches!(n.kind.as_str(), "shape" | "ink"));
+
+        // Color option trigger (swatch icon)
+        let color_open = active_sub == Some(CanvasFormatSub::Color);
+        top = top.child(
+            choice_pill(
                 p,
-                format!("canvas-fmt-fill-{}", fill.id()),
-                format!("Background: {}", fill.name()),
-                active,
-                true,
-                move |s, _| s.canvas_format_selected_fill_color(fill),
+                "canvas-fmt-sub-color",
+                format!("Color ({})", style.text_color.name()),
+                color_open,
+                false,
+                |s, _| {
+                    s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Color) {
+                        None
+                    } else {
+                        Some(CanvasFormatSub::Color)
+                    };
+                },
             )
-            .size(22.0, 22.0)
+            .size(MINI_BTN, MINI_BTN)
             .px(0.0)
             .py(0.0)
+            .radius(radius::INNER)
             .center()
             .keeps_text_selection()
-            .child(dot);
-            fill_row = fill_row.child(pill);
-        }
-        content = content.child(
-            col()
-                .w_full()
-                .gap(space::PX_4)
-                .child(section_header(p, "BACKGROUND", false))
-                .child(fill_row),
+            .child(ink_swatch_dot(p, style.text_color, 14.0)),
         );
-    }
+        top_btns += 1;
 
-    // 3. Font family (`Sans`, `Serif`, `Mono`) & Font size (`S`, `M`, `L`, `XL`).
-    if has_text_like {
-        let font_segs = CanvasFont::ALL
-            .into_iter()
-            .map(|f| {
-                seg(f.label(), style.font == f, move |s, _| {
-                    s.canvas_format_selected_font(f);
-                })
-                .key(f.fmt_key())
-            })
-            .collect();
-        let size_segs = CanvasFontSize::ALL
-            .into_iter()
-            .map(|sz| {
-                seg(sz.label(), style.font_size == sz, move |s, _| {
-                    s.canvas_format_selected_font_size(sz);
-                })
-                .key(sz.fmt_key())
-            })
-            .collect();
-        content = content
-            .child(
-                col()
-                    .w_full()
-                    .gap(space::PX_4)
-                    .child(section_header(p, "FONT", false))
-                    .child(segmented_sm(p, "canvas-fmt-font", "Font family", font_segs)),
-            )
-            .child(
-                col()
-                    .w_full()
-                    .gap(space::PX_4)
-                    .child(section_header(p, "SIZE", false))
-                    .child(segmented_sm(p, "canvas-fmt-size", "Font size", size_segs)),
-            );
-    }
-
-    // 4. Stroke width (`Thin`, `Bold`, `Extra`) for shapes and freehand ink.
-    if has_stroke_like {
-        let stroke_segs = CanvasStrokeWidth::ALL
-            .into_iter()
-            .map(|w| {
-                seg(w.label(), style.stroke_width == w, move |s, _| {
-                    s.canvas_format_selected_stroke_width(w);
-                })
-                .key(w.fmt_key())
-            })
-            .collect();
-        content = content.child(
-            col()
-                .w_full()
-                .gap(space::PX_4)
-                .child(section_header(p, "STROKE", false))
-                .child(segmented_sm(p, "canvas-fmt-stroke", "Stroke width", stroke_segs)),
-        );
-    }
-
-    // 5. Frame toggle (text blocks are frameless by default; note & lifted blocks framed by default).
-    if has_frame_like {
-        let cur_framed = style.framed;
-        content = content.child(
-            row()
-                .w_full()
-                .center_y()
-                .child(
-                    text("Frame")
-                        .font(sans(scale::CONTROL, weight::MEDIUM))
-                        .color(c.text)
-                        .grow(1.0),
+        // Background option trigger
+        if has_fill_like {
+            let fill_open = active_sub == Some(CanvasFormatSub::Fill);
+            top = top.child(
+                choice_pill(
+                    p,
+                    "canvas-fmt-sub-fill",
+                    format!("Background ({})", style.fill_color.name()),
+                    fill_open,
+                    false,
+                    |s, _| {
+                        s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Fill) {
+                            None
+                        } else {
+                            Some(CanvasFormatSub::Fill)
+                        };
+                    },
                 )
-                .child(switch(v, "canvas-fmt-frame", cur_framed, "Frame", move |s, _| {
-                    s.canvas_format_selected_frame(!cur_framed);
-                })),
-        );
+                .size(MINI_BTN, MINI_BTN)
+                .px(0.0)
+                .py(0.0)
+                .radius(radius::INNER)
+                .center()
+                .keeps_text_selection()
+                .child(fill_swatch_dot(p, style.fill_color, 14.0)),
+            );
+            top_btns += 1;
+        }
+
+        // Stroke width option trigger
+        if has_stroke_like {
+            let stroke_open = active_sub == Some(CanvasFormatSub::Stroke);
+            let stroke_glyph = match style.stroke_width {
+                CanvasStrokeWidth::Thin => &STROKE_THIN,
+                CanvasStrokeWidth::Bold => &STROKE_BOLD,
+                CanvasStrokeWidth::Extra => &STROKE_EXTRA,
+            };
+            top = top.child(
+                IconButton::new(p, "canvas-fmt-sub-stroke", stroke_glyph, "Stroke width")
+                    .size(IconButtonSize::Sm)
+                    .zone(Zone::Page)
+                    .inner_radius()
+                    .toggle(ToggleKind::AccentSwitch(stroke_open))
+                    .cursor_pointer(true)
+                    .keeps_text_selection()
+                    .on_press(|s, _| {
+                        s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Stroke) {
+                            None
+                        } else {
+                            Some(CanvasFormatSub::Stroke)
+                        };
+                    }),
+            );
+            top_btns += 1;
+        }
+
+        // Font family & Font size option triggers
+        if has_text_like {
+            let font_open = active_sub == Some(CanvasFormatSub::Font);
+            let font_glyph = match style.font {
+                CanvasFont::Sans => &FONT,
+                CanvasFont::Serif => &FONT_SERIF,
+                CanvasFont::Mono => &CODE,
+            };
+            top = top.child(
+                IconButton::new(p, "canvas-fmt-sub-font", font_glyph, format!("Font ({})", style.font.label()))
+                    .size(IconButtonSize::Sm)
+                    .zone(Zone::Page)
+                    .inner_radius()
+                    .toggle(ToggleKind::AccentSwitch(font_open))
+                    .cursor_pointer(true)
+                    .keeps_text_selection()
+                    .on_press(|s, _| {
+                        s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Font) {
+                            None
+                        } else {
+                            Some(CanvasFormatSub::Font)
+                        };
+                    }),
+            );
+            let size_open = active_sub == Some(CanvasFormatSub::Size);
+            top = top.child(
+                IconButton::text(p, "canvas-fmt-sub-size", style.font_size.label(), "Font size")
+                    .size(IconButtonSize::Sm)
+                    .zone(Zone::Page)
+                    .inner_radius()
+                    .toggle(ToggleKind::AccentSwitch(size_open))
+                    .cursor_pointer(true)
+                    .keeps_text_selection()
+                    .on_press(|s, _| {
+                        s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Size) {
+                            None
+                        } else {
+                            Some(CanvasFormatSub::Size)
+                        };
+                    }),
+            );
+            top_btns += 2;
+        }
+
+        // Frame option trigger
+        if has_frame_like {
+            let frame_open = active_sub == Some(CanvasFormatSub::Frame);
+            let frame_glyph = if style.framed { &FRAME_ON } else { &FRAME_OFF };
+            top = top.child(
+                IconButton::new(
+                    p,
+                    "canvas-fmt-sub-frame",
+                    frame_glyph,
+                    if style.framed { "Frame (on)" } else { "Frame (off)" },
+                )
+                .size(IconButtonSize::Sm)
+                .zone(Zone::Page)
+                .inner_radius()
+                .toggle(ToggleKind::AccentSwitch(frame_open))
+                .cursor_pointer(true)
+                .keeps_text_selection()
+                .on_press(|s, _| {
+                    s.canvas.format_sub = if s.canvas.format_sub == Some(CanvasFormatSub::Frame) {
+                        None
+                    } else {
+                        Some(CanvasFormatSub::Frame)
+                    };
+                }),
+            );
+            top_btns += 1;
+        }
+
+        top = top.child(bar_sep(p, "canvas-fmt-sep-1", 14.0).mx(2.0));
+        top_seps += 1;
+
+        // Build the active sub-`mini_bar` with the choices for the clicked option.
+        sub_bar = match active_sub {
+            Some(CanvasFormatSub::Color) => {
+                let mut sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Color choices")
+                    .on_press(|_: &mut App| {});
+                for ink in CanvasInkColor::ALL {
+                    let active = style.text_color == ink;
+                    sb = sb.child(
+                        choice_pill(
+                            p,
+                            format!("canvas-fmt-ink-{}", ink.id()),
+                            format!("Color: {}", ink.name()),
+                            active,
+                            true,
+                            move |s, _| {
+                                s.canvas_format_selected_text_color(ink);
+                                s.canvas.format_sub = None;
+                            },
+                        )
+                        .size(MINI_BTN, MINI_BTN)
+                        .px(0.0)
+                        .py(0.0)
+                        .radius(radius::INNER)
+                        .center()
+                        .keeps_text_selection()
+                        .child(ink_swatch_dot(p, ink, 14.0)),
+                    );
+                }
+                let w = 2.0 * MINI_BAR_PX + 8.0 * MINI_BTN + 7.0 * MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            Some(CanvasFormatSub::Fill) if has_fill_like => {
+                let mut sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Background choices")
+                    .on_press(|_: &mut App| {});
+                for fill in CanvasFillColor::ALL {
+                    let active = style.fill_color == fill;
+                    sb = sb.child(
+                        choice_pill(
+                            p,
+                            format!("canvas-fmt-fill-{}", fill.id()),
+                            format!("Background: {}", fill.name()),
+                            active,
+                            true,
+                            move |s, _| {
+                                s.canvas_format_selected_fill_color(fill);
+                                s.canvas.format_sub = None;
+                            },
+                        )
+                        .size(MINI_BTN, MINI_BTN)
+                        .px(0.0)
+                        .py(0.0)
+                        .radius(radius::INNER)
+                        .center()
+                        .keeps_text_selection()
+                        .child(fill_swatch_dot(p, fill, 14.0)),
+                    );
+                }
+                let w = 2.0 * MINI_BAR_PX + 7.0 * MINI_BTN + 6.0 * MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            Some(CanvasFormatSub::Stroke) if has_stroke_like => {
+                let mut sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Stroke width choices")
+                    .on_press(|_: &mut App| {});
+                for (w, glyph) in [
+                    (CanvasStrokeWidth::Thin, &STROKE_THIN),
+                    (CanvasStrokeWidth::Bold, &STROKE_BOLD),
+                    (CanvasStrokeWidth::Extra, &STROKE_EXTRA),
+                ] {
+                    sb = sb.child(
+                        IconButton::new(p, w.fmt_key(), glyph, w.label())
+                            .size(IconButtonSize::Sm)
+                            .zone(Zone::Page)
+                            .inner_radius()
+                            .toggle(ToggleKind::Radio(style.stroke_width == w))
+                            .cursor_pointer(true)
+                            .keeps_text_selection()
+                            .on_press(move |s, _| {
+                                s.canvas_format_selected_stroke_width(w);
+                                s.canvas.format_sub = None;
+                            }),
+                    );
+                }
+                let w = 2.0 * MINI_BAR_PX + 3.0 * MINI_BTN + 2.0 * MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            Some(CanvasFormatSub::Font) if has_text_like => {
+                let mut sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Font family choices")
+                    .on_press(|_: &mut App| {});
+                for (f, glyph) in [
+                    (CanvasFont::Sans, &FONT),
+                    (CanvasFont::Serif, &FONT_SERIF),
+                    (CanvasFont::Mono, &CODE),
+                ] {
+                    sb = sb.child(
+                        IconButton::new(p, f.fmt_key(), glyph, f.label())
+                            .size(IconButtonSize::Sm)
+                            .zone(Zone::Page)
+                            .inner_radius()
+                            .toggle(ToggleKind::Radio(style.font == f))
+                            .cursor_pointer(true)
+                            .keeps_text_selection()
+                            .on_press(move |s, _| {
+                                s.canvas_format_selected_font(f);
+                                s.canvas.format_sub = None;
+                            }),
+                    );
+                }
+                let w = 2.0 * MINI_BAR_PX + 3.0 * MINI_BTN + 2.0 * MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            Some(CanvasFormatSub::Size) if has_text_like => {
+                let mut sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Font size choices")
+                    .on_press(|_: &mut App| {});
+                for sz in CanvasFontSize::ALL {
+                    sb = sb.child(
+                        IconButton::text(p, sz.fmt_key(), sz.label(), format!("Font size {}", sz.label()))
+                            .size(IconButtonSize::Sm)
+                            .zone(Zone::Page)
+                            .inner_radius()
+                            .toggle(ToggleKind::Radio(style.font_size == sz))
+                            .cursor_pointer(true)
+                            .keeps_text_selection()
+                            .on_press(move |s, _| {
+                                s.canvas_format_selected_font_size(sz);
+                                s.canvas.format_sub = None;
+                            }),
+                    );
+                }
+                let w = 2.0 * MINI_BAR_PX + 4.0 * MINI_BTN + 3.0 * MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            Some(CanvasFormatSub::Frame) if has_frame_like => {
+                let sb = mini_bar(p, "canvas-format-subbar")
+                    .label("Frame choices")
+                    .on_press(|_: &mut App| {})
+                    .child(
+                        IconButton::new(p, "canvas-fmt-frame-off", &FRAME_OFF, "Frameless")
+                            .size(IconButtonSize::Sm)
+                            .zone(Zone::Page)
+                            .inner_radius()
+                            .toggle(ToggleKind::Radio(!style.framed))
+                            .cursor_pointer(true)
+                            .keeps_text_selection()
+                            .on_press(|s, _| {
+                                s.canvas_format_selected_frame(false);
+                                s.canvas.format_sub = None;
+                            }),
+                    )
+                    .child(
+                        IconButton::new(p, "canvas-fmt-frame-on", &FRAME_ON, "Framed")
+                            .size(IconButtonSize::Sm)
+                            .zone(Zone::Page)
+                            .inner_radius()
+                            .toggle(ToggleKind::Radio(style.framed))
+                            .cursor_pointer(true)
+                            .keeps_text_selection()
+                            .on_press(|s, _| {
+                                s.canvas_format_selected_frame(true);
+                                s.canvas.format_sub = None;
+                            }),
+                    );
+                let w = 2.0 * MINI_BAR_PX + 2.0 * MINI_BTN + MINI_BAR_GAP;
+                Some((sb, w))
+            }
+            _ => None,
+        };
     }
 
-    let max_h = (stage_h - 156.0).max(160.0);
-    Some(
-        popup_frame(col(), p)
-            .key("canvas-format-panel")
-            .w(218.0)
-            .max_h(max_h)
-            .px(space::PX_10)
-            .py(space::PX_10)
-            .scroll(rune::ScrollSpec { stick_bottom: false })
-            .on_press(|_: &mut App| {})
-            .child(content),
-    )
+    // Layers icons directly on the top `mini_bar`.
+    let layer_btn = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, op: CanvasLayerOp| {
+        IconButton::new(p, key, glyph, help)
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Page)
+            .inner_radius()
+            .disabled(!s.canvas_can_layer_selected(op))
+            .cursor_pointer(true)
+            .keeps_text_selection()
+            .on_press(move |s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_layer_selected(op, tx);
+            })
+    };
+    top = top
+        .child(layer_btn("canvas-fmt-layer-back", &LAYER_BACK, "Send to back (Ctrl+Shift+[)", CanvasLayerOp::ToBack))
+        .child(layer_btn("canvas-fmt-layer-backward", &LAYER_BACKWARD, "Send backward (Ctrl+[)", CanvasLayerOp::Backward))
+        .child(layer_btn("canvas-fmt-layer-forward", &LAYER_FORWARD, "Bring forward (Ctrl+])", CanvasLayerOp::Forward))
+        .child(layer_btn("canvas-fmt-layer-front", &LAYER_FRONT, "Bring to front (Ctrl+Shift+])", CanvasLayerOp::ToFront))
+        .child(bar_sep(p, "canvas-fmt-sep-2", 14.0).mx(2.0));
+    top_btns += 4;
+    top_seps += 1;
+
+    // Actions icons directly on the top `mini_bar`.
+    top = top.child(
+        IconButton::new(p, "canvas-fmt-duplicate", &COPY, "Duplicate (Ctrl+D)")
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Page)
+            .inner_radius()
+            .cursor_pointer(true)
+            .keeps_text_selection()
+            .on_press(|s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_duplicate_selected(tx);
+            }),
+    );
+    top_btns += 1;
+    let single_group = selected_nodes.len() == 1 && selected_nodes[0].kind == "group";
+    if selected_nodes.len() >= 2 {
+        top = top.child(
+            IconButton::new(p, "canvas-fmt-group", &SELECTION_ALL, "Group (Ctrl+G)")
+                .size(IconButtonSize::Sm)
+                .zone(Zone::Page)
+                .inner_radius()
+                .cursor_pointer(true)
+                .keeps_text_selection()
+                .on_press(|s, tx| {
+                    s.canvas.format_sub = None;
+                    s.canvas_group_selected(tx);
+                }),
+        );
+        top_btns += 1;
+    } else if single_group {
+        top = top.child(
+            IconButton::new(p, "canvas-fmt-ungroup", &CLOSE, "Ungroup (Ctrl+Shift+G)")
+                .size(IconButtonSize::Sm)
+                .zone(Zone::Page)
+                .inner_radius()
+                .cursor_pointer(true)
+                .keeps_text_selection()
+                .on_press(|s, tx| {
+                    s.canvas.format_sub = None;
+                    s.canvas_ungroup_selected(tx);
+                }),
+        );
+        top_btns += 1;
+    }
+    top = top.child(
+        IconButton::new(p, "canvas-fmt-delete", &TRASH, "Delete")
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Page)
+            .inner_radius()
+            .cursor_pointer(true)
+            .keeps_text_selection()
+            .on_press(|s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_delete_selected(tx);
+            }),
+    );
+    top_btns += 1;
+
+    let top_w = 2.0 * MINI_BAR_PX
+        + top_btns as f32 * MINI_BTN
+        + top_btns.saturating_sub(1) as f32 * MINI_BAR_GAP
+        + top_seps as f32 * 7.0;
+    let sub_w = sub_bar.as_ref().map_or(0.0, |(_, w)| *w);
+    let stack_w = top_w.max(sub_w);
+    let sub_h = if sub_bar.is_some() { MINI_BAR_H + space::PX_4 } else { 0.0 };
+    let total_h = MINI_BAR_H + sub_h;
+    let (pos, flip_top) = match App::canvas_fmt_bar_place(
+        [min_x, min_y, max_x, max_y],
+        stack_w,
+        total_h,
+        cam,
+        stage_w,
+        stage_h,
+    ) {
+        Some(placed) => placed,
+        None => ([-10000.0, -10000.0], false),
+    };
+    s.canvas.fmt_anchor.set(Some([
+        min_x,
+        min_y,
+        max_x,
+        max_y,
+        stack_w,
+        total_h,
+        if flip_top { 1.0 } else { 0.0 },
+    ]));
+    s.canvas.live_fmt_pos.set(pos);
+
+    let mut stack = col()
+        .key("canvas-format-stack")
+        .gap(space::PX_4)
+        .center()
+        .pin(Some(0.0), Some(0.0), None, None)
+        .live_offset(&s.canvas.live_fmt_pos)
+        .paint_order(53);
+    if flip_top {
+        if let Some((sb, _)) = sub_bar {
+            stack = stack.child(sb);
+        }
+        stack = stack.child(top);
+    } else {
+        stack = stack.child(top);
+        if let Some((sb, _)) = sub_bar {
+            stack = stack.child(sb);
+        }
+    }
+    Some(stack)
 }
 
 /// Renders a Stage 7 `type: "scene"` storyboard card (`Objects.dc.html`: picture + caption).

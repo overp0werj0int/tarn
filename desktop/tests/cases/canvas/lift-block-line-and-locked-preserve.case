@@ -2,7 +2,7 @@ Dropping a line onto a specific task line of a note attaches that exact task blo
 note: Plan.md
 state: {"left_open": true}
 at: 2.6
-events: tap:canvas:Canvases|K.canvas@0.2 tap:canvas-card:t@0.6 drag:canvas-port-t-e>310,-195@1.1 tap:canvas-card:n2@1.6 key:Right@1.8 key:s+cmd@2.1
+events: tap:canvas:Canvases|K.canvas@0.2 tap:canvas-card:t@0.6 drag:canvas-port-t-e>310,-195@1.1 tap:canvas-card:n2@1.6 key:Right+shift@1.8 key:s+cmd@2.1
 expect: text:canvas-lifted-head:x1: 'from Diary Put back'
 expect: filehas:Canvases/K.canvas="kind":"item": true
 expect: filehas:Canvases/K.canvas="kind":"heading": false

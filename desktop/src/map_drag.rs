@@ -225,6 +225,23 @@ impl App {
                 }
                 let t = self.map_tree();
                 let Some(s) = t.find(g.node) else { return };
+                // Dragging a non-root branch out past a Canvas Map card's bounds pulls it onto the
+                // canvas as a live branch-only Map card.
+                if let crate::note_view::ViewId::Card(card_id) = self.active_view.clone()
+                    && s != crate::map::ROOT
+                    && !matches!(t.nodes[s].kind, NodeKind::Footnotes | NodeKind::Footnote { .. })
+                {
+                    let [mw, mh] = self.map_size();
+                    let outside = mw > 0.0
+                        && mh > 0.0
+                        && (here[0] < -16.0 || here[0] > mw + 16.0 || here[1] < -44.0 || here[1] > mh + 16.0);
+                    if outside {
+                        let drop_world = self.canvas_win_to_world(d.window_point());
+                        let line = t.nodes[s].own.start;
+                        let _ = self.canvas_lift_map_branch(&card_id, line, Some(drop_world), tx);
+                        return;
+                    }
+                }
                 let (drop, refused) = self.map_drop_check(s, self.map_world(here));
                 if let Some(at) = drop {
                     if g.nodes.len() > 1 {

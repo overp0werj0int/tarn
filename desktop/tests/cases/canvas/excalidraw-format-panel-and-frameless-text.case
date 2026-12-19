@@ -1,7 +1,7 @@
-Selecting a text card, shape, or note opens the Excalidraw-style left formatting side toolbar to style font, size, ink color, background fill, stroke width, and optional frame (with text blocks frameless by default).
+Selecting a text card, shape, or note opens the floating Quire formatting mini_bar (with sub-minibars for color, background, stroke, font, size, and frame, plus top-row layer/action icons; text blocks are frameless by default).
 note: Brief.md
 state: {"left_open": true}
-events: tap:canvas:Canvases|Format.canvas@0.2 tap:canvas-card:t1@0.6 tap:canvas-fmt-font-serif@0.9 tap:canvas-fmt-size-lg@1.1 tap:canvas-fmt-ink-blue@1.3 tap:canvas-fmt-fill-sand@1.5 tap:canvas-fmt-frame@1.7 tap:canvas-card:sh1@2.0 tap:canvas-fmt-stroke-bold@2.3 tap:canvas-fmt-fill-transparent@2.5 tap:canvas-card:n1@2.8 tap:canvas-fmt-font-mono@3.1 tap:canvas-fmt-frame@3.3 key:s+cmd@3.6
+events: tap:canvas:Canvases|Format.canvas@0.2 tap:canvas-card:t1@0.5 tap:canvas-fmt-sub-font@0.75 tap:canvas-fmt-font-serif@0.95 tap:canvas-fmt-sub-size@1.15 tap:canvas-fmt-size-lg@1.35 tap:canvas-fmt-sub-color@1.55 tap:canvas-fmt-ink-blue@1.75 tap:canvas-fmt-sub-fill@1.95 tap:canvas-fmt-fill-sand@2.15 tap:canvas-fmt-sub-frame@2.35 tap:canvas-fmt-frame-on@2.55 tap:canvas-card:sh1@2.8 tap:canvas-fmt-sub-stroke@3.0 tap:canvas-fmt-stroke-bold@3.2 tap:canvas-fmt-sub-fill@3.4 tap:canvas-fmt-fill-transparent@3.6 tap:canvas-fmt-sub-color@3.8 tap:canvas-fmt-ink-purple@4.0 tap:canvas-card:n1@4.25 tap:canvas-fmt-sub-font@4.45 tap:canvas-fmt-font-mono@4.65 tap:canvas-fmt-sub-frame@4.85 tap:canvas-fmt-frame-off@5.05 key:s+cmd@5.3
 expect: filehas:Canvases/Format.canvas="font":"serif": true
 expect: filehas:Canvases/Format.canvas="fontSize":"lg": true
 expect: filehas:Canvases/Format.canvas="textColor":"blue": true
@@ -9,6 +9,7 @@ expect: filehas:Canvases/Format.canvas="color":"sand": true
 expect: filehas:Canvases/Format.canvas="frame":true: true
 expect: filehas:Canvases/Format.canvas="strokeWidth":"bold": true
 expect: filehas:Canvases/Format.canvas="color":"transparent": true
+expect: filehas:Canvases/Format.canvas="textColor":"purple": true
 expect: filehas:Canvases/Format.canvas="font":"mono": true
 expect: filehas:Canvases/Format.canvas="frame":false: true
 --- before

@@ -578,8 +578,9 @@ impl App {
             }
             rune::Phase::Move => {
                 let Some(start) = self.board.radial_pan_drag else { return };
+                let z = self.active_view_zoom.max(0.05);
                 let mut cam = self.board_radial_camera();
-                cam.pan = [start[0] + d.dx, start[1] + d.dy];
+                cam.pan = [start[0] + d.dx / z, start[1] + d.dy / z];
                 self.board_radial_set_camera(cam);
                 tx.live_only();
             }

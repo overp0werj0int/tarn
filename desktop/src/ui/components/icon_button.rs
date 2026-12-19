@@ -343,12 +343,15 @@ impl<'a> IconButton<'a> {
             e = e.group_opacity(rest_op, hot_op);
         }
 
+        let edge = if matches!(self.zone, Zone::Panel) { c.hairline } else { p.line };
         if self.disabled {
+            if self.outlined {
+                e = e.border(1.0 * k, edge.alpha(0.45)).border_layout();
+            }
             let g = self.render_glyph(rest_ink.alpha(state::DISABLED_CONTENT), None);
             return (e.disabled(true).child(g), false);
         }
 
-        let edge = if matches!(self.zone, Zone::Panel) { c.hairline } else { p.line };
         let sel_bg = self.zone.selected(p);
         let (icon_el, count_ink, hl_fill) = match self.toggle {
             ToggleKind::Button => {
@@ -396,6 +399,9 @@ impl<'a> IconButton<'a> {
                 if on {
                     e = Highlight::apply_active_control(e, p, k);
                     (self.render_glyph(p.acc, None), p.acc, sel_bg)
+                } else if self.outlined {
+                    e = e.fill(hover_bg).border(1.0 * k, edge).border_layout().hover_group();
+                    (self.render_glyph(rest_ink, Some(hot_ink)), c.faint, sel_bg)
                 } else {
                     e = e.hover_group();
                     (self.render_glyph(rest_ink, Some(hot_ink)), c.faint, hover_bg)

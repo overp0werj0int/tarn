@@ -144,6 +144,7 @@ impl ViewScope {
                 size_override: None,
                 ink_override: None,
                 bg_override: None,
+                branch_only: None,
             }),
         }
     }
@@ -199,6 +200,8 @@ pub struct NoteViewSpec {
     pub size_override: Option<f32>,
     pub ink_override: Option<rune::Color>,
     pub bg_override: Option<rune::Color>,
+    /// Optional Map branch isolation root (`Show Branch Only`) for a pulled-out Map branch card.
+    pub branch_only: Option<crate::map::NodeId>,
 }
 
 impl NoteViewSpec {
@@ -218,6 +221,7 @@ impl NoteViewSpec {
             size_override: None,
             ink_override: None,
             bg_override: None,
+            branch_only: None,
         }
     }
 
@@ -237,6 +241,7 @@ impl NoteViewSpec {
             size_override: None,
             ink_override: None,
             bg_override: None,
+            branch_only: None,
         }
     }
 
@@ -256,6 +261,7 @@ impl NoteViewSpec {
             size_override: None,
             ink_override: None,
             bg_override: None,
+            branch_only: None,
         }
     }
 

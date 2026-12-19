@@ -1,0 +1,24 @@
+Regular arrow keys navigate between objects on the canvas while Shift+Arrow moves the selected object, and the floating format mini_bar stays attached to the card across zoom and pan.
+note: Brief.md
+state: {"left_open": true}
+size: 1280x800
+events: tap:canvas:Canvases|Nav.canvas@0.2 tap:canvas-card:a@0.5 key:Right@0.8 key:Down@1.1 key:Right+shift@1.4 key:s+cmd@1.7
+expect: filehas:Canvases/Nav.canvas="id":"c","type":"text","x":384: true
+--- before
+# Brief
+
+Body text.
+--- file Canvases/Nav.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"a","type":"text","x":80,"y":80,"width":160,"height":80,"props":{"text":"First"}},
+  {"id":"b","type":"text","x":360,"y":80,"width":160,"height":80,"props":{"text":"Second"}},
+  {"id":"c","type":"text","x":360,"y":240,"width":160,"height":80,"props":{"text":"Third"}}
+ ],
+ "edges": []
+}
+--- after
+# Brief
+
+Body text.

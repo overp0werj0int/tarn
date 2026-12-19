@@ -549,7 +549,8 @@ impl App {
         let (prose, mono, prose_id, mono_id) = self.fonts();
         let epoch = rune::text::font_epoch();
         let empty = Folds::default();
-        let (folds, fold_ver, branch_id) = self.map_view_of(view).map_or((&empty, None, None), |v| (&v.folds, Some(v.fold_ver), v.branch_only));
+        let (folds, fold_ver, view_branch_id) = self.map_view_of(view).map_or((&empty, None, None), |v| (&v.folds, Some(v.fold_ver), v.branch_only));
+        let branch_id = view.and_then(|sp| sp.branch_only).or(view_branch_id);
         let branch_root = branch_id.and_then(|id| t.find(id)).filter(|&i| i != ROOT);
         let pics = self.images.epoch.get();
         let m = Metrics::new(b, &t.opts);
@@ -1503,7 +1504,9 @@ impl App {
 
     /// Active Show Branch Only root index in `view`'s map tree, if isolated on a non-root branch.
     pub fn map_branch_root_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> Option<usize> {
-        let id = self.map_view_of(view)?.branch_only?;
+        let id = view
+            .and_then(|sp| sp.branch_only)
+            .or_else(|| self.map_view_of(view).and_then(|v| v.branch_only))?;
         let t = self.map_tree_of(view);
         t.find(id).filter(|&i| i != ROOT)
     }

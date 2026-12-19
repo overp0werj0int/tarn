@@ -426,9 +426,25 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             .on_any_press(|s: &mut App, _, ev, tx| s.zen_pointer_press(ev.window_x, ev.window_y, tx))
             .on_pointer_move_local(|s: &mut App, ev, tx| s.zen_pointer_move(ev.window_x, ev.window_y, ev.pressing, tx));
     }
-    if s.is_canvas_tab() && s.layer().is_none() && s.canvas.stepped_in.is_none() && s.canvas.editing_text.is_none() {
+    if matches!(s.layer(), Some(crate::layer::Layer::Sheet(_))) {
+        let sc = s.layer_scope(crate::layer::Kind::Sheet);
+        root = root.on_paste_content(move |s: &mut App, content: &rune::ClipboardContent, tx: &mut rune::Tx| {
+            s.in_view(&sc, |s| s.paste_content(content, tx));
+        });
+    } else if s.is_canvas_tab() && s.layer().is_none() && s.canvas.stepped_in.is_none() && s.canvas.editing_text.is_none() {
         root = root.on_paste_content(|s: &mut App, content: &rune::ClipboardContent, tx: &mut rune::Tx| {
             s.canvas_paste(content, tx);
+        });
+    } else if s.is_canvas_tab() && s.layer().is_none()
+        && let Some(nid) = s.canvas.stepped_in.clone()
+        && let Some(sc) = s.canvas_node_view_scope(&nid)
+    {
+        root = root.on_paste_content(move |s: &mut App, content: &rune::ClipboardContent, tx: &mut rune::Tx| {
+            s.in_view(&sc, |s| {
+                if !s.paste_content(content, tx) && s.mode == crate::app::Mode::Map {
+                    s.map_paste(content.text(), tx);
+                }
+            });
         });
     } else if s.map_editable() {
         // A copied image or image file goes in as an image node (MAP-048), text as a node.

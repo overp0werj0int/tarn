@@ -107,8 +107,6 @@ pub enum CanvasFont {
 }
 
 impl CanvasFont {
-    pub const ALL: [Self; 3] = [Self::Sans, Self::Serif, Self::Mono];
-
     pub fn from_id(id: Option<&str>) -> Self {
         match id {
             Some("serif") => Self::Serif,
@@ -343,8 +341,6 @@ pub enum CanvasStrokeWidth {
 }
 
 impl CanvasStrokeWidth {
-    pub const ALL: [Self; 3] = [Self::Thin, Self::Bold, Self::Extra];
-
     pub fn from_id(id: Option<&str>) -> Self {
         match id {
             Some("bold") => Self::Bold,
@@ -535,6 +531,87 @@ pub struct LiftedEditSession {
     pub multi: bool,
 }
 
+/// Which formatting option sub-minibar is open on the floating canvas format `mini_bar`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanvasFormatSub {
+    Color,
+    Fill,
+    Stroke,
+    Font,
+    Size,
+    Frame,
+}
+
+/// Link extracted from a note block, map node, or board card for `"Open on canvas"`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CanvasLinkTarget {
+    Wiki(String),
+    Url(String),
+}
+
+/// Extracts unique wikilinks (`[[Target]]`) and Markdown links (`[label](target)`) from Markdown
+/// text in source order, returning `(display_label, CanvasLinkTarget)` pairs.
+pub fn extract_markdown_links(markdown: &str) -> Vec<(String, CanvasLinkTarget)> {
+    let mut out: Vec<(String, CanvasLinkTarget)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for line in markdown.lines() {
+        for (tok, range) in md::inline_tokens(line) {
+            let raw = &line[range];
+            match tok {
+                md::Tok::Wiki => {
+                    let inner = raw.trim_start_matches("[[").trim_end_matches("]]");
+                    let (target, _) = md::wiki_parts(inner);
+                    let t = target.trim();
+                    if t.is_empty() {
+                        continue;
+                    }
+                    let key = format!("wiki:{}", t.to_ascii_lowercase());
+                    if seen.insert(key) {
+                        out.push((t.to_string(), CanvasLinkTarget::Wiki(inner.to_string())));
+                    }
+                }
+                md::Tok::Link => {
+                    if let Some(mid) = raw.find("](")
+                        && raw.ends_with(')')
+                    {
+                        let label = raw[1..mid].trim();
+                        let dest = raw[mid + 2..raw.len() - 1].trim();
+                        let dest = dest.trim_start_matches('<').trim_end_matches('>');
+                        if dest.is_empty() || dest.starts_with('#') {
+                            continue;
+                        }
+                        if dest.starts_with("http://") || dest.starts_with("https://") {
+                            let key = format!("url:{dest}");
+                            if seen.insert(key) {
+                                let shown = if label.is_empty() { dest } else { label };
+                                out.push((shown.to_string(), CanvasLinkTarget::Url(dest.to_string())));
+                            }
+                        } else if is_note_path(dest) {
+                            let stem = md::base(dest);
+                            let key = format!("wiki:{}", stem.to_ascii_lowercase());
+                            if seen.insert(key) {
+                                let shown = if label.is_empty() { stem } else { label };
+                                out.push((shown.to_string(), CanvasLinkTarget::Wiki(dest.to_string())));
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// Z-order layer operations on selected canvas cards or groups.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanvasLayerOp {
+    ToBack,
+    Backward,
+    Forward,
+    ToFront,
+}
+
 /// Active path playback session (`Ctrl+Shift+P`, Stage 8).
 #[derive(Clone, Debug)]
 pub struct CanvasPlay {
@@ -563,8 +640,14 @@ pub struct CanvasState {
     pub live_zoom: Live<f32>,
     pub live_dot_pan: Live<[f32; 2]>,
     pub live_ov_pan: Live<[f32; 2]>,
+    /// GPU live position `[x, y]` of the floating selection formatting `mini_bar`, updated in
+    /// lockstep with `live_pan` and `live_zoom` in `sync_canvas_live`.
+    pub live_fmt_pos: Live<[f32; 2]>,
     /// Cached overview projection `[x0, y0, ox, oy, scale]` used to update `live_ov_pan` during pan.
     pub ov_xform: Cell<Option<[f32; 5]>>,
+    /// Cached world bounds & size `[min_x, min_y, max_x, max_y, stack_w, total_h, flip_top]` for
+    /// `live_fmt_pos` updates during GPU pan/zoom.
+    pub fmt_anchor: Cell<Option<[f32; 7]>>,
     /// World bounds `[x0, y0, x1, y1]` for which the current card list was built (when `nodes.len() > 48`).
     pub cull_bounds: Cell<Option<[f32; 4]>>,
     /// Last laid-out window rect `[x, y, w, h]` of `"canvas-stage"`.
@@ -642,6 +725,8 @@ pub struct CanvasState {
 
     /// S12: Internal canvas clipboard for copying/pasting cards and groups as a unit (`Ctrl+C`/`V`).
     pub clipboard: Option<(Vec<CanvasNode>, Vec<CanvasEdge>)>,
+    /// Open formatting option sub-minibar on the floating canvas format `mini_bar`.
+    pub format_sub: Option<CanvasFormatSub>,
 
     /// S20: Hold Space + drag to pan (`on_key_up_capture` clears).
     pub space_held: bool,
@@ -676,7 +761,9 @@ impl Default for CanvasState {
             live_zoom: Live::new(1.0),
             live_dot_pan: Live::new([0.0, 0.0]),
             live_ov_pan: Live::new([0.0, 0.0]),
+            live_fmt_pos: Live::new([-10000.0, -10000.0]),
             ov_xform: Cell::new(None),
+            fmt_anchor: Cell::new(None),
             cull_bounds: Cell::new(None),
             stage_rect: Cell::new([0.0, 48.0, 1024.0, 720.0]),
             tool: CanvasTool::Select,
@@ -713,6 +800,7 @@ impl Default for CanvasState {
             find_cur: 0,
             glide: None,
             clipboard: None,
+            format_sub: None,
             space_held: false,
             space_opened_peek: false,
             doc_gen: 0,
@@ -735,6 +823,9 @@ impl CanvasState {
         self.parse_error = None;
         self.selected.clear();
         self.selected_edge = None;
+        self.format_sub = None;
+        self.fmt_anchor.set(None);
+        self.live_fmt_pos.set([-10000.0, -10000.0]);
         self.connect_from = None;
         self.pending_connect_from = None;
         self.pending_insert_world = None;
@@ -1036,8 +1127,44 @@ impl App {
         step
     }
 
-    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_dot_pan`, `live_ov_pan`)
-    /// for `cam` so panning moves world, dot grid, and overview frame with zero rebuilds (`N1`).
+    /// Computes the stage-local `[x, y]` origin and `flip_top` state for the floating canvas
+    /// formatting `mini_bar` anchored to world bounds `[min_x, min_y, max_x, max_y]`. Returns
+    /// `None` when the selected element is completely outside the visible stage viewport.
+    pub fn canvas_fmt_bar_place(
+        bounds_world: [f32; 4],
+        stack_w: f32,
+        total_h: f32,
+        cam: CanvasCamera,
+        stage_w: f32,
+        stage_h: f32,
+    ) -> Option<([f32; 2], bool)> {
+        let [min_x, min_y, max_x, max_y] = bounds_world;
+        let tl = [cam.pan[0] + min_x * cam.zoom, cam.pan[1] + min_y * cam.zoom];
+        let br = [cam.pan[0] + max_x * cam.zoom, cam.pan[1] + max_y * cam.zoom];
+        if br[0] < 0.0 || tl[0] > stage_w || br[1] < 0.0 || tl[1] > stage_h {
+            return None;
+        }
+        let pad = 6.0;
+        // Flip above the element only when the element's bottom reaches/passes the bottom edge
+        // clearance (28 pt minibar + bottom toolbar margin), never jumping mid-screen when a
+        // sub-minibar opens.
+        let flip_top = br[1] + pad + 28.0 > (stage_h - 48.0).max(44.0);
+        let y = if flip_top {
+            (tl[1] - pad - total_h).clamp(pad, (stage_h - total_h - pad).max(pad))
+        } else {
+            (br[1] + pad).clamp(pad, (stage_h - total_h - pad).max(pad))
+        };
+        let cx = ((tl[0] + br[0]) * 0.5).clamp(
+            stack_w * 0.5 + pad,
+            (stage_w - stack_w * 0.5 - pad).max(stack_w * 0.5 + pad),
+        );
+        let x = (cx - stack_w * 0.5).max(pad);
+        Some(([x, y], flip_top))
+    }
+
+    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_dot_pan`, `live_ov_pan`,
+    /// `live_fmt_pos`) for `cam` so panning and zooming move world, dot grid, overview frame, and
+    /// floating selection minibar in lockstep with zero rebuilds (`N1`).
     pub fn sync_canvas_live(&self, cam: CanvasCamera) {
         self.canvas.live_pan.set(cam.pan);
         self.canvas.live_zoom.set(cam.zoom);
@@ -1051,12 +1178,35 @@ impl App {
             let wy = -cam.pan[1] / cam.zoom;
             self.canvas.live_ov_pan.set([ox + (wx - x0) * scale, oy + (wy - y0) * scale]);
         }
+        if let Some([min_x, min_y, max_x, max_y, stack_w, total_h, _]) = self.canvas.fmt_anchor.get() {
+            let sr = self.canvas.stage_rect.get();
+            let sw = sr[2].max(320.0);
+            let sh = sr[3].max(240.0);
+            match Self::canvas_fmt_bar_place([min_x, min_y, max_x, max_y], stack_w, total_h, cam, sw, sh) {
+                Some((pos, _)) => self.canvas.live_fmt_pos.set(pos),
+                None => self.canvas.live_fmt_pos.set([-10000.0, -10000.0]),
+            };
+        }
     }
 
     /// True when the active camera's visible world lies inside the currently-built card cull
     /// window, so a pure pan event may safely call `tx.live_only()` without leaving newly entering
     /// cards missing or violating Rune's live-only contract (`N1`).
     pub fn canvas_pan_can_live_only(&self) -> bool {
+        if self.canvas.format_sub.is_some()
+            && let Some([min_x, min_y, max_x, max_y, stack_w, total_h, was_flip]) = self.canvas.fmt_anchor.get()
+        {
+            let sr = self.canvas.stage_rect.get();
+            let sw = sr[2].max(320.0);
+            let sh = sr[3].max(240.0);
+            let cam = self.canvas_camera();
+            if let Some((_, flip)) =
+                Self::canvas_fmt_bar_place([min_x, min_y, max_x, max_y], stack_w, total_h, cam, sw, sh)
+                && flip != (was_flip > 0.5)
+            {
+                return false;
+            }
+        }
         let Some(doc) = &self.canvas.doc else {
             return false;
         };
@@ -1882,6 +2032,7 @@ impl App {
                 self.canvas_commit_edge_edit();
                 self.canvas_commit_group_edit();
                 self.canvas.selected_edge = None;
+                self.canvas.format_sub = None;
                 self.canvas.connect_from = None;
                 self.canvas.stepped_in = None;
                 let pan_mode = middle || self.canvas.space_held || self.canvas.tool == CanvasTool::Hand;
@@ -2000,6 +2151,7 @@ impl App {
         self.canvas_commit_group_edit();
         self.canvas_commit_lifted_edit();
         self.canvas.selected_edge = None;
+        self.canvas.format_sub = None;
         let effective = self
             .canvas
             .doc
@@ -3210,10 +3362,11 @@ impl App {
                 }
             }
             "file" => {
-                if node.blocks().is_some() {
+                if node.blocks().is_some() && node.prop_str("view") != Some("map") {
                     self.canvas_start_lifted_edit(&id, tx);
                     return;
                 }
+                let branch_id = self.canvas_lifted_map_branch_node_id(node);
                 if let Some(rel) = node.file.as_deref().map(str::to_string) {
                     if !is_note_path(&rel) {
                         // N9: Enter on a PDF, image, audio, CSV, or other attachment opens it in the default app.
@@ -3225,6 +3378,14 @@ impl App {
                     }
                     self.canvas.stepped_in = Some(id.clone());
                     let (mode, _) = node_view_and_layout(node);
+                    if mode == Mode::Map
+                        && let Some(bid) = branch_id
+                    {
+                        let slot = self.view_slots.entry(ViewId::Card(id.clone())).or_default();
+                        if let Some(mv) = slot.map.views.get_mut(&rel) {
+                            mv.branch_only = Some(bid);
+                        }
+                    }
                     match mode {
                         Mode::Source => {
                             let ed = self.ensure_source_edit_for(&ViewId::Card(id.clone()), &rel);
@@ -4130,12 +4291,51 @@ impl App {
 
     /// S12: Pastes copied cards/groups (with remapped IDs and internal edges/members) in one undo step.
     pub fn canvas_paste_cards(&mut self, tx: &mut Tx) -> bool {
-        if self.canvas.parse_error.is_some() {
-            return false;
-        }
         let Some((src_nodes, src_edges)) = self.canvas.clipboard.clone() else {
             return false;
         };
+        self.canvas_paste_bundle(src_nodes, src_edges, 32.0, tx)
+    }
+
+    /// Duplicates selected cards/groups (including recursive group members and internal edges)
+    /// directly onto the canvas in one undo step (`Ctrl+D` / vertical toolbar `Duplicate`).
+    pub fn canvas_duplicate_selected(&mut self, tx: &mut Tx) -> bool {
+        if self.canvas.parse_error.is_some() || self.canvas.selected.is_empty() {
+            return false;
+        }
+        let Some(doc) = &self.canvas.doc else { return false };
+        let mut ids: HashSet<String> = self.canvas.selected.iter().cloned().collect();
+        for sid in &self.canvas.selected {
+            ids.extend(group_descendants(doc, sid));
+        }
+        let nodes: Vec<CanvasNode> = doc
+            .nodes
+            .iter()
+            .filter(|n| ids.contains(&n.id))
+            .cloned()
+            .collect();
+        if nodes.is_empty() {
+            return false;
+        }
+        let edges: Vec<CanvasEdge> = doc
+            .edges
+            .iter()
+            .filter(|e| ids.contains(&e.from) && ids.contains(&e.to))
+            .cloned()
+            .collect();
+        self.canvas_paste_bundle(nodes, edges, 24.0, tx)
+    }
+
+    fn canvas_paste_bundle(
+        &mut self,
+        src_nodes: Vec<CanvasNode>,
+        src_edges: Vec<CanvasEdge>,
+        offset: f64,
+        tx: &mut Tx,
+    ) -> bool {
+        if self.canvas.parse_error.is_some() {
+            return false;
+        }
         let Some(before) = self.canvas.doc.clone() else { return false };
         let Some(doc) = &mut self.canvas.doc else { return false };
         let mut id_map: HashMap<String, String> = HashMap::new();
@@ -4181,8 +4381,8 @@ impl App {
         for mut n in src_nodes {
             let old_id = n.id.clone();
             n.id = id_map[&old_id].clone();
-            n.x += 32.0;
-            n.y += 32.0;
+            n.x += offset;
+            n.y += offset;
             if n.kind == "group" {
                 let remapped: Vec<serde_json::Value> = n
                     .members()
@@ -4205,6 +4405,7 @@ impl App {
             }
         }
         self.canvas.selected = top_ids;
+        self.canvas.format_sub = None;
         self.push_canvas_undo(before);
         self.save_active_canvas();
         let _ = tx;
@@ -4464,44 +4665,75 @@ impl App {
         self.save_active_canvas();
     }
 
-    /// `Alt+arrows`: selects the nearest card in direction `(dx, dy)`.
-    pub fn canvas_select_nearest(&mut self, dx: f32, dy: f32) {
+    /// `Arrows` (and `Alt+arrows`): selects the nearest visible canvas object in direction
+    /// `(dx, dy)` and glides it into view if near or outside the viewport.
+    pub fn canvas_select_nearest(&mut self, dx: f32, dy: f32, tx: &mut Tx) {
         let Some(doc) = &self.canvas.doc else { return };
         if doc.nodes.is_empty() {
             return;
         }
+        let folded_hidden = self.canvas_folded_member_ids();
+        let navigable = |n: &&CanvasNode| -> bool {
+            if folded_hidden.contains(&n.id) {
+                return false;
+            }
+            if !in_group_scope(doc, &n.id, &self.canvas.group_scope) {
+                return false;
+            }
+            let is_drawing = matches!(n.kind.as_str(), "shape" | "ink")
+                || (n.kind == "text" && n.prop_bool("sticky") == Some(true));
+            if is_drawing && !self.canvas.show.shapes_stickies {
+                return false;
+            }
+            true
+        };
         let cur = self
             .canvas
             .selected
             .last()
             .and_then(|id| doc.nodes.iter().find(|n| &n.id == id));
-        let Some(cur) = cur else {
-            self.canvas.selected = vec![doc.nodes[0].id.clone()];
-            return;
+        let next_rect: Option<(String, [f64; 4])> = if let Some(cur) = cur {
+            let cx = (cur.x + cur.width * 0.5) as f32;
+            let cy = (cur.y + cur.height * 0.5) as f32;
+            let mut best: Option<(f32, &CanvasNode)> = None;
+            for n in doc.nodes.iter().filter(navigable) {
+                if n.id == cur.id {
+                    continue;
+                }
+                let nx = (n.x + n.width * 0.5) as f32;
+                let ny = (n.y + n.height * 0.5) as f32;
+                let vx = nx - cx;
+                let vy = ny - cy;
+                let forward = vx * dx + vy * dy;
+                if forward <= 1.0 {
+                    continue;
+                }
+                let perp = (vx * dy - vy * dx).abs();
+                let score = forward + perp * 2.2;
+                if best.is_none_or(|b| score < b.0) {
+                    best = Some((score, n));
+                }
+            }
+            best.map(|(_, n)| (n.id.clone(), [n.x, n.y, n.width, n.height]))
+        } else {
+            let vc = self.canvas_view_center_world();
+            doc.nodes
+                .iter()
+                .filter(navigable)
+                .min_by(|a, b| {
+                    let da = ((a.x + a.width * 0.5) as f32 - vc[0])
+                        .hypot((a.y + a.height * 0.5) as f32 - vc[1]);
+                    let db = ((b.x + b.width * 0.5) as f32 - vc[0])
+                        .hypot((b.y + b.height * 0.5) as f32 - vc[1]);
+                    da.total_cmp(&db)
+                })
+                .map(|n| (n.id.clone(), [n.x, n.y, n.width, n.height]))
         };
-        let cx = (cur.x + cur.width * 0.5) as f32;
-        let cy = (cur.y + cur.height * 0.5) as f32;
-        let mut best: Option<(f32, &str)> = None;
-        for n in &doc.nodes {
-            if n.id == cur.id {
-                continue;
-            }
-            let nx = (n.x + n.width * 0.5) as f32;
-            let ny = (n.y + n.height * 0.5) as f32;
-            let vx = nx - cx;
-            let vy = ny - cy;
-            let forward = vx * dx + vy * dy;
-            if forward <= 1.0 {
-                continue;
-            }
-            let perp = (vx * dy - vy * dx).abs();
-            let score = forward + perp * 2.2;
-            if best.is_none_or(|b| score < b.0) {
-                best = Some((score, n.id.as_str()));
-            }
-        }
-        if let Some((_, id)) = best {
-            self.canvas.selected = vec![id.to_string()];
+        if let Some((id, rect)) = next_rect {
+            self.canvas.selected = vec![id];
+            self.canvas.selected_edge = None;
+            self.canvas.format_sub = None;
+            self.canvas_glide_rect_into_view(rect, tx);
         }
     }
 
@@ -4566,6 +4798,9 @@ impl App {
             self.canvas.selected = vec![gid];
             return true;
         }
+        if self.canvas.format_sub.take().is_some() {
+            return true;
+        }
         if self.canvas.selected_edge.take().is_some() {
             return true;
         }
@@ -4619,6 +4854,24 @@ impl App {
                 || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("v"));
             if is_v && !m.shift && self.canvas.stepped_in.is_none() && self.canvas.clipboard.is_some() {
                 return self.canvas_paste_cards(tx);
+            }
+            let is_d = matches!(&ev.key, Key::Command('d'))
+                || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("d"));
+            if is_d && !m.shift && self.canvas.stepped_in.is_none() && !self.canvas.selected.is_empty() {
+                return self.canvas_duplicate_selected(tx);
+            }
+            if self.canvas.stepped_in.is_none() && self.canvas.peek.is_none() && !self.canvas.selected.is_empty() {
+                let layer_op = match &ev.key {
+                    Key::Text(t) if t == "[" => Some(if m.shift { CanvasLayerOp::ToBack } else { CanvasLayerOp::Backward }),
+                    Key::Text(t) if t == "{" => Some(CanvasLayerOp::ToBack),
+                    Key::Text(t) if t == "]" => Some(if m.shift { CanvasLayerOp::ToFront } else { CanvasLayerOp::Forward }),
+                    Key::Text(t) if t == "}" => Some(CanvasLayerOp::ToFront),
+                    _ => None,
+                };
+                if let Some(op) = layer_op {
+                    self.canvas_layer_selected(op, tx);
+                    return true;
+                }
             }
             let is_p = matches!(&ev.key, Key::Command('p'))
                 || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("p"));
@@ -4685,20 +4938,20 @@ impl App {
             return false;
         }
 
-        // Alt+arrows: select nearest card in direction.
-        if m.alt && !ctrl && !m.shift && !m.logo {
+        // Regular arrows (and Alt+arrows): navigate between canvas objects like Map mode.
+        if !ctrl && !m.shift && !m.logo {
             match ev.key {
-                Key::Left => { self.canvas_select_nearest(-1.0, 0.0); return true; }
-                Key::Right => { self.canvas_select_nearest(1.0, 0.0); return true; }
-                Key::Up => { self.canvas_select_nearest(0.0, -1.0); return true; }
-                Key::Down => { self.canvas_select_nearest(0.0, 1.0); return true; }
+                Key::Left => { self.canvas_select_nearest(-1.0, 0.0, tx); return true; }
+                Key::Right => { self.canvas_select_nearest(1.0, 0.0, tx); return true; }
+                Key::Up => { self.canvas_select_nearest(0.0, -1.0, tx); return true; }
+                Key::Down => { self.canvas_select_nearest(0.0, 1.0, tx); return true; }
                 _ => {}
             }
         }
 
-        // Arrows / Shift+Arrows: nudge selected cards by 4 or 24 pt.
-        if !ctrl && !m.alt && !m.logo && !self.canvas.selected.is_empty() {
-            let step = if m.shift { 24.0 } else { 4.0 };
+        // Shift+Arrows: move/nudge selected cards by 24 pt.
+        if m.shift && !ctrl && !m.alt && !m.logo && !self.canvas.selected.is_empty() {
+            let step = 24.0;
             match ev.key {
                 Key::Left => { self.canvas_nudge(-step, 0.0); return true; }
                 Key::Right => { self.canvas_nudge(step, 0.0); return true; }
@@ -5045,67 +5298,141 @@ impl App {
 
     /// Lifts one or more blocks (`S2`) from note card `src_card_id` onto the canvas in a single
     /// linked card placed at a non-overlapping free spot beside the source card.
-    pub fn canvas_lift_blocks(
+    /// Opens a link (`[[Target]]` or external URL) from inside `src_card_id` directly onto the
+    /// active canvas beside `src_card_id`, reusing any existing card for that target and adding a
+    /// drawn edge connecting `src_card_id -> target_id` in one undo step.
+    pub fn canvas_open_link_on_canvas(
         &mut self,
         src_card_id: &str,
-        brefs: Vec<canvas::BlockRef>,
+        target: CanvasLinkTarget,
         tx: &mut Tx,
     ) -> Option<String> {
-        if self.canvas.parse_error.is_some() || brefs.is_empty() {
+        if self.canvas.parse_error.is_some() {
             return None;
         }
         let before = self.canvas.doc.clone()?;
-        let src = before.nodes.iter().find(|n| n.id == src_card_id && n.kind == "file")?;
-        let rel = src.file.clone()?;
-        if !is_note_path(&rel) {
-            return None;
-        }
-        if self.is_note_locked_file(&rel) {
-            self.toast("Cannot lift from a locked note", tx);
-            return None;
-        }
-        let existing_lifted = before
-            .nodes
-            .iter()
-            .filter(|n| n.file.as_deref() == Some(rel.as_str()) && n.blocks().is_some())
-            .count();
-        let w = 268.0;
-        let h = if brefs.len() > 1 || brefs.first().is_some_and(|b| b.kind == "heading") {
-            180.0
-        } else {
-            112.0
+        let src = before.nodes.iter().find(|n| n.id == src_card_id)?.clone();
+        let src_dir = src.file.as_deref().map(md::dir).unwrap_or("").to_string();
+
+        let (target_id, new_node, dest_rect): (String, Option<CanvasNode>, [f64; 4]) = match target {
+            CanvasLinkTarget::Wiki(raw) => {
+                let (t, _) = md::wiki_parts(&raw);
+                let resolved = self
+                    .names
+                    .resolve(&t)
+                    .map(str::to_string)
+                    .or_else(|| md::resolve(&src_dir, &t).filter(|p| self.files().contains_key(p)));
+                let rel = match resolved {
+                    Some(p) => p,
+                    None => {
+                        let base = t.trim().trim_end_matches(".md");
+                        if base.is_empty() {
+                            return None;
+                        }
+                        self.create_note_in_vault_silent(base)?
+                    }
+                };
+                if let Some(existing) = before
+                    .nodes
+                    .iter()
+                    .find(|n| n.kind == "file" && n.blocks().is_none() && n.file.as_deref() == Some(rel.as_str()))
+                {
+                    (
+                        existing.id.clone(),
+                        None,
+                        [existing.x, existing.y, existing.width, existing.height],
+                    )
+                } else {
+                    let (mode, layout) = node_view_and_layout(&src);
+                    let [wf, hf] = default_card_size(mode);
+                    let (w, h) = (wf as f64, hf as f64);
+                    let want = [
+                        (src.x + src.width + 56.0 + w * 0.5) as f32,
+                        (src.y + h * 0.5) as f32,
+                    ];
+                    let free = self.canvas_free_spot(want, w, h);
+                    let x = (free[0] as f64 - w * 0.5).round();
+                    let y = (free[1] as f64 - h * 0.5).round();
+                    let nid = next_node_id(&before, "n");
+                    let node = CanvasNode::file(
+                        nid.clone(),
+                        rel,
+                        x,
+                        y,
+                        w,
+                        h,
+                        mode.id(),
+                        layout.map(|l| l.id()),
+                    );
+                    (nid, Some(node), [x, y, w, h])
+                }
+            }
+            CanvasLinkTarget::Url(url) => {
+                if let Some(existing) = before
+                    .nodes
+                    .iter()
+                    .find(|n| n.kind == "link" && n.prop_str("url") == Some(url.as_str()))
+                {
+                    (
+                        existing.id.clone(),
+                        None,
+                        [existing.x, existing.y, existing.width, existing.height],
+                    )
+                } else {
+                    let (w, h) = (260.0, 96.0);
+                    let want = [
+                        (src.x + src.width + 56.0 + w * 0.5) as f32,
+                        (src.y + h * 0.5) as f32,
+                    ];
+                    let free = self.canvas_free_spot(want, w, h);
+                    let x = (free[0] as f64 - w * 0.5).round();
+                    let y = (free[1] as f64 - h * 0.5).round();
+                    let nid = next_node_id(&before, "w");
+                    let mut props = BTreeMap::new();
+                    props.insert("url".into(), serde_json::Value::String(url.clone()));
+                    props.insert("title".into(), serde_json::Value::String(url));
+                    let node = CanvasNode {
+                        id: nid.clone(),
+                        kind: "link".into(),
+                        file: None,
+                        x,
+                        y,
+                        width: w,
+                        height: h,
+                        props,
+                        extra: BTreeMap::new(),
+                    };
+                    (nid, Some(node), [x, y, w, h])
+                }
+            }
         };
-        let want_center = [
-            (src.x + src.width + 44.0 + w * 0.5) as f32,
-            (src.y + (existing_lifted as f64) * 124.0 + h * 0.5) as f32,
-        ];
-        let free_center = self.canvas_free_spot(want_center, w, h);
-        let x = (free_center[0] as f64 - w * 0.5).round();
-        let y = (free_center[1] as f64 - h * 0.5).round();
-        let id = next_node_id(&before, "x");
-        let mut props = BTreeMap::new();
-        props.insert("blocks".into(), serde_json::to_value(brefs).ok()?);
-        let node = CanvasNode {
-            id: id.clone(),
-            kind: "file".into(),
-            file: Some(rel),
-            x,
-            y,
-            width: w,
-            height: h,
-            props,
-            extra: BTreeMap::new(),
-        };
-        self.push_canvas_undo(before);
-        if let Some(doc) = &mut self.canvas.doc {
-            doc.nodes.push(node);
+
+        let needs_edge = target_id != src_card_id
+            && !before
+                .edges
+                .iter()
+                .any(|e| (e.from == src_card_id && e.to == target_id) || (e.from == target_id && e.to == src_card_id));
+        if new_node.is_some() || needs_edge {
+            self.push_canvas_undo(before);
+            if let Some(doc) = &mut self.canvas.doc {
+                if let Some(node) = new_node {
+                    doc.nodes.push(node);
+                }
+                if needs_edge {
+                    let eid = next_edge_id(doc);
+                    doc.edges.push(CanvasEdge::new(eid, src_card_id, &target_id, "", false));
+                }
+            }
+            self.save_active_canvas();
         }
         self.canvas.stepped_in = None;
-        self.canvas.selected = vec![id.clone()];
-        self.save_active_canvas();
-        // S4: If the newly lifted card would land clipped or off-screen, glide the camera smoothly
-        // by the minimum delta needed to bring it cleanly into view so it never appears to vanish
-        // without displacing visible sibling cards vertically.
+        self.canvas.selected = vec![target_id.clone()];
+        self.canvas_glide_rect_into_view(dest_rect, tx);
+        Some(target_id)
+    }
+
+    fn canvas_glide_rect_into_view(&mut self, rect: [f64; 4], tx: &mut Tx) {
+        let [x, y, w, h] = rect;
         let vis = self.canvas_visible_world();
         let cam_now = self.canvas_camera();
         let pad = 24.0 / cam_now.zoom.max(0.2);
@@ -5132,7 +5459,174 @@ impl App {
             cam.fitted = true;
             self.canvas_glide_to(cam, Some(tx));
         }
+    }
+
+    pub fn canvas_lift_blocks(
+        &mut self,
+        src_card_id: &str,
+        brefs: Vec<canvas::BlockRef>,
+        tx: &mut Tx,
+    ) -> Option<String> {
+        self.canvas_lift_blocks_at(src_card_id, brefs, None, None, None, tx)
+    }
+
+    /// Lifts `brefs` from `src_card_id` onto the canvas at optional world point `at`. When
+    /// `view_override` is `Some("map")`, creates a live branch-only Map card instead of a prose
+    /// excerpt card.
+    pub fn canvas_lift_blocks_at(
+        &mut self,
+        src_card_id: &str,
+        brefs: Vec<canvas::BlockRef>,
+        at: Option<[f32; 2]>,
+        view_override: Option<&str>,
+        layout_override: Option<&str>,
+        tx: &mut Tx,
+    ) -> Option<String> {
+        if self.canvas.parse_error.is_some() || brefs.is_empty() {
+            return None;
+        }
+        let before = self.canvas.doc.clone()?;
+        let src = before.nodes.iter().find(|n| n.id == src_card_id && n.kind == "file")?;
+        let rel = src.file.clone()?;
+        if !is_note_path(&rel) {
+            return None;
+        }
+        if self.is_note_locked_file(&rel) {
+            self.toast("Cannot lift from a locked note", tx);
+            return None;
+        }
+        let is_map_branch = view_override == Some("map");
+        let existing_lifted = before
+            .nodes
+            .iter()
+            .filter(|n| n.file.as_deref() == Some(rel.as_str()) && n.blocks().is_some())
+            .count();
+        let (w, h) = if is_map_branch {
+            (420.0, 280.0)
+        } else if brefs.len() > 1 || brefs.first().is_some_and(|b| b.kind == "heading") {
+            (268.0, 180.0)
+        } else {
+            (268.0, 112.0)
+        };
+        let (x, y) = if let Some(pt) = at {
+            ((pt[0] as f64 - w * 0.5).round(), (pt[1] as f64 - h * 0.5).round())
+        } else {
+            let want_center = [
+                (src.x + src.width + 44.0 + w * 0.5) as f32,
+                (src.y + (existing_lifted as f64) * 124.0 + h * 0.5) as f32,
+            ];
+            let free_center = self.canvas_free_spot(want_center, w, h);
+            ((free_center[0] as f64 - w * 0.5).round(), (free_center[1] as f64 - h * 0.5).round())
+        };
+        let id = next_node_id(&before, "x");
+        let mut props = BTreeMap::new();
+        props.insert("blocks".into(), serde_json::to_value(brefs).ok()?);
+        if let Some(v) = view_override {
+            props.insert("view".into(), serde_json::Value::String(v.into()));
+        }
+        if let Some(l) = layout_override {
+            props.insert("layout".into(), serde_json::Value::String(l.into()));
+        }
+        let node = CanvasNode {
+            id: id.clone(),
+            kind: "file".into(),
+            file: Some(rel),
+            x,
+            y,
+            width: w,
+            height: h,
+            props,
+            extra: BTreeMap::new(),
+        };
+        self.push_canvas_undo(before);
+        if let Some(doc) = &mut self.canvas.doc {
+            doc.nodes.push(node);
+        }
+        self.canvas.stepped_in = None;
+        self.canvas.selected = vec![id.clone()];
+        self.save_active_canvas();
+        self.canvas_glide_rect_into_view([x, y, w, h], tx);
         Some(id)
+    }
+
+    /// Lifts one or more source lines (e.g. Board cards dragged or pulled onto the canvas) as a
+    /// single live lifted note block card.
+    pub fn canvas_lift_lines_at(
+        &mut self,
+        src_card_id: &str,
+        lines: &[usize],
+        at: Option<[f32; 2]>,
+        tx: &mut Tx,
+    ) -> Option<String> {
+        let rel = self
+            .canvas
+            .doc
+            .as_ref()
+            .and_then(|d| d.nodes.iter().find(|n| n.id == src_card_id))
+            .and_then(|n| n.file.clone())?;
+        let blocks = self.canvas_indexed_blocks(&rel);
+        let mut brefs: Vec<canvas::BlockRef> = Vec::new();
+        for &line in lines {
+            let ib = blocks
+                .iter()
+                .find(|b| b.lines.start <= line && line < b.lines.end)
+                .or_else(|| blocks.iter().find(|b| b.section_lines.start <= line && line < b.section_lines.end));
+            if let Some(ib) = ib
+                && !brefs.contains(&ib.block_ref)
+            {
+                brefs.push(ib.block_ref.clone());
+            }
+        }
+        self.canvas_lift_blocks_at(src_card_id, brefs, at, None, None, tx)
+    }
+
+    /// Pulls a Mind Map branch at `line` out of `src_card_id` onto the canvas as a live
+    /// branch-only Map card.
+    pub fn canvas_lift_map_branch(
+        &mut self,
+        src_card_id: &str,
+        line: usize,
+        at: Option<[f32; 2]>,
+        tx: &mut Tx,
+    ) -> Option<String> {
+        let (rel, layout_str) = self.canvas.doc.as_ref().and_then(|d| {
+            let n = d.nodes.iter().find(|n| n.id == src_card_id)?;
+            Some((n.file.clone()?, n.prop_str("layout").map(str::to_string)))
+        })?;
+        let blocks = self.canvas_indexed_blocks(&rel);
+        let ib = blocks
+            .iter()
+            .find(|b| b.lines.start <= line && line < b.lines.end)
+            .or_else(|| blocks.iter().find(|b| b.section_lines.start <= line && line < b.section_lines.end))?;
+        self.canvas_lift_blocks_at(
+            src_card_id,
+            vec![ib.block_ref.clone()],
+            at,
+            Some("map"),
+            layout_str.as_deref(),
+            tx,
+        )
+    }
+
+    /// Resolves the `map::NodeId` of a pulled-out live Map branch card (`props.view == "map"` with
+    /// `props.blocks: [bref]`).
+    pub fn canvas_lifted_map_branch_node_id(&self, node: &CanvasNode) -> Option<crate::map::NodeId> {
+        if node.prop_str("view") != Some("map") {
+            return None;
+        }
+        let rel = node.file.as_deref()?;
+        let brefs = node.blocks()?;
+        let first = brefs.first()?;
+        let canvas::ResolvedBlock::Exact(ib) = self.canvas_resolve_block_cached(rel, first) else {
+            return None;
+        };
+        let doc = self.doc_for(rel);
+        let tree = crate::map::build(&doc, self.note_text_for(rel), rel);
+        tree.nodes
+            .iter()
+            .find(|n| n.own.start == ib.lines.start)
+            .filter(|n| n.kind != crate::map::NodeKind::Root)
+            .map(|n| n.id)
     }
 
     /// Returns the line range for a lifted block: full section for a single lifted heading, or
@@ -6024,6 +6518,74 @@ impl App {
         });
     }
 
+    fn canvas_layer_targets(doc: &CanvasDoc, ids: &[String]) -> HashSet<String> {
+        let mut out: HashSet<String> = ids.iter().cloned().collect();
+        for sid in ids {
+            out.extend(group_descendants(doc, sid));
+        }
+        out
+    }
+
+    /// True when applying `op` to the current selection would change the visual layer order.
+    pub fn canvas_can_layer_selected(&self, op: CanvasLayerOp) -> bool {
+        if self.canvas.parse_error.is_some() || self.canvas.selected.is_empty() {
+            return false;
+        }
+        let Some(doc) = &self.canvas.doc else { return false };
+        let targets = Self::canvas_layer_targets(doc, &self.canvas.selected);
+        reorder_canvas_nodes(&doc.nodes, &targets, op).is_some()
+    }
+
+    /// True when applying `op` to node `id` (or the active multi-selection containing `id`) would
+    /// change the visual layer order.
+    pub fn canvas_can_layer_node(&self, id: &str, op: CanvasLayerOp) -> bool {
+        if self.canvas.parse_error.is_some() {
+            return false;
+        }
+        let Some(doc) = &self.canvas.doc else { return false };
+        let ids: Vec<String> = if self.canvas.is_selected(id) && self.canvas.selected.len() > 1 {
+            self.canvas.selected.clone()
+        } else {
+            vec![id.to_string()]
+        };
+        let targets = Self::canvas_layer_targets(doc, &ids);
+        reorder_canvas_nodes(&doc.nodes, &targets, op).is_some()
+    }
+
+    /// Reorders selected canvas nodes (and recursive members of any selected groups) in z-order,
+    /// persisted in standard JSON Canvas `nodes` array order with one undo step.
+    pub fn canvas_layer_selected(&mut self, op: CanvasLayerOp, tx: &mut Tx) -> bool {
+        let ids = self.canvas.selected.clone();
+        self.canvas_layer_ids(&ids, op, tx)
+    }
+
+    /// Reorders node `id` (or the active multi-selection containing `id`) in z-order.
+    pub fn canvas_layer_node(&mut self, id: &str, op: CanvasLayerOp, tx: &mut Tx) -> bool {
+        let ids: Vec<String> = if self.canvas.is_selected(id) && self.canvas.selected.len() > 1 {
+            self.canvas.selected.clone()
+        } else {
+            vec![id.to_string()]
+        };
+        self.canvas_layer_ids(&ids, op, tx)
+    }
+
+    fn canvas_layer_ids(&mut self, ids: &[String], op: CanvasLayerOp, _tx: &mut Tx) -> bool {
+        if ids.is_empty() || self.canvas.parse_error.is_some() {
+            return false;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return false };
+        let targets = Self::canvas_layer_targets(&before, ids);
+        let Some(reordered) = reorder_canvas_nodes(&before.nodes, &targets, op) else {
+            return false;
+        };
+        self.push_canvas_undo(before);
+        if let Some(doc) = &mut self.canvas.doc {
+            doc.nodes = reordered;
+        }
+        self.save_active_canvas();
+        true
+    }
+
     // -------------------------------------------------------------------------
     // Stage 8: Stories (paths, play, reads as, nested canvases, Nearby, piles)
     // -------------------------------------------------------------------------
@@ -6777,6 +7339,95 @@ fn make_room_for_node(doc: &mut CanvasDoc, anchor_id: &str, gutter: f64) {
     refit_groups(doc);
 }
 
+fn reorder_layer_track(
+    slots: &[usize],
+    nodes: &[CanvasNode],
+    targets: &HashSet<String>,
+    op: CanvasLayerOp,
+) -> Vec<usize> {
+    let mut order: Vec<usize> = slots.to_vec();
+    match op {
+        CanvasLayerOp::ToBack => {
+            let mut back = Vec::with_capacity(order.len());
+            let mut rest = Vec::with_capacity(order.len());
+            for idx in order {
+                if targets.contains(&nodes[idx].id) {
+                    back.push(idx);
+                } else {
+                    rest.push(idx);
+                }
+            }
+            back.extend(rest);
+            order = back;
+        }
+        CanvasLayerOp::ToFront => {
+            let mut rest = Vec::with_capacity(order.len());
+            let mut front = Vec::with_capacity(order.len());
+            for idx in order {
+                if targets.contains(&nodes[idx].id) {
+                    front.push(idx);
+                } else {
+                    rest.push(idx);
+                }
+            }
+            rest.extend(front);
+            order = rest;
+        }
+        CanvasLayerOp::Backward => {
+            for i in 1..order.len() {
+                if targets.contains(&nodes[order[i]].id) && !targets.contains(&nodes[order[i - 1]].id) {
+                    order.swap(i - 1, i);
+                }
+            }
+        }
+        CanvasLayerOp::Forward => {
+            for i in (0..order.len().saturating_sub(1)).rev() {
+                if targets.contains(&nodes[order[i]].id) && !targets.contains(&nodes[order[i + 1]].id) {
+                    order.swap(i, i + 1);
+                }
+            }
+        }
+    }
+    order
+}
+
+/// Pure z-order reorder across group and non-group paint tracks. Returns `None` when the visual
+/// order is already unchanged.
+fn reorder_canvas_nodes(
+    nodes: &[CanvasNode],
+    targets: &HashSet<String>,
+    op: CanvasLayerOp,
+) -> Option<Vec<CanvasNode>> {
+    if nodes.len() < 2 || targets.is_empty() {
+        return None;
+    }
+    let group_slots: Vec<usize> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.kind == "group")
+        .map(|(i, _)| i)
+        .collect();
+    let card_slots: Vec<usize> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.kind != "group")
+        .map(|(i, _)| i)
+        .collect();
+    let new_groups = reorder_layer_track(&group_slots, nodes, targets, op);
+    let new_cards = reorder_layer_track(&card_slots, nodes, targets, op);
+    if new_groups == group_slots && new_cards == card_slots {
+        return None;
+    }
+    let mut out = nodes.to_vec();
+    for (&slot, &src) in group_slots.iter().zip(new_groups.iter()) {
+        out[slot] = nodes[src].clone();
+    }
+    for (&slot, &src) in card_slots.iter().zip(new_cards.iter()) {
+        out[slot] = nodes[src].clone();
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6876,5 +7527,226 @@ mod tests {
         assert_eq!(App::canvas_lifted_block_range(heading, false), 0..5);
         assert_eq!(App::canvas_lifted_block_range(heading, true), 0..1);
         assert_eq!(App::canvas_lifted_block_range(first, true), 2..3);
+    }
+
+    #[test]
+    fn layer_operations_reorder_cards_and_groups_and_report_noop_at_extremes() {
+        let mut doc = CanvasDoc::empty();
+        doc.nodes.push(CanvasNode::text_card("a", "A", 0.0, 0.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("b", "B", 20.0, 20.0, 120.0, 60.0));
+        let mut g = CanvasNode {
+            id: "g1".into(),
+            kind: "group".into(),
+            file: None,
+            x: 0.0,
+            y: 0.0,
+            width: 180.0,
+            height: 100.0,
+            props: std::collections::BTreeMap::new(),
+            extra: std::collections::BTreeMap::new(),
+        };
+        g.props.insert(
+            "members".into(),
+            serde_json::json!(["a", "b"]),
+        );
+        doc.nodes.push(g);
+        doc.nodes.push(CanvasNode::text_card("c", "C", 40.0, 40.0, 120.0, 60.0));
+
+        let mut rt = test_runtime_with_canvas(doc);
+        let ids_of = |rt: &rune::Runtime<App>| -> Vec<String> {
+            rt.state
+                .canvas
+                .doc
+                .as_ref()
+                .unwrap()
+                .nodes
+                .iter()
+                .map(|n| n.id.clone())
+                .collect()
+        };
+
+        // `a` is already at back of the card track.
+        rt.state.canvas.selected = vec!["a".into()];
+        assert!(!rt.state.canvas_can_layer_selected(CanvasLayerOp::ToBack));
+        assert!(!rt.state.canvas_can_layer_selected(CanvasLayerOp::Backward));
+        assert!(rt.state.canvas_can_layer_selected(CanvasLayerOp::Forward));
+        assert!(rt.state.canvas_can_layer_selected(CanvasLayerOp::ToFront));
+
+        // Bring `a` forward steps past `b` cleanly even with `g1` in the document.
+        rt.update(|s, tx| {
+            assert!(s.canvas_layer_selected(CanvasLayerOp::Forward, tx));
+        });
+        assert_eq!(ids_of(&rt), vec!["b", "a", "g1", "c"]);
+
+        // Bring `a` to front skips past `g1` and puts `a` after `c`.
+        rt.update(|s, tx| {
+            assert!(s.canvas_layer_selected(CanvasLayerOp::ToFront, tx));
+        });
+        assert_eq!(ids_of(&rt), vec!["b", "c", "g1", "a"]);
+        assert!(!rt.state.canvas_can_layer_selected(CanvasLayerOp::ToFront));
+        assert!(!rt.state.canvas_can_layer_selected(CanvasLayerOp::Forward));
+
+        // Send `a` to back returns `a` behind `b` and `c`.
+        rt.update(|s, tx| {
+            assert!(s.canvas_layer_selected(CanvasLayerOp::ToBack, tx));
+        });
+        assert_eq!(ids_of(&rt), vec!["a", "b", "g1", "c"]);
+
+        // Selecting group `g1` and bringing it to front brings its members `a` and `b` ahead of `c`.
+        rt.state.canvas.selected = vec!["g1".into()];
+        rt.update(|s, tx| {
+            assert!(s.canvas_layer_selected(CanvasLayerOp::ToFront, tx));
+        });
+        assert_eq!(ids_of(&rt), vec!["c", "a", "g1", "b"]);
+    }
+
+    #[test]
+    fn extract_links_open_on_canvas_and_pull_board_and_map_branches() {
+        let links = extract_markdown_links("See [[Target|Alias]] and [Docs](https://example.com) and [[Target]].");
+        assert_eq!(
+            links,
+            vec![
+                ("Target".to_string(), CanvasLinkTarget::Wiki("Target|Alias".into())),
+                ("Docs".to_string(), CanvasLinkTarget::Url("https://example.com".into())),
+            ]
+        );
+
+        let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!(
+            "quire-canvas-batch-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("notes");
+        std::fs::create_dir_all(root.join("Canvases")).unwrap();
+        std::fs::write(root.join("Source.md"), "# Source\n\nLink to [[Target]].\n\n## Branch A\n- child 1\n- child 2\n").unwrap();
+        std::fs::write(root.join("Target.md"), "# Target\n\nDetails.\n").unwrap();
+        std::fs::write(root.join("Sprint.md"), "# Sprint\n\n## Todo\n- [ ] Ship fix\n\n## Done\n- [x] Start\n").unwrap();
+        std::fs::write(
+            root.join("Canvases/Board.canvas"),
+            r#"{"version":1,"nodes":[{"id":"n1","type":"file","file":"Source.md","x":0,"y":0,"width":360,"height":280,"props":{"view":"map"}},{"id":"b1","type":"file","file":"Sprint.md","x":0,"y":360,"width":560,"height":320,"props":{"view":"board","layout":"columns"}}],"edges":[]}"#,
+        )
+        .unwrap();
+        unsafe {
+            std::env::set_var("HOME", &dir);
+            std::env::set_var("XDG_CONFIG_HOME", dir.join("cfg"));
+            std::env::set_var("XDG_DATA_HOME", dir.join("data"));
+        }
+
+        let mut rt = rune::Runtime::new(crate::app::init(), crate::ui::view, (1280.0, 800.0), rune::Env { system_dark: false, scale: 1.0 });
+        rt.update(|s, tx| {
+            s.open_vault(root.clone(), tx);
+            s.open_canvas("Canvases/Board.canvas", tx);
+        });
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+
+        // 1. Open wikilink from n1 onto canvas with connection.
+        rt.update(|s, tx| {
+            let tid = s.canvas_open_link_on_canvas("n1", CanvasLinkTarget::Wiki("Target".into()), tx);
+            assert!(tid.is_some());
+        });
+        {
+            let doc = rt.state.canvas.doc.as_ref().unwrap();
+            let target = doc.nodes.iter().find(|n| n.file.as_deref() == Some("Target.md")).expect("Target placed");
+            assert!(doc.edges.iter().any(|e| e.from == "n1" && e.to == target.id));
+        }
+
+        // 2. Pull Board card out onto canvas as a lifted note block card.
+        rt.update(|s, tx| {
+            let lifted = s.canvas_lift_lines_at("b1", &[3], Some([640.0, 400.0]), tx);
+            assert!(lifted.is_some());
+        });
+        {
+            let doc = rt.state.canvas.doc.as_ref().unwrap();
+            assert!(doc.nodes.iter().any(|n| n.file.as_deref() == Some("Sprint.md") && n.blocks().is_some()));
+        }
+
+        // 3. Pull Map branch out onto canvas as a live branch-only Map card.
+        rt.update(|s, tx| {
+            let lifted_map = s.canvas_lift_map_branch("n1", 4, Some([640.0, 80.0]), tx);
+            assert!(lifted_map.is_some());
+        });
+        {
+            let doc = rt.state.canvas.doc.as_ref().unwrap();
+            let branch_card = doc
+                .nodes
+                .iter()
+                .find(|n| n.file.as_deref() == Some("Source.md") && n.blocks().is_some() && n.prop_str("view") == Some("map"))
+                .expect("Map branch card placed");
+            assert!(rt.state.canvas_lifted_map_branch_node_id(branch_card).is_some());
+        }
+
+        // 4. Paste clipboard PNG into a task sheet opened from a Board card on Canvas.
+        let png: &[u8] = &[
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        rt.update(|s, tx| {
+            let sc = s.canvas_node_view_scope("b1").expect("board card scope");
+            let task_id = {
+                let t = s.map_tree_of(sc.to_spec().as_ref());
+                t.nodes.iter().find(|n| n.own.start == 3).unwrap().id
+            };
+            s.in_view(&sc, |s| {
+                s.board_open_card(task_id, true, tx);
+            });
+            let sheet_sc = s.layer_scope(crate::layer::Kind::Sheet);
+            let ok = s.in_view(&sheet_sc, |s| s.paste_image(png, tx));
+            assert!(ok, "paste_image must succeed inside task sheet opened from canvas Board card");
+            assert!(s.sheet().unwrap().edit.text.contains("![Pasted image"), "sheet edit contains pasted image link");
+        });
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn arrow_navigation_moves_between_objects_and_minibar_tracks_live_pan_zoom() {
+        let mut doc = CanvasDoc::empty();
+        doc.nodes.push(CanvasNode::text_card("a", "Left", 0.0, 0.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("b", "Right", 240.0, 0.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("c", "Below", 240.0, 180.0, 120.0, 60.0));
+
+        let mut rt = test_runtime_with_canvas(doc);
+        rt.state.canvas.selected = vec!["a".into()];
+        rt.update(|s, tx| {
+            s.canvas_select_nearest(1.0, 0.0, tx);
+        });
+        assert_eq!(rt.state.canvas.selected, vec!["b"]);
+        rt.update(|s, tx| {
+            s.canvas_select_nearest(0.0, 1.0, tx);
+        });
+        assert_eq!(rt.state.canvas.selected, vec!["c"]);
+        rt.update(|s, tx| {
+            s.canvas_select_nearest(-1.0, 0.0, tx);
+        });
+        assert_eq!(rt.state.canvas.selected, vec!["a"]);
+
+        // Minibar tracks live pan and zoom in lockstep and hides when card leaves viewport.
+        let cam1 = CanvasCamera { pan: [100.0, 100.0], zoom: 1.0, fitted: true };
+        let (p1, flip1) = App::canvas_fmt_bar_place([0.0, 0.0, 200.0, 100.0], 220.0, 28.0, cam1, 1000.0, 700.0).unwrap();
+        assert!(!flip1);
+        assert_eq!(p1, [90.0, 206.0]);
+
+        let cam2 = CanvasCamera { pan: [140.0, 125.0], zoom: 1.5, fitted: true };
+        let (p2, flip2) = App::canvas_fmt_bar_place([0.0, 0.0, 200.0, 100.0], 220.0, 28.0, cam2, 1000.0, 700.0).unwrap();
+        assert!(!flip2);
+        // Card center x = 140 + 100*1.5 = 290 -> x = 290 - 110 = 180; bottom y = 125 + 100*1.5 = 275 -> y = 281.
+        assert_eq!(p2, [180.0, 281.0]);
+
+        // Card pushed below bottom edge flips minibar above card.
+        let cam3 = CanvasCamera { pan: [100.0, 620.0], zoom: 1.0, fitted: true };
+        let (p3, flip3) = App::canvas_fmt_bar_place([0.0, 0.0, 200.0, 100.0], 220.0, 28.0, cam3, 1000.0, 700.0).unwrap();
+        assert!(flip3);
+        assert_eq!(p3, [90.0, 586.0]);
+
+        // Card completely off-screen hides the minibar instead of clamping to an edge.
+        let cam_off = CanvasCamera { pan: [-600.0, 100.0], zoom: 1.0, fitted: true };
+        assert!(App::canvas_fmt_bar_place([0.0, 0.0, 200.0, 100.0], 220.0, 28.0, cam_off, 1000.0, 700.0).is_none());
     }
 }

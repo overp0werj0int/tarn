@@ -394,7 +394,7 @@ const CANVAS: &[Group] = &[
             s("Fit all cards", &[&["f"]]),
             s("Find across cards", &[&["Ctrl+F"]]),
             s("Play / stop story path", &[&["Ctrl+Shift+P"]]),
-            s("Nudge / big nudge", &[&["←", "→"], &["Shift+←", "Shift+→"]]),
+            s("Navigate objects / move selected", &[&["←", "→"], &["Shift+←", "Shift+→"]]),
             s("Follow line / next card", &[&["Tab"]]),
             s("Undo / Redo", &[&["Ctrl+Z"], &["Ctrl+Shift+Z"]]),
             s("Step out / close", &[&["Esc"]]),

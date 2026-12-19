@@ -398,6 +398,63 @@ pub static PLAY: Icon = Icon {
     body: r#"<path d="M76,48 L208,128 L76,208 Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/>"#,
 };
 
+// Excalidraw-style vertical formatting & layer icons (256x256 geometric strokes)
+pub static STROKE_THIN: Icon = Icon {
+    name: "STROKE_THIN",
+    view: 256.0,
+    body: r#"<path d="M44,128 H212" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>"#,
+};
+pub static STROKE_BOLD: Icon = Icon {
+    name: "STROKE_BOLD",
+    view: 256.0,
+    body: r#"<path d="M44,128 H212" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round"/>"#,
+};
+pub static STROKE_EXTRA: Icon = Icon {
+    name: "STROKE_EXTRA",
+    view: 256.0,
+    body: r#"<path d="M44,128 H212" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="round"/>"#,
+};
+pub static FONT_SERIF: Icon = Icon {
+    name: "FONT_SERIF",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64,200 L128,48 L192,200"/><path d="M84,152 H172"/><path d="M44,200 H88M168,200 H212M110,48 H146"/></g>"#,
+};
+pub static FRAME_OFF: Icon = Icon {
+    name: "FRAME_OFF",
+    view: 256.0,
+    body: r#"<rect x="44" y="56" width="168" height="144" rx="20" fill="none" stroke="currentColor" stroke-width="16" stroke-dasharray="28 24" stroke-linecap="round"/>"#,
+};
+pub static FRAME_ON: Icon = Icon {
+    name: "FRAME_ON",
+    view: 256.0,
+    body: r#"<rect x="44" y="56" width="168" height="144" rx="20" fill="none" stroke="currentColor" stroke-width="16"/>"#,
+};
+pub static LAYERS: Icon = Icon {
+    name: "LAYERS",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M32,96 L128,44 L224,96 L128,148 Z"/><path d="M32,140 L128,192 L224,140"/><path d="M32,180 L128,232 L224,180"/></g>"#,
+};
+pub static LAYER_BACK: Icon = Icon {
+    name: "LAYER_BACK",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128,40 V176"/><path d="M76,128 L128,176 L180,128"/><path d="M56,216 H200"/></g>"#,
+};
+pub static LAYER_BACKWARD: Icon = Icon {
+    name: "LAYER_BACKWARD",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128,48 V204"/><path d="M76,152 L128,204 L180,152"/></g>"#,
+};
+pub static LAYER_FORWARD: Icon = Icon {
+    name: "LAYER_FORWARD",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128,208 V52"/><path d="M76,104 L128,52 L180,104"/></g>"#,
+};
+pub static LAYER_FRONT: Icon = Icon {
+    name: "LAYER_FRONT",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M56,40 H200"/><path d="M128,216 V80"/><path d="M76,128 L128,80 L180,128"/></g>"#,
+};
+
 /// The icon for a preview layout, shown in the title bar's Layout button.
 pub fn preview_icon_of(layout: crate::front_matter::PreviewLayout) -> &'static Icon {
     use crate::front_matter::PreviewLayout;
@@ -416,6 +473,7 @@ mod tests {
         let all: &[&Icon] = &[
             &LAYOUT_RIGHT, &LAYOUT_LEFT, &LAYOUT_BOTH, &LAYOUT_DOWN, &LAYOUT_UP, &LAYOUT_COLUMNS, &LAYOUT_DITHER, &LAYOUT_AMOEBA, &LAYOUT_PREVIEW_DEFAULT, &LAYOUT_PREVIEW_TYPESET, &SIDEBAR_LEFT, &SIDEBAR_RIGHT, &SEARCH, &PLUS, &MINUS, &CLOSE, &X_CIRCLE, &CHEVRON_DOWN, &CHEVRON_UP, &CHEVRON_RIGHT, &CHEVRON_LEFT, &EXTERNAL, &FOLDER, &FOLDER_OPEN, &TAG, &GEAR, &EYE, &CODE, &MAP, &KANBAN, &ROWS, &CIRCLE_DASHED, &GRIP, &FOCUS, &WIDEN, &NARROW, &HELP, &FIT, &RESET, &COPY, &PARAGRAPH, &TYPEWRITER, &FONT, &BOLD, &ITALIC, &STRIKE, &HEADING, &LINK, &WIKI, &BULLETS, &NUMBERS, &TASK, &QUOTE, &IMAGE, &LOCK, &INFO, &LIGHT_BULB, &IMPORTANT, &WARNING, &CAUTION, &CALENDAR, &CHECK, &PENCIL, &EXPAND, &TRASH, &FILE_TEXT, &SCISSORS, &CLIPBOARD, &REDO, &SELECTION_ALL, &FILE_PLUS, &FOLDER_PLUS, &ARROW_RIGHT, &LOCK_OPEN, &KEY, &PIN, &SORT, &FUNNEL, &CLOCK, &HIGHLIGHTER, &WRAP, &TABLE, &DIAGRAM,
             &KEY_CTRL, &KEY_CMD, &KEY_ALT, &KEY_SHIFT, &KEY_ENTER, &KEY_TAB, &KEY_BACKSPACE, &KEY_DELETE, &KEY_UP, &KEY_DOWN, &KEY_LEFT, &KEY_RIGHT, &KEY_HOME, &KEY_END, &KEY_PGUP, &KEY_PGDN, &KEY_ESC, &KEY_SPACE,
+            &STROKE_THIN, &STROKE_BOLD, &STROKE_EXTRA, &FONT_SERIF, &FRAME_OFF, &FRAME_ON, &LAYERS, &LAYER_BACK, &LAYER_BACKWARD, &LAYER_FORWARD, &LAYER_FRONT,
         ];
         for ic in all {
             let cov = rune::text::icon_coverage(ic, 16);

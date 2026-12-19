@@ -1,0 +1,33 @@
+Dragging a card across columns inside a panned and zoomed Canvas Board card starts at the exact card position and drops into the target column.
+note: Sprint.md
+state: {"left_open": true}
+size: 1280x800
+events: tap:canvas:Canvases|ZoomBoard.canvas@0.2 tap:canvas-zoom-out@0.5 tap:canvas-zoom-out@0.75 tap:canvas-card:b1@1.0 key:Enter@1.25 drag:cv:b1:board-card:6871280894563426597>220,0,0.5@1.6 key:s+cmd@2.4
+expect: text:cv:b1:board-col-host:3797247949787526136: 'Done 2 Kickoff Write specs'
+--- before
+# Sprint
+
+## Todo
+- [ ] Write specs
+- [ ] Build prototype
+
+## Done
+- [x] Kickoff
+--- file Canvases/ZoomBoard.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"b1","type":"file","file":"Sprint.md","x":380,"y":260,"width":760,"height":460,"props":{"view":"board","layout":"columns"}},
+  {"id":"t1","type":"text","x":-200,"y":-160,"width":180,"height":80,"props":{"text":"Anchor"}}
+ ],
+ "edges": []
+}
+--- after
+# Sprint
+
+## Todo
+- [ ] Build prototype
+
+## Done
+- [x] Kickoff
+- [ ] Write specs

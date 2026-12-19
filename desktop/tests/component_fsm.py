@@ -27,7 +27,6 @@ VERIFIED_COMPONENTS = {
     "components/badge.rs": "fsm_palette_menu_and_tag_badge",
     "components/button.rs": "fsm_buttons_inputs_and_toast",
     "components/canvas_overview.rs": "fsm_canvas_toolbar_and_overview",
-    "components/canvas_toolbar.rs": "fsm_canvas_toolbar_and_overview",
     "components/choice.rs": "fsm_settings_controls_and_sizes",
     "components/chrome.rs": "fsm_buttons_inputs_and_toast",
     "components/connection_dot.rs": "fsm_canvas_toolbar_and_overview",
@@ -702,7 +701,7 @@ def fsm_canvas_toolbar_and_overview(tmp, fast=False, bin_path=None):
     tb = parse_rect(r.get("rect:canvas-toolbar"))
     ov = parse_rect(r.get("rect:canvas-overview"))
     port = parse_rect(r.get("rect:canvas-port-n1-e"))
-    check(tb is not None and tb[2] > 100.0 and tb[3] >= 36.0, f"canvas-toolbar expected mounted: {r}")
+    check(tb is not None and tb[2] > 100.0 and tb[3] >= 26.0, f"canvas-toolbar expected mounted: {r}")
     check(r.get("role:canvas-toolbar") == "toolbar", f"canvas-toolbar role expected toolbar: {r}")
     check(ov is not None and approx(ov[2], 184.0) and approx(ov[3], 118.0), f"canvas-overview Md expected 184x118: {r}")
     check(r.get("role:canvas-overview") == "region", f"canvas-overview role expected region: {r}")

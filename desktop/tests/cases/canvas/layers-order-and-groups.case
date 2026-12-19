@@ -1,0 +1,24 @@
+Canvas elements support z-order layers (Send to back, Send backward, Bring forward, Bring to front) and Duplicate from the Excalidraw vertical toolbar and shortcuts.
+note: Brief.md
+state: {"left_open": true}
+events: tap:canvas:Canvases|Layers.canvas@0.2 tap:canvas-card:top@0.6 tap:canvas-fmt-layer-back@0.9 tap:canvas-card:bot@1.2 key:]+cmd@1.5 tap:canvas-fmt-duplicate@1.8 key:s+cmd@2.1
+expect: filehas:Canvases/Layers.canvas="id":"top": true
+expect: filehas:Canvases/Layers.canvas="id":"sh1": true
+--- before
+# Brief
+
+Body text.
+--- file Canvases/Layers.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"bot","type":"shape","x":320,"y":120,"width":200,"height":120,"props":{"shape":"rect","text":"Bottom","color":"sand"}},
+  {"id":"mid","type":"shape","x":360,"y":150,"width":200,"height":120,"props":{"shape":"rect","text":"Middle","color":"sage"}},
+  {"id":"top","type":"shape","x":400,"y":180,"width":200,"height":120,"props":{"shape":"rect","text":"Top","color":"sky"}}
+ ],
+ "edges": []
+}
+--- after
+# Brief
+
+Body text.

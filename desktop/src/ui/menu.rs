@@ -460,6 +460,56 @@ fn canvas_card_menu(v: V, id: &str) -> Vec<Entry> {
             }))
         }));
     }
+    {
+        use crate::canvas_app::CanvasLayerOp;
+        let id_front = id.to_string();
+        let id_fwd = id.to_string();
+        let id_bwd = id.to_string();
+        let id_back = id.to_string();
+        let layer_entries = vec![
+            entry(Item {
+                key: Some("canvas-menu-layer-front"),
+                keys: Some(keymap::label_of("Ctrl+Shift+]")),
+                enabled: v.s.canvas_can_layer_node(id, CanvasLayerOp::ToFront),
+                ..item(&icons::LAYER_FRONT, "Bring to front", Box::new(move |s, tx| {
+                    s.canvas_layer_node(&id_front, CanvasLayerOp::ToFront, tx);
+                }))
+            }),
+            entry(Item {
+                key: Some("canvas-menu-layer-forward"),
+                keys: Some(keymap::label_of("Ctrl+]")),
+                enabled: v.s.canvas_can_layer_node(id, CanvasLayerOp::Forward),
+                ..item(&icons::LAYER_FORWARD, "Bring forward", Box::new(move |s, tx| {
+                    s.canvas_layer_node(&id_fwd, CanvasLayerOp::Forward, tx);
+                }))
+            }),
+            entry(Item {
+                key: Some("canvas-menu-layer-backward"),
+                keys: Some(keymap::label_of("Ctrl+[")),
+                enabled: v.s.canvas_can_layer_node(id, CanvasLayerOp::Backward),
+                ..item(&icons::LAYER_BACKWARD, "Send backward", Box::new(move |s, tx| {
+                    s.canvas_layer_node(&id_bwd, CanvasLayerOp::Backward, tx);
+                }))
+            }),
+            entry(Item {
+                key: Some("canvas-menu-layer-back"),
+                keys: Some(keymap::label_of("Ctrl+Shift+[")),
+                enabled: v.s.canvas_can_layer_node(id, CanvasLayerOp::ToBack),
+                ..item(&icons::LAYER_BACK, "Send to back", Box::new(move |s, tx| {
+                    s.canvas_layer_node(&id_back, CanvasLayerOp::ToBack, tx);
+                }))
+            }),
+        ];
+        push_sep(&mut entries);
+        entries.push(entry(submenu_item(
+            "canvas-menu-layers",
+            &icons::LAYERS,
+            "Layers",
+            "canvas-menu-layers-sub",
+            224.0,
+            layer_entries,
+        )));
+    }
     push_sep(&mut entries);
     entries.push(entry(Item {
         key: Some("canvas-menu-remove"),
@@ -1094,6 +1144,70 @@ fn edit(v: V) -> Vec<Entry> {
 /// The block menu (RD-68): Copy group, block-specific actions (code copy/wrap, diff copy,
 /// mermaid diagram/source toggle & expand, table copy formats & expand), then Edit group when unlocked.
 /// Each row names its key from the active keymap where it has one.
+fn canvas_card_id_of(v: V) -> Option<String> {
+    v.view
+        .and_then(|sp| match &sp.id {
+            crate::note_view::ViewId::Card(cid) => Some(cid.clone()),
+            _ => None,
+        })
+        .or_else(|| v.s.is_canvas_tab().then(|| v.s.canvas.stepped_in.clone()).flatten())
+}
+
+fn slice_lines(text: &str, range: std::ops::Range<usize>) -> String {
+    text.lines()
+        .enumerate()
+        .filter(|(idx, _)| *idx >= range.start && *idx < range.end)
+        .map(|(_, l)| l)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn canvas_open_link_entry(nid: &str, markdown_slice: &str) -> Option<Entry> {
+    let links = crate::canvas_app::extract_markdown_links(markdown_slice);
+    if links.is_empty() {
+        return None;
+    }
+    if links.len() == 1 {
+        let (label, target) = links.into_iter().next()?;
+        let nid = nid.to_string();
+        return Some(entry(Item {
+            key: Some("canvas-menu-open-link"),
+            ..item(
+                &icons::LINK,
+                format!("Open {label} on canvas"),
+                Box::new(move |s, tx| {
+                    let _ = s.canvas_open_link_on_canvas(&nid, target.clone(), tx);
+                }),
+            )
+        }));
+    }
+    let sub: Vec<Entry> = links
+        .into_iter()
+        .enumerate()
+        .map(|(idx, (label, target))| {
+            let nid = nid.to_string();
+            entry(Item {
+                dyn_key: Some(format!("canvas-menu-open-link-{idx}")),
+                ..item(
+                    &icons::LINK,
+                    label,
+                    Box::new(move |s, tx| {
+                        let _ = s.canvas_open_link_on_canvas(&nid, target.clone(), tx);
+                    }),
+                )
+            })
+        })
+        .collect();
+    Some(entry(submenu_item(
+        "canvas-menu-open-links",
+        &icons::LINK,
+        "Open link on canvas",
+        "canvas-menu-open-links-sub",
+        220.0,
+        sub,
+    )))
+}
+
 fn block(v: V, line: usize) -> Vec<Entry> {
     use crate::blocks::Kind;
     use crate::sheet::Scope;
@@ -1103,31 +1217,40 @@ fn block(v: V, line: usize) -> Vec<Entry> {
         with(&icons::COPY, "Copy Markdown", keys("reader.copy-block-under-pointer"), Box::new(move |s, tx| s.copy_block(line, tx))),
         with(&icons::FILE_TEXT, "Copy text", None, Box::new(move |s, tx| s.copy_block_text(line, tx))),
     ];
-    let lift_card_id = v.view.and_then(|sp| match &sp.id {
-        crate::note_view::ViewId::Card(cid) => Some(cid.clone()),
-        _ => None,
-    }).or_else(|| v.s.is_canvas_tab().then(|| v.s.canvas.stepped_in.clone()).flatten());
-    if let Some(nid) = lift_card_id
-        && v.note().is_some_and(|rel| !v.s.is_note_locked_file(rel))
-    {
-        let has_sel = v.s.canvas_has_card_selection(&nid);
-        entries.insert(
-            0,
-            entry(Item {
-                key: Some("canvas-block-lift"),
-                ..item(
-                    &icons::EXTERNAL,
-                    if has_sel { "Lift selection onto canvas" } else { "Lift onto canvas" },
-                    Box::new(move |s, tx| {
-                        if s.canvas_lift_selection(&nid, tx).is_none() {
-                            let _ = s.canvas_lift_line(&nid, line, tx);
-                        }
-                    }),
-                )
-            }),
-        );
-    }
     let doc = v.doc();
+    let block_lines = doc
+        .blocks
+        .iter()
+        .find(|b| b.lines.start == line)
+        .map(|b| b.lines.clone())
+        .unwrap_or(line..line + 1);
+    if let Some(nid) = canvas_card_id_of(v) {
+        if let Some(rel) = v.note() {
+            let slice = slice_lines(v.s.note_text_for(rel), block_lines);
+            if let Some(link_entry) = canvas_open_link_entry(&nid, &slice) {
+                entries.insert(0, link_entry);
+            }
+        }
+        if v.note().is_some_and(|rel| !v.s.is_note_locked_file(rel)) {
+            let has_sel = v.s.canvas_has_card_selection(&nid);
+            let nid_lift = nid.clone();
+            entries.insert(
+                0,
+                entry(Item {
+                    key: Some("canvas-block-lift"),
+                    ..item(
+                        &icons::EXTERNAL,
+                        if has_sel { "Lift selection onto canvas" } else { "Lift onto canvas" },
+                        Box::new(move |s, tx| {
+                            if s.canvas_lift_selection(&nid_lift, tx).is_none() {
+                                let _ = s.canvas_lift_line(&nid_lift, line, tx);
+                            }
+                        }),
+                    )
+                }),
+            );
+        }
+    }
     let kind = doc.blocks.iter().find(|b| b.lines.start == line).map(|b| &b.kind);
     match kind {
         Some(Kind::Heading { slug, .. }) => {
@@ -1448,6 +1571,24 @@ fn node(v: V, id: crate::map::NodeId) -> Vec<Entry> {
             if !virtual_root {
                 entries.push(entry(on("menu-edit-branch", &icons::MAP, "Edit branch in sheet", "map.edit-subtree", true, false, |s, i, tx| s.map_edit_branch_node(i, tx))));
             }
+            if let Some(cid) = canvas_card_id_of(v) {
+                if !virtual_root && !locked {
+                    let cid_pull = cid.clone();
+                    let line = n.own.start;
+                    entries.push(entry(Item {
+                        key: Some("canvas-map-lift-branch"),
+                        ..item(&icons::MAP, "Pull branch onto canvas as map", Box::new(move |s, tx| {
+                            let _ = s.canvas_lift_map_branch(&cid_pull, line, None, tx);
+                        }))
+                    }));
+                }
+                if let Some(rel) = v.note() {
+                    let slice = slice_lines(v.s.note_text_for(rel), n.own.clone());
+                    if let Some(link_entry) = canvas_open_link_entry(&cid, &slice) {
+                        entries.push(link_entry);
+                    }
+                }
+            }
             if let NodeKind::Item { task, .. } = n.kind
                 && task != crate::blocks::Task::None
                 && !locked
@@ -1605,6 +1746,26 @@ fn board_card(v: V, id: crate::map::NodeId) -> Vec<Entry> {
             keys: key_of("board.edit"),
             ..item(&icons::PENCIL, "Edit", Box::new(move |s, tx| s.board_open_card(id, true, tx)))
         }),
+    ];
+    if let Some(cid) = canvas_card_id_of(v) {
+        if v.note().is_some_and(|rel| !v.s.is_note_locked_file(rel)) {
+            let cid_pull = cid.clone();
+            let lines: Vec<usize> = targets.iter().map(|&ti| t.nodes[ti].own.start).collect();
+            entries.push(entry(Item {
+                key: Some("canvas-board-lift"),
+                ..item(&icons::EXTERNAL, "Pull onto canvas", Box::new(move |s, tx| {
+                    let _ = s.canvas_lift_lines_at(&cid_pull, &lines, None, tx);
+                }))
+            }));
+        }
+        if let Some(rel) = v.note() {
+            let slice = slice_lines(v.s.note_text_for(rel), t.nodes[i].own.clone());
+            if let Some(link_entry) = canvas_open_link_entry(&cid, &slice) {
+                entries.push(link_entry);
+            }
+        }
+    }
+    entries.extend([
         {
             let done = crate::board::task_state(&t, i) == Some(crate::blocks::Task::Done);
             entry(Item {
@@ -1636,7 +1797,7 @@ fn board_card(v: V, id: crate::map::NodeId) -> Vec<Entry> {
                 }
             }))
         }),
-    ];
+    ]);
     if !card.subtasks.is_empty() {
         let expanded = v.note().and_then(|a| b.expanded.get(a)).is_some_and(|set| set.contains(&id));
         let ic = if expanded { &icons::CHEVRON_RIGHT } else { &icons::CHEVRON_DOWN };

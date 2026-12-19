@@ -358,11 +358,6 @@ def components():
          ("Draining hairline", "1.5 pt accent rail pinned under Button::ghost_accent(Sm) draining linearly over 4 s (motion::INLINE_UNDO_SECS); static full-width under reduced motion while keeping the 4 s timer"),
          ("No layout hole", "Occupies the deleted or restored item's exact list slot so sibling items below never jump; coexists cleanly with Quire's 6 s bottom Undo toast"),
          ("Used by", "Sidebar note delete (ui/sidebar/tree.rs), Trash restore & per-item delete (ui/trash.rs), Kanban Board card delete (ui/board/column.rs, swimlanes.rs)")]))
-    c.append(comp("canvas.toolbar", "Canvas tool bar", "ui/components/canvas_toolbar.rs CanvasToolbar / CanvasToolbarSize",
-        '<span class="q-minibar"><span class="q-ibtn q-active">V</span><span class="q-ibtn">H</span><span class="q-ibtn">N</span><span class="q-ibtn">T</span><span class="q-ibtn">I</span></span>',
-        [("Sizes (max 2)", "Sm 28 × 28 pt compact tool buttons; Md 32 × 32 pt standard tool buttons"),
-         ("Surface", "popup_frame pill (radius DIALOG, Elevation::Popup), Highlight::chrome on every tool button"),
-         ("Used by", "Canvas Mode (ui/canvas.rs)")]))
     c.append(comp("canvas.overview", "Canvas overview", "ui/components/canvas_overview.rs CanvasOverview / CanvasOverviewSize",
         '<span class="q-minicard" style="width:148px;height:80px;display:inline-block"></span>',
         [("Sizes (max 2)", "Sm 148 × 96 pt compact overview; Md 184 × 118 pt standard overview"),

@@ -1,0 +1,27 @@
+Right-clicking a link inside a canvas note opens it onto the canvas with a connecting edge, and pulling a board card or map branch onto the canvas creates a lifted block or live branch-only map card.
+note: Source.md
+state: {"left_open": true}
+size: 1280x800
+events: tap:canvas:Canvases|Links.canvas@0.2 tap:canvas-card:n1@0.5 key:Enter@0.75 rtap:wiki:Target@1.05 tap:canvas-menu-open-link@1.35 key:s+cmd@1.65
+expect: filehas:Canvases/Links.canvas="file":"Target.md": true
+expect: filehas:Canvases/Links.canvas="from":"n1": true
+--- before
+# Source
+
+See [[Target]] for details.
+--- file Target.md
+# Target
+
+Linked note content.
+--- file Canvases/Links.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"n1","type":"file","file":"Source.md","x":120,"y":120,"width":360,"height":260,"props":{"view":"preview"}}
+ ],
+ "edges": []
+}
+--- after
+# Source
+
+See [[Target]] for details.

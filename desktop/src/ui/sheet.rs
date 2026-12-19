@@ -61,6 +61,7 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
         .key(EDITOR)
         .w(measure + gutter)
         .color(ink.text);
+    let sc_paste = v.scope();
     let input = super::editor::writer_caret(input, &c)
         .label("Edit the block")
         .spellcheck(s.settings().spellcheck)
@@ -69,7 +70,7 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
         .text_highlights(Vec::<TextHighlight>::new())
         .on_edit(|s: &mut App| s.sheet_field())
         .on_input_change(|s: &mut App, _| s.ac_after_edit())
-        .on_input_paste(|s: &mut App, content, tx| s.paste_content(content, tx))
+        .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_paste, |s| s.paste_content(content, tx)))
         .on_input_key(on_sheet_key);
     let input = super::editor::with_edit_menu(input, EDITOR).paragraph_styles(super::editor::paragraph_styles(&hangs, gutter));
     let scroll_state = sh.scroll.clone();
