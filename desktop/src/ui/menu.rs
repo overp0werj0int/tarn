@@ -448,6 +448,18 @@ fn canvas_card_menu(v: V, id: &str) -> Vec<Entry> {
         }
         _ => {}
     }
+    let show_unpath = v.s.canvas_node_on_path(id)
+        || (v.s.canvas.is_selected(id) && v.s.canvas_selected_has_path());
+    if show_unpath {
+        let id_unpath = id.to_string();
+        push_sep(&mut entries);
+        entries.push(entry(Item {
+            key: Some("canvas-menu-unpath"),
+            ..item(&icons::CLOSE, "Remove from path", Box::new(move |s, tx| {
+                s.canvas_remove_node_from_path(&id_unpath, tx);
+            }))
+        }));
+    }
     push_sep(&mut entries);
     entries.push(entry(Item {
         key: Some("canvas-menu-remove"),
@@ -1098,13 +1110,20 @@ fn block(v: V, line: usize) -> Vec<Entry> {
     if let Some(nid) = lift_card_id
         && v.note().is_some_and(|rel| !v.s.is_note_locked_file(rel))
     {
+        let has_sel = v.s.canvas_has_card_selection(&nid);
         entries.insert(
             0,
             entry(Item {
                 key: Some("canvas-block-lift"),
-                ..item(&icons::EXTERNAL, "Lift onto canvas", Box::new(move |s, tx| {
-                    s.canvas_lift_line(&nid, line, tx);
-                }))
+                ..item(
+                    &icons::EXTERNAL,
+                    if has_sel { "Lift selection onto canvas" } else { "Lift onto canvas" },
+                    Box::new(move |s, tx| {
+                        if s.canvas_lift_selection(&nid, tx).is_none() {
+                            let _ = s.canvas_lift_line(&nid, line, tx);
+                        }
+                    }),
+                )
             }),
         );
     }

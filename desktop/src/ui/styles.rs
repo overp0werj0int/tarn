@@ -236,6 +236,17 @@ pub fn sans(size: f32, weight: f32) -> TextStyle {
     ui(size, weight, normal_lh(SANS, size))
 }
 
+/// Canvas node text style for Excalidraw-style font selection (`Sans`, `Serif`, `Mono`).
+pub fn canvas_text(font: crate::canvas_app::CanvasFont, size: f32, wt: f32) -> TextStyle {
+    match font {
+        crate::canvas_app::CanvasFont::Sans => sans(size, wt),
+        crate::canvas_app::CanvasFont::Serif => {
+            TextStyle::new(size, wt).family(crate::theme::SERIF).lh(normal_lh(crate::theme::SERIF, size))
+        }
+        crate::canvas_app::CanvasFont::Mono => mono_weight(size, wt, mono_line(size)),
+    }
+}
+
 /// A popup's message (RD-98): the toast, its Undo and the notice. Menus are navigation and
 /// take `nav`; a tooltip names a key and takes `tooltip`; a key name inside a popup takes `keys`.
 pub fn popup() -> TextStyle {

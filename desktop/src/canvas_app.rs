@@ -98,6 +98,341 @@ impl Default for CanvasCamera {
     }
 }
 
+/// Excalidraw-style font family option stored in `props["font"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasFont {
+    Sans,
+    Serif,
+    Mono,
+}
+
+impl CanvasFont {
+    pub const ALL: [Self; 3] = [Self::Sans, Self::Serif, Self::Mono];
+
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("serif") => Self::Serif,
+            Some("mono") => Self::Mono,
+            _ => Self::Sans,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Sans => "sans",
+            Self::Serif => "serif",
+            Self::Mono => "mono",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sans => "Sans",
+            Self::Serif => "Serif",
+            Self::Mono => "Mono",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Sans => "canvas-fmt-font-sans",
+            Self::Serif => "canvas-fmt-font-serif",
+            Self::Mono => "canvas-fmt-font-mono",
+        }
+    }
+}
+
+/// Excalidraw-style font size step stored in `props["fontSize"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasFontSize {
+    Sm,
+    Md,
+    Lg,
+    Xl,
+}
+
+impl CanvasFontSize {
+    pub const ALL: [Self; 4] = [Self::Sm, Self::Md, Self::Lg, Self::Xl];
+
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("sm") => Self::Sm,
+            Some("lg") => Self::Lg,
+            Some("xl") => Self::Xl,
+            _ => Self::Md,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Sm => "sm",
+            Self::Md => "md",
+            Self::Lg => "lg",
+            Self::Xl => "xl",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sm => "S",
+            Self::Md => "M",
+            Self::Lg => "L",
+            Self::Xl => "XL",
+        }
+    }
+
+    pub fn px(self) -> f32 {
+        match self {
+            Self::Sm => 12.0,
+            Self::Md => 14.0,
+            Self::Lg => 18.0,
+            Self::Xl => 24.0,
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Sm => "canvas-fmt-size-sm",
+            Self::Md => "canvas-fmt-size-md",
+            Self::Lg => "canvas-fmt-size-lg",
+            Self::Xl => "canvas-fmt-size-xl",
+        }
+    }
+}
+
+/// Excalidraw-style text / stroke color stored in `props["textColor"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasInkColor {
+    Default,
+    Accent,
+    Red,
+    Orange,
+    Green,
+    Blue,
+    Purple,
+    Muted,
+}
+
+impl CanvasInkColor {
+    pub const ALL: [Self; 8] = [
+        Self::Default,
+        Self::Accent,
+        Self::Red,
+        Self::Orange,
+        Self::Green,
+        Self::Blue,
+        Self::Purple,
+        Self::Muted,
+    ];
+
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("accent") => Self::Accent,
+            Some("red") => Self::Red,
+            Some("orange") => Self::Orange,
+            Some("green") => Self::Green,
+            Some("blue") => Self::Blue,
+            Some("purple") => Self::Purple,
+            Some("muted") => Self::Muted,
+            _ => Self::Default,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Accent => "accent",
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+            Self::Muted => "muted",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Default => "Default",
+            Self::Accent => "Accent",
+            Self::Red => "Red",
+            Self::Orange => "Orange",
+            Self::Green => "Green",
+            Self::Blue => "Blue",
+            Self::Purple => "Purple",
+            Self::Muted => "Muted",
+        }
+    }
+}
+
+/// Excalidraw-style background fill stored in `props["color"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasFillColor {
+    Transparent,
+    Surface,
+    Sand,
+    Sage,
+    Sky,
+    Blush,
+    Lavender,
+}
+
+impl CanvasFillColor {
+    pub const ALL: [Self; 7] = [
+        Self::Transparent,
+        Self::Surface,
+        Self::Sand,
+        Self::Sage,
+        Self::Sky,
+        Self::Blush,
+        Self::Lavender,
+    ];
+
+    pub fn from_node(node: &CanvasNode) -> Self {
+        match node.prop_str("color") {
+            Some("transparent") | Some("none") => Self::Transparent,
+            Some("surface") => Self::Surface,
+            Some("sand") => Self::Sand,
+            Some("sage") => Self::Sage,
+            Some("sky") => Self::Sky,
+            Some("blush") => Self::Blush,
+            Some("lavender") => Self::Lavender,
+            _ => {
+                if node.kind == "text" && node.prop_bool("sticky") == Some(true) {
+                    Self::Sand
+                } else if node.kind == "text" {
+                    Self::Transparent
+                } else {
+                    Self::Surface
+                }
+            }
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Transparent => "transparent",
+            Self::Surface => "surface",
+            Self::Sand => "sand",
+            Self::Sage => "sage",
+            Self::Sky => "sky",
+            Self::Blush => "blush",
+            Self::Lavender => "lavender",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Transparent => "Transparent",
+            Self::Surface => "Card surface",
+            Self::Sand => "Sand",
+            Self::Sage => "Sage",
+            Self::Sky => "Sky",
+            Self::Blush => "Blush",
+            Self::Lavender => "Lavender",
+        }
+    }
+}
+
+/// Excalidraw-style stroke width step stored in `props["strokeWidth"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasStrokeWidth {
+    Thin,
+    Bold,
+    Extra,
+}
+
+impl CanvasStrokeWidth {
+    pub const ALL: [Self; 3] = [Self::Thin, Self::Bold, Self::Extra];
+
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("bold") => Self::Bold,
+            Some("extra") => Self::Extra,
+            _ => Self::Thin,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Thin => "thin",
+            Self::Bold => "bold",
+            Self::Extra => "extra",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Thin => "Thin",
+            Self::Bold => "Bold",
+            Self::Extra => "Extra",
+        }
+    }
+
+    pub fn px(self) -> f32 {
+        match self {
+            Self::Thin => 1.5,
+            Self::Bold => 2.5,
+            Self::Extra => 4.0,
+        }
+    }
+
+    pub fn ink_px(self) -> f32 {
+        match self {
+            Self::Thin => 2.2,
+            Self::Bold => 3.6,
+            Self::Extra => 5.5,
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Thin => "canvas-fmt-stroke-thin",
+            Self::Bold => "canvas-fmt-stroke-bold",
+            Self::Extra => "canvas-fmt-stroke-extra",
+        }
+    }
+}
+
+/// Resolved formatting properties for any canvas node (text, sticky, note/lifted, shape, ink).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CanvasNodeStyle {
+    pub font: CanvasFont,
+    pub font_explicit: bool,
+    pub font_size: CanvasFontSize,
+    pub size_explicit: bool,
+    pub text_color: CanvasInkColor,
+    pub fill_color: CanvasFillColor,
+    pub stroke_width: CanvasStrokeWidth,
+    pub framed: bool,
+}
+
+impl CanvasNodeStyle {
+    pub fn from_node(node: &CanvasNode) -> Self {
+        let is_sticky = node.kind == "text" && node.prop_bool("sticky") == Some(true);
+        let framed = match node.kind.as_str() {
+            "shape" | "ink" => false,
+            "text" if !is_sticky => node.prop_bool("frame") == Some(true),
+            _ => node.prop_bool("frame") != Some(false),
+        };
+        Self {
+            font: CanvasFont::from_id(node.prop_str("font")),
+            font_explicit: node.prop_str("font").is_some(),
+            font_size: CanvasFontSize::from_id(node.prop_str("fontSize")),
+            size_explicit: node.prop_str("fontSize").is_some(),
+            text_color: CanvasInkColor::from_id(node.prop_str("textColor")),
+            fill_color: CanvasFillColor::from_node(node),
+            stroke_width: CanvasStrokeWidth::from_id(node.prop_str("strokeWidth")),
+            framed,
+        }
+    }
+
+    /// True when `node` supports formatting controls in the Excalidraw-style side toolbar.
+    pub fn is_formattable(node: &CanvasNode) -> bool {
+        matches!(node.kind.as_str(), "text" | "file" | "shape" | "ink" | "scene" | "link")
+    }
+}
+
 /// Which resize handle is being dragged on a card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResizeHandle {
@@ -197,6 +532,7 @@ pub struct LiftedEditSession {
     pub range: std::ops::Range<usize>,
     pub orig_kind: String,
     pub orig_under: String,
+    pub multi: bool,
 }
 
 /// Active path playback session (`Ctrl+Shift+P`, Stage 8).
@@ -3522,12 +3858,15 @@ impl App {
     }
 
     /// Selection bar `"Line up"`: aligns 2+ selected cards cleanly in a horizontal row.
+    /// Cards on the active path come first in exact `canvas_path_order()` sequence; remaining
+    /// non-path cards follow left-to-right by `(x, y)`.
     pub fn canvas_line_up_selected(&mut self, _tx: &mut Tx) {
         if self.canvas.selected.len() < 2 || self.canvas.parse_error.is_some() {
             return;
         }
         let Some(before) = self.canvas.doc.clone() else { return };
-        let mut items: Vec<(String, f64, f64, f64)> = self
+        let path_order = self.canvas_path_order();
+        let mut items: Vec<(String, f64, f64, f64, Option<usize>)> = self
             .canvas
             .selected
             .iter()
@@ -3536,19 +3875,31 @@ impl App {
                     .nodes
                     .iter()
                     .find(|n| &n.id == id && n.kind != "group")
-                    .map(|n| (n.id.clone(), n.x, n.y, n.width))
+                    .map(|n| {
+                        let rank = path_order.iter().position(|pid| pid == &n.id);
+                        (n.id.clone(), n.x, n.y, n.width, rank)
+                    })
             })
             .collect();
         if items.len() < 2 {
             return;
         }
-        items.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-        let start_x = items[0].1;
+        let start_x = items.iter().map(|i| i.1).fold(f64::MAX, f64::min);
         let top_y = items.iter().map(|i| i.2).fold(f64::MAX, f64::min);
+        items.sort_by(|a, b| match (a.4, b.4) {
+            (Some(ra), Some(rb)) => ra.cmp(&rb),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => a
+                .1
+                .partial_cmp(&b.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal)),
+        });
         self.push_canvas_undo(before);
         if let Some(doc) = &mut self.canvas.doc {
             let mut cursor_x = start_x;
-            for (id, _, _, w) in items {
+            for (id, _, _, w, _) in items {
                 if let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id) {
                     n.x = cursor_x.round();
                     n.y = top_y.round();
@@ -4784,42 +5135,142 @@ impl App {
         Some(id)
     }
 
-    /// `Shift+L` inside a stepped-in Preview card: lifts the selected multi-block span directly
-    /// when text is selected (`S2`), otherwise opens the lift picker menu.
-    pub fn canvas_lift_selected_or_picker(&mut self, src_card_id: &str, tx: &mut Tx) {
-        if let Some(rel) = self
+    /// Returns the line range for a lifted block: full section for a single lifted heading, or
+    /// strictly the block's own lines when part of a multi-block selection lift.
+    pub(crate) fn canvas_lifted_block_range(ib: &canvas::IndexedBlock, multi: bool) -> std::ops::Range<usize> {
+        if multi { ib.lines.clone() } else { ib.section_lines.clone() }
+    }
+
+    /// Converts a non-empty byte range `(lo, hi)` in `text` to a 0-based line range `[start, end)`.
+    fn byte_span_to_line_range(text: &str, lo: usize, hi: usize) -> Option<std::ops::Range<usize>> {
+        if lo >= hi || text.is_empty() {
+            return None;
+        }
+        let hi_clamped = hi.min(text.len());
+        let lo_clamped = lo.min(hi_clamped);
+        if lo_clamped >= hi_clamped {
+            return None;
+        }
+        let start_line = text.as_bytes()[..lo_clamped].iter().filter(|&&b| b == b'\n').count();
+        let end_byte = if hi_clamped > lo_clamped && text.as_bytes()[hi_clamped - 1] == b'\n' {
+            hi_clamped - 1
+        } else {
+            hi_clamped
+        };
+        let end_line = text.as_bytes()[..end_byte].iter().filter(|&&b| b == b'\n').count();
+        Some(start_line..end_line + 1)
+    }
+
+    /// Computes the 0-based note line range currently selected inside stepped-in card `src_card_id`
+    /// across Preview (`tx.text_selection()`), Source (`ViewSlot::source_edit`), and Edit (`wysiwym`).
+    pub(crate) fn canvas_card_selected_line_range(&self, src_card_id: &str, tx: Option<&Tx>) -> Option<std::ops::Range<usize>> {
+        let doc = self.canvas.doc.as_ref()?;
+        let node = doc.nodes.iter().find(|n| n.id == src_card_id && n.kind == "file")?;
+        if node.blocks().is_some() {
+            return None;
+        }
+        let rel = node.file.as_deref()?;
+        if !is_note_path(rel) || self.is_note_locked_file(rel) {
+            return None;
+        }
+        let (mode, _) = node_view_and_layout(node);
+        let vid = ViewId::Card(src_card_id.to_string());
+        match mode {
+            Mode::Preview => {
+                let tx = tx?;
+                let parsed = self.doc_for(rel);
+                let (first, last) = self.selected_block_span_in(&parsed, Some(&vid), tx)?;
+                Some(parsed.blocks[first].lines.start..parsed.blocks[last].lines.end)
+            }
+            Mode::Source => {
+                let slot = self.view_slots.get(&vid)?;
+                let (_, ed) = slot.source_edit.as_ref()?;
+                let (lo, hi) = (ed.anchor.min(ed.focus), ed.anchor.max(ed.focus));
+                Self::byte_span_to_line_range(&ed.text, lo, hi)
+            }
+            Mode::Edit => {
+                let slot = self.view_slots.get(&vid)?;
+                let ab = slot.wysiwym.active.as_ref()?;
+                let (lo, hi) = (ab.edit.anchor.min(ab.edit.focus), ab.edit.anchor.max(ab.edit.focus));
+                let rel_lines = Self::byte_span_to_line_range(&ab.edit.text, lo, hi)?;
+                Some((ab.lines.start + rel_lines.start)..(ab.lines.start + rel_lines.end))
+            }
+            _ => None,
+        }
+    }
+
+    /// True when stepped-in card `src_card_id` currently has a liftable text selection.
+    pub fn canvas_has_card_selection(&self, src_card_id: &str) -> bool {
+        let Some(doc) = self.canvas.doc.as_ref() else { return false };
+        let Some(node) = doc.nodes.iter().find(|n| n.id == src_card_id && n.kind == "file") else {
+            return false;
+        };
+        if node.blocks().is_some() {
+            return false;
+        }
+        let Some(rel) = node.file.as_deref() else { return false };
+        if !is_note_path(rel) || self.is_note_locked_file(rel) {
+            return false;
+        }
+        let (mode, _) = node_view_and_layout(node);
+        let vid = ViewId::Card(src_card_id.to_string());
+        let Some(slot) = self.view_slots.get(&vid) else { return false };
+        match mode {
+            Mode::Preview => slot.reader.sel_bar.preview_ready && !slot.reader.sel_bar.preview_dismissed,
+            Mode::Source => slot
+                .source_edit
+                .as_ref()
+                .is_some_and(|(_, ed)| ed.anchor != ed.focus),
+            Mode::Edit => slot
+                .wysiwym
+                .active
+                .as_ref()
+                .is_some_and(|ab| ab.edit.anchor != ab.edit.focus),
+            _ => false,
+        }
+    }
+
+    /// Collects every `BlockRef` overlapping the active selection inside `src_card_id` in note order.
+    pub(crate) fn canvas_selected_blocks(&self, src_card_id: &str, tx: &Tx) -> Option<Vec<canvas::BlockRef>> {
+        let rel = self
             .canvas
             .doc
             .as_ref()
             .and_then(|d| d.nodes.iter().find(|n| n.id == src_card_id))
-            .and_then(|n| n.file.clone())
-        {
-            let doc = self.doc_for(&rel);
-            if let Some((first, last)) = self.selected_block_span(&doc, tx) {
-                let line = doc.blocks[first].lines.start;
-                if last >= first {
-                    let blocks = self.canvas_indexed_blocks(&rel);
-                    let lo = doc.blocks[first].lines.start;
-                    let hi = doc.blocks[last].lines.end.saturating_sub(1);
-                    let multi: Vec<canvas::BlockRef> = blocks
-                        .iter()
-                        .filter(|b| b.lines.start >= lo && b.lines.start <= hi)
-                        .map(|b| b.block_ref.clone())
-                        .collect();
-                    if !multi.is_empty() {
-                        let _ = self.canvas_lift_blocks(src_card_id, multi, tx);
-                        return;
-                    }
-                    let _ = self.canvas_lift_line(src_card_id, line, tx);
-                    return;
-                }
-            }
+            .and_then(|n| n.file.clone())?;
+        let sel_lines = self.canvas_card_selected_line_range(src_card_id, Some(tx))?;
+        let blocks = self.canvas_indexed_blocks(&rel);
+        let refs: Vec<canvas::BlockRef> = blocks
+            .iter()
+            .filter(|b| b.lines.start < sel_lines.end && b.lines.end > sel_lines.start)
+            .map(|b| b.block_ref.clone())
+            .collect();
+        (!refs.is_empty()).then_some(refs)
+    }
+
+    /// Lifts every block overlapping the active text selection inside `src_card_id` as one single
+    /// lifted card on the canvas, clearing the text selection afterwards.
+    pub fn canvas_lift_selection(&mut self, src_card_id: &str, tx: &mut Tx) -> Option<String> {
+        let brefs = self.canvas_selected_blocks(src_card_id, tx)?;
+        let created = self.canvas_lift_blocks(src_card_id, brefs, tx)?;
+        tx.clear_text_selection();
+        if let Some(slot) = self.view_slots.get_mut(&ViewId::Card(src_card_id.to_string())) {
+            slot.reader.sel_bar.clear_preview();
+        }
+        Some(created)
+    }
+
+    /// `Shift+L` inside a stepped-in card: lifts all blocks containing the current selection as a
+    /// single entity when text is selected, otherwise opens the lift picker menu.
+    pub fn canvas_lift_selected_or_picker(&mut self, src_card_id: &str, tx: &mut Tx) {
+        if self.canvas_lift_selection(src_card_id, tx).is_some() {
+            return;
         }
         self.canvas_open_lift_picker(src_card_id, tx);
     }
 
     /// Lifts the block covering 0-based `line` from note card `src_card_id` (or all blocks inside
-    /// an active multi-line Preview selection on that card, `S2`).
+    /// an active selection covering `line` as a single entity).
     pub fn canvas_lift_line(&mut self, src_card_id: &str, line: usize, tx: &mut Tx) -> Option<String> {
         let rel = self
             .canvas
@@ -4827,25 +5278,14 @@ impl App {
             .as_ref()
             .and_then(|d| d.nodes.iter().find(|n| n.id == src_card_id))
             .and_then(|n| n.file.clone())?;
-        let blocks = self.canvas_indexed_blocks(&rel);
-        // S2: if the card's Preview selection spans multiple blocks, lift all of them together.
-        let doc = self.doc_for(&rel);
-        if let Some((first, last)) = self.selected_block_span(&doc, tx)
-            && last > first
+        if let Some(sel_lines) = self.canvas_card_selected_line_range(src_card_id, Some(tx))
+            && line >= sel_lines.start
+            && line < sel_lines.end
+            && let Some(created) = self.canvas_lift_selection(src_card_id, tx)
         {
-            let lo = doc.blocks[first].lines.start;
-            let hi = doc.blocks[last].lines.end.saturating_sub(1);
-            if line >= lo && line <= hi {
-                let multi: Vec<canvas::BlockRef> = blocks
-                    .iter()
-                    .filter(|b| b.lines.start >= lo && b.lines.start <= hi)
-                    .map(|b| b.block_ref.clone())
-                    .collect();
-                if multi.len() > 1 {
-                    return self.canvas_lift_blocks(src_card_id, multi, tx);
-                }
-            }
+            return Some(created);
         }
+        let blocks = self.canvas_indexed_blocks(&rel);
         let ib = blocks
             .iter()
             .find(|b| b.lines.start <= line && line < b.lines.end)
@@ -4898,13 +5338,16 @@ impl App {
         let canvas::ResolvedBlock::Exact(ib) = canvas::resolve_block_ref(&text, first) else {
             return;
         };
-        // Compute full span across all lifted refs on this card (1 ref or multi-line `S2`).
-        let mut span_start = ib.section_lines.start;
-        let mut span_end = ib.section_lines.end;
+        let multi = brefs.len() > 1;
+        // Compute full span across all lifted refs on this card (1 ref or multi-block selection).
+        let first_range = Self::canvas_lifted_block_range(&ib, multi);
+        let mut span_start = first_range.start;
+        let mut span_end = first_range.end;
         for br in brefs.iter().skip(1) {
             if let canvas::ResolvedBlock::Exact(extra) = canvas::resolve_block_ref(&text, br) {
-                span_start = span_start.min(extra.section_lines.start);
-                span_end = span_end.max(extra.section_lines.end);
+                let r = Self::canvas_lifted_block_range(&extra, multi);
+                span_start = span_start.min(r.start);
+                span_end = span_end.max(r.end);
             }
         }
         let lift_range = span_start..span_end.max(span_start + 1);
@@ -4930,6 +5373,7 @@ impl App {
             range: lift_range,
             orig_kind: first.kind.clone(),
             orig_under: first.under.clone(),
+            multi,
         });
         if let Some(sc) = self.canvas_node_view_scope(id) {
             self.canvas.suppress_auto_undo += 1;
@@ -4952,6 +5396,14 @@ impl App {
     /// falling back to an enclosing parent heading outside the lifted block (`N2`).
     fn find_lifted_session_refs(sess: &LiftedEditSession, cur_note: &str) -> Option<Vec<canvas::BlockRef>> {
         let blocks = canvas::index_note_blocks(cur_note);
+        if sess.multi {
+            let all: Vec<canvas::BlockRef> = blocks
+                .iter()
+                .filter(|b| b.lines.start < sess.range.end && b.lines.end > sess.range.start)
+                .map(|b| b.block_ref.clone())
+                .collect();
+            return (!all.is_empty()).then_some(all);
+        }
         if sess.orig_kind == "heading" {
             let h = blocks
                 .iter()
@@ -5082,13 +5534,14 @@ impl App {
         }
         let src_text = self.note_text_for(&src_rel).to_string();
         let dst_text = self.note_text_for(&dst_rel).to_string();
+        let multi = brefs.len() > 1;
         let mut ranges = Vec::new();
         for bref in &brefs {
             let canvas::ResolvedBlock::Exact(ib) = canvas::resolve_block_ref(&src_text, bref) else {
                 self.toast("This line changed — pick it again before moving", tx);
                 return;
             };
-            ranges.push(ib.section_lines);
+            ranges.push(Self::canvas_lifted_block_range(&ib, multi));
         }
         let start = ranges.iter().map(|r| r.start).min().unwrap_or(0);
         let end = ranges.iter().map(|r| r.end).max().unwrap_or(start);
@@ -5393,6 +5846,184 @@ impl App {
         }
     }
 
+    /// Applies `mutate` to every currently selected formattable node as one canvas undo step.
+    fn canvas_mutate_selected_style(&mut self, mutate: impl Fn(&mut CanvasNode) -> bool) {
+        if self.canvas.selected.is_empty() || self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return };
+        let sel = self.canvas.selected.clone();
+        let mut changed = false;
+        if let Some(doc) = &mut self.canvas.doc {
+            for n in &mut doc.nodes {
+                if sel.iter().any(|id| id == &n.id) && CanvasNodeStyle::is_formattable(n) && mutate(n) {
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.push_canvas_undo(before);
+            self.save_active_canvas();
+        }
+    }
+
+    pub fn canvas_format_selected_font(&mut self, font: CanvasFont) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind == "ink" {
+                return false;
+            }
+            let next = if font == CanvasFont::Sans {
+                None
+            } else {
+                Some(serde_json::Value::String(font.id().into()))
+            };
+            if n.props.get("font") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("font".into(), v);
+                }
+                None => {
+                    n.props.remove("font");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_font_size(&mut self, sz: CanvasFontSize) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind == "ink" {
+                return false;
+            }
+            let next = if sz == CanvasFontSize::Md {
+                None
+            } else {
+                Some(serde_json::Value::String(sz.id().into()))
+            };
+            if n.props.get("fontSize") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("fontSize".into(), v);
+                }
+                None => {
+                    n.props.remove("fontSize");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_text_color(&mut self, color: CanvasInkColor) {
+        self.canvas_mutate_selected_style(|n| {
+            let next = if color == CanvasInkColor::Default {
+                None
+            } else {
+                Some(serde_json::Value::String(color.id().into()))
+            };
+            if n.props.get("textColor") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("textColor".into(), v);
+                }
+                None => {
+                    n.props.remove("textColor");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_fill_color(&mut self, color: CanvasFillColor) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind == "ink" {
+                return false;
+            }
+            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
+            let default_fill = if is_sticky {
+                CanvasFillColor::Sand
+            } else if n.kind == "text" {
+                CanvasFillColor::Transparent
+            } else {
+                CanvasFillColor::Surface
+            };
+            let next = if color == default_fill {
+                None
+            } else {
+                Some(serde_json::Value::String(color.id().into()))
+            };
+            if n.props.get("color") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("color".into(), v);
+                }
+                None => {
+                    n.props.remove("color");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_stroke_width(&mut self, width: CanvasStrokeWidth) {
+        self.canvas_mutate_selected_style(|n| {
+            if !matches!(n.kind.as_str(), "shape" | "ink") {
+                return false;
+            }
+            let next = if width == CanvasStrokeWidth::Thin {
+                None
+            } else {
+                Some(serde_json::Value::String(width.id().into()))
+            };
+            if n.props.get("strokeWidth") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("strokeWidth".into(), v);
+                }
+                None => {
+                    n.props.remove("strokeWidth");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_frame(&mut self, framed: bool) {
+        self.canvas_mutate_selected_style(|n| {
+            if matches!(n.kind.as_str(), "shape" | "ink") {
+                return false;
+            }
+            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
+            let default_framed = !(n.kind == "text" && !is_sticky);
+            let next = if framed == default_framed {
+                None
+            } else {
+                Some(serde_json::Value::Bool(framed))
+            };
+            if n.props.get("frame") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("frame".into(), v);
+                }
+                None => {
+                    n.props.remove("frame");
+                }
+            }
+            true
+        });
+    }
+
     // -------------------------------------------------------------------------
     // Stage 8: Stories (paths, play, reads as, nested canvases, Nearby, piles)
     // -------------------------------------------------------------------------
@@ -5443,6 +6074,129 @@ impl App {
             self.push_canvas_undo(before);
             self.save_active_canvas();
         }
+    }
+
+    /// True when `id` participates in any `path: true` edge on the active canvas.
+    pub fn canvas_node_on_path(&self, id: &str) -> bool {
+        self.canvas
+            .doc
+            .as_ref()
+            .is_some_and(|d| d.edges.iter().any(|e| e.is_path() && (e.from == id || e.to == id)))
+    }
+
+    /// True when any currently selected canvas element participates in a `path: true` edge.
+    pub fn canvas_selected_has_path(&self) -> bool {
+        if self.canvas.selected.is_empty() {
+            return false;
+        }
+        self.canvas.doc.as_ref().is_some_and(|d| {
+            d.edges.iter().any(|e| {
+                e.is_path()
+                    && (self.canvas.selected.iter().any(|id| id == &e.from)
+                        || self.canvas.selected.iter().any(|id| id == &e.to))
+            })
+        })
+    }
+
+    /// Removes path membership from `ids`: deletes unlabeled incident `path: true` edges (clearing
+    /// `props["path"]` on labeled edges so labels survive), and bridges `prev -> next` when an
+    /// interior path segment is spliced out while both neighbors remain on the path.
+    pub fn canvas_remove_path_for_ids(&mut self, ids: &[String], _tx: &mut Tx) {
+        if ids.is_empty() || self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return };
+        let drop_set: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let has_any = before
+            .edges
+            .iter()
+            .any(|e| e.is_path() && (drop_set.contains(e.from.as_str()) || drop_set.contains(e.to.as_str())));
+        if !has_any {
+            return;
+        }
+        let mut next_map: HashMap<&str, Vec<&str>> = HashMap::new();
+        for e in before.edges.iter().filter(|e| e.is_path()) {
+            next_map.entry(e.from.as_str()).or_default().push(e.to.as_str());
+        }
+        let mut bridges: Vec<(String, String)> = Vec::new();
+        for e in before.edges.iter().filter(|e| e.is_path()) {
+            if !drop_set.contains(e.from.as_str()) && drop_set.contains(e.to.as_str()) {
+                let mut stack = vec![e.to.as_str()];
+                let mut visited: HashSet<&str> = HashSet::new();
+                while let Some(cur) = stack.pop() {
+                    if !visited.insert(cur) {
+                        continue;
+                    }
+                    if let Some(nxts) = next_map.get(cur) {
+                        for &n in nxts {
+                            if drop_set.contains(n) {
+                                stack.push(n);
+                            } else if n != e.from.as_str() {
+                                let pair = (e.from.clone(), n.to_string());
+                                if !bridges.contains(&pair) {
+                                    bridges.push(pair);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.push_canvas_undo(before);
+        if let Some(doc) = &mut self.canvas.doc {
+            let mut kept = Vec::with_capacity(doc.edges.len());
+            for mut e in std::mem::take(&mut doc.edges) {
+                if e.is_path() && (drop_set.contains(e.from.as_str()) || drop_set.contains(e.to.as_str())) {
+                    if !e.label.trim().is_empty() {
+                        e.props.remove("path");
+                        kept.push(e);
+                    }
+                } else {
+                    kept.push(e);
+                }
+            }
+            doc.edges = kept;
+            for (from, to) in bridges {
+                if let Some(existing) = doc.edges.iter_mut().find(|e| e.from == from && e.to == to) {
+                    existing.props.insert("path".into(), serde_json::Value::Bool(true));
+                } else {
+                    let eid = next_edge_id(doc);
+                    doc.edges.push(CanvasEdge::new(eid, from, to, "", true));
+                }
+            }
+        }
+        if self.canvas.play.is_some() {
+            let steps = self.canvas_path_order();
+            if steps.is_empty() {
+                self.canvas.play = None;
+            } else if let Some(play) = &mut self.canvas.play {
+                play.idx = play.idx.min(steps.len() - 1);
+                play.steps = steps;
+            }
+        }
+        self.save_active_canvas();
+    }
+
+    /// Selection bar / menu `"Remove path"`: removes path membership from all selected nodes.
+    pub fn canvas_remove_path_selected(&mut self, tx: &mut Tx) {
+        let ids = self.canvas.selected.clone();
+        self.canvas_remove_path_for_ids(&ids, tx);
+    }
+
+    /// Removes path membership from a single node `id` (or all selected nodes when `id` is part
+    /// of a multi-selection).
+    pub fn canvas_remove_node_from_path(&mut self, id: &str, tx: &mut Tx) {
+        if self.canvas.is_selected(id) && self.canvas.selected.len() > 1 {
+            self.canvas_remove_path_selected(tx);
+        } else {
+            self.canvas_remove_path_for_ids(&[id.to_string()], tx);
+        }
+    }
+
+    /// Clears the entire path on the active canvas (preserving any labeled edges as plain edges).
+    pub fn canvas_clear_path(&mut self, tx: &mut Tx) {
+        let ids = self.canvas_path_order();
+        self.canvas_remove_path_for_ids(&ids, tx);
     }
 
     /// Ordered node IDs along the canvas's `path: true` edges (cycle-safe; independent of x/y position).
@@ -6021,4 +6775,106 @@ fn make_room_for_node(doc: &mut CanvasDoc, anchor_id: &str, gutter: f64) {
         active = next_active;
     }
     refit_groups(doc);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_runtime_with_canvas(doc: CanvasDoc) -> rune::Runtime<App> {
+        let mut rt = rune::Runtime::new(
+            crate::app::init(),
+            crate::ui::view,
+            (1200.0, 800.0),
+            rune::Env { system_dark: false, scale: 1.0 },
+        );
+        rt.state.canvas.doc = Some(doc);
+        rt
+    }
+
+    #[test]
+    fn line_up_selected_orders_path_nodes_first_then_non_path_by_xy() {
+        let mut doc = CanvasDoc::empty();
+        doc.nodes.push(CanvasNode::text_card("a", "A", 500.0, 200.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("b", "B", 100.0, 200.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("c", "C", 300.0, 100.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("d", "D", 50.0, 300.0, 120.0, 60.0));
+        // Path is c -> a -> b; d is not on the path.
+        doc.edges.push(CanvasEdge::new("e1", "c", "a", "", true));
+        doc.edges.push(CanvasEdge::new("e2", "a", "b", "", true));
+
+        let mut rt = test_runtime_with_canvas(doc);
+        rt.update(|s, tx| {
+            s.canvas.selected = vec!["a".into(), "b".into(), "c".into(), "d".into()];
+            s.canvas_line_up_selected(tx);
+        });
+
+        let doc = rt.state.canvas.doc.as_ref().unwrap();
+        let x_of = |id: &str| doc.nodes.iter().find(|n| n.id == id).unwrap().x;
+        let y_of = |id: &str| doc.nodes.iter().find(|n| n.id == id).unwrap().y;
+        assert!(x_of("c") < x_of("a") && x_of("a") < x_of("b") && x_of("b") < x_of("d"));
+        assert_eq!(x_of("c"), 50.0);
+        assert_eq!(y_of("c"), 100.0);
+        assert_eq!(y_of("d"), 100.0);
+    }
+
+    #[test]
+    fn remove_path_for_ids_bridges_interior_and_preserves_labeled_edges() {
+        let mut doc = CanvasDoc::empty();
+        doc.nodes.push(CanvasNode::text_card("a", "A", 0.0, 0.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("b", "B", 200.0, 0.0, 120.0, 60.0));
+        doc.nodes.push(CanvasNode::text_card("c", "C", 400.0, 0.0, 120.0, 60.0));
+        doc.edges.push(CanvasEdge::new("e1", "a", "b", "explains", true));
+        doc.edges.push(CanvasEdge::new("e2", "b", "c", "", true));
+
+        let mut rt = test_runtime_with_canvas(doc);
+        rt.update(|s, tx| {
+            s.canvas_remove_path_for_ids(&["b".into()], tx);
+        });
+
+        let doc = rt.state.canvas.doc.as_ref().unwrap();
+        assert_eq!(rt.state.canvas_path_order(), vec!["a", "c"]);
+        let labeled = doc.edges.iter().find(|e| e.from == "a" && e.to == "b").unwrap();
+        assert_eq!(labeled.label, "explains");
+        assert!(!labeled.is_path());
+        assert!(!doc.edges.iter().any(|e| e.from == "b" && e.to == "c"));
+        assert!(doc.edges.iter().any(|e| e.from == "a" && e.to == "c" && e.is_path()));
+    }
+
+    #[test]
+    fn default_text_node_is_frameless_while_sticky_and_file_are_framed() {
+        let plain = CanvasNode::text_card("t1", "Label", 0.0, 0.0, 120.0, 60.0);
+        let mut sticky = CanvasNode::text_card("t2", "Sticky", 0.0, 0.0, 120.0, 60.0);
+        sticky.props.insert("sticky".into(), serde_json::Value::Bool(true));
+        let note = CanvasNode::file("n1", "Brief.md", 0.0, 0.0, 260.0, 180.0, "preview", None);
+
+        let plain_style = CanvasNodeStyle::from_node(&plain);
+        assert!(!plain_style.framed);
+        assert_eq!(plain_style.fill_color, CanvasFillColor::Transparent);
+
+        let sticky_style = CanvasNodeStyle::from_node(&sticky);
+        assert!(sticky_style.framed);
+        assert_eq!(sticky_style.fill_color, CanvasFillColor::Sand);
+
+        let note_style = CanvasNodeStyle::from_node(&note);
+        assert!(note_style.framed);
+        assert_eq!(note_style.fill_color, CanvasFillColor::Surface);
+
+        let mut framed_text = plain;
+        framed_text.props.insert("frame".into(), serde_json::Value::Bool(true));
+        assert!(CanvasNodeStyle::from_node(&framed_text).framed);
+    }
+
+    #[test]
+    fn lifted_block_range_keeps_multi_block_selection_tight_to_selected_blocks() {
+        let md = "# Title\n\nFirst para.\n\nSecond para.\n";
+        let blocks = canvas::index_note_blocks(md);
+        let heading = &blocks[0];
+        let first = &blocks[1];
+
+        // Single-heading lift captures the whole section; multi-block lift keeps only each block's lines.
+        assert_eq!(App::canvas_lifted_block_range(heading, false), 0..5);
+        assert_eq!(App::canvas_lifted_block_range(heading, true), 0..1);
+        assert_eq!(App::canvas_lifted_block_range(first, true), 2..3);
+    }
 }

@@ -391,6 +391,19 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 viewport,
             })
         }
+        Some(crate::reader::SelBarMode::CanvasCard(cid)) => {
+            let vid = crate::note_view::ViewId::Card(cid.clone());
+            let mut rects = cx.selection_rects();
+            if rects.is_empty() {
+                rects = cx.field_selection_rects(&vid.key("editor"));
+            }
+            let viewport = cx.layout("canvas-stage").unwrap_or([0.0, 0.0, vw, vh]);
+            rects.first().copied().map(|first| SelBarAnchor {
+                first,
+                last: rects.last().copied().unwrap_or(first),
+                viewport,
+            })
+        }
         None => None,
     };
     let v = V { s, p, dark, vw, vh, trailing, caret, caret_view, find_at, place_at, sel_bar, view: None };

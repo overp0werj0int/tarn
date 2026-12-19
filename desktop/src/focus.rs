@@ -93,6 +93,7 @@ pub const STOPS: &[(&str, Pane)] = &[
     ("mermaid-expand:", Pane::Note),
     ("page-img:", Pane::Note),
     ("bloom-", Pane::Note),
+    ("canvas-fmt-", Pane::Note),
     ("sel-bar-", Pane::Note),
     ("board-lane-fold:", Pane::Note),
     ("board-undo-", Pane::Note),

@@ -724,10 +724,30 @@ pub(super) fn look_ui_at(v: V, width: f32) -> Look {
 pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLayout) -> Look {
     let set = v.s.settings();
     let typeset = layout.is_typeset();
-    let family = if typeset { theme::LATIN_MODERN } else { theme::resolve_prose_font(&set.preview_font).family };
+    let mut family = if typeset { theme::LATIN_MODERN } else { theme::resolve_prose_font(&set.preview_font).family };
     let mono = if typeset { theme::LATIN_MODERN_MONO } else { theme::pick(&theme::CODE_FONTS, &set.code_font).family };
-    let b = if typeset { typeset_body_size(set.size as f32) } else { set.size as f32 };
+    let mut b = if typeset { typeset_body_size(set.size as f32) } else { set.size as f32 };
     let lead = if typeset { typeset_lead(set.line_height) } else { set.line_height.preview_lead() };
+    let mut c = Roles::new(v.p);
+    if let Some(sp) = v.view {
+        if let Some(f) = sp.font_override {
+            family = match f {
+                crate::canvas_app::CanvasFont::Sans => theme::SANS,
+                crate::canvas_app::CanvasFont::Serif => theme::SERIF,
+                crate::canvas_app::CanvasFont::Mono => super::styles::ui_mono_family(),
+            };
+        }
+        if let Some(sz) = sp.size_override {
+            b = sz;
+        }
+        if let Some(ink) = sp.ink_override {
+            c.text = ink;
+            c.strong = ink;
+        }
+        if let Some(bg) = sp.bg_override {
+            c.bg = bg;
+        }
+    }
     let (asc, desc) = theme::metrics(family);
     let (mono_asc, mono_desc) = theme::metrics(mono);
     Look {
@@ -743,7 +763,7 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
         xh: page::x_height(family),
         width,
         dark: v.p.dark,
-        c: Roles::new(v.p),
+        c,
         typeset,
     }
 }
@@ -768,10 +788,32 @@ pub(super) fn scroll_fade() -> rune::ScrollFade {
 }
 
 /// Renders a short standalone Markdown string (such as a canvas `text` card) using Quire's real
-/// block renderer (`blocks::build` + `Cx::top_block`).
-pub(super) fn render_markdown(v: V, key: String, src: &str, width: f32) -> El {
+/// block renderer (`blocks::build` + `Cx::top_block`) with optional font, size, and ink overrides.
+pub(super) fn render_markdown_styled(
+    v: V,
+    key: String,
+    src: &str,
+    width: f32,
+    font: crate::canvas_app::CanvasFont,
+    font_size: f32,
+    ink_override: Option<Color>,
+) -> El {
     let doc = crate::blocks::build(src);
-    let look = look_for(v, width.max(80.0), crate::front_matter::PreviewLayout::Default);
+    let mut look = look_for(v, width.max(80.0), crate::front_matter::PreviewLayout::Default);
+    look.family = match font {
+        crate::canvas_app::CanvasFont::Sans => theme::SANS,
+        crate::canvas_app::CanvasFont::Serif => theme::SERIF,
+        crate::canvas_app::CanvasFont::Mono => super::styles::ui_mono_family(),
+    };
+    let (asc, desc) = theme::metrics(look.family);
+    look.asc = asc;
+    look.desc = desc;
+    look.xh = page::x_height(look.family);
+    look.b = font_size;
+    if let Some(ink) = ink_override {
+        look.c.text = ink;
+        look.c.strong = ink;
+    }
     let gaps = page::gaps(look.b, &doc.blocks);
     let cx = Cx {
         v,
@@ -858,6 +900,10 @@ pub fn preview(v: V) -> El {
                 sp.max_level,
                 sp.only_lines.as_ref().map(|v| v.iter().map(|r| (r.start, r.end)).collect::<Vec<_>>()),
                 sp.lifted_out.iter().map(|(r, ex, id)| (r.start, r.end, ex.as_str(), id.as_str())).collect::<Vec<_>>(),
+                sp.font_override,
+                sp.size_override.map(f32::to_bits),
+                sp.ink_override.map(|c| (c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits())),
+                sp.bg_override.map(|c| (c.r.to_bits(), c.g.to_bits(), c.b.to_bits(), c.a.to_bits())),
             )),
         )
             .hash(&mut h);
@@ -3211,8 +3257,33 @@ pub fn selection_mini_bar(v: V) -> Option<El> {
     use super::components::{Control, mini_bar, mini_bar_w, mini_button, selection_bar_pos};
     use super::tokens::motion;
 
-    if v.s.selection_bar_mode() != Some(crate::reader::SelBarMode::Preview) {
-        return None;
+    match v.s.selection_bar_mode() {
+        Some(crate::reader::SelBarMode::CanvasCard(cid)) => {
+            let anchor = v.sel_bar?;
+            let bar_w = mini_bar_w(2);
+            let place = selection_bar_pos(anchor.first, anchor.last, bar_w, anchor.viewport)?;
+            let p = v.p;
+            let cid_lift = cid.clone();
+            let lift_btn = mini_button(p, "sel-bar-lift", &icons::EXTERNAL, "Lift selection onto canvas", None)
+                .control(move |s: &mut App, tx| {
+                    let _ = s.canvas_lift_selection(&cid_lift, tx);
+                });
+            let copy_md = mini_button(p, "sel-bar-copy-md", &icons::COPY, "Copy Markdown", None)
+                .control(|s: &mut App, tx| s.sel_copy_markdown(tx));
+            return Some(
+                super::focus::stop(mini_bar(p, "sel-minibar"))
+                    .pin(Some(place.x), Some(place.y), None, None)
+                    .paint_order(46)
+                    .keeps_text_selection()
+                    .on_press(|_: &mut App| {})
+                    .label("Selection actions")
+                    .transition(motion::modal_fade(motion::InputSource::Pointer))
+                    .child(lift_btn)
+                    .child(copy_md),
+            );
+        }
+        Some(crate::reader::SelBarMode::Preview) => {}
+        _ => return None,
     }
     let anchor = v.sel_bar?;
     let bar_w = mini_bar_w(4);

@@ -45,10 +45,11 @@ pub const CODE_COLLAPSE_LINES: usize = 24;
 const BLOOM_EXCERPT_CHARS: usize = 240;
 
 /// Active surface for the selection-anchored floating mini-bar (`P-ZEN-03`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SelBarMode {
     Preview,
     ZenSource,
+    CanvasCard(String),
 }
 
 /// State for the selection-anchored floating mini-bar in Preview and Zen Source (`P-ZEN-03`).
@@ -1675,13 +1676,34 @@ impl App {
     /// Works identically in `Primary` (`pb-...`) and mounted views (`cv:<id>:pb-...`,
     /// `peek:pb-...`, `beside:pb-...`, `S2`).
     pub(crate) fn selected_block_span(&self, doc: &Doc, tx: &Tx) -> Option<(usize, usize)> {
+        self.selected_block_span_in(doc, None, tx)
+    }
+
+    /// Same as [`Self::selected_block_span`], optionally restricted to elements inside `view`.
+    pub(crate) fn selected_block_span_in(
+        &self,
+        doc: &Doc,
+        view: Option<&crate::note_view::ViewId>,
+        tx: &Tx,
+    ) -> Option<(usize, usize)> {
         let sel = tx.text_selection()?;
+        let prefix = view.and_then(|v| match v {
+            crate::note_view::ViewId::Primary => None,
+            crate::note_view::ViewId::Card(cid) => Some(format!("cv:{cid}:")),
+            crate::note_view::ViewId::Peek => Some("peek:".to_string()),
+            crate::note_view::ViewId::Beside => Some("beside:".to_string()),
+        });
         let mut first: Option<usize> = None;
         let mut last: Option<usize> = None;
         for t in sel.texts().iter().filter(|t| t.is_selected()) {
             let Some(k) = t.path().split('/').find_map(|seg| {
-                let raw = seg.rsplit(':').next().unwrap_or(seg);
-                raw.starts_with("pb-").then_some(raw)
+                if let Some(pre) = &prefix {
+                    let rest = seg.strip_prefix(pre.as_str())?;
+                    rest.starts_with("pb-").then_some(rest)
+                } else {
+                    let raw = seg.rsplit(':').next().unwrap_or(seg);
+                    raw.starts_with("pb-").then_some(raw)
+                }
             }) else {
                 continue;
             };
@@ -2628,13 +2650,22 @@ impl App {
     /// minimum length (`>= 3` chars), note-body scoping, and automatic hiding while any Zen edge
     /// panel, modal/menu layer, bloom card, autocomplete popover, or pointer drag is active.
     pub fn selection_bar_mode(&self) -> Option<SelBarMode> {
-        if self.screen != crate::app::Screen::Vault || !self.has_active_note() || self.active_locked() {
+        if self.screen != crate::app::Screen::Vault {
             return None;
         }
         if !self.layers.is_empty() || self.zen_hover.is_open() || self.zen_edge_open().is_some() {
             return None;
         }
         if self.reader.bloom.open.is_some() || self.ac_active() || self.reader.sel_bar.pressing {
+            return None;
+        }
+        if self.is_canvas_tab()
+            && let Some(cid) = self.canvas.stepped_in.as_deref()
+            && self.canvas_has_card_selection(cid)
+        {
+            return Some(SelBarMode::CanvasCard(cid.to_string()));
+        }
+        if !self.has_active_note() || self.active_locked() {
             return None;
         }
         match self.mode {
@@ -2713,6 +2744,21 @@ impl App {
             self.reader.sel_bar.clear_preview();
             changed = true;
         }
+        if self.is_canvas_tab() {
+            let stepped = self.canvas.stepped_in.clone();
+            let has_text_sel = tx.text_selection().is_some();
+            for (vid, slot) in &mut self.view_slots {
+                if let crate::note_view::ViewId::Card(cid) = vid {
+                    let is_stepped = stepped.as_deref() == Some(cid.as_str());
+                    if (!is_stepped || !has_text_sel)
+                        && (slot.reader.sel_bar.preview_ready || slot.reader.sel_bar.preview_dismissed)
+                    {
+                        slot.reader.sel_bar.clear_preview();
+                        changed = true;
+                    }
+                }
+            }
+        }
         if let Some(d) = &self.reader.sel_bar.dismissed_source
             && self.source_selection_sig().as_ref() != Some(d)
         {
@@ -2733,6 +2779,15 @@ impl App {
             }
             Some(SelBarMode::ZenSource) => {
                 self.reader.sel_bar.dismissed_source = self.source_selection_sig();
+                self.layer_swap = true;
+                self.layer_swap_shown.set(false);
+                true
+            }
+            Some(SelBarMode::CanvasCard(cid)) => {
+                tx.clear_text_selection();
+                if let Some(slot) = self.view_slots.get_mut(&crate::note_view::ViewId::Card(cid)) {
+                    slot.reader.sel_bar.clear_preview();
+                }
                 self.layer_swap = true;
                 self.layer_swap_shown.set(false);
                 true

@@ -1,0 +1,31 @@
+Selecting text across multiple blocks inside a stepped-in card reveals Lift selection in the floating mini-bar and lifts all blocks containing the selection as one single lifted card.
+note: Story.md
+state: {"left_open": true}
+events: tap:canvas:Canvases|LiftSel.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0.9 key:Home+cmd@1.2 key:Down@1.4 key:Down@1.5 key:Down+shift@1.7 key:Down+shift@1.8 key:Down+shift@1.9 key:End+shift@2.0 tap:sel-bar-lift@2.4 key:s+cmd@2.8
+expect: filehas:Canvases/LiftSel.canvas="id":"x1": true
+expect: filehas:Canvases/LiftSel.canvas="kind":"para": true
+expect: text:canvas-lifted-body:x1: 'Alpha block text. Beta block text.'
+--- before
+# Story
+
+Alpha block text.
+
+Beta block text.
+
+Gamma untouched block.
+--- file Canvases/LiftSel.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"n1","type":"file","file":"Story.md","x":80,"y":60,"width":360,"height":320,"props":{"view":"source"}}
+ ],
+ "edges": []
+}
+--- after
+# Story
+
+Alpha block text.
+
+Beta block text.
+
+Gamma untouched block.

@@ -12,11 +12,11 @@ use super::V;
 use super::components::{
     BarAction, Button, CanvasOverview, CanvasOverviewSize, CanvasToolItem, CanvasToolbar,
     CanvasToolbarSize, ConnectionDot, Hint, IconButton, IconButtonSize, InputSize, OverviewItem,
-    checkbox_box, dialog_frame, input_focus_ring_when, input_frame, popup_frame, section_header,
-    selection_bar, selection_overlay,
+    checkbox_box, choice_pill, dialog_frame, input_focus_ring_when, input_frame, popup_frame,
+    section_header, seg, segmented_sm, selection_bar, selection_overlay, switch,
 };
 use super::icons::{
-    CANVAS, CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CIRCLE, COPY, CURSOR, DIAMOND, EXTERNAL,
+    CANVAS, CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CIRCLE, CLOSE, COPY, CURSOR, DIAMOND, EXTERNAL,
     FILE_PLUS, FILE_TEXT, FIT, FOLDER, HAND, LINE_SEGMENT, MINUS, PLAY, PLUS, RECTANGLE, ROWS,
     SCRIBBLE, SEARCH, SIDEBAR_RIGHT, STICKY, TRASH,
 };
@@ -25,7 +25,8 @@ use super::tokens::{Elevation, Zone, radius, size, space};
 use crate::app::{App, Mode};
 use crate::canvas::{self, CanvasEdge, CanvasNode};
 use crate::canvas_app::{
-    CanvasDrag, CanvasTool, LOD_ZOOM, PortSide, ResizeHandle, WORLD_HALF, in_group_scope,
+    CanvasDrag, CanvasFillColor, CanvasFont, CanvasFontSize, CanvasInkColor, CanvasNodeStyle,
+    CanvasStrokeWidth, CanvasTool, LOD_ZOOM, PortSide, ResizeHandle, WORLD_HALF, in_group_scope,
     is_note_path, mode_label, node_text, node_view_and_layout,
 };
 use crate::md;
@@ -747,28 +748,38 @@ pub(super) fn view(v: V) -> El {
     // raised cleanly above the bottom toolbar so they never overlap.
     if s.canvas.selected.len() >= 2 && s.canvas.drag.is_none() {
         let count = s.canvas.selected.len();
+        let mut actions = vec![
+            BarAction::new(
+                "canvas-sel-group",
+                &FOLDER,
+                "Group",
+                crate::keymap::label_of("Ctrl+G"),
+                |s, tx| s.canvas_group_selected(tx),
+            ),
+            BarAction::new("canvas-sel-lineup", &ROWS, "Line up", String::new(), |s, tx| {
+                s.canvas_line_up_selected(tx)
+            }),
+            BarAction::new("canvas-sel-connect", &LINE_SEGMENT, "Connect", String::new(), |s, tx| {
+                s.canvas_connect_selected(tx)
+            }),
+            BarAction::new("canvas-sel-path", &PLAY, "Path", String::new(), |s, tx| {
+                s.canvas_path_selected(tx)
+            }),
+        ];
+        if s.canvas_selected_has_path() {
+            actions.push(BarAction::new(
+                "canvas-sel-unpath",
+                &CLOSE,
+                "Remove path",
+                String::new(),
+                |s, tx| s.canvas_remove_path_selected(tx),
+            ));
+        }
         let bar = selection_bar(
             p,
             "canvas-selection-bar",
             format!("{count} selected"),
-            vec![
-                BarAction::new(
-                    "canvas-sel-group",
-                    &FOLDER,
-                    "Group",
-                    crate::keymap::label_of("Ctrl+G"),
-                    |s, tx| s.canvas_group_selected(tx),
-                ),
-                BarAction::new("canvas-sel-lineup", &ROWS, "Line up", String::new(), |s, tx| {
-                    s.canvas_line_up_selected(tx)
-                }),
-                BarAction::new("canvas-sel-connect", &LINE_SEGMENT, "Connect", String::new(), |s, tx| {
-                    s.canvas_connect_selected(tx)
-                }),
-                BarAction::new("canvas-sel-path", &PLAY, "Path", String::new(), |s, tx| {
-                    s.canvas_path_selected(tx)
-                }),
-            ],
+            actions,
             vec![BarAction::quiet("canvas-sel-remove", &TRASH, "Remove", |s, tx| {
                 s.canvas_delete_selected(tx)
             })],
@@ -779,6 +790,14 @@ pub(super) fn view(v: V) -> El {
             el().pin(Some(0.0), Some(0.0), Some(0.0), Some(52.0))
                 .paint_order(52)
                 .child(bar),
+        );
+    }
+
+    if let Some(fmt) = format_sidebar(v, doc, sh) {
+        stage = stage.child(
+            el().pin(Some(space::PX_16), Some(space::PX_16), None, None)
+                .paint_order(51)
+                .child(fmt),
         );
     }
 
@@ -1743,12 +1762,16 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     let nx = node.x as f32;
     let ny = node.y as f32;
     let is_sticky = node.kind == "text" && node.prop_bool("sticky") == Some(true);
-    let is_frameless = matches!(node.kind.as_str(), "shape" | "ink");
-    let nw = (node.width as f32).max(if is_frameless { 28.0 } else { 60.0 });
-    let nh = (node.height as f32).max(if is_frameless { 28.0 } else { 48.0 });
+    let style = CanvasNodeStyle::from_node(node);
+    let is_frameless = !style.framed;
+    let is_shape_or_ink = matches!(node.kind.as_str(), "shape" | "ink");
+    let nw = (node.width as f32).max(if is_shape_or_ink { 28.0 } else { 60.0 });
+    let nh = (node.height as f32).max(if is_shape_or_ink { 28.0 } else { 48.0 });
     let selected = s.canvas.is_selected(&id);
     let single_sel = selected && s.canvas.selected.len() == 1;
     let stepped_in = s.canvas.stepped_in.as_deref() == Some(id.as_str());
+    let editing_this = s.canvas.editing_text.as_ref().is_some_and(|(eid, _, _)| eid == &id)
+        || s.canvas.lifted_edit_session.as_ref().is_some_and(|sess| sess.card_id == id);
     let connect_src = s.canvas.connect_from.as_deref() == Some(id.as_str());
     let connect_hover = matches!(&s.canvas.drag, Some(CanvasDrag::Connect { hover_target: Some(t), .. }) if t == &id);
     let in_scope = in_group_scope(doc, &id, &s.canvas.group_scope);
@@ -1763,14 +1786,14 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     };
     let draw_or_pan_tool = s.canvas.space_held
         || matches!(s.canvas.tool, CanvasTool::Pen | CanvasTool::Shape(_) | CanvasTool::Hand);
-    let border_col = if stepped_in || selected || connect_src || connect_hover {
+    let border_col = if stepped_in || selected || connect_src || connect_hover || editing_this {
         c.accent
     } else if is_frameless || is_sticky {
         Color::TRANSPARENT
     } else {
         c.hairline
     };
-    let border_w = if stepped_in || connect_hover {
+    let border_w = if stepped_in || connect_hover || editing_this {
         2.0
     } else if selected || connect_src {
         1.5
@@ -1779,19 +1802,21 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     } else {
         1.0
     };
-    let card_fill = if is_frameless {
+    let card_fill = if is_shape_or_ink {
         Color::TRANSPARENT
-    } else if is_sticky {
-        sticky_tint(p, node.prop_str("color").unwrap_or("sand"))
+    } else if style.fill_color != CanvasFillColor::Transparent {
+        canvas_fill_color(p, style.fill_color)
+    } else if is_frameless {
+        Color::TRANSPARENT
     } else {
         c.bg
     };
 
     let inner = match node.kind.as_str() {
-        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in),
-        "text" => text_card_body(v, node, nw, nh, zoom),
-        "shape" => shape_card_body(v, node, nw, nh, zoom),
-        "ink" => ink_card_body(v, node, nw, nh),
+        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in, style, card_fill),
+        "text" => text_card_body(v, node, nw, nh, zoom, style),
+        "shape" => shape_card_body(v, node, nw, nh, zoom, style),
+        "ink" => ink_card_body(v, node, nw, nh, style),
         "scene" => scene_card_body(v, node, nw, nh, zoom),
         "link" => link_card_body(v, node, nw, nh, zoom),
         "canvas" => nested_canvas_card_body(v, node, nw, nh),
@@ -1813,11 +1838,12 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     let id_drag = id.clone();
     let id_menu = id.clone();
 
+    let card_radius = if is_sticky { 4.0 } else { radius::FIELD };
     let mut card_base = el()
         .key(format!("canvas-card:{id}"))
         .pin(Some(nx + WORLD_HALF), Some(ny + WORLD_HALF), None, None)
         .size(nw, nh)
-        .radius(if is_sticky { 4.0 } else { radius::FIELD })
+        .radius(card_radius)
         .fill(card_fill)
         .border(border_w, border_col)
         .border_layout()
@@ -1825,8 +1851,8 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         .paint_order(if stepped_in { 25 } else if selected { 18 } else { 10 })
         .child(
             el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .radius(if is_sticky { 4.0 } else { radius::FIELD })
-                .clip_rounded(if is_frameless { 0.0 } else if is_sticky { 4.0 } else { radius::FIELD })
+                .radius(card_radius)
+                .clip_rounded(if is_shape_or_ink { 0.0 } else { card_radius })
                 .child(inner),
         );
     if !stepped_in && !draw_or_pan_tool {
@@ -1843,8 +1869,6 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     // When NOT stepped in (and not inline-editing a text card), clicking selects, double-clicking
     // steps in, and dragging moves the card. When Pen/Shape/Hand/Space-pan is active (S6, S7, S20),
     // drags over cards forward straight to the stage so drawing/panning works over any card.
-    let editing_this = s.canvas.editing_text.as_ref().is_some_and(|(eid, _, _)| eid == &id)
-        || s.canvas.lifted_edit_session.as_ref().is_some_and(|sess| sess.card_id == id);
     if draw_or_pan_tool && !editing_this {
         card = card.on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
             s.canvas_card_drag(&id_drag, d, tx);
@@ -1914,7 +1938,18 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
 
 /// Renders a `type: "file"` card: live note (Source/Edit/Preview/Map/Board), image, attachment,
 /// or missing-note recovery card, with LOD title-only mode below `LOD_ZOOM` (`0.35`).
-fn file_card_body(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, nw: f32, nh: f32, zoom: f32, stepped_in: bool) -> El {
+#[allow(clippy::too_many_arguments)]
+fn file_card_body(
+    v: V,
+    node: &CanvasNode,
+    doc: &canvas::CanvasDoc,
+    nw: f32,
+    nh: f32,
+    zoom: f32,
+    stepped_in: bool,
+    style: CanvasNodeStyle,
+    card_fill: Color,
+) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
@@ -2123,7 +2158,7 @@ fn file_card_body(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, nw: f32, nh:
 
     // Stage 6: Lifted block or section card (`props.blocks: [BlockRef]`).
     if let Some(brefs) = node.blocks() {
-        return lifted_card_body(v, node, rel, &display_name, &brefs, nw, nh, stepped_in);
+        return lifted_card_body(v, node, rel, &display_name, &brefs, nw, nh, stepped_in, style, card_fill);
     }
 
     // Live Quire note view (`Source`, `Edit`, `Preview`, `Map`, `Board` in any layout!).
@@ -2132,6 +2167,16 @@ fn file_card_body(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, nw: f32, nh:
     let mut spec = NoteViewSpec::card(node.id.clone(), rel.to_string(), mode, layout, [nw, view_h]);
     spec.zoom = zoom;
     spec.interactive = stepped_in;
+    if style.font_explicit {
+        spec.font_override = Some(style.font);
+    }
+    if style.size_explicit {
+        spec.size_override = Some(style.font_size.px());
+    }
+    spec.ink_override = canvas_ink_color(p, style.text_color);
+    if style.fill_color != CanvasFillColor::Surface || !style.framed {
+        spec.bg_override = Some(card_fill);
+    }
     if let Some(ml) = node.props.get("maxLevel").and_then(|v| v.as_u64()) {
         spec.max_level = Some(ml as usize);
     }
@@ -2142,9 +2187,14 @@ fn file_card_body(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, nw: f32, nh:
                 continue;
             }
             let Some(brefs) = other.blocks() else { continue };
+            let multi = brefs.len() > 1;
             for bref in &brefs {
                 if let canvas::ResolvedBlock::Exact(ib) = s.canvas_resolve_block_cached(rel, bref) {
-                    spec.lifted_out.push((ib.section_lines, ib.excerpt, other.id.clone()));
+                    spec.lifted_out.push((
+                        crate::app::App::canvas_lifted_block_range(&ib, multi),
+                        ib.excerpt,
+                        other.id.clone(),
+                    ));
                 }
             }
         }
@@ -2178,6 +2228,7 @@ fn file_card_body(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, nw: f32, nh:
 
 /// Renders a Stage 6 lifted block/section card (`from <Note>` + `Put back` + real Preview lines,
 /// inline editor for editing the real `.md` lines, or explicit `"This line changed"` re-picker).
+#[allow(clippy::too_many_arguments)]
 fn lifted_card_body(
     v: V,
     node: &CanvasNode,
@@ -2187,6 +2238,8 @@ fn lifted_card_body(
     nw: f32,
     nh: f32,
     stepped_in: bool,
+    style: CanvasNodeStyle,
+    card_fill: Color,
 ) -> El {
     let p = v.p;
     let s = v.s;
@@ -2249,9 +2302,12 @@ fn lifted_card_body(
 
     let mut resolved_ranges = Vec::new();
     let mut changed_candidates = None;
+    let multi = brefs.len() > 1;
     for bref in brefs {
         match s.canvas_resolve_block_cached(rel, bref) {
-            canvas::ResolvedBlock::Exact(ib) => resolved_ranges.push(ib.section_lines),
+            canvas::ResolvedBlock::Exact(ib) => {
+                resolved_ranges.push(crate::app::App::canvas_lifted_block_range(&ib, multi));
+            }
             canvas::ResolvedBlock::Changed { candidates } => {
                 changed_candidates = Some(candidates);
                 break;
@@ -2314,6 +2370,16 @@ fn lifted_card_body(
     let view_mode = if editing_this { Mode::Edit } else { Mode::Preview };
     let mut spec = NoteViewSpec::card(id.clone(), rel.to_string(), view_mode, None, [nw, view_h]);
     spec.interactive = editing_this;
+    if style.font_explicit {
+        spec.font_override = Some(style.font);
+    }
+    if style.size_explicit {
+        spec.size_override = Some(style.font_size.px());
+    }
+    spec.ink_override = canvas_ink_color(p, style.text_color);
+    if style.fill_color != CanvasFillColor::Surface || !style.framed {
+        spec.bg_override = Some(card_fill);
+    }
     spec.only_lines = Some(if editing_this
         && let Some(sess) = &s.canvas.lifted_edit_session
         && sess.card_id == id
@@ -2339,7 +2405,7 @@ fn lifted_card_body(
     col()
         .w_full()
         .h_full()
-        .fill(c.bg)
+        .fill(card_fill)
         .child(header)
         .child(el().w_full().h(1.0).fill(c.hairline))
         .child(body)
@@ -2388,12 +2454,16 @@ fn card_header_bar(v: V, id: &str, title: &str, mode: Option<Mode>, stepped_in: 
     bar
 }
 
-/// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Quire Markdown.
-fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, zoom: f32) -> El {
+/// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Quire Markdown
+/// styled with the node's chosen font, size, and ink color.
+fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, zoom: f32, style: CanvasNodeStyle) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
     let raw = node_text(node);
+    let ink = canvas_ink_color(p, style.text_color);
+    let text_col = ink.unwrap_or(c.text);
+    let font_px = style.font_size.px();
 
     if zoom < LOD_ZOOM {
         let first = raw.lines().find(|l| !l.trim().is_empty()).unwrap_or("Text card");
@@ -2404,17 +2474,22 @@ fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, zoom: f32) -> El {
             .px(12.0)
             .py(10.0)
             .center()
-            .child(text(first.to_string()).font(sans(title_px, weight::MEDIUM)).color(c.strong).wrap());
+            .child(
+                text(first.to_string())
+                    .font(styles::canvas_text(style.font, title_px, weight::MEDIUM))
+                    .color(ink.unwrap_or(c.strong))
+                    .wrap(),
+            );
     }
 
     if let Some((eid, ed, _)) = &s.canvas.editing_text
         && eid == &node.id
     {
-        let field = text_input(ed, sans(scale::BODY, weight::REGULAR))
+        let field = text_input(ed, styles::canvas_text(style.font, font_px, weight::REGULAR))
             .key(format!("canvas-text-edit:{}", node.id))
             .w_full()
             .h_full()
-            .color(c.text)
+            .color(text_col)
             .hint("Write something…", c.faint)
             .caret(c.accent, c.selection)
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
@@ -2448,7 +2523,7 @@ fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, zoom: f32) -> El {
             .py(space::PX_10)
             .child(
                 text("Double-click to write…")
-                    .font(sans(scale::BODY, weight::REGULAR))
+                    .font(styles::canvas_text(style.font, font_px, weight::REGULAR))
                     .color(c.faint),
             );
     }
@@ -2458,12 +2533,43 @@ fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, zoom: f32) -> El {
         .px(space::PX_12)
         .py(space::PX_10)
         .clip_rounded(0.0)
-        .child(super::preview::render_markdown(
+        .child(super::preview::render_markdown_styled(
             v,
             format!("canvas-text-md:{}", node.id),
             raw,
             (nw - 24.0).max(80.0),
+            style.font,
+            font_px,
+            ink,
         ))
+}
+
+/// Theme-aware text / stroke colors for Excalidraw-style canvas formatting.
+fn canvas_ink_color(p: &crate::theme::Pal, ink: CanvasInkColor) -> Option<Color> {
+    let c = Roles::new(p);
+    match ink {
+        CanvasInkColor::Default => None,
+        CanvasInkColor::Accent => Some(c.accent),
+        CanvasInkColor::Red => Some(rune::color::hex(if p.dark { "#f38b8b" } else { "#c92a2a" }).unwrap_or(p.err)),
+        CanvasInkColor::Orange => Some(rune::color::hex(if p.dark { "#f2b26b" } else { "#c25e00" }).unwrap_or(c.accent)),
+        CanvasInkColor::Green => Some(rune::color::hex(if p.dark { "#7bd88f" } else { "#2b7a3d" }).unwrap_or(c.accent)),
+        CanvasInkColor::Blue => Some(rune::color::hex(if p.dark { "#7db7f8" } else { "#1b6ec2" }).unwrap_or(c.accent)),
+        CanvasInkColor::Purple => Some(rune::color::hex(if p.dark { "#c39ef3" } else { "#7048c6" }).unwrap_or(c.accent)),
+        CanvasInkColor::Muted => Some(c.dim),
+    }
+}
+
+/// Theme-aware fill color for canvas cards, stickies, and shapes.
+fn canvas_fill_color(p: &crate::theme::Pal, fill: CanvasFillColor) -> Color {
+    match fill {
+        CanvasFillColor::Transparent => Color::TRANSPARENT,
+        CanvasFillColor::Surface => Roles::new(p).bg,
+        CanvasFillColor::Sand => sticky_tint(p, "sand"),
+        CanvasFillColor::Sage => sticky_tint(p, "sage"),
+        CanvasFillColor::Sky => sticky_tint(p, "sky"),
+        CanvasFillColor::Blush => sticky_tint(p, "blush"),
+        CanvasFillColor::Lavender => sticky_tint(p, "lavender"),
+    }
 }
 
 /// Five muted theme-aware sticky-note paper tints (`Objects.dc.html`).
@@ -2488,20 +2594,21 @@ fn sticky_tint(p: &crate::theme::Pal, name: &str) -> Color {
     rune::color::hex(hex).unwrap_or(p.bg)
 }
 
-/// Renders a Stage 7 `type: "shape"` (`rect`, `ellipse`, `diamond`), crisp or hand-drawn per Settings.
-fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32) -> El {
+/// Renders a Stage 7 `type: "shape"` (`rect`, `ellipse`, `diamond`), crisp or hand-drawn per Settings,
+/// honoring per-node stroke color, stroke width, fill color, font, and font size.
+fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style: CanvasNodeStyle) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
     let kind = node.prop_str("shape").unwrap_or("rect");
     let sketchy = s.settings().canvas_sketchy;
     let seed = id_seed(&node.id);
-    let fill_col = node
-        .prop_str("color")
-        .map(|col| sticky_tint(p, col))
-        .unwrap_or(c.bg);
-    let stroke_col = c.dim;
-    let pad = 3.0f32;
+    let fill_col = canvas_fill_color(p, style.fill_color);
+    let ink = canvas_ink_color(p, style.text_color);
+    let stroke_col = ink.unwrap_or(c.dim);
+    let label_col = ink.unwrap_or(c.strong);
+    let stroke_w = if kind == "line" { style.stroke_width.px() + 0.5 } else { style.stroke_width.px() };
+    let pad = (stroke_w * 0.5 + 2.0).max(3.0);
     let x0 = pad;
     let y0 = pad;
     let x1 = (nw - pad).max(pad + 8.0);
@@ -2535,18 +2642,19 @@ fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32) -> El 
         }
         _ => vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]],
     };
-    if kind != "line" && pts.len() >= 4 {
+    if kind != "line" && pts.len() >= 4 && style.fill_color != CanvasFillColor::Transparent {
         shape = shape.fill(pts[..pts.len() - 1].to_vec(), fill_col);
     }
-    shape = stroke_styled(shape, pts, if kind == "line" { 2.0 } else { 1.5 }, stroke_col, sketchy, seed);
+    shape = stroke_styled(shape, pts, stroke_w, stroke_col, sketchy, seed);
 
+    let font_px = style.font_size.px();
     let label_el = if let Some((eid, ed, _)) = &s.canvas.editing_text
         && eid == &node.id
     {
-        text_input(ed, sans(scale::CONTROL, weight::MEDIUM))
+        text_input(ed, styles::canvas_text(style.font, font_px, weight::MEDIUM))
             .key(format!("canvas-text-edit:{}", node.id))
             .w((nw - 36.0).max(40.0))
-            .color(c.strong)
+            .color(label_col)
             .hint("Label…", c.faint)
             .caret(c.accent, c.selection)
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
@@ -2568,8 +2676,8 @@ fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32) -> El 
         let lbl = node_text(node);
         text(lbl.to_string())
             .key(format!("canvas-shape-label:{}", node.id))
-            .font(sans(scale::CONTROL, weight::MEDIUM))
-            .color(c.strong)
+            .font(styles::canvas_text(style.font, font_px, weight::MEDIUM))
+            .color(label_col)
             .wrap()
     };
 
@@ -2589,8 +2697,9 @@ fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32) -> El 
 }
 
 /// Renders a Stage 7 `type: "ink"` freehand pen stroke saved in `props.points`.
-fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
-    let c = Roles::new(v.p);
+fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeStyle) -> El {
+    let p = v.p;
+    let c = Roles::new(p);
     let mut pts = Vec::new();
     if let Some(arr) = node.props.get("points").and_then(|v| v.as_array()) {
         for item in arr {
@@ -2602,13 +2711,213 @@ fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
             }
         }
     }
+    let stroke_col = canvas_ink_color(p, style.text_color).unwrap_or(c.accent);
     let mut shape = Shape::new();
     if pts.len() >= 2 {
-        shape = shape.stroke(pts, 2.2, c.accent);
+        shape = shape.stroke(pts, style.stroke_width.ink_px(), stroke_col);
     }
     el().key(format!("canvas-ink:{}", node.id))
         .size(nw, nh)
         .child(rune::canvas(shape).size(nw, nh).inert())
+}
+
+/// Excalidraw-style left formatting side toolbar shown while one or more formattable canvas
+/// elements are selected in Select mode. Composed strictly from canonical `ui/components/`.
+fn format_sidebar(v: V, doc: &canvas::CanvasDoc, stage_h: f32) -> Option<El> {
+    let s = v.s;
+    if s.canvas.selected.is_empty()
+        || s.canvas.tool != CanvasTool::Select
+        || s.canvas.stepped_in.is_some()
+        || s.canvas.play.is_some()
+        || s.canvas.drag.is_some()
+    {
+        return None;
+    }
+    let nodes: Vec<&CanvasNode> = s
+        .canvas
+        .selected
+        .iter()
+        .filter_map(|id| doc.nodes.iter().find(|n| &n.id == id && CanvasNodeStyle::is_formattable(n)))
+        .collect();
+    let first = *nodes.first()?;
+    let style = CanvasNodeStyle::from_node(first);
+    let has_text_like = nodes.iter().any(|n| n.kind != "ink");
+    let has_fill_like = nodes.iter().any(|n| n.kind != "ink");
+    let has_stroke_like = nodes.iter().any(|n| matches!(n.kind.as_str(), "shape" | "ink"));
+    let has_frame_like = nodes.iter().any(|n| !matches!(n.kind.as_str(), "shape" | "ink"));
+    let p = v.p;
+    let c = Roles::new(p);
+
+    // 1. Color (Text / Stroke ink) swatches.
+    let mut ink_row = row().w_full().gap(space::PX_4).center_y();
+    for ink in CanvasInkColor::ALL {
+        let active = style.text_color == ink;
+        let swatch_col = canvas_ink_color(p, ink).unwrap_or(c.strong);
+        let dot = el()
+            .size(14.0, 14.0)
+            .radius(radius::INNER)
+            .fill(swatch_col)
+            .border(1.0, c.hairline);
+        let pill = choice_pill(
+            p,
+            format!("canvas-fmt-ink-{}", ink.id()),
+            format!("Color: {}", ink.name()),
+            active,
+            true,
+            move |s, _| s.canvas_format_selected_text_color(ink),
+        )
+        .size(22.0, 22.0)
+        .px(0.0)
+        .py(0.0)
+        .center()
+        .keeps_text_selection()
+        .child(dot);
+        ink_row = ink_row.child(pill);
+    }
+
+    let mut content = col()
+        .w_full()
+        .gap(space::PX_8)
+        .child(
+            col()
+                .w_full()
+                .gap(space::PX_4)
+                .child(section_header(p, "COLOR", false))
+                .child(ink_row),
+        );
+
+    // 2. Background fill swatches (omitted for ink-only selections).
+    if has_fill_like {
+        let mut fill_row = row().w_full().gap(space::PX_4).center_y();
+        for fill in CanvasFillColor::ALL {
+            let active = style.fill_color == fill;
+            let dot = if fill == CanvasFillColor::Transparent {
+                let mut slash = Shape::new();
+                slash = slash.stroke(vec![[2.0, 12.0], [12.0, 2.0]], 1.2, c.dim);
+                el().size(14.0, 14.0)
+                    .radius(radius::INNER)
+                    .fill(p.bg)
+                    .border(1.0, c.hairline)
+                    .child(rune::canvas(slash).size(14.0, 14.0).inert())
+            } else {
+                el().size(14.0, 14.0)
+                    .radius(radius::INNER)
+                    .fill(canvas_fill_color(p, fill))
+                    .border(1.0, c.hairline)
+            };
+            let pill = choice_pill(
+                p,
+                format!("canvas-fmt-fill-{}", fill.id()),
+                format!("Background: {}", fill.name()),
+                active,
+                true,
+                move |s, _| s.canvas_format_selected_fill_color(fill),
+            )
+            .size(22.0, 22.0)
+            .px(0.0)
+            .py(0.0)
+            .center()
+            .keeps_text_selection()
+            .child(dot);
+            fill_row = fill_row.child(pill);
+        }
+        content = content.child(
+            col()
+                .w_full()
+                .gap(space::PX_4)
+                .child(section_header(p, "BACKGROUND", false))
+                .child(fill_row),
+        );
+    }
+
+    // 3. Font family (`Sans`, `Serif`, `Mono`) & Font size (`S`, `M`, `L`, `XL`).
+    if has_text_like {
+        let font_segs = CanvasFont::ALL
+            .into_iter()
+            .map(|f| {
+                seg(f.label(), style.font == f, move |s, _| {
+                    s.canvas_format_selected_font(f);
+                })
+                .key(f.fmt_key())
+            })
+            .collect();
+        let size_segs = CanvasFontSize::ALL
+            .into_iter()
+            .map(|sz| {
+                seg(sz.label(), style.font_size == sz, move |s, _| {
+                    s.canvas_format_selected_font_size(sz);
+                })
+                .key(sz.fmt_key())
+            })
+            .collect();
+        content = content
+            .child(
+                col()
+                    .w_full()
+                    .gap(space::PX_4)
+                    .child(section_header(p, "FONT", false))
+                    .child(segmented_sm(p, "canvas-fmt-font", "Font family", font_segs)),
+            )
+            .child(
+                col()
+                    .w_full()
+                    .gap(space::PX_4)
+                    .child(section_header(p, "SIZE", false))
+                    .child(segmented_sm(p, "canvas-fmt-size", "Font size", size_segs)),
+            );
+    }
+
+    // 4. Stroke width (`Thin`, `Bold`, `Extra`) for shapes and freehand ink.
+    if has_stroke_like {
+        let stroke_segs = CanvasStrokeWidth::ALL
+            .into_iter()
+            .map(|w| {
+                seg(w.label(), style.stroke_width == w, move |s, _| {
+                    s.canvas_format_selected_stroke_width(w);
+                })
+                .key(w.fmt_key())
+            })
+            .collect();
+        content = content.child(
+            col()
+                .w_full()
+                .gap(space::PX_4)
+                .child(section_header(p, "STROKE", false))
+                .child(segmented_sm(p, "canvas-fmt-stroke", "Stroke width", stroke_segs)),
+        );
+    }
+
+    // 5. Frame toggle (text blocks are frameless by default; note & lifted blocks framed by default).
+    if has_frame_like {
+        let cur_framed = style.framed;
+        content = content.child(
+            row()
+                .w_full()
+                .center_y()
+                .child(
+                    text("Frame")
+                        .font(sans(scale::CONTROL, weight::MEDIUM))
+                        .color(c.text)
+                        .grow(1.0),
+                )
+                .child(switch(v, "canvas-fmt-frame", cur_framed, "Frame", move |s, _| {
+                    s.canvas_format_selected_frame(!cur_framed);
+                })),
+        );
+    }
+
+    let max_h = (stage_h - 156.0).max(160.0);
+    Some(
+        popup_frame(col(), p)
+            .key("canvas-format-panel")
+            .w(218.0)
+            .max_h(max_h)
+            .px(space::PX_10)
+            .py(space::PX_10)
+            .scroll(rune::ScrollSpec { stick_bottom: false })
+            .on_press(|_: &mut App| {})
+            .child(content),
+    )
 }
 
 /// Renders a Stage 7 `type: "scene"` storyboard card (`Objects.dc.html`: picture + caption).
@@ -3168,6 +3477,13 @@ pub(super) fn panel(v: V) -> El {
                         .leading(icon(&PLAY, 11.0).color(c.accent))
                         .on_press(|s: &mut App, tx: &mut Tx| {
                             s.canvas_play_start(tx);
+                        }),
+                )
+                .child(
+                    Button::ghost(p, "canvas-path-clear", "Clear")
+                        .sm()
+                        .on_press(|s: &mut App, tx: &mut Tx| {
+                            s.canvas_clear_path(tx);
                         }),
                 ),
         );

@@ -1,0 +1,28 @@
+Line up orders selected cards along the active path order regardless of x position, Remove path clears path edges from selected cards, and removing an interior card from a path bridges its neighbours.
+note: Note.md
+state: {"left_open": true}
+events: tap:canvas:Canvases|PathLineup.canvas@0.2 key:a+cmd@0.6 tap:canvas-sel-lineup@0.9 tap:canvas-sel-unpath@1.3 key:z+cmd@1.7 tap:canvas-card:b@2.0 rtap:canvas-card:b@2.2 tap:canvas-menu-unpath@2.6 key:s+cmd@3.0
+expect: rect:canvas-step-badge:b: None
+expect: text:canvas-step-badge:a: '1'
+expect: text:canvas-step-badge:c: '2'
+expect: filehas:Canvases/PathLineup.canvas="id":"a","type":"text","x":80,"y":60: true
+expect: filehas:Canvases/PathLineup.canvas="id":"b","type":"text","x":268,"y":60: true
+expect: filehas:Canvases/PathLineup.canvas="id":"c","type":"text","x":456,"y":60: true
+expect: filehas:Canvases/PathLineup.canvas="from":"a","to":"c": true
+--- before
+# Note
+--- file Canvases/PathLineup.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"a","type":"text","x":540,"y":120,"width":160,"height":90,"props":{"text":"Step one"}},
+  {"id":"b","type":"text","x":80,"y":60,"width":160,"height":90,"props":{"text":"Step two"}},
+  {"id":"c","type":"text","x":300,"y":180,"width":160,"height":90,"props":{"text":"Step three"}}
+ ],
+ "edges": [
+  {"id":"e1","from":"a","to":"b","label":"","props":{"path":true}},
+  {"id":"e2","from":"b","to":"c","label":"","props":{"path":true}}
+ ]
+}
+--- after
+# Note

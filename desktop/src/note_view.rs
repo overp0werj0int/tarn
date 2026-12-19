@@ -140,6 +140,10 @@ impl ViewScope {
                 max_level: None,
                 only_lines: None,
                 lifted_out: Vec::new(),
+                font_override: None,
+                size_override: None,
+                ink_override: None,
+                bg_override: None,
             }),
         }
     }
@@ -190,6 +194,11 @@ pub struct NoteViewSpec {
     /// Source line ranges currently lifted out of this note onto the canvas:
     /// `(source_lines, preview_excerpt, target_card_id)`.
     pub lifted_out: Vec<(Range<usize>, String, String)>,
+    /// Optional Excalidraw-style per-card formatting overrides (`None` = use note/app defaults).
+    pub font_override: Option<crate::canvas_app::CanvasFont>,
+    pub size_override: Option<f32>,
+    pub ink_override: Option<rune::Color>,
+    pub bg_override: Option<rune::Color>,
 }
 
 impl NoteViewSpec {
@@ -205,6 +214,10 @@ impl NoteViewSpec {
             max_level: None,
             only_lines: None,
             lifted_out: Vec::new(),
+            font_override: None,
+            size_override: None,
+            ink_override: None,
+            bg_override: None,
         }
     }
 
@@ -220,6 +233,10 @@ impl NoteViewSpec {
             max_level: None,
             only_lines: None,
             lifted_out: Vec::new(),
+            font_override: None,
+            size_override: None,
+            ink_override: None,
+            bg_override: None,
         }
     }
 
@@ -235,6 +252,10 @@ impl NoteViewSpec {
             max_level: None,
             only_lines: None,
             lifted_out: Vec::new(),
+            font_override: None,
+            size_override: None,
+            ink_override: None,
+            bg_override: None,
         }
     }
 
