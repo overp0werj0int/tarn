@@ -421,12 +421,6 @@ pub fn groups_for(layout: Layout) -> (&'static [Group], usize) {
     }
 }
 
-/// A file mode's groups, and how many of them make the left column on a wide window (WR-163).
-#[allow(dead_code)]
-pub fn groups(mode: Mode) -> (&'static [Group], usize) {
-    groups_for(Layout::File(mode))
-}
-
 /// Whether two ids are the ends of a numbered range (`app.tab-1`, `app.tab-9`).
 pub fn is_range(a: &str, b: &str) -> bool {
     a.strip_suffix("-1").is_some_and(|stem| b.strip_prefix(stem).is_some_and(|n| matches!(n, "-6" | "-9")))
@@ -562,12 +556,6 @@ pub fn filter_for(km: &Overrides, layout: Layout, q: &str) -> Vec<(&'static str,
         })
         .filter(|(_, rows): &(_, Vec<_>)| !rows.is_empty())
         .collect()
-}
-
-/// The groups the query keeps for a file mode.
-#[allow(dead_code)]
-pub fn filter(km: &Overrides, mode: Mode, q: &str) -> Vec<(&'static str, Vec<&'static Row>)> {
-    filter_for(km, Layout::File(mode), q)
 }
 
 /// The rows Up and Down step through, in order: those that run something.

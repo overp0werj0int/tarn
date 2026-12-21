@@ -484,12 +484,6 @@ impl App {
         (a.spans.clone(), a.strikes.clone(), a.para_styles.clone())
     }
 
-    /// The source's spans, strike lines, and paragraph styles for the whole note, cached while
-    /// the note text and styling inputs are unchanged (`LIVEPACE`).
-    pub fn source_spans_and_styles(&self, e: f32, ink: &Ink, focus: Option<(usize, usize)>, gutter: f32) -> SourceSpans {
-        self.source_spans_and_styles_of(None, e, ink, focus, gutter)
-    }
-
     /// The same styling for the edit sheet's few lines, uncached (SHEET-027).
     pub fn sheet_spans(&self, text: &str, e: f32, ink: &Ink) -> Spans {
         let resolves = |t: &str| self.names.resolve(t).is_some();
@@ -1135,7 +1129,7 @@ impl App {
         if self.active_ac_surface() != Some(target) {
             return None;
         }
-        let (rel, edit, base_extra): (&str, &TextEdit, Option<(&str, Option<Range<usize>>)>) = match target {
+        let (rel, edit, base_extra) = match target {
             writer::AcTarget::Source => {
                 let active = self.active.as_deref()?;
                 if self.mode == Mode::Edit {
@@ -1360,7 +1354,7 @@ impl App {
                 }
             }
         };
-        for (path, _) in self.files() {
+        for path in self.files().keys() {
             if path == active || self.note_locked(path) {
                 continue;
             }

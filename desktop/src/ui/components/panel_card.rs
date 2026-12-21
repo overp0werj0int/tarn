@@ -7,7 +7,7 @@
 //! - [`branch_bar`]: 3 × 12 / 3 × 14 branch-colour bar (Menus, Card Sheet, Outline, Board headers).
 //! - [`panel_scroll`]: side-panel scroll container with `SCROLL_FADE_PANEL` and `RING_ROOM` margin.
 
-use rune::{Color, El, ScrollSpec, col, el, row, text};
+use rune::{Color, El, ScrollSpec, col, el};
 
 use crate::roles::Roles;
 use crate::theme::Pal;
@@ -55,28 +55,6 @@ pub fn panel_scroll(key: impl Into<String>, body: El) -> El {
 /// unifying Sidebar, Outline, Tag Picker, and Menu picker captions.
 pub fn section_header(p: &Pal, title: &str, nav_font: bool) -> El {
     styles::caption(title, nav_font, p)
-}
-
-/// Uppercase section header row with optional leading icon and trailing tabular count.
-#[allow(dead_code)]
-pub fn section_header_row(p: &Pal, title: &str, leading: Option<El>, count: Option<usize>) -> El {
-    let c = Roles::panel(p);
-    let mut r = row()
-        .w_full()
-        .gap(space::PX_6)
-        .center_y();
-    if let Some(ic) = leading {
-        r = r.child(ic);
-    }
-    r = r.child(section_header(p, title, false)).child(el().grow(1.0));
-    if let Some(n) = count {
-        r = r.child(
-            text(n.to_string())
-                .font(styles::sans(styles::scale::CAPTION, styles::weight::MEDIUM).features(styles::INTER_FEATURES_TNUM))
-                .color(c.faint),
-        );
-    }
-    r
 }
 
 /// 2 pt left active-indicator accent pill pinned to the left edge of a sidebar tab, tree row,

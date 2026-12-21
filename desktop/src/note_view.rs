@@ -148,17 +148,6 @@ impl ViewScope {
             }),
         }
     }
-
-    pub fn view_id(&self) -> &ViewId {
-        match self {
-            ViewScope::Primary => &ViewId::Primary,
-            ViewScope::Mounted { id, .. } => id,
-        }
-    }
-
-    pub fn key(&self, base: &str) -> String {
-        self.view_id().key(base)
-    }
 }
 
 /// Full independent per-instance state for any non-Primary live note view (canvas card, peek, or
@@ -283,13 +272,6 @@ impl NoteViewSpec {
         match self.layout {
             Some(ViewLayout::Preview(l)) => l,
             _ => crate::front_matter::preview_layout_of(text),
-        }
-    }
-
-    pub fn map_layout_override(&self) -> Option<map::Layout> {
-        match self.layout {
-            Some(ViewLayout::Map(l)) => Some(l),
-            _ => None,
         }
     }
 
@@ -436,7 +418,7 @@ impl App {
             self.edits.insert(note.clone(), ed);
         }
 
-        let prev_active = std::mem::replace(&mut self.active, Some(note.clone()));
+        let prev_active = self.active.replace(note.clone());
         let prev_mode = std::mem::replace(&mut self.mode, *mode);
         let prev_view = std::mem::replace(&mut self.active_view, id.clone());
         let prev_layout = std::mem::replace(&mut self.active_layout_override, *layout);
@@ -472,7 +454,7 @@ impl App {
 
         let out = f(self);
 
-        let after_card_cam: Option<(Option<([f32; 2], f32)>, bool)> = match id {
+        let after_card_cam = match id {
             ViewId::Card(_) if *mode == Mode::Map => {
                 let zoomed = self.map.views.get(note).is_some_and(|v| v.user_zoomed);
                 let cam = zoomed.then(|| {
@@ -621,7 +603,7 @@ impl App {
     /// hydrating persisted per-element zoom/pan from `node.props` on first creation.
     pub fn canvas_ensure_view_slots(&mut self) {
         let Some(doc) = self.active_canvas_doc() else { return };
-        let specs: Vec<(ViewId, String, Mode, Option<ViewLayout>, Option<f32>, Option<[f32; 2]>)> = doc
+        let specs: Vec<_> = doc
             .nodes
             .iter()
             .filter(|n| n.kind == "file")

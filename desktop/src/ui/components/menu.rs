@@ -96,7 +96,6 @@ pub struct MenuItem {
     pub run: MenuAction,
 }
 
-#[allow(dead_code)]
 pub fn menu_item(
     icon: &'static Icon,
     label: impl Into<Cow<'static, str>>,
@@ -118,13 +117,11 @@ pub fn menu_item(
     }
 }
 
-#[allow(dead_code)]
 pub fn menu_row(it: MenuItem) -> MenuEntry {
     MenuEntry::Row(it)
 }
 
 /// Appends a separator only after a row, so hidden optional sections never leave double hairlines.
-#[allow(dead_code)]
 pub fn push_menu_sep(entries: &mut Vec<MenuEntry>) {
     if matches!(entries.last(), Some(MenuEntry::Row(_))) {
         entries.push(MenuEntry::Sep);

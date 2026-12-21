@@ -627,7 +627,7 @@ impl Cache {
         limit: usize,
     ) -> (Vec<TaskHit>, usize) {
         self.index.sync(vault);
-        let mut hits: Vec<(f32, bool, bool, String, usize, String, Vec<usize>)> = Vec::new();
+        let mut hits = Vec::new();
         let mut visit = |path: &str, tasks: &[md::Task]| {
             let is_active = active == Some(path);
             let base = md::base(path);

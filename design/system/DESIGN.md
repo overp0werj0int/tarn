@@ -183,9 +183,9 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/undo_row.rs` | `UndoRow`, `UndoRowSize::{Sm(28), Md(36)}`, `DRAIN_H`, `drain_fraction`, `drain_remaining` | Inline no-hole draining-Undo row (`4 s` draining hairline under `Button::ghost_accent(Sm)`, static under reduced motion) for Sidebar note delete (`Sm`), Trash restore/delete (`Md`), and Board card delete (`Md`). |
 | `components/canvas_overview.rs` | `CanvasOverview`, `CanvasOverviewSize::{Sm(148×96), Md(184×118)}`, `OverviewItem` | Bottom-left bird's-eye Canvas Mode overview minimap showing scaled card/group silhouettes and an interactive accent viewport frame (`popup_frame`). |
 | `components/connection_dot.rs` | `ConnectionDot`, `ConnectionDotSize::{Sm(8), Md(12)}` | Circular drag-to-connect port handle mounted on the four sides of a selected canvas card or group (`1.5 pt` accent border, accent fill when connecting). |
-| `components/panel_card.rs` | `panel_card`, `panel_scroll`, `section_header`, `section_header_row`, `active_bar`, `branch_bar`, `CARD_BORDER` | Elevated side-panel card (`shelf` & Zen tabs card), panel scroll with fade, uppercase section headers, 2 pt active edge bar, and 3 pt branch-colour bar. |
+| `components/panel_card.rs` | `panel_card`, `panel_scroll`, `section_header`, `active_bar`, `branch_bar`, `CARD_BORDER` | Elevated side-panel card (`shelf` & Zen tabs card), panel scroll with fade, uppercase section headers, 2 pt active edge bar, and 3 pt branch-colour bar. |
 | `components/dialog.rs` | `dialog_frame`, `dialog_plane`, `popup_frame`, `popup_max_h`, `popup_scroll`, `bar_edge`, `faded`, `faded_h`, `SCROLL_FADE`, `POPUP_SCROLL_FADE`, `POPUP_VIEWPORT_MARGIN` | Modal dialog frame (`Elevation::Dialog`), popup frame (`Elevation::Popup`), `vh - 32` capped `El::scroll_fade` popup scroller, bar edge chrome, and scroll-fade overlays. |
-| `components/highlight.rs` | `Selectable`, `SelectionStyle`, `Highlight`, `OutlineConfig`, `LineType`, `GlassConfig`, `GlassBackdrop`, `GLASS_R` | Single unified Fey/Linear-inspired accent selection codepath (`Selectable::selection`, `selection_outset`, `selection_menu`, `selection_when`, `selection_input`, `Highlight::spatial`) completely independent of pointer hover across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles. |
+| `components/highlight.rs` | `Selectable`, `Highlight`, `GLASS_R` | Single unified Fey/Linear-inspired accent selection codepath (`Selectable::selection`, `selection_outset`, `selection_menu`, `selection_when`, `selection_input`, `Highlight::spatial`) completely independent of pointer hover across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles. |
 | `components/tooltip.rs` | `tooltip_look` | Floating pill tooltip surface (opaque `p.bg`, `1 pt` `p.line`, `Elevation::Toolbar`). |
 | `components/chrome.rs` | `Control`, `label`, `padded`, `bar_sep`, `dots`, `name_tip`, `MARK`, `MARK_ON_INK` | Shared button/choice keyboard activation (`Control`), text label helper, vertical bar separator, window dots, and brand mark. |
 
@@ -332,9 +332,8 @@ autocomplete popup, formatting toolbar, and undo toasts):
 
 Every selectable bar button, list row, menu item, modal row, text input, choice card, Map node,
 Kanban Board card/column, and Attachments tile in Tarn routes through one customizable selection
-codepath in `desktop/src/ui/components/highlight.rs` (`Selectable`, `SelectionStyle`, `Highlight`,
-enforced by `chrome_highlights_use_unified_highlight_codepath` and
-`no_selection_glass_in_menus_settings_palette_or_help` in `ui/tokens.rs`):
+codepath in `desktop/src/ui/components/highlight.rs` (`Selectable`, `Highlight`,
+enforced by `ui_guardrails` in `desktop/tests/lint.py`):
 
 - **Fey / Linear-inspired accent visual language (completely independent of hover)**:
   - **Crisp accent border**: `1.5 pt` contrast-verified accent stroke (`Roles::readable_on(p.acc, bg, 3.1)`, `>= 3.1:1` WCAG 2.4.13 graphic contrast on every light and dark theme), flush inside element bounds (`offset = -1.5` in Rune `focus_ring`, `distance = 0.0` on spatial overlays) so selections never clip inside tight toolbars or scrollports.
@@ -343,11 +342,9 @@ enforced by `chrome_highlights_use_unified_highlight_codepath` and
   - **Outset ring for solid-filled controls (`Selectable::selection_outset`)**: `Primary` buttons, `ArmedDestructive` buttons, and `Switch` tracks draw the same `1.5 pt` accent ring `2 pt` outside their fill with no wash, keeping razor-sharp contrast against accent or error fills.
   - **Text inputs (`Selectable::selection_input`)**: single-line and compound input bars (`SearchField`, `input_frame`, `find-bar`) draw the same crisp `1.5 pt` flush accent border on `:focus-within` with no wash.
   - **Pointer hover stays strictly independent**: components apply their own subtle neutral `.hover(...)` fill (`Zone::hover(p)` / `c.hover` / `p.hover`); hovering another item never hijacks keyboard selection.
-- **Spatial views (`Highlight::spatial`)**: Map, Kanban Board, and Attachments Gallery default to
-  the exact same crisp Fey/Linear accent selection (`DEFAULT_GLASS = None` — zero content zoom
-  popping, zero white glass sheen, zero black `SelectionGlass` drop shadow), while preserving
-  `SelectionStyle` / `OutlineConfig` / optional opt-in `GlassConfig` customization for any future
-  special surface.
+- **Spatial views (`Highlight::spatial`)**: Map, Kanban Board, and Attachments Gallery render
+  the exact same crisp Fey/Linear accent selection (zero content zoom popping, zero white glass
+  sheen, zero black `SelectionGlass` drop shadow).
 - **Uniform bar icon buttons**: topbar actions, sidebar header `+` (`new-note`), and sidebar footer
   buttons (`foot-tags`, `foot-trash`, `foot-settings`) all use `IconButton` with
   `IconButtonSize::Sm` (`24 × 24`, `14 pt` icon, `radius::CONTROL`); `foot-trash` renders a plain

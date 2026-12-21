@@ -3980,23 +3980,17 @@ dependencies = [
 name = "tarn"
 version = "0.5.2"
 dependencies = [
- "aes-gcm",
  "base64",
  "embed-resource",
  "getrandom 0.2.17",
- "hmac",
  "html5ever",
  "limn-hl",
  "markup5ever_rcdom",
- "pbkdf2",
- "pulldown-cmark",
  "regex",
- "rsa",
  "rune",
  "rune-mermaid",
  "serde",
  "serde_json",
- "sha2",
  "tarn-core",
  "ureq",
 ]
@@ -5567,8 +5561,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "sctk-adwaita"
-version = "0.10.1"
-source = "git+https://github.com/overp0werj0int/rune?rev=15bb891630dd8d893bdb6d1ecf8666a4df0ea810#15bb891630dd8d893bdb6d1ecf8666a4df0ea810"

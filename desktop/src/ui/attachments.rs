@@ -219,7 +219,7 @@ pub(super) fn gallery(v: V) -> El {
         motion::layout_glide_spring()
     };
     let sel_rim = Highlight::spatial("att", p, &c, sel_rect)
-        .keys("att-glass", "att-selection")
+        .rim_key("att-selection")
         .radius(radius::CONTROL)
         .lit(lit)
         .rim_el();

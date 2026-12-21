@@ -1570,7 +1570,7 @@ fn group_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc) -> El {
 /// Attaches the four `ConnectionDot` handles (N/E/S/W) around a selected card or group.
 fn attach_connection_dots(mut host: El, p: &crate::theme::Pal, id: &str, nw: f32, nh: f32, active: bool) -> El {
     let half = 6.0;
-    let ports: [(PortSide, &'static str, Option<f32>, Option<f32>, Option<f32>, Option<f32>); 4] = [
+    let ports = [
         (PortSide::N, "n", Some(nw * 0.5 - half), Some(-half), None, None),
         (PortSide::E, "e", None, Some(nh * 0.5 - half), Some(-half), None),
         (PortSide::S, "s", Some(nw * 0.5 - half), None, None, Some(-half)),
@@ -1688,6 +1688,7 @@ fn catmull_rom_polyline(pts: &[[f32; 2]], substeps: usize) -> Vec<[f32; 2]> {
 
 /// RoughJS `_doubleLine`: draws an Excalidraw-faithful hand-drawn straight segment as two
 /// slightly bowed, independently jittered cubic Bézier strokes.
+#[allow(clippy::too_many_arguments)]
 fn rough_line(
     mut s: Shape,
     x1: f32,
@@ -2018,7 +2019,7 @@ fn rough_hachure_fill_angle(
             }
         }
         xs.sort_by(|a, b| a.total_cmp(b));
-        for pair in xs.chunks_exact(2) {
+        for pair in xs.as_chunks::<2>().0 {
             let x0 = pair[0] + 2.5;
             let x1 = pair[1] - 2.5;
             if x1 - x0 > 4.0 {
@@ -2247,8 +2248,8 @@ fn push_dashed_bezier(
 
 /// Builds the vector `Shape` for all visible canvas lines (auto wikilinks + user edges + trails home
 /// + live drag) plus interactive label/midpoint pills for user-drawn edges. Every arrow attaches
-/// directly to the card's cardinal `ConnectionDot` ports (`route_bezier`), so scrolling or zooming
-/// inside a card never shifts its connectivity arrows.
+///   directly to the card's cardinal `ConnectionDot` ports (`route_bezier`), so scrolling or zooming
+///   inside a card never shifts its connectivity arrows.
 fn build_edges_layer(v: V, doc: &canvas::CanvasDoc) -> (Shape, Vec<El>) {
     let p = v.p;
     let s = v.s;
@@ -2405,7 +2406,7 @@ fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
         sans(scale::SMALL, weight::MEDIUM)
     };
     let pill = if has_text {
-        let tw = rune::text::measure(&edge.label, &[], edge_font.clone(), None).0;
+        let tw = rune::text::measure(&edge.label, &[], edge_font, None).0;
         let pw = (tw + 14.0).max(36.0);
         el().key(format!("canvas-edge-label:{eid}"))
             .pin(Some(mid[0] - pw * 0.5 + WORLD_HALF), Some(mid[1] - 11.0 + WORLD_HALF), None, None)
@@ -2583,7 +2584,7 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         card = attach_connection_dots(card, p, &id, nw, nh, connect_src);
         let hs = (10.0 / zoom.max(0.4)).clamp(8.0, 18.0);
         let half = hs * 0.5;
-        let handles: [(ResizeHandle, &'static str, Cursor, Option<f32>, Option<f32>, Option<f32>, Option<f32>); 4] = [
+        let handles = [
             (ResizeHandle::Nw, "nw", Cursor::Pointer, Some(-half), Some(-half), None, None),
             (ResizeHandle::Ne, "ne", Cursor::Pointer, None, Some(-half), Some(-half), None),
             (ResizeHandle::Se, "se", Cursor::Pointer, None, None, Some(-half), Some(-half)),
@@ -3557,7 +3558,7 @@ fn ink_rail_swatch(p: &crate::theme::Pal, ink: CanvasInkColor, side: f32) -> El 
     let c = Roles::new(p);
     let col = canvas_ink_color(p, ink).unwrap_or(c.strong);
     // Pick contrasting stroke color for the scribble glyph based on luminance.
-    let lum = 0.2126 * col.r as f32 + 0.7152 * col.g as f32 + 0.0722 * col.b as f32;
+    let lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
     let mark = if lum > 140.0 {
         crate::theme::rgba("#1a1a1a", 1.0)
     } else {
@@ -3720,6 +3721,128 @@ fn arrowhead_icon(head: CanvasArrowhead) -> &'static rune::Icon {
 /// a left-opening floating popout card (`canvas-format-subbar`), built strictly from Tarn tokens
 /// and canonical components. Supports every canvas node kind (shapes, stickies, textboxes, notes,
 /// ink, groups) as well as selected connector arrows (`s.canvas.selected_edge`).
+const FMT_RAIL_W: f32 = 40.0;
+const FMT_POPOUT_W: f32 = 196.0;
+const FMT_RAIL_BTN: f32 = 28.0;
+
+fn fmt_popout(p: &crate::theme::Pal, label: impl Into<String>) -> El {
+    popup_frame(col(), p)
+        .key("canvas-format-subbar")
+        .label(label)
+        .w(FMT_POPOUT_W)
+        .px(space::PX_12)
+        .py(space::PX_12)
+        .gap(space::PX_10)
+        .radius(radius::FIELD)
+        .on_press(|_: &mut App| {})
+}
+
+fn fmt_icon_btn(
+    p: &crate::theme::Pal,
+    key: impl Into<String>,
+    glyph: &'static rune::Icon,
+    help: impl Into<String>,
+    toggle: Option<ToggleKind>,
+    on_press: impl Fn(&mut App, &mut Tx) + 'static,
+) -> El {
+    let mut b = IconButton::new(p, key, glyph, help)
+        .size(IconButtonSize::Md)
+        .zone(Zone::Page)
+        .inner_radius()
+        .cursor_pointer(true)
+        .keeps_text_selection();
+    if let Some(t) = toggle {
+        b = b.toggle(t);
+    }
+    b.on_press(on_press)
+}
+
+fn fmt_rail_swatch(
+    p: &crate::theme::Pal,
+    key: &'static str,
+    label: String,
+    active: bool,
+    swatch: El,
+    on_press: impl Fn(&mut App, &mut Tx) + 'static,
+) -> El {
+    choice_pill(p, key, label, active, false, on_press)
+        .size(FMT_RAIL_BTN, FMT_RAIL_BTN)
+        .px(0.0)
+        .py(0.0)
+        .radius(radius::INNER)
+        .center()
+        .keeps_text_selection()
+        .child(swatch)
+}
+
+fn fmt_radio_row<T: Copy + PartialEq + 'static>(
+    p: &crate::theme::Pal,
+    items: &[(T, &'static str, &'static rune::Icon, &'static str)],
+    cur: T,
+    on_pick: fn(&mut App, T),
+) -> El {
+    let mut r = row().gap(space::PX_6);
+    for &(val, key, glyph, label) in items {
+        r = r.child(fmt_icon_btn(
+            p,
+            key,
+            glyph,
+            label,
+            Some(ToggleKind::Radio(cur == val)),
+            move |s, _| on_pick(s, val),
+        ));
+    }
+    r
+}
+
+struct SwatchSpec<T: Copy + PartialEq + 'static> {
+    key_prefix: &'static str,
+    label_prefix: &'static str,
+    id: fn(T) -> &'static str,
+    name: fn(T) -> &'static str,
+    dot: fn(&crate::theme::Pal, T, f32) -> El,
+    on_pick: fn(&mut App, T),
+}
+
+fn fmt_swatch_grid<T: Copy + PartialEq + 'static>(
+    p: &crate::theme::Pal,
+    all: &[T],
+    cur: T,
+    spec: SwatchSpec<T>,
+) -> El {
+    let mut r1 = row().gap(space::PX_6);
+    let mut r2 = row().gap(space::PX_6);
+    let on_pick = spec.on_pick;
+    for (i, &val) in all.iter().enumerate() {
+        let pill = choice_pill(
+            p,
+            format!("{}-{}", spec.key_prefix, (spec.id)(val)),
+            format!("{}: {}", spec.label_prefix, (spec.name)(val)),
+            cur == val,
+            true,
+            move |s, _| on_pick(s, val),
+        )
+        .size(32.0, 32.0)
+        .px(0.0)
+        .py(0.0)
+        .radius(radius::INNER)
+        .center()
+        .keeps_text_selection()
+        .child((spec.dot)(p, val, 18.0));
+        if i < 4 { r1 = r1.child(pill); } else { r2 = r2.child(pill); }
+    }
+    col().gap(space::PX_6).child(r1).child(r2)
+}
+
+fn fmt_action_btn(
+    p: &crate::theme::Pal,
+    key: &'static str,
+    text: &'static str,
+    on_press: impl Fn(&mut App, &mut Tx) + 'static,
+) -> El {
+    Button::ghost(p, key, text).sm().on_press(on_press).w_full()
+}
+
 fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) -> Option<(El, Option<El>)> {
     let s = v.s;
     if (s.canvas.selected.is_empty() && s.canvas.selected_edge.is_none())
@@ -3738,27 +3861,18 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
         .iter()
         .filter_map(|id| doc.nodes.iter().find(|n| &n.id == id))
         .collect();
-    let selected_edge = if selected_nodes.is_empty() {
-        s.canvas
-            .selected_edge
-            .as_deref()
-            .and_then(|eid| doc.edges.iter().find(|e| e.id == eid))
-    } else {
-        None
-    };
+    let selected_edge = selected_nodes
+        .is_empty()
+        .then(|| s.canvas.selected_edge.as_deref().and_then(|eid| doc.edges.iter().find(|e| e.id == eid)))
+        .flatten();
     if selected_nodes.is_empty() && selected_edge.is_none() {
         s.canvas.fmt_anchor.set(None);
         return None;
     }
 
-    // Pinned cleanly on the right edge of `canvas-stage` (not world-anchored).
     s.canvas.fmt_anchor.set(None);
-
     let p = v.p;
     let active_sub = s.canvas.format_sub;
-    const RAIL_W: f32 = 40.0;
-    const POPOUT_W: f32 = 196.0;
-    const RAIL_BTN: f32 = 28.0;
 
     let top_y = if s.canvas.find_open {
         if s.focus { 96.0 } else { 64.0 }
@@ -3776,19 +3890,35 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
         0.0
     };
     let rail_right = space::PX_16 + right_drawer;
-    let popout_right = rail_right + RAIL_W + space::PX_10;
+    let popout_right = rail_right + FMT_RAIL_W + space::PX_10;
 
     let toggle_sub = |sub: CanvasFormatSub| {
         move |s: &mut App, _tx: &mut Tx| {
             s.canvas.format_sub = if s.canvas.format_sub == Some(sub) { None } else { Some(sub) };
         }
     };
+    let sw_items = [
+        (CanvasStrokeWidth::Thin, CanvasStrokeWidth::Thin.fmt_key(), &STROKE_THIN, CanvasStrokeWidth::Thin.label()),
+        (CanvasStrokeWidth::Bold, CanvasStrokeWidth::Bold.fmt_key(), &STROKE_BOLD, CanvasStrokeWidth::Bold.label()),
+        (CanvasStrokeWidth::Extra, CanvasStrokeWidth::Extra.fmt_key(), &STROKE_EXTRA, CanvasStrokeWidth::Extra.label()),
+    ];
+    let ss_items = [
+        (CanvasStrokeStyle::Solid, CanvasStrokeStyle::Solid.fmt_key(), &STROKE_THIN, CanvasStrokeStyle::Solid.label()),
+        (CanvasStrokeStyle::Dashed, CanvasStrokeStyle::Dashed.fmt_key(), &STROKE_DASHED, CanvasStrokeStyle::Dashed.label()),
+        (CanvasStrokeStyle::Dotted, CanvasStrokeStyle::Dotted.fmt_key(), &STROKE_DOTTED, CanvasStrokeStyle::Dotted.label()),
+    ];
+    let rg_items = [
+        (CanvasRoughness::Architect, CanvasRoughness::Architect.fmt_key(), &ROUGH_ARCHITECT, CanvasRoughness::Architect.label()),
+        (CanvasRoughness::Artist, CanvasRoughness::Artist.fmt_key(), &ROUGH_ARTIST, CanvasRoughness::Artist.label()),
+        (CanvasRoughness::Cartoonist, CanvasRoughness::Cartoonist.fmt_key(), &ROUGH_CARTOONIST, CanvasRoughness::Cartoonist.label()),
+    ];
 
     let mut rail = popup_frame(col(), p)
         .key("canvas-format-bar")
         .label("Element formatting and actions")
-        .w(RAIL_W)
-        .px(space::PX_6).py(space::PX_6)
+        .w(FMT_RAIL_W)
+        .px(space::PX_6)
+        .py(space::PX_6)
         .gap(space::PX_6)
         .radius(radius::FIELD)
         .on_press(|_: &mut App| {});
@@ -3798,264 +3928,103 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
     if let Some(edge) = selected_edge {
         let eid = edge.id.clone();
         let estyle = CanvasEdgeStyle::from_edge(edge, s.settings().canvas_sketchy);
-
-        // 1. Stroke color swatch
-        rail = rail.child(
-            choice_pill(
+        let eid_del = eid.clone();
+        rail = rail
+            .child(fmt_rail_swatch(
                 p,
                 "canvas-fmt-sub-color",
                 format!("Stroke ({})", estyle.color.name()),
                 active_sub == Some(CanvasFormatSub::Color),
-                false,
+                ink_rail_swatch(p, estyle.color, 24.0),
                 toggle_sub(CanvasFormatSub::Color),
-            )
-            .size(RAIL_BTN, RAIL_BTN)
-            .px(0.0)
-            .py(0.0)
-            .radius(radius::INNER)
-            .center()
-            .keeps_text_selection()
-            .child(ink_rail_swatch(p, estyle.color, 24.0)),
-        );
-
-        // 2. Style sliders (stroke width, stroke style, sloppiness, arrow type, arrowheads, opacity)
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-sub-style", &SLIDERS, "Line style & arrows")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .toggle(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Style)))
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(toggle_sub(CanvasFormatSub::Style)),
-        );
-
-        // 3. Delete arrow
-        let eid_del = eid.clone();
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-delete", &TRASH, "Delete arrow")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(move |s, tx| {
-                    s.canvas.format_sub = None;
-                    s.canvas_delete_edge(&eid_del, tx);
-                }),
-        );
-
-        // 4. More (Edit label, Reverse direction)
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-sub-more", &DOTS_THREE, "More actions")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .toggle(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::More)))
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(toggle_sub(CanvasFormatSub::More)),
-        );
+            ))
+            .child(fmt_icon_btn(
+                p,
+                "canvas-fmt-sub-style",
+                &SLIDERS,
+                "Line style & arrows",
+                Some(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Style))),
+                toggle_sub(CanvasFormatSub::Style),
+            ))
+            .child(fmt_icon_btn(p, "canvas-fmt-delete", &TRASH, "Delete arrow", None, move |s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_delete_edge(&eid_del, tx);
+            }))
+            .child(fmt_icon_btn(
+                p,
+                "canvas-fmt-sub-more",
+                &DOTS_THREE,
+                "More actions",
+                Some(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::More))),
+                toggle_sub(CanvasFormatSub::More),
+            ));
 
         popout = match active_sub {
-            Some(CanvasFormatSub::Color) => {
-                let mut r1 = row().gap(space::PX_6);
-                let mut r2 = row().gap(space::PX_6);
-                for (i, ink) in CanvasInkColor::ALL.into_iter().enumerate() {
-                    let pill = choice_pill(
-                        p,
-                        format!("canvas-fmt-ink-{}", ink.id()),
-                        format!("Stroke: {}", ink.name()),
-                        estyle.color == ink,
-                        true,
-                        move |s, _| s.canvas_format_edge_color(ink),
-                    )
-                    .size(32.0, 32.0)
-                    .px(0.0)
-                    .py(0.0)
-                    .radius(radius::INNER)
-                    .center()
-                    .keeps_text_selection()
-                    .child(ink_swatch_dot(p, ink, 18.0));
-                    if i < 4 {
-                        r1 = r1.child(pill);
-                    } else {
-                        r2 = r2.child(pill);
-                    }
-                }
-                Some(
-                    popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Stroke color")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {})
-                        .child(fmt_section(p, "Stroke", col().gap(space::PX_6).child(r1).child(r2))),
-                )
-            }
+            Some(CanvasFormatSub::Color) => Some(fmt_popout(p, "Stroke color").child(fmt_section(
+                p,
+                "Stroke",
+                fmt_swatch_grid(
+                    p,
+                    &CanvasInkColor::ALL,
+                    estyle.color,
+                    SwatchSpec {
+                        key_prefix: "canvas-fmt-ink",
+                        label_prefix: "Stroke",
+                        id: CanvasInkColor::id,
+                        name: CanvasInkColor::name,
+                        dot: ink_swatch_dot,
+                        on_pick: App::canvas_format_edge_color,
+                    },
+                ),
+            ))),
             Some(CanvasFormatSub::Style) => {
-                let mut sw_row = row().gap(space::PX_6);
-                for (w, glyph) in [
-                    (CanvasStrokeWidth::Thin, &STROKE_THIN),
-                    (CanvasStrokeWidth::Bold, &STROKE_BOLD),
-                    (CanvasStrokeWidth::Extra, &STROKE_EXTRA),
-                ] {
-                    sw_row = sw_row.child(
-                        IconButton::new(p, w.fmt_key(), glyph, w.label())
-                            .size(IconButtonSize::Md)
-                            .zone(Zone::Page)
-                            .inner_radius()
-                            .toggle(ToggleKind::Radio(estyle.stroke_width == w))
-                            .cursor_pointer(true)
-                            .keeps_text_selection()
-                            .on_press(move |s, _| s.canvas_format_edge_stroke_width(w)),
-                    );
-                }
-
-                let mut ss_row = row().gap(space::PX_6);
-                for (st, glyph) in [
-                    (CanvasStrokeStyle::Solid, &STROKE_THIN),
-                    (CanvasStrokeStyle::Dashed, &STROKE_DASHED),
-                    (CanvasStrokeStyle::Dotted, &STROKE_DOTTED),
-                ] {
-                    ss_row = ss_row.child(
-                        IconButton::new(p, st.fmt_key(), glyph, st.label())
-                            .size(IconButtonSize::Md)
-                            .zone(Zone::Page)
-                            .inner_radius()
-                            .toggle(ToggleKind::Radio(estyle.stroke_style == st))
-                            .cursor_pointer(true)
-                            .keeps_text_selection()
-                            .on_press(move |s, _| s.canvas_format_edge_stroke_style(st)),
-                    );
-                }
-
-                let mut rg_row = row().gap(space::PX_6);
-                for (rg, glyph) in [
-                    (CanvasRoughness::Architect, &ROUGH_ARCHITECT),
-                    (CanvasRoughness::Artist, &ROUGH_ARTIST),
-                    (CanvasRoughness::Cartoonist, &ROUGH_CARTOONIST),
-                ] {
-                    rg_row = rg_row.child(
-                        IconButton::new(p, rg.fmt_key(), glyph, rg.label())
-                            .size(IconButtonSize::Md)
-                            .zone(Zone::Page)
-                            .inner_radius()
-                            .toggle(ToggleKind::Radio(estyle.roughness == rg))
-                            .cursor_pointer(true)
-                            .keeps_text_selection()
-                            .on_press(move |s, _| s.canvas_format_edge_roughness(rg)),
-                    );
-                }
-
-                let mut at_row = row().gap(space::PX_6);
-                for (at, glyph) in [
-                    (CanvasArrowType::Sharp, &ARROW_SHARP),
-                    (CanvasArrowType::Curved, &ARROW_CURVED),
-                    (CanvasArrowType::Elbow, &ARROW_ELBOW),
-                ] {
-                    at_row = at_row.child(
-                        IconButton::new(p, at.fmt_key(), glyph, at.label())
-                            .size(IconButtonSize::Md)
-                            .zone(Zone::Page)
-                            .inner_radius()
-                            .toggle(ToggleKind::Radio(estyle.arrow_type == at))
-                            .cursor_pointer(true)
-                            .keeps_text_selection()
-                            .on_press(move |s, _| s.canvas_format_edge_arrow_type(at)),
-                    );
-                }
-
-                let next_start = estyle.start_head.next();
-                let next_end = estyle.end_head.next();
+                let at_items = [
+                    (CanvasArrowType::Sharp, CanvasArrowType::Sharp.fmt_key(), &ARROW_SHARP, CanvasArrowType::Sharp.label()),
+                    (CanvasArrowType::Curved, CanvasArrowType::Curved.fmt_key(), &ARROW_CURVED, CanvasArrowType::Curved.label()),
+                    (CanvasArrowType::Elbow, CanvasArrowType::Elbow.fmt_key(), &ARROW_ELBOW, CanvasArrowType::Elbow.label()),
+                ];
+                let (next_start, next_end) = (estyle.start_head.next(), estyle.end_head.next());
                 let heads_row = row()
                     .gap(space::PX_6)
-                    .child(
-                        IconButton::new(
-                            p,
-                            "canvas-fmt-head-start",
-                            arrowhead_icon(estyle.start_head),
-                            format!("Start arrowhead: {} (click to cycle)", estyle.start_head.label()),
-                        )
-                        .size(IconButtonSize::Md)
-                        .zone(Zone::Page)
-                        .inner_radius()
-                        .toggle(ToggleKind::AccentSwitch(estyle.start_head != CanvasArrowhead::None))
-                        .cursor_pointer(true)
-                        .keeps_text_selection()
-                        .on_press(move |s, _| s.canvas_format_edge_start_head(next_start)),
-                    )
-                    .child(
-                        IconButton::new(
-                            p,
-                            "canvas-fmt-head-end",
-                            arrowhead_icon(estyle.end_head),
-                            format!("End arrowhead: {} (click to cycle)", estyle.end_head.label()),
-                        )
-                        .size(IconButtonSize::Md)
-                        .zone(Zone::Page)
-                        .inner_radius()
-                        .toggle(ToggleKind::AccentSwitch(estyle.end_head != CanvasArrowhead::None))
-                        .cursor_pointer(true)
-                        .keeps_text_selection()
-                        .on_press(move |s, _| s.canvas_format_edge_end_head(next_end)),
-                    );
-
+                    .child(fmt_icon_btn(
+                        p,
+                        "canvas-fmt-head-start",
+                        arrowhead_icon(estyle.start_head),
+                        format!("Start arrowhead: {} (click to cycle)", estyle.start_head.label()),
+                        Some(ToggleKind::AccentSwitch(estyle.start_head != CanvasArrowhead::None)),
+                        move |s, _| s.canvas_format_edge_start_head(next_start),
+                    ))
+                    .child(fmt_icon_btn(
+                        p,
+                        "canvas-fmt-head-end",
+                        arrowhead_icon(estyle.end_head),
+                        format!("End arrowhead: {} (click to cycle)", estyle.end_head.label()),
+                        Some(ToggleKind::AccentSwitch(estyle.end_head != CanvasArrowhead::None)),
+                        move |s, _| s.canvas_format_edge_end_head(next_end),
+                    ));
                 Some(
-                    popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Line style options")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {})
-                        .child(fmt_section(p, "Stroke width", sw_row))
-                        .child(fmt_section(p, "Stroke style", ss_row))
-                        .child(fmt_section(p, "Sloppiness", rg_row))
-                        .child(fmt_section(p, "Arrow type", at_row))
+                    fmt_popout(p, "Line style options")
+                        .child(fmt_section(p, "Stroke width", fmt_radio_row(p, &sw_items, estyle.stroke_width, App::canvas_format_edge_stroke_width)))
+                        .child(fmt_section(p, "Stroke style", fmt_radio_row(p, &ss_items, estyle.stroke_style, App::canvas_format_edge_stroke_style)))
+                        .child(fmt_section(p, "Sloppiness", fmt_radio_row(p, &rg_items, estyle.roughness, App::canvas_format_edge_roughness)))
+                        .child(fmt_section(p, "Arrow type", fmt_radio_row(p, &at_items, estyle.arrow_type, App::canvas_format_edge_arrow_type)))
                         .child(fmt_section(p, "Arrowheads", heads_row))
-                        .child(fmt_opacity_slider(p, estyle.opacity, |s, val| {
-                            s.canvas_format_edge_opacity(val);
-                        })),
+                        .child(fmt_opacity_slider(p, estyle.opacity, |s, val| s.canvas_format_edge_opacity(val))),
                 )
             }
             Some(CanvasFormatSub::More) => {
-                let eid_lbl = eid.clone();
-                let eid_rev = eid.clone();
+                let (eid_lbl, eid_rev) = (eid.clone(), eid);
                 let actions = col()
                     .w_full()
                     .gap(space::PX_4)
-                    .child(
-                        Button::ghost(p, "canvas-fmt-edge-label", "Edit label")
-                            .sm()
-                            .on_press(move |s, tx| {
-                                s.canvas.format_sub = None;
-                                s.canvas_start_edge_edit(&eid_lbl, tx);
-                            })
-                            .w_full(),
-                    )
-                    .child(
-                        Button::ghost(p, "canvas-fmt-edge-reverse", "Reverse direction")
-                            .sm()
-                            .on_press(move |s, tx| {
-                                s.canvas_reverse_edge(&eid_rev, tx);
-                            })
-                            .w_full(),
-                    );
-                Some(
-                    popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Arrow actions")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {})
-                        .child(fmt_section(p, "Actions", actions)),
-                )
+                    .child(fmt_action_btn(p, "canvas-fmt-edge-label", "Edit label", move |s, tx| {
+                        s.canvas.format_sub = None;
+                        s.canvas_start_edge_edit(&eid_lbl, tx);
+                    }))
+                    .child(fmt_action_btn(p, "canvas-fmt-edge-reverse", "Reverse direction", move |s, tx| {
+                        s.canvas_reverse_edge(&eid_rev, tx);
+                    }));
+                Some(fmt_popout(p, "Arrow actions").child(fmt_section(p, "Actions", actions)))
             }
             _ => None,
         };
@@ -4069,9 +4038,7 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
         if let Some(&first) = formattable.first() {
             let style = CanvasNodeStyle::from_node_with_sketchy(first, s.settings().canvas_sketchy);
             let is_open_line = |n: &CanvasNode| {
-                n.kind == "shape"
-                    && n.prop_str("shape") == Some("line")
-                    && n.prop_bool("closed") != Some(true)
+                n.kind == "shape" && n.prop_str("shape") == Some("line") && n.prop_bool("closed") != Some(true)
             };
             let has_fill = formattable.iter().any(|n| n.kind != "ink" && !is_open_line(n));
             let has_fill_style = formattable.iter().any(|n| n.kind == "shape" && !is_open_line(n));
@@ -4082,58 +4049,31 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
                 n.kind == "shape" || (n.kind == "text" && n.prop_bool("sticky") == Some(true))
             });
             let has_edges = formattable.iter().any(|n| n.kind != "ink");
-            let has_frame = formattable
-                .iter()
-                .any(|n| !matches!(n.kind.as_str(), "shape" | "ink" | "group"));
-            let color_title = if has_stroke && !has_text {
-                "Stroke"
-            } else if has_stroke {
-                "Stroke & text"
-            } else {
-                "Text color"
+            let has_frame = formattable.iter().any(|n| !matches!(n.kind.as_str(), "shape" | "ink" | "group"));
+            let color_title = match (has_stroke, has_text) {
+                (true, false) => "Stroke",
+                (true, true) => "Stroke & text",
+                _ => "Text color",
             };
 
-            // 1. Stroke / Text color swatch
-            rail = rail.child(
-                choice_pill(
-                    p,
-                    "canvas-fmt-sub-color",
-                    format!("{color_title} ({})", style.text_color.name()),
-                    active_sub == Some(CanvasFormatSub::Color),
-                    false,
-                    toggle_sub(CanvasFormatSub::Color),
-                )
-                .size(RAIL_BTN, RAIL_BTN)
-                .px(0.0)
-                .py(0.0)
-                .radius(radius::INNER)
-                .center()
-                .keeps_text_selection()
-                .child(ink_rail_swatch(p, style.text_color, 24.0)),
-            );
-
-            // 2. Background fill swatch
+            rail = rail.child(fmt_rail_swatch(
+                p,
+                "canvas-fmt-sub-color",
+                format!("{color_title} ({})", style.text_color.name()),
+                active_sub == Some(CanvasFormatSub::Color),
+                ink_rail_swatch(p, style.text_color, 24.0),
+                toggle_sub(CanvasFormatSub::Color),
+            ));
             if has_fill {
-                rail = rail.child(
-                    choice_pill(
-                        p,
-                        "canvas-fmt-sub-fill",
-                        format!("Background ({})", style.fill_color.name()),
-                        active_sub == Some(CanvasFormatSub::Fill),
-                        false,
-                        toggle_sub(CanvasFormatSub::Fill),
-                    )
-                    .size(RAIL_BTN, RAIL_BTN)
-                    .px(0.0)
-                    .py(0.0)
-                    .radius(radius::INNER)
-                    .center()
-                    .keeps_text_selection()
-                    .child(fill_swatch_dot(p, style.fill_color, 24.0)),
-                );
+                rail = rail.child(fmt_rail_swatch(
+                    p,
+                    "canvas-fmt-sub-fill",
+                    format!("Background ({})", style.fill_color.name()),
+                    active_sub == Some(CanvasFormatSub::Fill),
+                    fill_swatch_dot(p, style.fill_color, 24.0),
+                    toggle_sub(CanvasFormatSub::Fill),
+                ));
             }
-
-            // 3. Typography (font family, font size, text align)
             if has_text {
                 let font_glyph = match style.font {
                     CanvasFont::Hand => &PENCIL,
@@ -4141,149 +4081,77 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
                     CanvasFont::Serif => &FONT_SERIF,
                     CanvasFont::Mono => &CODE,
                 };
-                rail = rail.child(
-                    IconButton::new(
-                        p,
-                        "canvas-fmt-sub-font",
-                        font_glyph,
-                        format!("Typography ({}, {})", style.font.label(), style.font_size.label()),
-                    )
-                    .size(IconButtonSize::Md)
-                    .zone(Zone::Page)
-                    .inner_radius()
-                    .toggle(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Font)))
-                    .cursor_pointer(true)
-                    .keeps_text_selection()
-                    .on_press(toggle_sub(CanvasFormatSub::Font)),
-                );
+                rail = rail.child(fmt_icon_btn(
+                    p,
+                    "canvas-fmt-sub-font",
+                    font_glyph,
+                    format!("Typography ({}, {})", style.font.label(), style.font_size.label()),
+                    Some(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Font))),
+                    toggle_sub(CanvasFormatSub::Font),
+                ));
             }
+            rail = rail.child(fmt_icon_btn(
+                p,
+                "canvas-fmt-sub-style",
+                &SLIDERS,
+                "Style & opacity",
+                Some(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Style))),
+                toggle_sub(CanvasFormatSub::Style),
+            ));
 
-            // 4. Style sliders (stroke width, stroke style, sloppiness, edges, frame, opacity)
-            rail = rail.child(
-                IconButton::new(p, "canvas-fmt-sub-style", &SLIDERS, "Style & opacity")
-                    .size(IconButtonSize::Md)
-                    .zone(Zone::Page)
-                    .inner_radius()
-                    .toggle(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::Style)))
-                    .cursor_pointer(true)
-                    .keeps_text_selection()
-                    .on_press(toggle_sub(CanvasFormatSub::Style)),
-            );
-
-            // Build left-opening popout for Color / Fill / Font / Style
             popout = match active_sub {
-                Some(CanvasFormatSub::Color) => {
-                    let mut r1 = row().gap(space::PX_6);
-                    let mut r2 = row().gap(space::PX_6);
-                    for (i, ink) in CanvasInkColor::ALL.into_iter().enumerate() {
-                        let pill = choice_pill(
-                            p,
-                            format!("canvas-fmt-ink-{}", ink.id()),
-                            format!("Color: {}", ink.name()),
-                            style.text_color == ink,
-                            true,
-                            move |s, _| s.canvas_format_selected_text_color(ink),
-                        )
-                        .size(32.0, 32.0)
-                        .px(0.0)
-                        .py(0.0)
-                        .radius(radius::INNER)
-                        .center()
-                        .keeps_text_selection()
-                        .child(ink_swatch_dot(p, ink, 18.0));
-                        if i < 4 {
-                            r1 = r1.child(pill);
-                        } else {
-                            r2 = r2.child(pill);
-                        }
-                    }
-                    Some(
-                        popup_frame(col(), p)
-                            .key("canvas-format-subbar")
-                            .label(color_title)
-                            .w(POPOUT_W)
-                            .px(space::PX_12).py(space::PX_12)
-                            .gap(space::PX_10)
-                            .radius(radius::FIELD)
-                            .on_press(|_: &mut App| {})
-                            .child(fmt_section(p, color_title, col().gap(space::PX_6).child(r1).child(r2))),
-                    )
-                }
+                Some(CanvasFormatSub::Color) => Some(fmt_popout(p, color_title).child(fmt_section(
+                    p,
+                    color_title,
+                    fmt_swatch_grid(
+                        p,
+                        &CanvasInkColor::ALL,
+                        style.text_color,
+                        SwatchSpec {
+                            key_prefix: "canvas-fmt-ink",
+                            label_prefix: "Color",
+                            id: CanvasInkColor::id,
+                            name: CanvasInkColor::name,
+                            dot: ink_swatch_dot,
+                            on_pick: App::canvas_format_selected_text_color,
+                        },
+                    ),
+                ))),
                 Some(CanvasFormatSub::Fill) if has_fill => {
-                    let mut r1 = row().gap(space::PX_6);
-                    let mut r2 = row().gap(space::PX_6);
-                    for (i, fill) in CanvasFillColor::ALL.into_iter().enumerate() {
-                        let pill = choice_pill(
+                    let mut card = fmt_popout(p, "Background & fill").child(fmt_section(
+                        p,
+                        "Background",
+                        fmt_swatch_grid(
                             p,
-                            format!("canvas-fmt-fill-{}", fill.id()),
-                            format!("Background: {}", fill.name()),
-                            style.fill_color == fill,
-                            true,
-                            move |s, _| s.canvas_format_selected_fill_color(fill),
-                        )
-                        .size(32.0, 32.0)
-                        .px(0.0)
-                        .py(0.0)
-                        .radius(radius::INNER)
-                        .center()
-                        .keeps_text_selection()
-                        .child(fill_swatch_dot(p, fill, 18.0));
-                        if i < 4 {
-                            r1 = r1.child(pill);
-                        } else {
-                            r2 = r2.child(pill);
-                        }
-                    }
-                    let mut card = popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Background & fill")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {})
-                        .child(fmt_section(p, "Background", col().gap(space::PX_6).child(r1).child(r2)));
+                            &CanvasFillColor::ALL,
+                            style.fill_color,
+                            SwatchSpec {
+                                key_prefix: "canvas-fmt-fill",
+                                label_prefix: "Background",
+                                id: CanvasFillColor::id,
+                                name: CanvasFillColor::name,
+                                dot: fill_swatch_dot,
+                                on_pick: App::canvas_format_selected_fill_color,
+                            },
+                        ),
+                    ));
                     if has_fill_style {
-                        let mut fs_row = row().gap(space::PX_6);
-                        for (fs, glyph) in [
-                            (CanvasFillStyle::Hachure, &FILL_HACHURE),
-                            (CanvasFillStyle::CrossHatch, &FILL_CROSSHATCH),
-                            (CanvasFillStyle::Solid, &FILL_SOLID),
-                        ] {
-                            fs_row = fs_row.child(
-                                IconButton::new(p, fs.fmt_key(), glyph, fs.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.fill_style == fs))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_fill_style(fs)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Fill", fs_row));
+                        let fs_items = [
+                            (CanvasFillStyle::Hachure, CanvasFillStyle::Hachure.fmt_key(), &FILL_HACHURE, CanvasFillStyle::Hachure.label()),
+                            (CanvasFillStyle::CrossHatch, CanvasFillStyle::CrossHatch.fmt_key(), &FILL_CROSSHATCH, CanvasFillStyle::CrossHatch.label()),
+                            (CanvasFillStyle::Solid, CanvasFillStyle::Solid.fmt_key(), &FILL_SOLID, CanvasFillStyle::Solid.label()),
+                        ];
+                        card = card.child(fmt_section(p, "Fill", fmt_radio_row(p, &fs_items, style.fill_style, App::canvas_format_selected_fill_style)));
                     }
                     Some(card)
                 }
                 Some(CanvasFormatSub::Font) if has_text => {
-                    let mut fam_row = row().gap(space::PX_6);
-                    for (f, glyph) in [
-                        (CanvasFont::Hand, &PENCIL),
-                        (CanvasFont::Sans, &FONT),
-                        (CanvasFont::Serif, &FONT_SERIF),
-                        (CanvasFont::Mono, &CODE),
-                    ] {
-                        fam_row = fam_row.child(
-                            IconButton::new(p, f.fmt_key(), glyph, f.label())
-                                .size(IconButtonSize::Md)
-                                .zone(Zone::Page)
-                                .inner_radius()
-                                .toggle(ToggleKind::Radio(style.font == f))
-                                .cursor_pointer(true)
-                                .keeps_text_selection()
-                                .on_press(move |s, _| s.canvas_format_selected_font(f)),
-                        );
-                    }
+                    let fam_items = [
+                        (CanvasFont::Hand, CanvasFont::Hand.fmt_key(), &PENCIL, CanvasFont::Hand.label()),
+                        (CanvasFont::Sans, CanvasFont::Sans.fmt_key(), &FONT, CanvasFont::Sans.label()),
+                        (CanvasFont::Serif, CanvasFont::Serif.fmt_key(), &FONT_SERIF, CanvasFont::Serif.label()),
+                        (CanvasFont::Mono, CanvasFont::Mono.fmt_key(), &CODE, CanvasFont::Mono.label()),
+                    ];
                     let mut sz_row = row().gap(space::PX_6);
                     for sz in CanvasFontSize::ALL {
                         sz_row = sz_row.child(
@@ -4297,198 +4165,66 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
                                 .on_press(move |s, _| s.canvas_format_selected_font_size(sz)),
                         );
                     }
-                    let mut card = popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Typography")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {})
-                        .child(fmt_section(p, "Font family", fam_row))
+                    let mut card = fmt_popout(p, "Typography")
+                        .child(fmt_section(p, "Font family", fmt_radio_row(p, &fam_items, style.font, App::canvas_format_selected_font)))
                         .child(fmt_section(p, "Font size", sz_row));
                     if has_align {
-                        let mut al_row = row().gap(space::PX_6);
-                        for (al, glyph) in [
-                            (CanvasTextAlign::Left, &ALIGN_LEFT),
-                            (CanvasTextAlign::Center, &ALIGN_CENTER),
-                            (CanvasTextAlign::Right, &ALIGN_RIGHT),
-                        ] {
-                            al_row = al_row.child(
-                                IconButton::new(p, al.fmt_key(), glyph, al.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.text_align == al))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_text_align(al)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Text align", al_row));
+                        let al_items = [
+                            (CanvasTextAlign::Left, CanvasTextAlign::Left.fmt_key(), &ALIGN_LEFT, CanvasTextAlign::Left.label()),
+                            (CanvasTextAlign::Center, CanvasTextAlign::Center.fmt_key(), &ALIGN_CENTER, CanvasTextAlign::Center.label()),
+                            (CanvasTextAlign::Right, CanvasTextAlign::Right.fmt_key(), &ALIGN_RIGHT, CanvasTextAlign::Right.label()),
+                        ];
+                        card = card.child(fmt_section(p, "Text align", fmt_radio_row(p, &al_items, style.text_align, App::canvas_format_selected_text_align)));
                     }
                     Some(card)
                 }
                 Some(CanvasFormatSub::Style) => {
-                    let mut card = popup_frame(col(), p)
-                        .key("canvas-format-subbar")
-                        .label("Style & opacity")
-                        .w(POPOUT_W)
-                        .px(space::PX_12).py(space::PX_12)
-                        .gap(space::PX_10)
-                        .radius(radius::FIELD)
-                        .on_press(|_: &mut App| {});
+                    let mut card = fmt_popout(p, "Style & opacity");
                     if has_stroke {
-                        let mut sw_row = row().gap(space::PX_6);
-                        for (w, glyph) in [
-                            (CanvasStrokeWidth::Thin, &STROKE_THIN),
-                            (CanvasStrokeWidth::Bold, &STROKE_BOLD),
-                            (CanvasStrokeWidth::Extra, &STROKE_EXTRA),
-                        ] {
-                            sw_row = sw_row.child(
-                                IconButton::new(p, w.fmt_key(), glyph, w.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.stroke_width == w))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_stroke_width(w)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Stroke width", sw_row));
-
-                        let mut ss_row = row().gap(space::PX_6);
-                        for (st, glyph) in [
-                            (CanvasStrokeStyle::Solid, &STROKE_THIN),
-                            (CanvasStrokeStyle::Dashed, &STROKE_DASHED),
-                            (CanvasStrokeStyle::Dotted, &STROKE_DOTTED),
-                        ] {
-                            ss_row = ss_row.child(
-                                IconButton::new(p, st.fmt_key(), glyph, st.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.stroke_style == st))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_stroke_style(st)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Stroke style", ss_row));
+                        card = card
+                            .child(fmt_section(p, "Stroke width", fmt_radio_row(p, &sw_items, style.stroke_width, App::canvas_format_selected_stroke_width)))
+                            .child(fmt_section(p, "Stroke style", fmt_radio_row(p, &ss_items, style.stroke_style, App::canvas_format_selected_stroke_style)));
                     }
                     if has_roughness {
-                        let mut rg_row = row().gap(space::PX_6);
-                        for (rg, glyph) in [
-                            (CanvasRoughness::Architect, &ROUGH_ARCHITECT),
-                            (CanvasRoughness::Artist, &ROUGH_ARTIST),
-                            (CanvasRoughness::Cartoonist, &ROUGH_CARTOONIST),
-                        ] {
-                            rg_row = rg_row.child(
-                                IconButton::new(p, rg.fmt_key(), glyph, rg.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.roughness == rg))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_roughness(rg)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Sloppiness", rg_row));
+                        card = card.child(fmt_section(p, "Sloppiness", fmt_radio_row(p, &rg_items, style.roughness, App::canvas_format_selected_roughness)));
                     }
                     if has_edges {
-                        let mut ed_row = row().gap(space::PX_6);
-                        for (ed, glyph) in [
-                            (CanvasEdges::Sharp, &EDGE_SHARP),
-                            (CanvasEdges::Round, &EDGE_ROUND),
-                        ] {
-                            ed_row = ed_row.child(
-                                IconButton::new(p, ed.fmt_key(), glyph, ed.label())
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.edges == ed))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(move |s, _| s.canvas_format_selected_edges(ed)),
-                            );
-                        }
-                        card = card.child(fmt_section(p, "Edges", ed_row));
+                        let ed_items = [
+                            (CanvasEdges::Sharp, CanvasEdges::Sharp.fmt_key(), &EDGE_SHARP, CanvasEdges::Sharp.label()),
+                            (CanvasEdges::Round, CanvasEdges::Round.fmt_key(), &EDGE_ROUND, CanvasEdges::Round.label()),
+                        ];
+                        card = card.child(fmt_section(p, "Edges", fmt_radio_row(p, &ed_items, style.edges, App::canvas_format_selected_edges)));
                     }
                     if has_frame {
-                        let fr_row = row()
-                            .gap(space::PX_6)
-                            .child(
-                                IconButton::new(p, "canvas-fmt-frame-off", &FRAME_OFF, "Frameless")
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(!style.framed))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(|s, _| s.canvas_format_selected_frame(false)),
-                            )
-                            .child(
-                                IconButton::new(p, "canvas-fmt-frame-on", &FRAME_ON, "Framed")
-                                    .size(IconButtonSize::Md)
-                                    .zone(Zone::Page)
-                                    .inner_radius()
-                                    .toggle(ToggleKind::Radio(style.framed))
-                                    .cursor_pointer(true)
-                                    .keeps_text_selection()
-                                    .on_press(|s, _| s.canvas_format_selected_frame(true)),
-                            );
-                        card = card.child(fmt_section(p, "Frame", fr_row));
+                        let fr_items = [
+                            (false, "canvas-fmt-frame-off", &FRAME_OFF, "Frameless"),
+                            (true, "canvas-fmt-frame-on", &FRAME_ON, "Framed"),
+                        ];
+                        card = card.child(fmt_section(p, "Frame", fmt_radio_row(p, &fr_items, style.framed, App::canvas_format_selected_frame)));
                     }
-                    card = card.child(fmt_opacity_slider(p, style.opacity, |s, val| {
-                        s.canvas_format_selected_opacity(val);
-                    }));
-                    Some(card)
+                    Some(card.child(fmt_opacity_slider(p, style.opacity, |s, val| s.canvas_format_selected_opacity(val))))
                 }
                 _ => None,
             };
         }
 
-        // 5. Duplicate
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-duplicate", &COPY, "Duplicate (Ctrl+D)")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(|s, tx| {
-                    s.canvas.format_sub = None;
-                    s.canvas_duplicate_selected(tx);
-                }),
-        );
-
-        // 6. Delete
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-delete", &TRASH, "Delete")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(|s, tx| {
-                    s.canvas.format_sub = None;
-                    s.canvas_delete_selected(tx);
-                }),
-        );
-
-        // 7. More (Layers + contextual actions)
-        rail = rail.child(
-            IconButton::new(p, "canvas-fmt-sub-more", &DOTS_THREE, "Layers & actions")
-                .size(IconButtonSize::Md)
-                .zone(Zone::Page)
-                .inner_radius()
-                .toggle(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::More)))
-                .cursor_pointer(true)
-                .keeps_text_selection()
-                .on_press(toggle_sub(CanvasFormatSub::More)),
-        );
+        rail = rail
+            .child(fmt_icon_btn(p, "canvas-fmt-duplicate", &COPY, "Duplicate (Ctrl+D)", None, |s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_duplicate_selected(tx);
+            }))
+            .child(fmt_icon_btn(p, "canvas-fmt-delete", &TRASH, "Delete", None, |s, tx| {
+                s.canvas.format_sub = None;
+                s.canvas_delete_selected(tx);
+            }))
+            .child(fmt_icon_btn(
+                p,
+                "canvas-fmt-sub-more",
+                &DOTS_THREE,
+                "Layers & actions",
+                Some(ToggleKind::AccentSwitch(active_sub == Some(CanvasFormatSub::More))),
+                toggle_sub(CanvasFormatSub::More),
+            ));
 
         if active_sub == Some(CanvasFormatSub::More) {
             let layer_btn = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, op: CanvasLayerOp| {
@@ -4499,9 +4235,7 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
                     .disabled(!s.canvas_can_layer_selected(op))
                     .cursor_pointer(true)
                     .keeps_text_selection()
-                    .on_press(move |s, tx| {
-                        s.canvas_layer_selected(op, tx);
-                    })
+                    .on_press(move |s, tx| { s.canvas_layer_selected(op, tx); })
             };
             let layers_row = row()
                 .gap(space::PX_6)
@@ -4512,94 +4246,54 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
 
             let mut actions = col().w_full().gap(space::PX_4);
             let mut has_action = false;
-            let single_group = selected_nodes.len() == 1 && selected_nodes[0].kind == "group";
             if selected_nodes.len() >= 2 {
                 has_action = true;
-                actions = actions.child(
-                    Button::ghost(p, "canvas-fmt-group", "Group")
-                        .sm()
-                        .on_press(|s, tx| {
-                            s.canvas.format_sub = None;
-                            s.canvas_group_selected(tx);
-                        })
-                        .w_full(),
-                );
-            } else if single_group {
+                actions = actions.child(fmt_action_btn(p, "canvas-fmt-group", "Group", |s, tx| {
+                    s.canvas.format_sub = None;
+                    s.canvas_group_selected(tx);
+                }));
+            } else if selected_nodes.len() == 1 && selected_nodes[0].kind == "group" {
                 has_action = true;
-                actions = actions.child(
-                    Button::ghost(p, "canvas-fmt-ungroup", "Ungroup")
-                        .sm()
-                        .on_press(|s, tx| {
-                            s.canvas.format_sub = None;
-                            s.canvas_ungroup_selected(tx);
-                        })
-                        .w_full(),
-                );
+                actions = actions.child(fmt_action_btn(p, "canvas-fmt-ungroup", "Ungroup", |s, tx| {
+                    s.canvas.format_sub = None;
+                    s.canvas_ungroup_selected(tx);
+                }));
             }
             if selected_nodes.len() == 1 {
                 let n = selected_nodes[0];
-                let is_plain_text = n.kind == "text" && n.prop_bool("sticky") != Some(true);
-                if is_plain_text {
+                if n.kind == "text" && n.prop_bool("sticky") != Some(true) {
                     let nid = n.id.clone();
                     has_action = true;
-                    actions = actions.child(
-                        Button::ghost(p, "canvas-fmt-make-note", "Make into note")
-                            .sm()
-                            .on_press(move |s, tx| {
-                                s.canvas.format_sub = None;
-                                s.canvas_make_card_a_note(&nid, tx);
-                            })
-                            .w_full(),
-                    );
+                    actions = actions.child(fmt_action_btn(p, "canvas-fmt-make-note", "Make into note", move |s, tx| {
+                        s.canvas.format_sub = None;
+                        s.canvas_make_card_a_note(&nid, tx);
+                    }));
                 } else if n.kind == "shape" && n.prop_str("shape") == Some("line") {
                     let nid_edit = n.id.clone();
                     has_action = true;
-                    actions = actions.child(
-                        Button::ghost(p, "canvas-fmt-edit-line", "Edit points")
-                            .sm()
-                            .on_press(move |s, tx| {
-                                s.canvas.format_sub = None;
-                                s.canvas_start_line_edit(&nid_edit, tx);
-                            })
-                            .w_full(),
-                    );
+                    actions = actions.child(fmt_action_btn(p, "canvas-fmt-edit-line", "Edit points", move |s, tx| {
+                        s.canvas.format_sub = None;
+                        s.canvas_start_line_edit(&nid_edit, tx);
+                    }));
                     if n.prop_bool("closed") == Some(true) {
                         let nid_brk = n.id.clone();
-                        actions = actions.child(
-                            Button::ghost(p, "canvas-fmt-break-polygon", "Break polygon")
-                                .sm()
-                                .on_press(move |s, _| {
-                                    s.canvas.format_sub = None;
-                                    s.canvas_break_polygon(&nid_brk);
-                                })
-                                .w_full(),
-                        );
+                        actions = actions.child(fmt_action_btn(p, "canvas-fmt-break-polygon", "Break polygon", move |s, _| {
+                            s.canvas.format_sub = None;
+                            s.canvas_break_polygon(&nid_brk);
+                        }));
                     }
                 } else if n.kind == "file"
                     && let Some(rel) = n.file.clone().filter(|r| crate::canvas_app::is_note_path(r))
                 {
                     has_action = true;
-                    actions = actions.child(
-                        Button::ghost(p, "canvas-fmt-open-note", "Open note")
-                            .sm()
-                            .on_press(move |s, tx| {
-                                s.canvas.format_sub = None;
-                                s.open_file(&rel, None, tx);
-                            })
-                            .w_full(),
-                    );
+                    actions = actions.child(fmt_action_btn(p, "canvas-fmt-open-note", "Open note", move |s, tx| {
+                        s.canvas.format_sub = None;
+                        s.open_file(&rel, None, tx);
+                    }));
                 }
             }
 
-            let mut card = popup_frame(col(), p)
-                .key("canvas-format-subbar")
-                .label("Layers and actions")
-                .w(POPOUT_W)
-                .px(space::PX_12).py(space::PX_12)
-                .gap(space::PX_10)
-                .radius(radius::FIELD)
-                .on_press(|_: &mut App| {})
-                .child(fmt_section(p, "Layers", layers_row));
+            let mut card = fmt_popout(p, "Layers and actions").child(fmt_section(p, "Layers", layers_row));
             if has_action {
                 card = card.child(fmt_section(p, "Actions", actions));
             }
@@ -4607,15 +4301,9 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
         }
     }
 
-    // Clamp popout vertically if stage is very short so it doesn't overlap the bottom zoom HUD.
     let popout_top = top_y.min((stage_h - 360.0).max(space::PX_8));
-    let rail_el = rail
-        .pin(None, Some(top_y), Some(rail_right), None)
-        .paint_order(53);
-    let popout_el = popout.map(|card| {
-        card.pin(None, Some(popout_top), Some(popout_right), None)
-            .paint_order(54)
-    });
+    let rail_el = rail.pin(None, Some(top_y), Some(rail_right), None).paint_order(53);
+    let popout_el = popout.map(|card| card.pin(None, Some(popout_top), Some(popout_right), None).paint_order(54));
     Some((rail_el, popout_el))
 }
 

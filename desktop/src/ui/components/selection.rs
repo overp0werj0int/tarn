@@ -9,12 +9,12 @@
 
 use rune::{Color, Cursor, El, Icon, Tx, el, icon, row, text};
 
-use super::{Button, Control, Highlight, bar_sep, kbd, mini_bar_at, mini_button, mini_button_at, toolbar_surface};
+use super::{Button, Control, Highlight, bar_sep, kbd, mini_button, toolbar_surface};
 use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
-use crate::ui::icons::{CHECK, CLOSE, DOTS_THREE, PENCIL, RESET};
+use crate::ui::icons::{CLOSE, DOTS_THREE};
 use crate::ui::styles;
 use crate::ui::tokens::{Zone, radius, size, space};
 
@@ -172,37 +172,6 @@ pub fn fold_pill(
         .label(aria_label)
         .child(text(format!("+{count}")).font(font).color(ink));
     Highlight::chrome(p, Zone::Page).key(key).apply(pill).control(run)
-}
-
-/// Shared 2-button hover quick-actions mini-bar (`Toggle done` + `Edit`) for task cards on Board
-/// and task nodes on Map. With `surface`, the colour of the card under the bar, a `space::PX_24`
-/// fade into that colour leads the bar, so text running under it dissolves instead of being cut.
-#[allow(dead_code, clippy::too_many_arguments)]
-pub fn task_hover_bar(
-    p: &Pal,
-    bar_key: &str,
-    toggle_key: &str,
-    edit_key: &str,
-    done: bool,
-    scale: f32,
-    surface: Option<Color>,
-    toggle_help: &str,
-    edit_help: &str,
-    on_toggle: impl Fn(&mut App, &mut Tx) + 'static,
-    on_edit: impl Fn(&mut App, &mut Tx) + 'static,
-) -> El {
-    let toggle_icon = if done { &RESET } else { &CHECK };
-    let bar = mini_bar_at(p, bar_key, scale)
-        .child(mini_button_at(p, toggle_key, toggle_icon, toggle_help, None, scale).on_press(on_toggle))
-        .child(mini_button_at(p, edit_key, &PENCIL, edit_help, None, scale).on_press(on_edit));
-    let Some(bg) = surface else { return bar };
-    let fade = el()
-        .key(format!("{bar_key}-fade"))
-        .w(space::PX_24 * scale)
-        .h(size::MINI_BAR_H * scale)
-        .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, bg.alpha(0.0)), (1.0, bg)])
-        .inert();
-    row().child(fade).child(bar)
 }
 
 /// Height reserved for an inline triple-dots overflow row beneath clipped card/node text.

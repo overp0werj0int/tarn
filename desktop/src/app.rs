@@ -502,6 +502,7 @@ impl ZenHover {
 
     /// Updates pointer coordinates and mouse-button state; arms dwell if the pointer intentionally
     /// moves inside a hot band after a button release or after the typing lock expires.
+    #[allow(clippy::too_many_arguments)]
     pub fn on_pointer_move(
         &mut self,
         pos: (f32, f32),
@@ -5397,7 +5398,7 @@ impl App {
             v.take(rel);
         }
         self.purge_note_editors(rel);
-        if self.tabs.contains(&rel.to_string()) {
+        if self.tabs.iter().any(|i| i == rel) {
             self.close_tab(rel);
         }
         self.recent.retain(|x| x != rel);

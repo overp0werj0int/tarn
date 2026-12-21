@@ -641,16 +641,10 @@ impl Rich {
                     let space = ev.key == rune::Key::Text(" ".into())
                         && ev.mods == rune::Mods::default()
                         && !tx.key_repeat();
-                    if space
+                    s.reader.bloom.pending_space = space
                         && s.mode == crate::app::Mode::Preview
                         && s.layer().is_none()
-                        && !s.active_locked()
-                        && tx.focused().and_then(crate::reader::BloomTarget::from_link_id).is_some()
-                    {
-                        s.reader.bloom.pending_space = true;
-                    } else {
-                        s.reader.bloom.pending_space = false;
-                    }
+                        && !s.active_locked() && tx.focused().and_then(crate::reader::BloomTarget::from_link_id).is_some();
                     false
                 });
         }
@@ -687,11 +681,6 @@ fn on_link(s: &mut App, id: &str, tx: &mut Tx) {
     } else if let Some(u) = id.strip_prefix("url:") {
         s.follow(u, tx);
     }
-}
-
-/// The page's look at a map card's widest (MAP-049 to MAP-052).
-pub(super) fn look_at(v: V, width: f32) -> Look {
-    Look { width, ..look(v) }
 }
 
 /// The UI look (Inter Variable prose + Linear UI monospace) at `width`, used by Map, Board, and
@@ -963,7 +952,7 @@ pub fn preview(v: V) -> El {
             .iter()
             .map(|b| {
                 if let Kind::Heading { level, .. } = b.kind {
-                    lv = level as usize;
+                    lv = level;
                 }
                 lv
             })
@@ -1006,7 +995,7 @@ pub fn preview(v: V) -> El {
                     }
                     if let Some(max_lv) = sp.max_level {
                         match bl.kind {
-                            Kind::Heading { level, .. } if (level as usize) > max_lv => return el(),
+                            Kind::Heading { level, .. } if level > max_lv => return el(),
                             Kind::Heading { .. } => {}
                             _ if block_levels.get(i).copied().unwrap_or(0) > max_lv => return el(),
                             _ => {}
@@ -1334,19 +1323,8 @@ pub fn context(v: V, doc: &Doc, i: usize) -> El {
     cx.block(bl, tone).w_full()
 }
 
-/// Renders `blocks` at `width` using the exact reader renderer (interactive checkboxes, links,
-/// syntax-highlighted code/diffs, tables, quotes, alerts, images), contained so top-level lists
-/// indent cleanly.
-#[allow(dead_code)]
-pub fn render_blocks(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {
-    let look = look_at(v, width);
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: None };
-    let tone = Tone { color: look.c.text, size: look.b, lead: look.lead, contained: true, quote_depth: 0 };
-    cx.stack(blocks, tone, false).w_full()
-}
-
 /// Renders `blocks` at `width` in Inter Variable (`look_ui_at`) for Board header notes and the
-/// Card Mini Window, keeping Preview's `render_blocks` untouched.
+/// Card Mini Window.
 pub fn render_blocks_ui(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {
     let look = look_ui_at(v, width);
     let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: None };

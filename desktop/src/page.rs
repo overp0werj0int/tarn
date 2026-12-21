@@ -65,14 +65,7 @@ pub fn quote_size(b: f32) -> f32 {
     r(b * 0.94)
 }
 
-/// How tall a line of a top-level block's own text is, at body size `b`, as the reader draws
-/// it: a heading's, a code block's or a quote's, else a body line (at default 1.6 leading).
-#[allow(dead_code)]
-pub fn text_line(b: f32, kind: &crate::blocks::Kind) -> f32 {
-    text_line_with_lead(b, kind, 1.6)
-}
-
-/// Same as [`text_line`], parameterized by the active body leading (`P-MD-08`).
+/// How tall a line of a top-level block's own text is, at body size `b` and leading `lead`.
 pub fn text_line_with_lead(b: f32, kind: &crate::blocks::Kind, lead: f32) -> f32 {
     use crate::blocks::Kind;
     match kind {
@@ -86,15 +79,9 @@ pub fn text_line_with_lead(b: f32, kind: &crate::blocks::Kind, lead: f32) -> f32
     }
 }
 
-/// How tall the line containing find piece `pid` inside top-level `block` is at body size `b`.
-/// Walks nested containers (quotes, alerts, lists, footnotes, tables) so a heading or code block
-/// inside a quote centres by its own rendered line box rather than the outer quote's body line.
-#[allow(dead_code)]
-pub fn match_line(b: f32, block: &crate::blocks::Block, pid: usize) -> f32 {
-    match_line_with_lead(b, block, pid, 1.6)
-}
-
-/// Same as [`match_line`], parameterized by the active body leading (`P-MD-08`).
+/// How tall the line containing find piece `pid` inside top-level `block` is at body size `b`
+/// and leading `lead`. Walks nested containers so a heading or code block inside a quote centres
+/// by its own rendered line box rather than the outer quote's body line.
 pub fn match_line_with_lead(b: f32, block: &crate::blocks::Block, pid: usize, lead: f32) -> f32 {
     match_line_in(b, block, pid, 0, lead).unwrap_or_else(|| text_line_with_lead(b, &block.kind, lead))
 }
@@ -240,14 +227,7 @@ pub fn rk(k: &crate::blocks::Kind) -> Rk {
     }
 }
 
-/// The height the page's virtual list gives a row not yet laid out, at body size `b`: three
-/// body lines. The page map (`reader::PageMap`) counts the same.
-#[allow(dead_code)]
-pub fn row_estimate(b: f32) -> f32 {
-    row_estimate_with_lead(b, 1.6)
-}
-
-/// Same as [`row_estimate`], parameterized by the active body leading (`P-MD-08`).
+/// The height the page's virtual list gives a row not yet laid out, at body size `b` and `lead`.
 pub fn row_estimate_with_lead(b: f32, lead: f32) -> f32 {
     r(b * lead) * 3.0
 }
@@ -325,7 +305,7 @@ pub fn typeset_gaps(b: f32, lead: f32, blocks: &[crate::blocks::Block]) -> Vec<f
                     r(lh * m)
                 }
                 Some(Rk::FrontMatter) => r(lh * 1.1),
-                Some(Rk::Rule) | _ if k == Rk::Rule => r(lh * 1.25),
+                _ if k == Rk::Rule => r(lh * 1.25),
                 _ if k == Rk::Footnotes => r(lh * 1.6),
                 Some(p) if p.framed() || k.framed() => r(lh * 0.85),
                 Some(Rk::List) if k == Rk::List => r(lh * 0.70),

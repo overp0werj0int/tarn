@@ -50,28 +50,12 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// Folds `s`, or unfolds it when it is folded. Folding one unfolds the other (SB-39, SB-40).
-    #[allow(dead_code)]
-    pub fn toggle(&mut self, s: Section) {
-        self.folded = if self.folded == Some(s) { None } else { Some(s) };
-    }
-
     /// Unfolds `s` if it is folded (SB-111).
     pub fn unfold(&mut self, s: Section) {
         if self.folded == Some(s) {
             self.folded = None;
         }
     }
-}
-
-/// The shelf's height in `room`, the height the shelf and the vault share. A stored height
-/// wins; without one the shelf fits its tabs (`fit`) up to half the room (SB-35). Then the
-/// shelf keeps `min_shelf` and the vault `min_vault` (SB-36). A room too short for both gives
-/// the shelf what the vault leaves, down to nothing, so the vault's label stays (SB-132). The
-/// stored height is never written back: a taller window puts the handle back.
-#[allow(dead_code)]
-pub fn split(stored: Option<f32>, room: f32, fit: f32, min_shelf: f32, min_vault: f32) -> f32 {
-    stored.unwrap_or(fit.min(room / 2.0)).max(min_shelf).min((room - min_vault).max(0.0))
 }
 
 /// Which tab is active after the active one, at `i`, closed with `len` tabs left: the one

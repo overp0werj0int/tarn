@@ -35,17 +35,10 @@ rune = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d89
 rune-mermaid = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Sync: HTTPS requests, request signing, and encryption before upload.
+# HTTP image download, HTML base64 image embedding, and MCP token generation.
 ureq = "2.12"
-sha2 = "0.10"
-hmac = "0.12"
-pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
-aes-gcm = "0.10"
 base64 = "0.22"
-rsa = { version = "0.9", features = ["sha2"] }
 getrandom = "0.2"
-# The reader's Markdown parser (docs/reader-writer, phase 4).
-pulldown-cmark = { version = "0.13", default-features = false }
 # Code colours on the reader page (docs/reader-writer, phase 5): limn zero-dependency syntax highlighter.
 limn-hl = { git = "https://github.com/ekesti/limn", rev = "8d72aa65fdb7475417f4d29ca0aa3bcae83e1f30", default-features = false, features = ["all-langs", "detect"] }
 # Regex search & capture replacement in Find & Replace (`P-MD-03`), guarded by `size_limit` and `dfa_size_limit`.

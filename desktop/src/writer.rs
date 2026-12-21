@@ -49,7 +49,7 @@ impl Ink {
         }
     }
 
-    fn to_core(&self) -> tarn_core::writer::Ink {
+    fn to_core(self) -> tarn_core::writer::Ink {
         tarn_core::writer::Ink {
             text: to_core_color(self.text),
             strong: to_core_color(self.strong),

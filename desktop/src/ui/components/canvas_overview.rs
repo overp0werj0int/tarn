@@ -40,6 +40,8 @@ pub struct OverviewItem {
     pub selected: bool,
 }
 
+type PanHandler = Box<dyn Fn(&mut App, [f32; 2], &mut Tx)>;
+
 /// Builder for the Canvas Overview minimap card.
 pub struct CanvasOverview<'a> {
     p: &'a Pal,
@@ -52,7 +54,7 @@ pub struct CanvasOverview<'a> {
     live_viewport: Option<&'a Live<[f32; 2]>>,
     /// Optional callback receiving `[x0, y0, ox, oy, scale]` so callers can sync `live_viewport`.
     on_xform: Option<Box<dyn FnOnce([f32; 5]) + 'a>>,
-    on_pan: Option<Box<dyn Fn(&mut App, [f32; 2], &mut Tx)>>,
+    on_pan: Option<PanHandler>,
 }
 
 impl<'a> CanvasOverview<'a> {

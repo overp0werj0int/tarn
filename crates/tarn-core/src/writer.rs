@@ -427,6 +427,53 @@ const ESCAPABLE: &[u8] = b"\\`*_{}[]()#+-.!|~>=";
 
 /// The inline rules (WR-27 to WR-38, WR-220, WR-221) over `ln[from..to]`. A character an
 /// earlier rule takes as literal cannot start a later rule's span.
+fn find_backtick_close(b: &[u8], i: usize, to: usize) -> (usize, Option<usize>) {
+    let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
+    let n = run(i);
+    let mut j = i + n;
+    while j < to {
+        if b[j] == b'`' {
+            let m = run(j);
+            if m == n {
+                return (n, Some(j));
+            }
+            j += m;
+        } else {
+            j += 1;
+        }
+    }
+    (n, None)
+}
+
+fn mask_escapes_and_code(b: &[u8], to: usize) -> Vec<bool> {
+    let mut taken = vec![false; to];
+    let mut i = 0;
+    while i + 1 < to {
+        if b[i] == b'\\' && ESCAPABLE.contains(&b[i + 1]) {
+            taken[i..i + 2].fill(true);
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    let mut i = 0;
+    while i < to {
+        if b[i] != b'`' || taken[i] {
+            i += 1;
+            continue;
+        }
+        let (n, close) = find_backtick_close(b, i, to);
+        match close {
+            Some(j) => {
+                taken[i..j + n].fill(true);
+                i = j + n;
+            }
+            None => i += n,
+        }
+    }
+    taken
+}
+
 fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn(&str) -> bool, out: &mut Styled) {
     let b = ln.as_bytes();
     let mut taken = vec![false; ln.len()];
@@ -454,22 +501,7 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
             i += 1;
             continue;
         }
-        let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
-        let n = run(i);
-        let mut j = i + n;
-        let mut close = None;
-        while j < to {
-            if b[j] == b'`' {
-                let m = run(j);
-                if m == n {
-                    close = Some(j);
-                    break;
-                }
-                j += m;
-            } else {
-                j += 1;
-            }
-        }
+        let (n, close) = find_backtick_close(b, i, to);
         match close {
             Some(j) => {
                 let chip = |a, z, c| Span { mono: true, size: Some(code_size(e)), color: Some(c), bg: Some(ink.code_bg), ..sp(a, z) };
@@ -885,25 +917,10 @@ pub fn active_formats(text: &str, caret: usize) -> ActiveFormats {
             i += 1;
             continue;
         }
-        let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
-        let n = run(i);
+        let (n, close) = find_backtick_close(b, i, to);
         if n == 2 && col == i + 1 {
             out.code = true;
             return out;
-        }
-        let mut j = i + n;
-        let mut close = None;
-        while j < to {
-            if b[j] == b'`' {
-                let m = run(j);
-                if m == n {
-                    close = Some(j);
-                    break;
-                }
-                j += m;
-            } else {
-                j += 1;
-            }
         }
         match close {
             Some(j) => {
@@ -1157,51 +1174,8 @@ pub fn link_at_caret(text: &str, caret: usize) -> Option<CaretLink> {
     let col = caret.min(le).saturating_sub(ls);
     let b = ln.as_bytes();
     let to = ln.len();
-    let mut taken = vec![false; to];
+    let mut taken = mask_escapes_and_code(b, to);
     let free = |taken: &[bool], a: usize, z: usize| a <= z && z <= to && !taken[a..z].iter().any(|&t| t);
-
-    // Escapes.
-    let mut i = 0;
-    while i + 1 < to {
-        if b[i] == b'\\' && ESCAPABLE.contains(&b[i + 1]) {
-            taken[i..i + 2].fill(true);
-            i += 2;
-        } else {
-            i += 1;
-        }
-    }
-
-    // Inline code spans are literal text, not links.
-    let mut i = 0;
-    while i < to {
-        if b[i] != b'`' || taken[i] {
-            i += 1;
-            continue;
-        }
-        let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
-        let n = run(i);
-        let mut j = i + n;
-        let mut close = None;
-        while j < to {
-            if b[j] == b'`' {
-                let m = run(j);
-                if m == n {
-                    close = Some(j);
-                    break;
-                }
-                j += m;
-            } else {
-                j += 1;
-            }
-        }
-        match close {
-            Some(j) => {
-                taken[i..j + n].fill(true);
-                i = j + n;
-            }
-            None => i += n,
-        }
-    }
 
     // 1. Wiki links `[[target]]` / `[[target|alias]]` (skip `![[embed]]` and images).
     let mut i = 0;
@@ -1616,49 +1590,8 @@ pub fn extract_urls(text: &str) -> Vec<(String, String)> {
         }
         let b = ln.as_bytes();
         let to = ln.len();
-        let mut taken = vec![false; to];
+        let mut taken = mask_escapes_and_code(b, to);
         let free = |taken: &[bool], a: usize, z: usize| a <= z && z <= to && !taken[a..z].iter().any(|&t| t);
-
-        // Escapes and inline code spans.
-        let mut i = 0;
-        while i + 1 < to {
-            if b[i] == b'\\' && ESCAPABLE.contains(&b[i + 1]) {
-                taken[i..i + 2].fill(true);
-                i += 2;
-            } else {
-                i += 1;
-            }
-        }
-        let mut i = 0;
-        while i < to {
-            if b[i] != b'`' || taken[i] {
-                i += 1;
-                continue;
-            }
-            let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
-            let n = run(i);
-            let mut j = i + n;
-            let mut close = None;
-            while j < to {
-                if b[j] == b'`' {
-                    let m = run(j);
-                    if m == n {
-                        close = Some(j);
-                        break;
-                    }
-                    j += m;
-                } else {
-                    j += 1;
-                }
-            }
-            match close {
-                Some(j) => {
-                    taken[i..j + n].fill(true);
-                    i = j + n;
-                }
-                None => i += n,
-            }
-        }
 
         // 1. Markdown inline links `[label](url "title")` (skip images `![alt](...)`).
         let mut i = 0;
@@ -1767,49 +1700,8 @@ pub fn completion_slots(text: &str) -> Vec<CompletionSlot> {
         if active {
             let b = ln.as_bytes();
             let to = ln.len();
-            let mut taken = vec![false; to];
+            let mut taken = mask_escapes_and_code(b, to);
             let free = |taken: &[bool], a: usize, z: usize| a <= z && z <= to && !taken[a..z].iter().any(|&t| t);
-
-            // Escapes and inline code spans.
-            let mut i = 0;
-            while i + 1 < to {
-                if b[i] == b'\\' && ESCAPABLE.contains(&b[i + 1]) {
-                    taken[i..i + 2].fill(true);
-                    i += 2;
-                } else {
-                    i += 1;
-                }
-            }
-            let mut i = 0;
-            while i < to {
-                if b[i] != b'`' || taken[i] {
-                    i += 1;
-                    continue;
-                }
-                let run = |at: usize| b[at..to].iter().take_while(|&&c| c == b'`').count();
-                let n = run(i);
-                let mut j = i + n;
-                let mut close = None;
-                while j < to {
-                    if b[j] == b'`' {
-                        let m = run(j);
-                        if m == n {
-                            close = Some(j);
-                            break;
-                        }
-                        j += m;
-                    } else {
-                        j += 1;
-                    }
-                }
-                match close {
-                    Some(j) => {
-                        taken[i..j + n].fill(true);
-                        i = j + n;
-                    }
-                    None => i += n,
-                }
-            }
 
             // 1. Wikilinks `[[target]]` or `[[target|alias]]` (skip `![[embed]]`).
             let mut i = 0;
@@ -2878,10 +2770,8 @@ pub fn auto_pair(text: &str, a: usize, b: usize, ch: char) -> Option<Edit> {
                 return Some(Edit { start: pos, end: pos, insert: String::new(), sel: caret(pos + 1) });
             }
         }
-        '`' => {
-            if next_ch == Some('`') && quote_count_even(ln, b'`', &in_code) {
-                return Some(Edit { start: pos, end: pos, insert: String::new(), sel: caret(pos + 1) });
-            }
+        '`' if next_ch == Some('`') && quote_count_even(ln, b'`', &in_code) => {
+            return Some(Edit { start: pos, end: pos, insert: String::new(), sel: caret(pos + 1) });
         }
         _ => {}
     }

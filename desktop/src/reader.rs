@@ -2741,10 +2741,9 @@ impl App {
                 changed = true;
             }
         }
-        if self.mode != Mode::Preview && (self.reader.sel_bar.preview_ready || self.reader.sel_bar.preview_dismissed) {
-            self.reader.sel_bar.clear_preview();
-            changed = true;
-        } else if self.mode == Mode::Preview && self.reader.sel_bar.preview_ready && tx.text_selection().is_none() {
+        if (self.mode != Mode::Preview && (self.reader.sel_bar.preview_ready || self.reader.sel_bar.preview_dismissed))
+            || (self.mode == Mode::Preview && self.reader.sel_bar.preview_ready && tx.text_selection().is_none())
+        {
             self.reader.sel_bar.clear_preview();
             changed = true;
         }
@@ -3133,10 +3132,6 @@ impl App {
         self.note_of(view).is_some_and(|a| self.reader_of(view).fm_expanded.contains(a))
     }
 
-    pub fn front_matter_expanded(&self) -> bool {
-        self.front_matter_expanded_of(None)
-    }
-
     /// Toggles the active note's top front-matter between its borderless 24 pt metadata line and
     /// the unfolded tonal property grid (`P-PRV-01`).
     pub fn toggle_front_matter(&mut self) {
@@ -3176,11 +3171,6 @@ impl App {
     pub fn mermaid_shows_source_of(&self, view: Option<&crate::note_view::NoteViewSpec>, line: usize) -> bool {
         let Some(active) = self.note_of(view) else { return false };
         self.reader_of(view).mermaid_source.iter().any(|(p, l)| p == active && *l == line)
-    }
-
-    /// Whether the ```` ```mermaid ```` block starting at `line` is toggled to raw source view (`P-MD-06`).
-    pub fn mermaid_shows_source(&self, line: usize) -> bool {
-        self.mermaid_shows_source_of(None, line)
     }
 
     /// Toggles the ```` ```mermaid ```` block starting at `line` between diagram and raw source (`P-MD-06`).
@@ -4159,7 +4149,7 @@ fn expand_inline_wrappers(src: &str, mut range: std::ops::Range<usize>, scope: &
             progressed = true;
             continue;
         }
-        if s >= scope.start + 1 && &src[s - 1..s] == "[" && src[e..scope.end].starts_with("](")
+        if s > scope.start && &src[s - 1..s] == "[" && src[e..scope.end].starts_with("](")
             && let Some(rel_close) = src[e + 2..scope.end].find(')')
             && !src[e + 2..e + 2 + rel_close].contains('\n')
         {

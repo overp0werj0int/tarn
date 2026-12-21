@@ -7,21 +7,6 @@
 //! from one single code path instead of scattering `if is_attachments()` branches.
 
 use crate::app::{App, Mode, Screen, TabKind};
-use crate::images::ATTACHMENTS;
-
-/// What data source a workspace tab is bound to.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(dead_code)]
-pub enum LayoutTarget {
-    /// A single Markdown note (vault-relative path, e.g. `"Docs/Spec.md"`).
-    File(String),
-    /// A `.canvas` file in `Canvases/` (e.g. `"Canvases/Launch film.canvas"`).
-    Canvas(String),
-    /// A vault folder (vault-relative path, e.g. `"Attachments"`, future `"Journal"`).
-    Folder(String),
-    /// A synthetic / virtual workspace view not tied to one file or folder.
-    Synthetic(&'static str),
-}
 
 /// Layouts tied to a single Markdown file (aliases [`Mode`] to preserve `state.json` compatibility).
 pub type FileLayout = Mode;
@@ -204,16 +189,6 @@ impl Layout {
 }
 
 impl App {
-    /// Resolves the active workspace tab's data target (`File`, `Folder`, or future `Synthetic`).
-    #[allow(dead_code)]
-    pub fn active_target(&self) -> Option<LayoutTarget> {
-        match self.active_tab_kind()? {
-            TabKind::Note(rel) => Some(LayoutTarget::File(rel)),
-            TabKind::Canvas(rel) => Some(LayoutTarget::Canvas(rel)),
-            TabKind::Attachments => Some(LayoutTarget::Folder(ATTACHMENTS.to_string())),
-        }
-    }
-
     /// Resolves the active workspace tab's unified [`Layout`], or `None` when no tab is open or
     /// outside `Screen::Vault`.
     pub fn active_layout(&self) -> Option<Layout> {

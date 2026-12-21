@@ -29,6 +29,7 @@ fn dec([r, g, b]: [f32; 3], a: f32) -> Color {
 }
 
 /// Linear sRGB (`Color`'s `.r`, `.g`, `.b`) to Björn Ottosson's OKLab `[L, a, b]`.
+#[allow(clippy::excessive_precision)]
 pub fn linear_to_oklab(c: Color) -> [f32; 3] {
     let l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
     let m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
@@ -44,6 +45,7 @@ pub fn linear_to_oklab(c: Color) -> [f32; 3] {
 }
 
 /// OKLab `[L, a, b]` to linear sRGB `[r, g, b]` (unclamped).
+#[allow(clippy::excessive_precision)]
 pub fn oklab_to_linear([l, a, b]: [f32; 3]) -> [f32; 3] {
     let l_ = l + 0.3963377774 * a + 0.2158037573 * b;
     let m_ = l - 0.1055613458 * a - 0.0638541728 * b;

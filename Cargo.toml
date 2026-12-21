@@ -12,7 +12,6 @@ default-members = ["desktop"]
 naga = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 wgpu-hal = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 winit = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
-sctk-adwaita = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 parley_engine = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 
 [profile.dev]

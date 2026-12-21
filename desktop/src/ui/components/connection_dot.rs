@@ -11,10 +11,13 @@ use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 
+type DragHandler = Box<dyn Fn(&mut App, &mut Drag, &mut Tx)>;
+
 /// Size preset for [`ConnectionDot`] — locked to 2 sizes maximum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectionDotSize {
     /// Compact 8 pt port dot.
+    #[allow(dead_code)]
     Sm,
     /// Standard 12 pt port dot (default canvas card handle).
     Md,
@@ -36,8 +39,7 @@ pub struct ConnectionDot<'a> {
     size: ConnectionDotSize,
     active: bool,
     aria_label: String,
-    on_drag: Option<Box<dyn Fn(&mut App, &mut Drag, &mut Tx)>>,
-    on_press: Option<Box<dyn Fn(&mut App, &mut Tx)>>,
+    on_drag: Option<DragHandler>,
 }
 
 impl<'a> ConnectionDot<'a> {
@@ -49,13 +51,7 @@ impl<'a> ConnectionDot<'a> {
             active: false,
             aria_label: aria_label.into(),
             on_drag: None,
-            on_press: None,
         }
-    }
-
-    pub fn size(mut self, size: ConnectionDotSize) -> Self {
-        self.size = size;
-        self
     }
 
     pub fn active(mut self, active: bool) -> Self {
@@ -65,11 +61,6 @@ impl<'a> ConnectionDot<'a> {
 
     pub fn on_drag(mut self, f: impl Fn(&mut App, &mut Drag, &mut Tx) + 'static) -> Self {
         self.on_drag = Some(Box::new(f));
-        self
-    }
-
-    pub fn on_press(mut self, f: impl Fn(&mut App, &mut Tx) + 'static) -> Self {
-        self.on_press = Some(Box::new(f));
         self
     }
 
@@ -89,9 +80,6 @@ impl<'a> ConnectionDot<'a> {
             .role("button")
             .label(self.aria_label);
 
-        if let Some(f) = self.on_press {
-            dot = dot.on_press(move |s: &mut App, tx: &mut Tx| (f)(s, tx));
-        }
         if let Some(f) = self.on_drag {
             dot = dot.on_drag(move |s: &mut App, dr: &mut Drag, tx: &mut Tx| (f)(s, dr, tx));
         }

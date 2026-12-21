@@ -162,13 +162,6 @@ impl<'a> Keycap<'a> {
         Self { p, raw: label_.into(), key: None }
     }
 
-    /// Builds a keycap directly from a raw keymap chord spec (e.g. `"B"` -> `⇧ B`, `"b"` -> `B`,
-    /// `"Ctrl+Shift+K"` -> `⌃ ⇧ K`).
-    #[allow(dead_code)]
-    pub fn chord(p: &'a Pal, spec: &str) -> Self {
-        Self { p, raw: crate::keymap::label_of(spec), key: None }
-    }
-
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.key = Some(key.into());
         self

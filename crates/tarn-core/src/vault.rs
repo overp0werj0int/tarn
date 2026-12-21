@@ -119,13 +119,14 @@ pub fn load(root: &Path) -> std::io::Result<Vault> {
                     modified.insert(child.clone(), mod_ns);
                     files.insert(child, t.replace("\r\n", "\n"));
                 }
-            } else if ft.is_file() && crate::canvas::is_canvas(&name) {
-                if let Ok(t) = std::fs::read_to_string(entry.path()) {
-                    let (born_ns, mod_ns) = meta_times(entry.metadata().ok());
-                    born.insert(child.clone(), born_ns);
-                    modified.insert(child.clone(), mod_ns);
-                    canvases.insert(child, t.replace("\r\n", "\n"));
-                }
+            } else if ft.is_file()
+                && crate::canvas::is_canvas(&name)
+                && let Ok(t) = std::fs::read_to_string(entry.path())
+            {
+                let (born_ns, mod_ns) = meta_times(entry.metadata().ok());
+                born.insert(child.clone(), born_ns);
+                modified.insert(child.clone(), mod_ns);
+                canvases.insert(child, t.replace("\r\n", "\n"));
             }
         }
     }
@@ -191,11 +192,6 @@ impl Vault {
     /// The notes, by path relative to the root, with their text.
     pub fn files(&self) -> &BTreeMap<String, String> {
         &self.files
-    }
-
-    /// The notes, taken out of the vault.
-    pub fn into_files(self) -> BTreeMap<String, String> {
-        self.files
     }
 
     /// Both notes and canvases, taken out of the vault.
@@ -338,28 +334,6 @@ impl Vault {
         }
     }
 
-    /// A vault of `files` with no folder on disk, for tests.
-    pub fn for_tests(files: BTreeMap<String, String>) -> Vault {
-        Vault {
-            name: "test".into(),
-            path: PathBuf::new(),
-            folders: Vec::new(),
-            files,
-            canvases: BTreeMap::new(),
-            canvas_writes: 0,
-            canvas_paths: 0,
-            born: Default::default(),
-            modified: Default::default(),
-            born_gen: 0,
-            modified_gen: 0,
-            scope: Scope::Folder,
-            id: next_id(),
-            writes: 0,
-            paths: 0,
-            ver: Default::default(),
-            note_writes: Default::default(),
-        }
-    }
 }
 
 pub fn count_notes(root: &Path) -> usize {
@@ -1241,8 +1215,10 @@ fn trash_note_snippet(path: &Path) -> String {
     String::new()
 }
 
+type RestoredFiles = (Vec<(String, String, u128, u128)>, Vec<String>);
+
 /// Reads restored `.md` files and subfolders rooted at `root/dest_rel`.
-fn collect_restored(root: &Path, dest_rel: &str, is_dir: bool) -> (Vec<(String, String, u128, u128)>, Vec<String>) {
+fn collect_restored(root: &Path, dest_rel: &str, is_dir: bool) -> RestoredFiles {
     let mut files = Vec::new();
     let mut folders = Vec::new();
     let dst = root.join(dest_rel);
@@ -1304,16 +1280,6 @@ pub fn content_rev(text: &str) -> String {
         let _ = write!(&mut out, "{b:02x}");
     }
     out
-}
-
-/// Reported by the `Writer` thread when an `Op::Write` guarded by `expect_rev` finds that the
-/// file on disk was modified or removed outside Tarn.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WriteConflict {
-    pub root: PathBuf,
-    pub rel: String,
-    /// `Some(text)` when the file on disk has different content; `None` when it was removed.
-    pub disk_text: Option<String>,
 }
 
 /// Where each deleted path went in `.trash`, by its old full path, for `Op::Restore`.

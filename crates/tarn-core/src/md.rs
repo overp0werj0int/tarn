@@ -1197,11 +1197,6 @@ pub fn find_in_opts(text: &str, q: &str, case_sensitive: bool, whole_word: bool)
     out
 }
 
-/// Literal, case-insensitive, non-overlapping matches of `q` in `text`, at most 10000 (WR-116).
-pub fn find_in(text: &str, q: &str) -> Vec<std::ops::Range<usize>> {
-    find_in_opts(text, q, false, false)
-}
-
 /// Case-insensitive full-text search, sorted as the prototype sorts.
 pub fn search(files: &BTreeMap<String, String>, q: &str) -> Vec<SearchResult> {
     let ql = q.to_lowercase();

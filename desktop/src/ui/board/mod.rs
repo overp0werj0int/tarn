@@ -379,14 +379,14 @@ pub(super) fn board(v: V) -> El {
         && let Some(sid) = sel
         && settling_card != Some(sid)
         && settling_col != Some(sid)
-        && let Some((glass_r, glass_rad, anchor, alpha)) = selection_glass_rect(board, sid, folded_cols, reduced)
+        && let Some((glass_r, glass_rad, anchor, alpha)) = selection_glass_rect(board, sid, folded_cols)
     {
         board.sel_col_anchor.set(anchor);
         board.sel_scroll_opacity.set(alpha);
         let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
         Some(
             Highlight::spatial("board", v.p, c, glass_r)
-                .keys(rc.key("board-glass"), rc.key("board-selection"))
+                .rim_key(rc.key("board-selection"))
                 .radius(glass_rad)
                 .lit(lit)
                 .rim_el()
@@ -596,7 +596,6 @@ fn selection_glass_rect(
     board: &crate::board_app::BoardState,
     sid: NodeId,
     folded_cols: &std::collections::HashSet<NodeId>,
-    reduced: bool,
 ) -> Option<([f32; 4], f32, Option<crate::board_app::SelColAnchor>, f32)> {
     let layout = board.layout.borrow();
     let view = layout.view;
@@ -626,7 +625,7 @@ fn selection_glass_rect(
                 col_view = Some(cv);
             }
         }
-        let (mut rect, k) = Highlight::scaled_rect([x, y_win - view[1], r[2], r[3]], reduced);
+        let mut rect = [x, y_win - view[1], r[2], r[3]];
         let (vis_top, col_h, alpha) = if let Some(cv) = col_view {
             let vt = (rect[1] + view[1]) - cv[1];
             (vt, cv[3], sel_card_alpha(vt, rect[3], cv[3]))
@@ -634,7 +633,7 @@ fn selection_glass_rect(
             (0.0, 0.0, 1.0)
         };
         let sel_h = rect[3];
-        let rad = (radius::FIELD * k).min(sel_h * 0.5);
+        let rad = radius::FIELD.min(sel_h * 0.5);
         rect[0] -= off_x;
         rect[1] -= off_y;
         let anchor = crate::board_app::SelColAnchor {
@@ -652,10 +651,10 @@ fn selection_glass_rect(
     if let Some(&rel) = layout.head_rel.get(&sid) {
         let x = (sv_x - view[0]) + rel[0] - cur_sx;
         let y = (layout.row_origin[1] - view[1]) + rel[1];
-        let (mut rect, k) = Highlight::scaled_rect([x, y, rel[2], rel[3]], reduced);
+        let mut rect = [x, y, rel[2], rel[3]];
         // A rail is its whole column, so the outline takes the column's corners.
         let corner = if folded_cols.contains(&sid) { radius::COLUMN } else { radius::FIELD };
-        let rad = (corner * k).min(rect[3] * 0.5).min(rect[2] * 0.5);
+        let rad = corner.min(rect[3] * 0.5).min(rect[2] * 0.5);
         rect[0] -= off_x;
         rect[1] -= off_y;
         let anchor = crate::board_app::SelColAnchor {

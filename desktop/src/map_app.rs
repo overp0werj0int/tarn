@@ -475,11 +475,6 @@ impl App {
         self.map_of(view).tree.borrow().as_ref().map_or(0, |(v, _)| *v)
     }
 
-    /// The version of the text `map_tree` was built from.
-    fn map_ver(&self) -> u64 {
-        self.map_ver_of(None)
-    }
-
     /// The map view for `view` (`None` = `Primary`), or None with no note shown.
     pub fn map_view_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> Option<&MapView> {
         self.map_of(view).views.get(self.note_of(view)?)
@@ -734,11 +729,6 @@ impl App {
             }
         }
         (nodes, links)
-    }
-
-    /// The nodes and links the view mounts: whatever meets `map_region`. Links are by child.
-    pub fn map_mounted(&self) -> (Vec<usize>, Vec<usize>) {
-        self.map_mounted_of(None)
     }
 
     /// The zoom level used for detail switches in `view` (`None` = `Primary`).
@@ -2510,20 +2500,6 @@ impl App {
         }
     }
 
-    /// Note `rel` changed outside the app from `old` (MAP-068): its map's folds and selection
-    /// follow their nodes into the new text, and its camera stays. Returns the new `Tree` when
-    /// the note had a live map view so downstream views can reconcile too.
-    pub(crate) fn map_reloaded(&mut self, rel: &str, old: &str) -> Option<Tree> {
-        let new = self.note_text(rel).map(str::to_string)?;
-        if !self.map.views.contains_key(rel) {
-            return None;
-        }
-        let tree = |text: &str| map::build(&crate::blocks::build(text), text, rel);
-        let (was, now, s) = (tree(old), tree(&new), map::diff(old, &new));
-        Self::reconcile_map_state_reload(&mut self.map, rel, &was, &now, &s);
-        Some(now)
-    }
-
     /// Node `i` is selected, the folds above it open, and the camera keeps it in view.
     fn map_reveal(&mut self, i: usize, tx: &mut Tx) {
         if self.map_open_to(i).is_some() {
@@ -3126,11 +3102,6 @@ impl App {
     /// The zoom the add toolbar is sized for in `view`.
     pub fn map_bar_zoom_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
         self.map_of(view).glide.as_ref().map_or_else(|| self.map_camera_of(view).1, |g| g.to.1)
-    }
-
-    /// The zoom the add toolbar is sized for (MAP-087): where a camera glide ends, else the zoom.
-    pub fn map_bar_zoom(&self) -> f32 {
-        self.map_bar_zoom_of(None)
     }
 
     /// The new node the field names in `view`, while it names one in the note shown.

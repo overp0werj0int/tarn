@@ -584,7 +584,7 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
         let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
         Some(
             Highlight::spatial("board", rc.v.p, c, glass_r)
-                .keys(rc.key("board-glass"), rc.key("board-selection"))
+                .rim_key(rc.key("board-selection"))
                 .radius(glass_rad)
                 .lit(lit)
                 .rim_el()

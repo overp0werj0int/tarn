@@ -777,8 +777,6 @@ impl App {
         })
     }
 
-    /// Why the lock dialog refused the last password, while it is open.
-
     /// The lock dialog refuses a password, and says why.
     pub fn refuse_lock(&mut self, why: String) {
         if let Some(Layer::Lock(LockDialog::Set(e) | LockDialog::Change(e))) = self.layers.last_mut().map(|o| &mut o.layer) {

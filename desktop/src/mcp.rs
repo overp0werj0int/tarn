@@ -168,7 +168,7 @@ fn arg<'a>(a: &'a Value, k: &str) -> &'a str {
     a.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
-fn section_arg<'a>(a: &'a Value) -> Option<&'a str> {
+fn section_arg(a: &Value) -> Option<&str> {
     a.get("section")
         .or_else(|| a.get("ref"))
         .and_then(Value::as_str)
@@ -241,9 +241,7 @@ fn resolve_move_dest(root: &Path, from: &str, raw_to: &str) -> Result<String, St
 /// Builds a local CLI context for `root` (enforcing path/symlink/lock safety and link updates).
 pub(crate) fn cli_ctx(root: PathBuf) -> Ctx {
     let p = store::load();
-    let mut mcp = Mcp::default();
-    mcp.access = "write".into();
-    mcp.confirm = false;
+    let mut mcp = Mcp { access: "write".into(), confirm: false, ..Mcp::default() };
     for (id, _, _) in MCP_TOOLS {
         mcp.tools.insert(id.to_string(), true);
     }
@@ -269,6 +267,42 @@ fn read_single_note(ctx: &Ctx, raw_path: &str) -> Result<(String, String), Value
     }
     let text = std::fs::read_to_string(&full).map_err(|e| fail(format!("Cannot read {p}: {e}")))?;
     Ok((p, text.replace("\r\n", "\n")))
+}
+
+fn dry_run_relocate(
+    verb: &str,
+    old_path: &str,
+    new_path: &str,
+    rev: &str,
+    rewrites: &[(String, String, String)],
+) -> Value {
+    let diff = rewrites
+        .iter()
+        .map(|(target, old_t, new_t)| md::unified_diff(target, old_t, new_t))
+        .filter(|d| !d.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let updated_files: Vec<&str> = rewrites.iter().map(|(t, _, _)| t.as_str()).collect();
+    let summary = if diff.is_empty() {
+        format!("Would {verb} {old_path} to {new_path} (dry_run). No links to update.")
+    } else {
+        format!(
+            "Would {verb} {old_path} to {new_path} (dry_run). Would update links in {} notes.\n{diff}",
+            rewrites.len()
+        )
+    };
+    text_structured(
+        summary,
+        json!({
+            "path": new_path,
+            "old_path": old_path,
+            "dry_run": true,
+            "updated_links": rewrites.len(),
+            "updated_files": updated_files,
+            "diff": diff,
+            "rev": rev,
+        }),
+    )
 }
 
 fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
@@ -551,30 +585,7 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                     }
                     let rev = crate::vault::content_rev(&final_text);
                     if dry_run {
-                        let diff = rewrites
-                            .iter()
-                            .map(|(target, old_t, new_t)| md::unified_diff(target, old_t, new_t))
-                            .filter(|d| !d.is_empty())
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        let updated_files: Vec<&str> = rewrites.iter().map(|(t, _, _)| t.as_str()).collect();
-                        let summary = if diff.is_empty() {
-                            format!("Would rename {p} to {np} (dry_run). No links to update.")
-                        } else {
-                            format!("Would rename {p} to {np} (dry_run). Would update links in {} notes.\n{diff}", rewrites.len())
-                        };
-                        return text_structured(
-                            summary,
-                            json!({
-                                "path": np,
-                                "old_path": p,
-                                "dry_run": true,
-                                "updated_links": rewrites.len(),
-                                "updated_files": updated_files,
-                                "diff": diff,
-                                "rev": rev,
-                            }),
-                        );
+                        return dry_run_relocate("rename", &p, &np, &rev, &rewrites);
                     }
                     if let Err(e) = std::fs::rename(ctx.root.join(&p), ctx.root.join(&np)) {
                         return fail(e.to_string());
@@ -648,30 +659,7 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                     }
                     let rev = crate::vault::content_rev(&final_text);
                     if dry_run {
-                        let diff = rewrites
-                            .iter()
-                            .map(|(target, old_t, new_t)| md::unified_diff(target, old_t, new_t))
-                            .filter(|d| !d.is_empty())
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        let updated_files: Vec<&str> = rewrites.iter().map(|(t, _, _)| t.as_str()).collect();
-                        let summary = if diff.is_empty() {
-                            format!("Would move {from} to {to} (dry_run). No links to update.")
-                        } else {
-                            format!("Would move {from} to {to} (dry_run). Would update links in {} notes.\n{diff}", rewrites.len())
-                        };
-                        return text_structured(
-                            summary,
-                            json!({
-                                "path": to,
-                                "old_path": from,
-                                "dry_run": true,
-                                "updated_links": rewrites.len(),
-                                "updated_files": updated_files,
-                                "diff": diff,
-                                "rev": rev,
-                            }),
-                        );
+                        return dry_run_relocate("move", &from, &to, &rev, &rewrites);
                     }
                     let dst = ctx.root.join(&to);
                     if let Some(parent) = dst.parent()

@@ -1187,12 +1187,6 @@ pub fn line_h_for(e: f32, lh: crate::store::LineHeight) -> f32 {
     (e * 1.3 * lh.source_mult()).round()
 }
 
-/// The source's default line height at size `e` (WR-07).
-#[allow(dead_code)]
-pub fn line_h(e: f32) -> f32 {
-    line_h_for(e, crate::store::LineHeight::Default)
-}
-
 /// The source column (WR-171, WR-172): the preview's rule with the source font's measure.
 pub fn source_column(v: V) -> crate::page::Column {
     let set = v.s.settings();

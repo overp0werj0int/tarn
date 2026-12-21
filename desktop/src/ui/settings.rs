@@ -313,7 +313,7 @@ fn system_font_picker(v: V, slot: FontSlot) -> El {
         None => {
             content = content.child(label("Loading installed system fonts…", styles::desc(), p.mute));
         }
-        Some(all) if all.is_empty() => {
+        Some([]) => {
             content = content.child(EmptyState::compact(p, format!("{slot_key}-none"), "No system fonts available.").el());
         }
         Some(all) => {

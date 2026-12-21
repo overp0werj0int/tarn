@@ -118,13 +118,6 @@ impl App {
         self.map_of(view).relayout.as_ref().is_some_and(|r| Some(r.rel.as_str()) == self.note_of(view))
     }
 
-    /// A relayout glide runs on the map shown. Rune's own layout motion stays off the map's
-    /// world meanwhile: it pairs elements by key, and a node's key is its source line, which a
-    /// move or an insertion changes.
-    pub fn map_gliding(&self) -> bool {
-        self.map_gliding_of(None)
-    }
-
     /// Before each frame: the glide's next step. True while it runs, and on its last frame.
     pub(crate) fn poll_relayout(&mut self, t: f64, tx: &mut Tx) -> bool {
         let Some(r) = &self.map.relayout else { return false };

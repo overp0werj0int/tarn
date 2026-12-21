@@ -1012,10 +1012,8 @@ impl<'a> Walker<'a> {
                                 if is_any_details_open_tag(t) {
                                     details_depth += 1;
                                     last_non_ws_close = false;
-                                } else if is_details_close_tag(t) {
-                                    last_non_ws_close = true;
                                 } else {
-                                    last_non_ws_close = false;
+                                    last_non_ws_close = is_details_close_tag(t);
                                 }
                             }
                             Event::Text(t) if t.trim().is_empty() => {}
@@ -1387,8 +1385,7 @@ fn apply_inline_html(items: Vec<(Run, bool)>) -> Vec<(Run, bool)> {
         {
             let mut depth = 1usize;
             let mut close = None;
-            for j in (i + 1)..items.len() {
-                let candidate = &items[j].0;
+            for (j, (candidate, _)) in items.iter().enumerate().skip(i + 1) {
                 if candidate.br && tag != InlineTag::Mark {
                     break;
                 }
@@ -2315,8 +2312,6 @@ pub fn find_all_with(doc: &Doc, matcher: &md::FindMatcher) -> Vec<Match> {
     }
     out
 }
-
-/// Every case-insensitive, non-overlapping match of `q`, in document order (RD-55).
 
 /// Byte range and replacement character to tick (`done`) or clear the task box on 0-based `line`.
 pub fn toggle_task_splice(src: &str, line: usize, done: bool) -> Option<(std::ops::Range<usize>, &'static str)> {

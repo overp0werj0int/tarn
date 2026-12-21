@@ -18,6 +18,10 @@ use std::borrow::Cow;
 use rune::{El, Icon};
 
 use super::V;
+use super::components::{
+    MenuAction as Run, MenuEntry as Entry, MenuItem as Item, MenuSubmenu as Submenu,
+    menu_item as item, menu_row as entry, push_menu_sep as push_sep,
+};
 use super::icons;
 use super::layer::Card;
 use super::tokens::motion;
@@ -27,70 +31,11 @@ use crate::keymap;
 use crate::layer::{Menu, MenuOf};
 use crate::md;
 
-type Run = Box<dyn Fn(&mut App, &mut rune::Tx)>;
-
-/// A menu entry: an interactive row or a horizontal group divider.
-enum Entry {
-    Row(Item),
-    Sep,
-}
-
-/// Child submenu attached to a menu row (`Export ›`, `Move to ›`, `P-MOT-02`).
-struct Submenu {
-    key: &'static str,
-    min_w: f32,
-    entries: Vec<Entry>,
-}
-
-/// A row of a menu: its icon, name, optional shortcut badge, optional radio/checkbox indicator,
-/// optional trigger-aligned submenu, and what it does. `key` names the row where a test or check
-/// reaches it; the others are `tm-<index>` (counting rows only, not dividers).
-struct Item {
-    key: Option<&'static str>,
-    dyn_key: Option<String>,
-    icon: &'static Icon,
-    dot: Option<rune::Color>,
-    label: Cow<'static, str>,
-    keys: Option<String>,
-    check: Option<super::components::MenuCheck>,
-    submenu: Option<Submenu>,
-    enabled: bool,
-    destructive: bool,
-    run: Run,
-}
-
-fn item(ic: &'static Icon, label: impl Into<Cow<'static, str>>, run: Run) -> Item {
-    Item {
-        key: None,
-        dyn_key: None,
-        icon: ic,
-        dot: None,
-        label: label.into(),
-        keys: None,
-        check: None,
-        submenu: None,
-        enabled: true,
-        destructive: false,
-        run,
-    }
-}
-
 fn submenu_item(key: &'static str, ic: &'static Icon, label: impl Into<Cow<'static, str>>, sub_key: &'static str, min_w: f32, entries: Vec<Entry>) -> Item {
     Item {
         key: Some(key),
-        submenu: Some(Submenu { key: sub_key, min_w, entries }),
+        submenu: Some(Submenu { key: sub_key.to_string(), min_w, entries }),
         ..item(ic, label, Box::new(|_, _| {}))
-    }
-}
-
-fn entry(it: Item) -> Entry {
-    Entry::Row(it)
-}
-
-/// Pushes a group divider only when the previous entry is a row (prevents leading or double dividers).
-fn push_sep(entries: &mut Vec<Entry>) {
-    if matches!(entries.last(), Some(Entry::Row(_))) {
-        entries.push(Entry::Sep);
     }
 }
 
@@ -140,36 +85,9 @@ pub(super) fn menu(v: V, m: &Menu, source: motion::InputSource) -> Card {
     Card { el: el.transition(motion::modal_fade(source)), plane: None }
 }
 
-fn into_component_entries(entries: Vec<Entry>) -> Vec<super::components::MenuEntry> {
-    entries
-        .into_iter()
-        .map(|e| match e {
-            Entry::Sep => super::components::MenuEntry::Sep,
-            Entry::Row(it) => super::components::MenuEntry::Row(super::components::MenuItem {
-                key: it.key,
-                dyn_key: it.dyn_key,
-                icon: it.icon,
-                dot: it.dot,
-                label: it.label,
-                keys: it.keys,
-                check: it.check,
-                submenu: it.submenu.map(|sub| super::components::MenuSubmenu {
-                    key: sub.key.to_string(),
-                    min_w: sub.min_w,
-                    entries: into_component_entries(sub.entries),
-                }),
-                enabled: it.enabled,
-                destructive: it.destructive,
-                direct: false,
-                run: it.run,
-            }),
-        })
-        .collect()
-}
-
 /// Delegates to canonical [`super::components::menu_list`].
 fn list(v: V, key: &str, at: (f32, f32), min_w: f32, head: Option<El>, head_h: f32, entries: Vec<Entry>) -> El {
-    super::components::menu_list(v, key, Some(at), min_w, head, head_h, into_component_entries(entries))
+    super::components::menu_list(v, key, Some(at), min_w, head, head_h, entries)
 }
 
 /// The folder switcher's menu: up to 3 most recent vaults with the active folder checked,
@@ -2285,7 +2203,7 @@ fn open_tabs_menu(v: V, key: &str, at: (f32, f32)) -> El {
         items_col = items_col.child(Highlight::menu(p).apply(r));
     }
 
-    let max_w = (v.vw - space::PX_16).min(460.0).max(220.0);
+    let max_w = (v.vw - space::PX_16).clamp(220.0, 460.0);
     let menu_w = natural_w.clamp(220.0, max_w).ceil();
     let rows_h = shelf.len() as f32 * size::MENU_ROW + shelf.len().saturating_sub(1) as f32 * space::GAP_MICRO;
     let head_gap = if head.is_some() && !shelf.is_empty() { space::GAP_MICRO } else { 0.0 };

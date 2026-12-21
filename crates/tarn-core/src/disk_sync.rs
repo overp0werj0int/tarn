@@ -177,14 +177,11 @@ impl DiskSyncTracker {
         self.notes.get(rel).is_some_and(|st| st.dirty)
     }
 
-    pub fn has_any_dirty(&self) -> bool {
-        self.notes.values().any(|st| st.dirty)
-    }
-
     pub fn dirty_paths(&self) -> BTreeSet<String> {
         self.notes
             .iter()
-            .filter_map(|(rel, st)| st.dirty.then(|| rel.clone()))
+            .filter(|(_, st)| st.dirty)
+            .map(|(rel, _)| rel.clone())
             .collect()
     }
 
@@ -196,11 +193,6 @@ impl DiskSyncTracker {
         self.conflict(rel).is_some()
     }
 
-    pub fn has_any_conflict(&self) -> bool {
-        self.notes.values().any(|st| st.conflict.is_some())
-    }
-
-    #[allow(dead_code)]
     pub fn confirmed_rev(&self, rel: &str) -> Option<&str> {
         self.notes.get(rel).and_then(|st| st.confirmed_rev.as_deref())
     }
@@ -216,7 +208,8 @@ impl DiskSyncTracker {
         let dirty_rels: Vec<String> = self
             .notes
             .iter()
-            .filter_map(|(rel, st)| (st.dirty && st.conflict.is_none()).then(|| rel.clone()))
+            .filter(|(_, st)| st.dirty && st.conflict.is_none())
+            .map(|(rel, _)| rel.clone())
             .collect();
         let mut out = Vec::with_capacity(dirty_rels.len());
         for rel in dirty_rels {

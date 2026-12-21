@@ -32,8 +32,6 @@ pub struct Pick {
     pub after: Option<usize>,
 }
 
-/// The range for block `i` (SHEET-007 to SHEET-011).
-
 /// The range for blocks `first..=last` (SHEET-007 to SHEET-011). When a text selection spans
 /// multiple blocks, `Scope::Block` edits every block from `first` through `last` (with the
 /// neighbours outside that span as context), and `Scope::Section` covers from `first`'s section
@@ -88,9 +86,6 @@ pub fn line_bytes(text: &str, lines: &Range<usize>) -> Range<usize> {
     let b = if lines.end == 0 { a } else { end(lines.end - 1) };
     a..b.max(a)
 }
-
-/// `text` with lines `lines` replaced by `with` (SHEET-045). Lines outside the range, and the
-/// final newline, stay as they are.
 
 /// Card mini-window state when the sheet is opened on a Board task card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

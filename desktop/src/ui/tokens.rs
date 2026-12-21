@@ -86,10 +86,6 @@ pub mod size {
 
     /// Menu and settings navigation row height.
     pub const MENU_ROW: f32 = 30.0;
-    /// Command palette / quick switcher row height.
-    /// Legacy command palette row height (palette now shares `MENU_ROW`).
-    #[allow(dead_code)]
-    pub const PALETTE_ROW: f32 = 36.0;
     /// Window title bar height.
     pub const TITLEBAR_H: f32 = 40.0;
     /// Top inset above the framed main surface when a docked sidebar is visible.
@@ -188,12 +184,6 @@ pub mod motion {
     pub const QUIET_TYPING_DELAY_SECS: f64 = 0.80;
     /// Cumulative pointer travel in points required to wake receded chrome (`> 12 px`, `P-ZEN-04`).
     pub const QUIET_TYPING_WAKE_PX: f32 = 12.0;
-    /// Hover dwell before a Preview footnote/wikilink bloom card opens (120 ms, `P-PRV-05`).
-    #[allow(dead_code)]
-    pub const BLOOM_DWELL_SECS: f64 = crate::reader::BLOOM_DWELL_SECS;
-    /// Exit grace after leaving both marker and bloom card (160 ms, `P-PRV-05`).
-    #[allow(dead_code)]
-    pub const BLOOM_LEAVE_GRACE_SECS: f64 = crate::reader::BLOOM_LEAVE_GRACE_SECS;
     /// Draining hairline duration for inline no-hole `UndoRow` list deletions (4 s, `P-MOT-05`).
     pub const INLINE_UNDO_SECS: f64 = crate::motion::INLINE_UNDO_SECS;
 

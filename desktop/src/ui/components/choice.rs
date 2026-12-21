@@ -174,7 +174,6 @@ fn checkbox_outline(p: &Pal) -> Color {
 /// Standalone interactive checkbox control (`>= 24 × 24` pointer target, `role("checkbox")`,
 /// `Highlight::chrome`, `focus::stop`, keyboard activation) wrapping [`checkbox_box_sized`].
 #[allow(clippy::too_many_arguments)]
-#[allow(dead_code)]
 pub fn checkbox_control(
     p: &Pal,
     key: impl Into<String>,

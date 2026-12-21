@@ -134,9 +134,6 @@ pub struct Folder {
 }
 
 impl Folder {
-    /// The tree of `notes`, by path, and `folders`, which names the empty ones too, with notes
-    /// ordered alphabetically (`NoteSort::Name`).
-
     /// The tree of `notes` and `folders`, keeping folders A–Z first and ordering notes within
     /// each folder according to `sort` (newest first for `Modified` / `Created`, A–Z tiebreaker).
     pub fn tree_sorted<'a>(

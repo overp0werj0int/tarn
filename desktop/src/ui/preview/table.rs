@@ -203,14 +203,6 @@ impl<'t> Grid<'t> {
         }
         body
     }
-
-    /// The framed table with its first `rows` body rows.
-    #[allow(dead_code)]
-    pub(in crate::ui) fn frame(self, cx: &Cx, rows: usize) -> El {
-        let c = &cx.look.c;
-        // The grid sits inside the 1 px frame, as in omarky, not under it (BLK-62).
-        col().key("frame").border(1.0, c.hairline).padding(1.0).radius(4.0).clip_rounded(4.0).child(self.inner(cx, rows))
-    }
 }
 
 /// Framed table with optional vertical scroll cap (activating sticky `thead`) and horizontal

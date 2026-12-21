@@ -189,6 +189,9 @@ impl AttachmentsInventory {
     }
 }
 
+type RawScanCache = (u64, u64, Vec<ScannedAttachment>, HashMap<String, usize>);
+type InvCache = (u64, u64, u64, Rc<AttachmentsInventory>);
+
 /// Persistent Gallery Tab UI and cache state stored on `App`.
 pub struct AttachmentsState {
     pub filter: AttachmentFilter,
@@ -207,9 +210,9 @@ pub struct AttachmentsState {
     /// `ARMED_LAPSE_SECS`).
     pub clean_armed_at: Option<Instant>,
     /// Cached raw directory scan + `.trash/` reference counts keyed by `(vault_id, scan_gen)`.
-    raw_cache: RefCell<Option<(u64, u64, Vec<ScannedAttachment>, HashMap<String, usize>)>>,
+    raw_cache: RefCell<Option<RawScanCache>>,
     /// Cached full inventory with backlinks keyed by `(vault_id, vault_writes, scan_gen)`.
-    inv_cache: RefCell<Option<(u64, u64, u64, Rc<AttachmentsInventory>)>>,
+    inv_cache: RefCell<Option<InvCache>>,
     /// Cached image header / EXIF metadata keyed by `(vault_id, rel, modified_ns)` so rendering
     /// frames performs zero disk I/O.
     details_cache: RefCell<HashMap<(u64, String, u128), AttachmentDetails>>,
@@ -756,8 +759,6 @@ pub fn format_summary(count: usize, total_bytes: u64) -> String {
     let noun = if count == 1 { "item" } else { "items" };
     format!("{count} {noun} · {}", format_bytes(total_bytes))
 }
-
-/// Per-tile metadata caption (`1.2 MB · 3 notes`, `420 KB · 1 note`, `12 KB · In trash`, `12 KB · Unlinked`).
 
 /// Pixel dimensions formatted for the inspector details table (`1920 × 1080`).
 pub fn format_dimensions(dims: (u32, u32)) -> String {

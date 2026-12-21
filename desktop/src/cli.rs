@@ -1004,7 +1004,7 @@ pub fn run_subcommand() -> bool {
 
 fn run_canvas(args: &[String]) -> i32 {
     let sub = args.first().map(String::as_str);
-    let rest = if args.is_empty() { &args[..] } else { &args[1..] };
+    let rest = if args.is_empty() { args } else { &args[1..] };
     let mut folder: Option<PathBuf> = None;
     let mut as_json = false;
     let mut dry_run = false;

@@ -49,6 +49,8 @@ pub struct Composer {
     pub edit: rune::TextEdit,
 }
 
+type BoardDeleteSlot = (usize, usize, Option<(NodeId, usize)>, Option<String>);
+
 /// Active `4 s` inline draining-Undo row anchoring a recently deleted Board card (or multi-card
 /// batch) in place so clicking `Undo` reverses the deletion with no layout hole (`P-MOT-05`).
 #[derive(Clone, Debug)]
@@ -647,11 +649,6 @@ impl App {
         self.board_expanded_ref().clone()
     }
 
-    /// True when parent card `id` is currently unfolded on the active note's board.
-    pub fn board_is_expanded(&self, id: NodeId) -> bool {
-        self.board_expanded_ref().contains(&id)
-    }
-
     /// True when `view`'s H1 preamble Markdown is unfolded (default folded).
     pub fn board_header_expanded_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> bool {
         self.note_of(view)
@@ -983,11 +980,6 @@ impl App {
         !b.hidden_tags.get(rel).is_some_and(|set| set.contains(&tag.to_ascii_lowercase()))
     }
 
-    /// True when `tag` is currently checked/visible in the Tags dropdown.
-    pub fn board_tag_is_visible(&self, tag: &str) -> bool {
-        self.board_tag_is_visible_of(None, tag)
-    }
-
     /// True when untagged cards are currently checked/visible in the Tags dropdown for `view`.
     pub fn board_untagged_is_visible_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> bool {
         let Some(rel) = self.note_of(view) else { return true };
@@ -996,11 +988,6 @@ impl App {
             return false;
         }
         !b.hide_untagged.contains(rel)
-    }
-
-    /// True when untagged cards are currently checked/visible in the Tags dropdown.
-    pub fn board_untagged_is_visible(&self) -> bool {
-        self.board_untagged_is_visible_of(None)
     }
 
     pub fn board_ordered_tags_of(&self, view: Option<&crate::note_view::NoteViewSpec>, t: &map::Tree, model: &Board) -> Vec<String> {
@@ -2073,11 +2060,6 @@ impl App {
         }
     }
 
-    /// Carries expanded parent card `NodeId`s and folded columns across an outside reload.
-    pub(crate) fn board_reloaded(&mut self, rel: &str, new: &map::Tree) {
-        Self::reconcile_board_state_reload(&mut self.board, rel, None, new, None);
-    }
-
     /// Clicks a card (opens card mini window in Preview mode) or a column header (selects, or
     /// opens the whole column preview mini window on double-click).
     /// `Ctrl+Click` toggles the item in multi-selection without moving keyboard focus; `Shift+Click`
@@ -2190,14 +2172,6 @@ impl App {
         self.ac_reset();
         tx.focus(self.vk(COMPOSER_FIELD), false);
         tx.scroll_into_view(self.vk(COMPOSER));
-    }
-
-    /// The composer's `TextEdit`, or a scratch one once it has closed.
-    pub fn board_composer_edit(&mut self) -> &mut rune::TextEdit {
-        match &mut self.board.composer {
-            Some(cm) => &mut cm.edit,
-            None => &mut self.board.composer_spare,
-        }
     }
 
     /// The swimlane cell the composer is open in for `view`, as `(column, lane tag)`.
@@ -2367,14 +2341,6 @@ impl App {
         self.board.layout.borrow_mut().new_col = None;
         tx.focus(self.vk(NEW_COL_FIELD), false);
         tx.wake_after(std::time::Duration::ZERO);
-    }
-
-    /// Mutable `TextEdit` backing the inline new-column header title field.
-    pub fn board_new_column_edit(&mut self) -> &mut rune::TextEdit {
-        match &mut self.board.new_column {
-            Some(nc) => &mut nc.edit,
-            None => &mut self.board.new_column_spare,
-        }
     }
 
     /// Key handler for the inline new-column title field (`Enter` commits, `Esc` cancels).
@@ -3595,20 +3561,14 @@ impl App {
         if view.is_none() && (!self.board_editable() || !u.origin.matches(self.active_text_key())) {
             return None;
         }
-        if let Some(sp) = view {
-            if u.origin.path() != sp.note {
+        if let Some(sp) = view
+            && u.origin.path() != sp.note {
                 return None;
             }
-        }
         if self.now.get() - u.started_at >= crate::motion::INLINE_UNDO_SECS {
             return None;
         }
         Some(u)
-    }
-
-    /// Active `4 s` inline draining-Undo row for the current Board note, if still fresh (`P-MOT-05`).
-    pub fn board_inline_undo(&self) -> Option<&BoardInlineUndo> {
-        self.board_inline_undo_of(None)
     }
 
     /// Captures a board card's pre-delete slot coordinates (`col_idx`, top-level `slot_idx`,
@@ -3617,7 +3577,7 @@ impl App {
         t: &map::Tree,
         model: &Board,
         node: usize,
-    ) -> Option<(usize, usize, Option<(NodeId, usize)>, Option<String>)> {
+    ) -> Option<BoardDeleteSlot> {
         let ci = model.find_card_column(node)?;
         let lane_tag = model.card(node).and_then(|c| c.primary_tag(t));
         match model.find_card_slot(node)? {
@@ -3637,7 +3597,7 @@ impl App {
     /// Arms the `4 s` inline draining-Undo row in place after `board_apply` completes (`P-MOT-05`).
     fn arm_board_inline_undo(
         &mut self,
-        slot: Option<(usize, usize, Option<(NodeId, usize)>, Option<String>)>,
+        slot: Option<BoardDeleteSlot>,
         message: String,
         tx: &mut Tx,
     ) {
@@ -4135,11 +4095,6 @@ impl App {
     /// True when `id` is in the explicit selection set for `view`.
     pub fn board_is_multi_selected_of(&self, view: Option<&crate::note_view::NoteViewSpec>, id: NodeId) -> bool {
         self.board_of(view).multi_sel.contains(&id)
-    }
-
-    /// True when `id` is in the explicit selection set (may also be the focused item).
-    pub fn board_is_multi_selected(&self, id: NodeId) -> bool {
-        self.board_is_multi_selected_of(None, id)
     }
 
     /// Returns all currently selected card indices in document order for `view`.

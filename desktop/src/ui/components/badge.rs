@@ -11,9 +11,9 @@ use super::{Control, Highlight, label, padded};
 use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
-use crate::ui::icons::{CHEVRON_DOWN, CLOSE, LOCK, WARNING};
+use crate::ui::icons::{CLOSE, LOCK, WARNING};
 use crate::ui::styles::{self, error_ink, nav};
-use crate::ui::tokens::{Zone, motion, radius, space};
+use crate::ui::tokens::{Zone, radius, space};
 
 /// Unified numeric count pill (11 pt panel font, `SZ-09`).
 pub fn count_pill(p: &Pal, key: impl Into<String>, count: usize) -> El {
@@ -85,7 +85,6 @@ pub struct TagBadge<'a> {
     tone: TagTone,
     hash_prefix: bool,
     leading: Option<&'static Icon>,
-    dropdown_open: Option<bool>,
     scale: f32,
     aria_label: Option<String>,
     help: Option<String>,
@@ -101,7 +100,6 @@ impl<'a> TagBadge<'a> {
             tone: TagTone::Accent,
             hash_prefix: false,
             leading: None,
-            dropdown_open: None,
             scale: 1.0,
             aria_label: None,
             help: None,
@@ -127,13 +125,6 @@ impl<'a> TagBadge<'a> {
 
     pub fn leading_icon(mut self, ic: &'static Icon) -> Self {
         self.leading = Some(ic);
-        self
-    }
-
-    /// Renders a rotating disclosure chevron for dropdown trigger chips.
-    #[allow(dead_code)]
-    pub fn dropdown(mut self, open: bool) -> Self {
-        self.dropdown_open = Some(open);
         self
     }
 
@@ -224,7 +215,7 @@ impl<'a> TagBadge<'a> {
         let k = self.scale;
         let text_str = self.display_text();
         let style = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
-        let mut chip = if self.leading.is_none() && self.dropdown_open.is_none() {
+        let mut chip = if self.leading.is_none() {
             padded(text_str, style, ink, space::PX_6 * k, space::PX_2 * k, 0.0)
                 .radius(radius::INNER * k)
                 .fill(fill)
@@ -302,9 +293,6 @@ impl<'a> TagBadge<'a> {
             .cursor(Cursor::Pointer)
             .role(role)
             .label(a11y);
-        if let Some(open) = self.dropdown_open {
-            r = r.expanded(open);
-        }
         if let Some(tip) = self.help {
             r = r.help(tip);
         }
@@ -312,15 +300,6 @@ impl<'a> TagBadge<'a> {
             r = r.child(icon(ic, 10.0 * k).color(ink));
         }
         r = r.child(label(text_str, style, ink));
-        if let Some(open) = self.dropdown_open {
-            let angle = if open { std::f32::consts::PI } else { 0.0 };
-            let chev = if crate::motion::reduced() {
-                icon(&CHEVRON_DOWN, 10.0 * k).color(ink).rotate(angle)
-            } else {
-                icon(&CHEVRON_DOWN, 10.0 * k).color(ink).rotate(angle).rotate_motion(motion::drawer_spring())
-            };
-            r = r.child(chev);
-        }
         let hl = Highlight::chrome(p, Zone::Chrome).key(key).apply(r);
         hl.control(run)
     }

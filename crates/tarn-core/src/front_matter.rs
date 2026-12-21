@@ -429,9 +429,7 @@ pub fn typeset_prose_with_prev(s: &str, prev: char) -> (String, char) {
         }
         if c == '\'' {
             let rest: String = chars[i + 1..(i + 7).min(n)].iter().collect();
-            let q = if last.is_alphanumeric() {
-                '\u{2019}'
-            } else if is_leading_contraction(&rest) {
+            let q = if last.is_alphanumeric() || is_leading_contraction(&rest) {
                 '\u{2019}'
             } else if is_opener(last) && chars.get(i + 1).is_some_and(|nx| !nx.is_whitespace()) {
                 '\u{2018}'

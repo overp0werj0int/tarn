@@ -133,10 +133,6 @@ pub(crate) struct Sizer<'a> {
 }
 
 impl<'a> Sizer<'a> {
-    pub(crate) fn new(s: &'a App) -> Sizer<'a> {
-        Self::for_view(s, None)
-    }
-
     pub(crate) fn for_view(s: &'a App, view: Option<&'a crate::note_view::NoteViewSpec>) -> Sizer<'a> {
         let mut v = V::bare(s);
         v.view = view;
@@ -259,16 +255,12 @@ pub(super) fn canvas(v: V) -> El {
     let rim = (1.0 / cam.1.max(map_app::ZOOM_MIN)).max(1.0);
     let sel_glass = glass.map(|([x, y, w, h], rad)| {
         super::components::Highlight::spatial("map", v.p, c, [x + W, y + W, w, h])
-            .keys(v.key("map-glass"), v.key("map-selection"))
-            .backdrop(super::components::GlassBackdrop::OpaqueBase)
+            .rim_key(v.key("map-selection"))
             .radius(rad)
             .rim(rim)
             .lit(lit)
-            .orders(None, None)
+            .order(None)
     });
-    if let Some(base) = sel_glass.as_ref().and_then(|g| g.base_el()) {
-        world = world.child(base);
-    }
     // Explicitly selected map nodes (including focused when also selected) share the exact
     // `GLASS_PAD`/`GLASS_R` footprint (decision 0016).
     let multi_sel_boxes: Vec<(usize, [f32; 4], f32)> = view
@@ -1026,7 +1018,6 @@ fn node(cx: &Cx, t: &Tree, l: &Laid, i: usize, st: State) -> El {
     p.dir.hash(&mut h);
     let body_key = cx.v.key(&format!("map-body:{tail}"));
     let body_tail = tail.clone();
-    let grow = super::components::Highlight::scale_for(p.w, p.h, !selected);
     let body = rune::memo(body_key.clone(), h.finish(), move || {
         let st = map_app::style(tier, b, cx.look.family, cx.look.mono);
         let hl = found.map(|f| Hl::with_matcher(f.matcher.clone(), f.cur.and_then(|(pid, k)| Some((pid?, k)))));
@@ -1067,7 +1058,6 @@ fn node(cx: &Cx, t: &Tree, l: &Laid, i: usize, st: State) -> El {
         let content = el()
             .pin(Some(0.0), Some(top), None, None)
             .size(p.w, content_h)
-            .scale(grow)
             .children((room > 0.0).then(|| task_box(cx.v, n, i, b, st, box_x, target, room_at, c)))
             .children(label_el);
         el().key(body_key)

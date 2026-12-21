@@ -62,6 +62,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
     4. Add external finite-state-machine verification in `desktop/tests/component_fsm.py` and run
        it against a built Tarn binary.
   - Keep ALL structural guardrails in `desktop/tests/lint.py` (`no_rust_unit_tests`,
-    `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`) passing.
+    `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`,
+    `hygiene_guardrails`) passing.
 - The "Rules for changes" section at the end of `ARCHITECTURE.md` applies to every change.
 - When a change makes `ARCHITECTURE.md` wrong, update it in the same change.

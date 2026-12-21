@@ -6,13 +6,11 @@
 
 use rune::{Color, El, Icon, row};
 
-use super::icon_button::{IconButton, IconButtonSize, ToggleKind};
+use super::icon_button::{IconButton, IconButtonSize};
 use crate::theme::Pal;
-use crate::ui::tokens::{Elevation, Zone, radius, size, space, state};
+use crate::ui::tokens::{Elevation, Zone, radius, size, space};
 
 pub const MINI_BTN: f32 = size::MINI_BTN;
-#[allow(dead_code)]
-pub const MINI_ICON: f32 = size::MINI_ICON;
 pub const MINI_BAR_H: f32 = size::MINI_BAR_H;
 pub const MINI_BAR_PX: f32 = size::MINI_BAR_PX;
 pub const MINI_BAR_GAP: f32 = size::MINI_BAR_GAP;
@@ -119,43 +117,6 @@ pub fn mini_button_at(p: &Pal, key: &str, glyph: &'static Icon, help: &str, tint
 pub fn mini_button(p: &Pal, key: &str, glyph: &'static Icon, help: &str, tint: Option<(Color, Color)>) -> El {
     mini_button_at(p, key, glyph, help, tint, 1.0)
 }
-
-/// Uniform toggle icon button for a floating mini-bar at scale `k`, delegating directly to
-/// [`IconButton`] (`IconButtonSize::Sm`, `Zone::Page`, concentric `inner_radius`,
-/// `ToggleKind::AccentSwitch`).
-#[allow(dead_code)]
-pub fn mini_toggle_at<'a>(
-    p: &'a Pal,
-    key: impl Into<String>,
-    glyph: &'static Icon,
-    help: impl Into<String>,
-    active: bool,
-    k: f32,
-) -> IconButton<'a> {
-    IconButton::new(p, key, glyph, help)
-        .size(IconButtonSize::Sm)
-        .zone(Zone::Page)
-        .inner_radius()
-        .toggle(ToggleKind::AccentSwitch(active))
-        .scale(k)
-        .cursor_pointer(true)
-}
-
-/// Uniform `24 × 24` toggle icon button for a floating mini-bar, with tooltip and active wash.
-#[allow(dead_code)]
-pub fn mini_toggle<'a>(
-    p: &'a Pal,
-    key: impl Into<String>,
-    glyph: &'static Icon,
-    help: impl Into<String>,
-    active: bool,
-) -> IconButton<'a> {
-    mini_toggle_at(p, key, glyph, help, active, 1.0)
-}
-
-/// Disabled opacity for mini-bar buttons (matches `state::DISABLED_CONTENT`, 38%).
-#[allow(dead_code)]
-pub const MINI_DISABLED_ALPHA: f32 = state::DISABLED_CONTENT;
 
 /// Vertical gap between a text selection and its floating action mini-bar (`6 pt`, `P-ZEN-03`).
 pub const SEL_BAR_GAP: f32 = space::PX_6;

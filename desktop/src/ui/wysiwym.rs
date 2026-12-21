@@ -210,6 +210,8 @@ fn is_list_item_line(ln: &str) -> bool {
     digits > 0 && digits <= 9 && bytes.get(digits).is_some_and(|&c| c == b'.' || c == b')') && bytes.get(digits + 1).is_some_and(|&c| c == b' ' || c == b'\t')
 }
 
+type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<ParagraphStyle>);
+
 /// Unified line height and vertical rhythm calculation for active WYSIWYM blocks, matching
 /// Preview (`page.rs` + `ui/preview.rs`) across headings, paragraphs, lists, quotes, code fences,
 /// and horizontal rules so flipping between rendered and live-editing causes no vertical jump.
@@ -221,7 +223,7 @@ fn wysiwym_block_styling(
     gutter: f32,
     active_block: Option<&Block>,
     resolves: &dyn Fn(&str) -> bool,
-) -> (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<ParagraphStyle>) {
+) -> BlockStyling {
     let b = look.b;
     let body_lh = page::line(b, look.lead);
     let q_size = page::quote_size(b);

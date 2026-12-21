@@ -677,11 +677,7 @@ fn subtask_row_el(rc: &RenderCtx, sub: &Card, col_id: u64, col_branch: usize, de
         if !rc.holding {
             let hover_anim = rc.hover_anim();
             row_el = row_el.hover_group().hover_motion(hover_anim, hover_anim);
-            if selected {
-                let sz = rc.v.board().layout.borrow().cards.get(&id).map(|r| [r[2], r[3]]);
-                let grow = sz.map_or(1.0, |[w, h]| Highlight::scale_for(w, h, rc.reduced));
-                row_el = Highlight::lift(row_el.scale(grow), rc.v.p, true);
-            } else {
+            if !selected {
                 row_el = row_el.hover(c.hover);
             }
         }
@@ -845,13 +841,7 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
         }
     }
     if selected && !rc.holding {
-        let sz = rc.v.board().layout.borrow().heads.get(&key_id).map(|r| [r[2], r[3]]);
-        let grow = sz.map_or(1.0, |[w, h]| Highlight::scale_for(w, h, rc.reduced));
-        head_row = Highlight::lift(
-            head_row.fill(c.on_page(c.panel)).scale(grow).paint_order(10),
-            rc.v.p,
-            true,
-        );
+        head_row = head_row.fill(c.on_page(c.panel)).paint_order(10);
     }
     if multi_selected {
         let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
@@ -948,13 +938,7 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
             }
         }
         if selected && !rc.holding {
-            let sz = rc.v.board().layout.borrow().cards.get(&id).map(|r| [r[2], r[3]]);
-            let grow = sz.map_or(1.0, |[w, h]| Highlight::scale_for(w, h, rc.reduced));
-            card = Highlight::lift(
-                card.scale(grow).paint_order(10),
-                rc.v.p,
-                true,
-            );
+            card = card.paint_order(10);
         }
     }
 

@@ -32,8 +32,6 @@ pub struct PickerModal<'a> {
     body: El,
     footer_left: Vec<El>,
     footer_right: Option<El>,
-    overlay: Option<El>,
-    overlay_exit: Option<rune::Transition>,
 }
 
 impl<'a> PickerModal<'a> {
@@ -60,8 +58,6 @@ impl<'a> PickerModal<'a> {
             body,
             footer_left: Vec::new(),
             footer_right: None,
-            overlay: None,
-            overlay_exit: None,
         }
     }
 
@@ -77,21 +73,6 @@ impl<'a> PickerModal<'a> {
 
     pub fn footer_right(mut self, el: El) -> Self {
         self.footer_right = Some(el);
-        self
-    }
-
-    /// Optional child overlay anchored to the frame.
-    #[allow(dead_code)]
-    pub fn overlay(mut self, el: El) -> Self {
-        self.overlay = Some(el);
-        self
-    }
-
-    /// Optional child exit transition override for the frame's overlay (e.g. `Transition::none()`
-    /// on keyboard `Esc` dismissal).
-    #[allow(dead_code)]
-    pub fn overlay_exit(mut self, t: rune::Transition) -> Self {
-        self.overlay_exit = Some(t);
         self
     }
 
@@ -120,7 +101,7 @@ impl<'a> PickerModal<'a> {
             foot = foot.child(right);
         }
 
-        let mut frame = dialog_frame(p, self.frame_key, Some(size::DIALOG_W_PALETTE))
+        let frame = dialog_frame(p, self.frame_key, Some(size::DIALOG_W_PALETTE))
             .role("dialog")
             .label(self.aria_label)
             .child(
@@ -131,12 +112,6 @@ impl<'a> PickerModal<'a> {
                     .child(scroll_list)
                     .child(foot),
             );
-        if let Some(ov) = self.overlay {
-            frame = frame.child(ov);
-        }
-        if let Some(exit) = self.overlay_exit {
-            frame = frame.child_exit(exit);
-        }
 
         let top = (vh * PICKER_TOP_FRAC).round();
         let plane = col().px(space::DIALOG_MARGIN).pt(top).items_center();

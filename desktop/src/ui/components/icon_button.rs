@@ -200,7 +200,6 @@ impl<'a> IconButton<'a> {
     }
 
     /// Renders a bordered surface button.
-    #[allow(dead_code)]
     pub fn outlined(mut self) -> Self {
         self.outlined = true;
         self

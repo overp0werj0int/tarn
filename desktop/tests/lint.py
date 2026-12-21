@@ -362,6 +362,32 @@ def check_component_contracts() -> list[str]:
     return errors
 
 
+def check_hygiene_guardrails() -> list[str]:
+    """Keep removed bloat, duplicate types, and dead re-exports from returning."""
+    errors: list[str] = []
+    desktop_cargo = (DESKTOP / "Cargo.toml").read_text(encoding="utf-8")
+    deps_sec = desktop_cargo.split("[dependencies]", 1)[1].split("\n[", 1)[0] if "[dependencies]" in desktop_cargo else ""
+    for dep in ("sha2", "hmac", "pbkdf2", "aes-gcm", "rsa", "pulldown-cmark"):
+        if re.search(rf"(?m)^\s*{re.escape(dep)}\s*=", deps_sec):
+            errors.append(f"desktop/Cargo.toml must not directly depend on tarn-core-only crate `{dep}`")
+
+    comp_mod = UI / "components/mod.rs"
+    for idx, line in enumerate(prod_lines(comp_mod), 1):
+        if "unused_imports" in strip_comment(line):
+            errors.append(f"ui/components/mod.rs:{idx}: do not blanket-allow unused_imports on component re-exports")
+
+    hl_body = "\n".join(prod_lines(UI / "components/highlight.rs"))
+    for retired in ("GlassConfig", "DEFAULT_GLASS", "GlassBackdrop"):
+        if retired in hl_body:
+            errors.append(f"ui/components/highlight.rs: retired glass symbol `{retired}` must not return")
+
+    menu_body = "\n".join(prod_lines(UI / "menu.rs"))
+    if "into_component_entries" in menu_body:
+        errors.append("ui/menu.rs: alias ui::components::menu types directly instead of converting via into_component_entries")
+
+    return errors
+
+
 def main() -> int:
     checks = [
         ("no_rust_unit_tests", check_no_rust_unit_tests),
@@ -369,6 +395,7 @@ def main() -> int:
         ("layer_boundaries", check_layer_boundaries),
         ("ui_guardrails", check_ui_guardrails),
         ("component_contracts", check_component_contracts),
+        ("hygiene_guardrails", check_hygiene_guardrails),
     ]
     failed = 0
     for name, fn in checks:

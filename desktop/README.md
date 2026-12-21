@@ -145,12 +145,5 @@ cargo run -- --script events.json --snap shot.png --at mark:end   # play input e
 ```
 
 - A headless run opens the folder in `TARN_FOLDER`, and the note `TARN_NOTE` in it if set. `--scene parity` shows the reader as omarky's screenshots do (VER-30): preview mode, body size 14, the Omarchy theme under `HOME`, no side panels. Set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to an empty folder, so the run does not touch your own settings.
-- The sync tests run two devices against an S3 test server in the test process. Three more tests check a real store, and they only run when you ask for them. Each one reads the settings file in `TARN_LIVE_STATE`, and none of them prints a key:
-
-  ```sh
-  TARN_LIVE_STATE=~/.config/tarn/state.json cargo test live_ -- --ignored --nocapture
-  ```
-
-  `live_store_check` also writes and deletes one small object, `.quire/probe.txt`.
 - `TARN_SMOOTHING` picks another text rasterizer, for comparing renders. `ref/` holds renders of the design in Chromium, used as the reference for pixel comparisons.
 - `Cargo.toml` pins `rune`, `rune-highlights`, and Rune's patched crates (including `winit`, with Wayland hold/pinch gestures and timestamps) to the same revision of `overp0werj0int/rune` (`tarn/dev`).

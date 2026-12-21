@@ -319,30 +319,72 @@ impl App {
         }
     }
 
+    fn board_begin_press(&mut self, what: Held, pt: [f32; 2], fallback_size: [f32; 2], tx: &mut Tx) {
+        if !self.board_editable() || !self.layers.is_empty() {
+            return;
+        }
+        let origin = self.active_text_key().to_owned();
+        let mut layout = self.board.layout.borrow_mut();
+        layout.card_slot = None;
+        layout.card_slot_rel = None;
+        layout.col_slot = None;
+        layout.col_slot_rel = None;
+        let view = layout.view;
+        let fallback = [view[0] + pt[0], view[1] + pt[1], fallback_size[0], fallback_size[1]];
+        let rect = match what {
+            Held::Card(id) => layout.cards.get(&id).copied().unwrap_or(fallback),
+            Held::Column(id) => layout.cols.get(&id).copied().unwrap_or(fallback),
+        };
+        let local = [rect[0] - view[0], rect[1] - view[1]];
+        let grab = [(pt[0] - local[0]).clamp(0.0, rect[2]), (pt[1] - local[1]).clamp(0.0, rect[3])];
+        let size = [rect[2], rect[3]];
+        drop(layout);
+        self.board.hold = Hold::Pressed { what, origin, start: pt, grab, size, origin_pos: local };
+        tx.live_only();
+    }
+
+    fn board_try_lift_outside(
+        &mut self,
+        t: &map::Tree,
+        held_idx: usize,
+        stack: &[NodeId],
+        release_pt: [f32; 2],
+        d: &Drag,
+        tx: &mut Tx,
+    ) -> bool {
+        let crate::note_view::ViewId::Card(card_id) = self.active_view.clone() else {
+            return false;
+        };
+        let v = self.board.layout.borrow().view;
+        let outside = v[2] > 0.0
+            && v[3] > 0.0
+            && (release_pt[0] < -16.0
+                || release_pt[0] > v[2] + 16.0
+                || release_pt[1] < -44.0
+                || release_pt[1] > v[3] + 16.0);
+        if !outside {
+            return false;
+        }
+        let lines: Vec<usize> = if stack.len() > 1 {
+            stack
+                .iter()
+                .filter_map(|&sid| t.find(sid))
+                .map(|idx| t.nodes[idx].own.start)
+                .collect()
+        } else {
+            vec![t.nodes[held_idx].own.start]
+        };
+        let drop_world = self.canvas_win_to_world(d.window_point());
+        let _ = self.canvas_lift_lines_at(&card_id, &lines, Some(drop_world), tx);
+        true
+    }
+
     /// Drag handler on a board card or subtask row (BRD-014 to BRD-020, BRD-022, BRD-023).
     pub fn board_card_drag(&mut self, id: NodeId, d: &Drag, tx: &mut Tx) {
         let pt = self.board_point(d);
         let now = self.now.get();
         match d.phase {
-            Phase::Down => {
-                if !self.board_editable() || !self.layers.is_empty() {
-                    return;
-                }
-                let origin = self.active_text_key().to_owned();
-                let mut layout = self.board.layout.borrow_mut();
-                layout.card_slot = None;
-                layout.card_slot_rel = None;
-                layout.col_slot = None;
-                layout.col_slot_rel = None;
-                let view = layout.view;
-                let rect = layout.cards.get(&id).copied().unwrap_or([view[0] + pt[0], view[1] + pt[1], 264.0, 40.0]);
-                let local = [rect[0] - view[0], rect[1] - view[1]];
-                let grab = [(pt[0] - local[0]).clamp(0.0, rect[2]), (pt[1] - local[1]).clamp(0.0, rect[3])];
-                let size = [rect[2], rect[3]];
-                drop(layout);
-                self.board.hold = Hold::Pressed { what: Held::Card(id), origin, start: pt, grab, size, origin_pos: local };
-                tx.live_only();
-            }
+            Phase::Down => self.board_begin_press(Held::Card(id), pt, [264.0, 40.0], tx),
             Phase::Move => {
                 if self.board_hold_stale() {
                     self.board_cancel_hold();
@@ -477,30 +519,8 @@ impl App {
                 }
                 let t = self.map_tree();
                 let Some(held_idx) = t.find(cid) else { return };
-                // Dragging a card out past the Board canvas card's bounds lifts it onto the canvas
-                // as a live lifted note block card.
-                if let crate::note_view::ViewId::Card(card_id) = self.active_view.clone() {
-                    let v = self.board.layout.borrow().view;
-                    let outside = v[2] > 0.0
-                        && v[3] > 0.0
-                        && (release_pt[0] < -16.0
-                            || release_pt[0] > v[2] + 16.0
-                            || release_pt[1] < -44.0
-                            || release_pt[1] > v[3] + 16.0);
-                    if outside {
-                        let lines: Vec<usize> = if stack.len() > 1 {
-                            stack
-                                .iter()
-                                .filter_map(|&sid| t.find(sid))
-                                .map(|idx| t.nodes[idx].own.start)
-                                .collect()
-                        } else {
-                            vec![t.nodes[held_idx].own.start]
-                        };
-                        let drop_world = self.canvas_win_to_world(d.window_point());
-                        let _ = self.canvas_lift_lines_at(&card_id, &lines, Some(drop_world), tx);
-                        return;
-                    }
+                if self.board_try_lift_outside(&t, held_idx, &stack, release_pt, d, tx) {
+                    return;
                 }
                 let model = board::build(&t);
                 let is_radial = self.board_layout().is_radial();
@@ -992,25 +1012,7 @@ impl App {
         let pt = self.board_point(d);
         let now = self.now.get();
         match d.phase {
-            Phase::Down => {
-                if !self.board_editable() || !self.layers.is_empty() {
-                    return;
-                }
-                let origin = self.active_text_key().to_owned();
-                let mut layout = self.board.layout.borrow_mut();
-                layout.card_slot = None;
-                layout.card_slot_rel = None;
-                layout.col_slot = None;
-                layout.col_slot_rel = None;
-                let view = layout.view;
-                let rect = layout.cols.get(&id).copied().unwrap_or([view[0] + pt[0], view[1] + pt[1], 280.0, 200.0]);
-                let local = [rect[0] - view[0], rect[1] - view[1]];
-                let grab = [(pt[0] - local[0]).clamp(0.0, rect[2]), (pt[1] - local[1]).clamp(0.0, rect[3])];
-                let size = [rect[2], rect[3]];
-                drop(layout);
-                self.board.hold = Hold::Pressed { what: Held::Column(id), origin, start: pt, grab, size, origin_pos: local };
-                tx.live_only();
-            }
+            Phase::Down => self.board_begin_press(Held::Column(id), pt, [280.0, 200.0], tx),
             Phase::Move => {
                 if self.board_hold_stale() {
                     self.board_cancel_hold();
@@ -1115,30 +1117,8 @@ impl App {
                 }
                 let t = self.map_tree();
                 let Some(held_idx) = t.find(cid) else { return };
-                // Dragging a card out past the Board canvas card's bounds lifts it onto the canvas
-                // as a live lifted note block card.
-                if let crate::note_view::ViewId::Card(card_id) = self.active_view.clone() {
-                    let v = self.board.layout.borrow().view;
-                    let outside = v[2] > 0.0
-                        && v[3] > 0.0
-                        && (release_pt[0] < -16.0
-                            || release_pt[0] > v[2] + 16.0
-                            || release_pt[1] < -44.0
-                            || release_pt[1] > v[3] + 16.0);
-                    if outside {
-                        let lines: Vec<usize> = if stack.len() > 1 {
-                            stack
-                                .iter()
-                                .filter_map(|&sid| t.find(sid))
-                                .map(|idx| t.nodes[idx].own.start)
-                                .collect()
-                        } else {
-                            vec![t.nodes[held_idx].own.start]
-                        };
-                        let drop_world = self.canvas_win_to_world(d.window_point());
-                        let _ = self.canvas_lift_lines_at(&card_id, &lines, Some(drop_world), tx);
-                        return;
-                    }
+                if self.board_try_lift_outside(&t, held_idx, &stack, release_pt, d, tx) {
+                    return;
                 }
                 let model = board::build(&t);
                 if let Some(target_col) = col_slot {

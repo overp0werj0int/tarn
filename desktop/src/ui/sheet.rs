@@ -181,7 +181,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     let style = super::editor::ed_style(v);
     let e = style.size;
     let gutter = 0.0;
-    let w = (v.vw - space::DIALOG_MARGIN_BOTH).min(660.0).max(360.0);
+    let w = (v.vw - space::DIALOG_MARGIN_BOTH).clamp(360.0, 660.0);
     let inner = (w - 2.0 * PAD_X).max(120.0);
     let avg = crate::page::avg_char(theme::resolve_editor_font(&s.settings().font).family);
     let measure = inner.min(r(avg * e * 66.0)).max(0.0);

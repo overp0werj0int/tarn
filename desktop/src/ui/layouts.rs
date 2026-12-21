@@ -360,6 +360,21 @@ fn canvas_layouts(v: V, card_id: &str, source: motion::InputSource) -> Card {
             if ev.mods != rune::Mods::default() {
                 return false;
             }
+            let cur_card = |s: &App| {
+                s.canvas
+                    .doc
+                    .as_ref()
+                    .and_then(|d| d.nodes.iter().find(|nd| nd.id == cid_key))
+                    .map(node_view_and_layout)
+            };
+            let layouts_for = |m: Mode| -> Vec<ViewLayout> {
+                match m {
+                    Mode::Preview => PreviewLayout::ALL.into_iter().map(ViewLayout::Preview).collect(),
+                    Mode::Map => MapLayout::ALL.into_iter().map(ViewLayout::Map).collect(),
+                    Mode::Board => BoardLayout::ALL.into_iter().map(ViewLayout::Board).collect(),
+                    Mode::Source | Mode::Edit => Vec::new(),
+                }
+            };
             match &ev.key {
                 rune::Key::Enter | rune::Key::Escape => {
                     s.canvas.picker_node = None;
@@ -367,76 +382,23 @@ fn canvas_layouts(v: V, card_id: &str, source: motion::InputSource) -> Card {
                     true
                 }
                 rune::Key::Text(t) => {
-                    let Ok(n) = t.parse::<usize>() else { return false };
-                    let Some(idx) = n.checked_sub(1) else { return false };
-                    let cur = s
-                        .canvas
-                        .doc
-                        .as_ref()
-                        .and_then(|d| d.nodes.iter().find(|nd| nd.id == cid_key))
-                        .map(node_view_and_layout);
-                    let Some((m, _)) = cur else { return false };
-                    match m {
-                        Mode::Preview => {
-                            let Some(&l) = PreviewLayout::ALL.get(idx) else { return false };
-                            s.canvas_set_card_view(&cid_key, Mode::Preview, Some(ViewLayout::Preview(l)), tx);
-                            true
-                        }
-                        Mode::Map => {
-                            let Some(&l) = MapLayout::ALL.get(idx) else { return false };
-                            s.canvas_set_card_view(&cid_key, Mode::Map, Some(ViewLayout::Map(l)), tx);
-                            true
-                        }
-                        Mode::Board => {
-                            let Some(&l) = BoardLayout::ALL.get(idx) else { return false };
-                            s.canvas_set_card_view(&cid_key, Mode::Board, Some(ViewLayout::Board(l)), tx);
-                            true
-                        }
-                        _ => false,
-                    }
+                    let Some(idx) = t.parse::<usize>().ok().and_then(|n| n.checked_sub(1)) else { return false };
+                    let Some((m, _)) = cur_card(s) else { return false };
+                    let Some(&next) = layouts_for(m).get(idx) else { return false };
+                    s.canvas_set_card_view(&cid_key, m, Some(next), tx);
+                    true
                 }
                 rune::Key::Left | rune::Key::Right => {
                     let dir: i32 = if ev.key == rune::Key::Right { 1 } else { -1 };
-                    let cur = s
-                        .canvas
-                        .doc
-                        .as_ref()
-                        .and_then(|d| d.nodes.iter().find(|n| n.id == cid_key))
-                        .map(node_view_and_layout);
-                    let Some((m, l)) = cur else { return false };
-                    match m {
-                        Mode::Preview => {
-                            let all = PreviewLayout::ALL;
-                            let idx = match l {
-                                Some(ViewLayout::Preview(p)) => all.iter().position(|&x| x == p).unwrap_or(0),
-                                _ => 0,
-                            };
-                            let next = all[(idx as i32 + dir).rem_euclid(all.len() as i32) as usize];
-                            s.canvas_set_card_view(&cid_key, Mode::Preview, Some(ViewLayout::Preview(next)), tx);
-                            true
-                        }
-                        Mode::Map => {
-                            let all = MapLayout::ALL;
-                            let idx = match l {
-                                Some(ViewLayout::Map(ml)) => all.iter().position(|&x| x == ml).unwrap_or(0),
-                                _ => 0,
-                            };
-                            let next = all[(idx as i32 + dir).rem_euclid(all.len() as i32) as usize];
-                            s.canvas_set_card_view(&cid_key, Mode::Map, Some(ViewLayout::Map(next)), tx);
-                            true
-                        }
-                        Mode::Board => {
-                            let all = BoardLayout::ALL;
-                            let idx = match l {
-                                Some(ViewLayout::Board(bl)) => all.iter().position(|&x| x == bl).unwrap_or(0),
-                                _ => 0,
-                            };
-                            let next = all[(idx as i32 + dir).rem_euclid(all.len() as i32) as usize];
-                            s.canvas_set_card_view(&cid_key, Mode::Board, Some(ViewLayout::Board(next)), tx);
-                            true
-                        }
-                        _ => false,
+                    let Some((m, l)) = cur_card(s) else { return false };
+                    let all = layouts_for(m);
+                    if all.is_empty() {
+                        return false;
                     }
+                    let idx = l.and_then(|cur| all.iter().position(|&x| x == cur)).unwrap_or(0);
+                    let next = all[(idx as i32 + dir).rem_euclid(all.len() as i32) as usize];
+                    s.canvas_set_card_view(&cid_key, m, Some(next), tx);
+                    true
                 }
                 _ => false,
             }

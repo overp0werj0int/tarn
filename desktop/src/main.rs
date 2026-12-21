@@ -1,6 +1,7 @@
 //! Tarn: a plain editor for folders of Markdown files.
 // On Windows the app opens no console window. `tarn mcp` still talks over the pipes its
 // client gives it.
+#![recursion_limit = "256"]
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;

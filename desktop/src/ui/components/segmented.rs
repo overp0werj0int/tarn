@@ -489,7 +489,7 @@ pub fn segmented_sm(p: &Pal, key: &str, aria_label: &str, segs: Vec<Seg>) -> El 
 /// parent toolbar's `focus_group()` (`role="group"` + `role="switch"`), sitting flush on the title
 /// bar (`p.bg`, raised active surface with a hairline, no sunken track) while gliding the indicator
 /// + clipped active-ink sweep on pointer clicks (`TAB_SLIDE_SPRING`) and snapping instantaneously on
-/// keyboard mode switches (`source == InputSource::Keyboard`).
+///   keyboard mode switches (`source == InputSource::Keyboard`).
 pub fn segmented_toolbar(
     p: &Pal,
     key: &str,

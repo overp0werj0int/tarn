@@ -309,15 +309,6 @@ pub fn dither_pattern_index(ring: usize, num_rings: usize) -> usize {
     ((ring.min(denom) * 3 + denom / 2) / denom).min(3)
 }
 
-pub fn viewport_transform(view_w: f32, view_h: f32) -> ([f32; 2], f32) {
-    let avail_w = (view_w - VIEWPORT_PAD * 2.0).max(120.0);
-    let avail_h = (view_h - VIEWPORT_PAD * 2.0).max(120.0);
-    let side = avail_w.min(avail_h);
-    let scale = side / REF_SIZE;
-    let origin = [(view_w - side) * 0.5, (view_h - side) * 0.5];
-    (origin, scale)
-}
-
 pub fn ref_to_view(pt: [f32; 2], origin: [f32; 2], scale: f32) -> [f32; 2] {
     [origin[0] + pt[0] * scale, origin[1] + pt[1] * scale]
 }

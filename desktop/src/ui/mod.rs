@@ -120,7 +120,7 @@ impl<'a> V<'a> {
     }
 
     pub fn interactive(&self) -> bool {
-        self.view.map_or(true, |sp| sp.interactive)
+        self.view.is_none_or(|sp| sp.interactive)
     }
 
     pub fn scope(&self) -> crate::note_view::ViewScope {
@@ -156,10 +156,6 @@ impl<'a> V<'a> {
 
     pub fn reader(&self) -> &'a crate::reader::Reader {
         self.s.reader_of(self.view)
-    }
-
-    pub fn wysiwym(&self) -> &'a crate::wysiwym::WysiwymState {
-        self.s.wysiwym_of(self.view)
     }
 
     pub fn wstate(&self) -> &'a crate::writer_app::WriterState {

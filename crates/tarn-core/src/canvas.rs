@@ -86,7 +86,8 @@ pub struct CanvasNode {
 
 impl CanvasNode {
     /// Creates a new note (`type: "file"`) node with optional view and layout props.
-    pub fn file(id: impl Into<String>, file: impl Into<String>, x: f64, y: f64, width: f64, height: f64, view: &str, layout: Option<&str>) -> Self {
+    pub fn file(id: impl Into<String>, file: impl Into<String>, rect: [f64; 4], view: &str, layout: Option<&str>) -> Self {
+        let [x, y, width, height] = rect;
         let mut props = BTreeMap::new();
         props.insert("view".into(), Value::String(view.into()));
         if let Some(l) = layout {
@@ -96,23 +97,6 @@ impl CanvasNode {
             id: id.into(),
             kind: "file".into(),
             file: Some(file.into()),
-            x,
-            y,
-            width,
-            height,
-            props,
-            extra: BTreeMap::new(),
-        }
-    }
-
-    /// Creates a new text card (`type: "text"`).
-    pub fn text_card(id: impl Into<String>, text: impl Into<String>, x: f64, y: f64, width: f64, height: f64) -> Self {
-        let mut props = BTreeMap::new();
-        props.insert("text".into(), Value::String(text.into()));
-        Self {
-            id: id.into(),
-            kind: "text".into(),
-            file: None,
             x,
             y,
             width,
@@ -677,10 +661,11 @@ pub fn index_note_blocks(markdown: &str) -> Vec<IndexedBlock> {
     let mut i = 0usize;
 
     // Skip YAML front matter if present.
-    if n > 0 && lines[0].trim() == "---" {
-        if let Some(end) = (1..n).find(|&j| lines[j].trim() == "---" || lines[j].trim() == "...") {
-            i = end + 1;
-        }
+    if n > 0
+        && lines[0].trim() == "---"
+        && let Some(end) = (1..n).find(|&j| lines[j].trim() == "---" || lines[j].trim() == "...")
+    {
+        i = end + 1;
     }
 
     struct RawBlock {

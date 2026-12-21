@@ -355,8 +355,6 @@ impl App {
         }
     }
 
-    /// Waits for an in-flight background lock/unlock job to finish (for synchronous unit tests).
-
     fn finish_lock_job(&mut self, res: LockResult, tx: &mut Tx) {
         match res {
             LockResult::Locked { id, rel, text, key, changing } => {

@@ -1303,12 +1303,9 @@ fn render_list_item(li: &markup5ever_rcdom::Handle, indent: &str, marker: &str, 
 
 fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
     use markup5ever_rcdom::NodeData;
-    struct Row {
-        is_head: bool,
-        cells: Vec<(String, &'static str)>,
-    }
+    type Row = Vec<(String, &'static str)>;
 
-    fn collect_rows(node: &markup5ever_rcdom::Handle, in_thead: bool, rows: &mut Vec<Row>) {
+    fn collect_rows(node: &markup5ever_rcdom::Handle, rows: &mut Vec<Row>) {
         for ch in node.children.borrow().iter() {
             if let NodeData::Element { name, attrs, .. } = &ch.data {
                 let tag = name.local.as_ref().to_ascii_lowercase();
@@ -1317,18 +1314,13 @@ fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
                     continue;
                 }
                 match tag.as_str() {
-                    "thead" => collect_rows(ch, true, rows),
-                    "tbody" | "tfoot" => collect_rows(ch, false, rows),
+                    "thead" | "tbody" | "tfoot" => collect_rows(ch, rows),
                     "tr" => {
                         let mut cells = Vec::new();
-                        let mut all_th = true;
                         for cell in ch.children.borrow().iter() {
                             if let NodeData::Element { name: cn, attrs: ca, .. } = &cell.data {
                                 let ct = cn.local.as_ref().to_ascii_lowercase();
                                 if ct == "th" || ct == "td" {
-                                    if ct != "th" {
-                                        all_th = false;
-                                    }
                                     let ca_ref = ca.borrow();
                                     let align = detect_cell_align(&ca_ref);
                                     let raw = render_inline_children(cell, true);
@@ -1338,7 +1330,7 @@ fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
                             }
                         }
                         if !cells.is_empty() {
-                            rows.push(Row { is_head: in_thead || all_th, cells });
+                            rows.push(cells);
                         }
                     }
                     _ => {}
@@ -1348,20 +1340,16 @@ fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
     }
 
     let mut rows = Vec::new();
-    collect_rows(table, false, &mut rows);
+    collect_rows(table, &mut rows);
     if rows.is_empty() {
         return None;
     }
-    let col_count = rows.iter().map(|r| r.cells.len()).max().unwrap_or(0);
+    let col_count = rows.iter().map(|r| r.len()).max().unwrap_or(0);
     if col_count == 0 {
         return None;
     }
 
-    let (header, body) = if rows[0].is_head {
-        (&rows[0], &rows[1..])
-    } else {
-        (&rows[0], &rows[1..])
-    };
+    let (header, body) = (&rows[0], &rows[1..]);
 
     let fmt_row = |cells: &[(String, &str)]| -> String {
         let mut s = String::from("|");
@@ -1377,11 +1365,10 @@ fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
     let mut sep = String::from("|");
     for i in 0..col_count {
         let align = header
-            .cells
             .get(i)
             .map(|(_, a)| *a)
             .filter(|a| *a != "---")
-            .or_else(|| body.first().and_then(|r| r.cells.get(i)).map(|(_, a)| *a))
+            .or_else(|| body.first().and_then(|r| r.get(i)).map(|(_, a)| *a))
             .unwrap_or("---");
         sep.push(' ');
         sep.push_str(align);
@@ -1389,10 +1376,10 @@ fn render_table_node(table: &markup5ever_rcdom::Handle) -> Option<String> {
     }
 
     let mut out = Vec::with_capacity(2 + body.len());
-    out.push(fmt_row(&header.cells));
+    out.push(fmt_row(header));
     out.push(sep);
     for r in body {
-        out.push(fmt_row(&r.cells));
+        out.push(fmt_row(r));
     }
     Some(out.join("\n"))
 }
@@ -1637,12 +1624,7 @@ fn collect_plain_text(node: &markup5ever_rcdom::Handle) -> String {
 fn push_collapsed_ws(out: &mut String, s: &str) {
     let mut prev_ws = out.ends_with([' ', '\t', '\n']);
     for ch in s.chars() {
-        if ch == '\u{00a0}' {
-            if !prev_ws {
-                out.push(' ');
-                prev_ws = true;
-            }
-        } else if ch.is_whitespace() {
+        if ch == '\u{00a0}' || ch.is_whitespace() {
             if !prev_ws {
                 out.push(' ');
                 prev_ws = true;

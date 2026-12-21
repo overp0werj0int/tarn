@@ -627,140 +627,101 @@ impl CanvasFont {
     }
 }
 
-/// Excalidraw-style font size step stored in `props["fontSize"]`.
-/// Matches Excalidraw's official font size ladder (`S=16, M=20, L=28, XL=36`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasFontSize {
-    Sm,
-    Md,
-    Lg,
-    Xl,
+macro_rules! canvas_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $($var:ident => ($id:literal, $label:literal)),+ $(,)?
+        }
+        default = $def:ident;
+    ) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum $name { $($var,)+ }
+
+        impl $name {
+            pub fn from_id(id: Option<&str>) -> Self {
+                match id {
+                    $(Some($id) => Self::$var,)+
+                    _ => Self::$def,
+                }
+            }
+            pub fn id(self) -> &'static str {
+                match self { $(Self::$var => $id,)+ }
+            }
+            pub fn label(self) -> &'static str {
+                match self { $(Self::$var => $label,)+ }
+            }
+        }
+    };
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $($var:ident => ($id:literal, $label:literal, $key:literal)),+ $(,)?
+        }
+        default = $def:ident;
+    ) => {
+        canvas_enum! {
+            $(#[$meta])*
+            pub enum $name {
+                $($var => ($id, $label),)+
+            }
+            default = $def;
+        }
+
+        impl $name {
+            pub fn fmt_key(self) -> &'static str {
+                match self { $(Self::$var => $key,)+ }
+            }
+        }
+    };
+}
+
+canvas_enum! {
+    /// Excalidraw-style font size step stored in `props["fontSize"]` (`S=16, M=20, L=28, XL=36`).
+    pub enum CanvasFontSize {
+        Sm => ("sm", "S", "canvas-fmt-size-sm"),
+        Md => ("md", "M", "canvas-fmt-size-md"),
+        Lg => ("lg", "L", "canvas-fmt-size-lg"),
+        Xl => ("xl", "XL", "canvas-fmt-size-xl"),
+    }
+    default = Md;
 }
 
 impl CanvasFontSize {
     pub const ALL: [Self; 4] = [Self::Sm, Self::Md, Self::Lg, Self::Xl];
 
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("sm") => Self::Sm,
-            Some("lg") => Self::Lg,
-            Some("xl") => Self::Xl,
-            _ => Self::Md,
-        }
-    }
-
     pub fn nearest(px: f32) -> Self {
-        if px < 18.0 {
-            Self::Sm
-        } else if px < 24.0 {
-            Self::Md
-        } else if px < 32.0 {
-            Self::Lg
-        } else {
-            Self::Xl
-        }
-    }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Sm => "sm",
-            Self::Md => "md",
-            Self::Lg => "lg",
-            Self::Xl => "xl",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Sm => "S",
-            Self::Md => "M",
-            Self::Lg => "L",
-            Self::Xl => "XL",
-        }
+        if px < 18.0 { Self::Sm } else if px < 24.0 { Self::Md } else if px < 32.0 { Self::Lg } else { Self::Xl }
     }
 
     pub fn px(self) -> f32 {
-        match self {
-            Self::Sm => 16.0,
-            Self::Md => 20.0,
-            Self::Lg => 28.0,
-            Self::Xl => 36.0,
-        }
-    }
-
-    pub fn fmt_key(self) -> &'static str {
-        match self {
-            Self::Sm => "canvas-fmt-size-sm",
-            Self::Md => "canvas-fmt-size-md",
-            Self::Lg => "canvas-fmt-size-lg",
-            Self::Xl => "canvas-fmt-size-xl",
-        }
+        match self { Self::Sm => 16.0, Self::Md => 20.0, Self::Lg => 28.0, Self::Xl => 36.0 }
     }
 }
 
-/// Excalidraw-style text / stroke color stored in `props["textColor"]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasInkColor {
-    Default,
-    Accent,
-    Red,
-    Orange,
-    Green,
-    Blue,
-    Purple,
-    Muted,
+canvas_enum! {
+    /// Excalidraw-style text / stroke color stored in `props["textColor"]`.
+    pub enum CanvasInkColor {
+        Default => ("default", "Default"),
+        Accent => ("accent", "Accent"),
+        Red => ("red", "Red"),
+        Orange => ("orange", "Orange"),
+        Green => ("green", "Green"),
+        Blue => ("blue", "Blue"),
+        Purple => ("purple", "Purple"),
+        Muted => ("muted", "Muted"),
+    }
+    default = Default;
 }
 
 impl CanvasInkColor {
     pub const ALL: [Self; 8] = [
-        Self::Default,
-        Self::Accent,
-        Self::Red,
-        Self::Orange,
-        Self::Green,
-        Self::Blue,
-        Self::Purple,
-        Self::Muted,
+        Self::Default, Self::Accent, Self::Red, Self::Orange,
+        Self::Green, Self::Blue, Self::Purple, Self::Muted,
     ];
 
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("accent") => Self::Accent,
-            Some("red") => Self::Red,
-            Some("orange") => Self::Orange,
-            Some("green") => Self::Green,
-            Some("blue") => Self::Blue,
-            Some("purple") => Self::Purple,
-            Some("muted") => Self::Muted,
-            _ => Self::Default,
-        }
-    }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Accent => "accent",
-            Self::Red => "red",
-            Self::Orange => "orange",
-            Self::Green => "green",
-            Self::Blue => "blue",
-            Self::Purple => "purple",
-            Self::Muted => "muted",
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Default => "Default",
-            Self::Accent => "Accent",
-            Self::Red => "Red",
-            Self::Orange => "Orange",
-            Self::Green => "Green",
-            Self::Blue => "Blue",
-            Self::Purple => "Purple",
-            Self::Muted => "Muted",
-        }
-    }
+    pub fn name(self) -> &'static str { self.label() }
 }
 
 /// Excalidraw-style background fill stored in `props["color"]`.
@@ -777,13 +738,8 @@ pub enum CanvasFillColor {
 
 impl CanvasFillColor {
     pub const ALL: [Self; 7] = [
-        Self::Transparent,
-        Self::Surface,
-        Self::Sand,
-        Self::Sage,
-        Self::Sky,
-        Self::Blush,
-        Self::Lavender,
+        Self::Transparent, Self::Surface, Self::Sand, Self::Sage,
+        Self::Sky, Self::Blush, Self::Lavender,
     ];
 
     pub fn from_node(node: &CanvasNode) -> Self {
@@ -795,15 +751,9 @@ impl CanvasFillColor {
             Some("sky") => Self::Sky,
             Some("blush") => Self::Blush,
             Some("lavender") => Self::Lavender,
-            _ => {
-                if node.kind == "text" && node.prop_bool("sticky") == Some(true) {
-                    Self::Sand
-                } else if node.kind == "text" {
-                    Self::Transparent
-                } else {
-                    Self::Surface
-                }
-            }
+            _ if node.kind == "text" && node.prop_bool("sticky") == Some(true) => Self::Sand,
+            _ if node.kind == "text" => Self::Transparent,
+            _ => Self::Surface,
         }
     }
 
@@ -832,61 +782,22 @@ impl CanvasFillColor {
     }
 }
 
-/// Excalidraw-style stroke width step stored in `props["strokeWidth"]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasStrokeWidth {
-    Thin,
-    Bold,
-    Extra,
+canvas_enum! {
+    /// Excalidraw-style stroke width step stored in `props["strokeWidth"]`.
+    pub enum CanvasStrokeWidth {
+        Thin => ("thin", "Thin", "canvas-fmt-stroke-thin"),
+        Bold => ("bold", "Bold", "canvas-fmt-stroke-bold"),
+        Extra => ("extra", "Extra", "canvas-fmt-stroke-extra"),
+    }
+    default = Thin;
 }
 
 impl CanvasStrokeWidth {
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("bold") => Self::Bold,
-            Some("extra") => Self::Extra,
-            _ => Self::Thin,
-        }
-    }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Thin => "thin",
-            Self::Bold => "bold",
-            Self::Extra => "extra",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Thin => "Thin",
-            Self::Bold => "Bold",
-            Self::Extra => "Extra",
-        }
-    }
-
     pub fn px(self) -> f32 {
-        match self {
-            Self::Thin => 1.5,
-            Self::Bold => 2.5,
-            Self::Extra => 4.0,
-        }
+        match self { Self::Thin => 1.5, Self::Bold => 2.5, Self::Extra => 4.0 }
     }
-
     pub fn ink_px(self) -> f32 {
-        match self {
-            Self::Thin => 2.2,
-            Self::Bold => 3.6,
-            Self::Extra => 5.5,
-        }
-    }
-
-    pub fn fmt_key(self) -> &'static str {
-        match self {
-            Self::Thin => "canvas-fmt-stroke-thin",
-            Self::Bold => "canvas-fmt-stroke-bold",
-            Self::Extra => "canvas-fmt-stroke-extra",
-        }
+        match self { Self::Thin => 2.2, Self::Bold => 3.6, Self::Extra => 5.5 }
     }
 }
 
@@ -904,24 +815,17 @@ impl CanvasFillStyle {
             Some("hachure") => Self::Hachure,
             Some("cross-hatch") => Self::CrossHatch,
             Some("solid") => Self::Solid,
-            _ => if default_hachure { Self::Hachure } else { Self::Solid },
+            _ if default_hachure => Self::Hachure,
+            _ => Self::Solid,
         }
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Hachure => "hachure",
-            Self::CrossHatch => "cross-hatch",
-            Self::Solid => "solid",
-        }
+        match self { Self::Hachure => "hachure", Self::CrossHatch => "cross-hatch", Self::Solid => "solid" }
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Hachure => "Hachure",
-            Self::CrossHatch => "Cross-hatch",
-            Self::Solid => "Solid",
-        }
+        match self { Self::Hachure => "Hachure", Self::CrossHatch => "Cross-hatch", Self::Solid => "Solid" }
     }
 
     pub fn fmt_key(self) -> &'static str {
@@ -933,46 +837,14 @@ impl CanvasFillStyle {
     }
 }
 
-/// Excalidraw-style stroke dash pattern stored in `props["strokeStyle"]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasStrokeStyle {
-    Solid,
-    Dashed,
-    Dotted,
-}
-
-impl CanvasStrokeStyle {
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("dashed") => Self::Dashed,
-            Some("dotted") => Self::Dotted,
-            _ => Self::Solid,
-        }
+canvas_enum! {
+    /// Excalidraw-style stroke dash pattern stored in `props["strokeStyle"]`.
+    pub enum CanvasStrokeStyle {
+        Solid => ("solid", "Solid", "canvas-fmt-strokestyle-solid"),
+        Dashed => ("dashed", "Dashed", "canvas-fmt-strokestyle-dashed"),
+        Dotted => ("dotted", "Dotted", "canvas-fmt-strokestyle-dotted"),
     }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Solid => "solid",
-            Self::Dashed => "dashed",
-            Self::Dotted => "dotted",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Solid => "Solid",
-            Self::Dashed => "Dashed",
-            Self::Dotted => "Dotted",
-        }
-    }
-
-    pub fn fmt_key(self) -> &'static str {
-        match self {
-            Self::Solid => "canvas-fmt-strokestyle-solid",
-            Self::Dashed => "canvas-fmt-strokestyle-dashed",
-            Self::Dotted => "canvas-fmt-strokestyle-dotted",
-        }
-    }
+    default = Solid;
 }
 
 /// Excalidraw-style sloppiness / hand-drawn roughness stored in `props["roughness"]`.
@@ -986,35 +858,24 @@ pub enum CanvasRoughness {
 impl CanvasRoughness {
     pub fn from_id(id: Option<&str>, default_sketchy: bool) -> Self {
         match id {
-            Some("architect") | Some("0") => Self::Architect,
-            Some("artist") | Some("1") => Self::Artist,
-            Some("cartoonist") | Some("2") => Self::Cartoonist,
-            _ => if default_sketchy { Self::Artist } else { Self::Architect },
+            Some("architect" | "0") => Self::Architect,
+            Some("artist" | "1") => Self::Artist,
+            Some("cartoonist" | "2") => Self::Cartoonist,
+            _ if default_sketchy => Self::Artist,
+            _ => Self::Architect,
         }
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Architect => "architect",
-            Self::Artist => "artist",
-            Self::Cartoonist => "cartoonist",
-        }
+        match self { Self::Architect => "architect", Self::Artist => "artist", Self::Cartoonist => "cartoonist" }
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Architect => "Architect",
-            Self::Artist => "Artist",
-            Self::Cartoonist => "Cartoonist",
-        }
+        match self { Self::Architect => "Architect", Self::Artist => "Artist", Self::Cartoonist => "Cartoonist" }
     }
 
     pub fn factor(self) -> f32 {
-        match self {
-            Self::Architect => 0.0,
-            Self::Artist => 1.0,
-            Self::Cartoonist => 2.1,
-        }
+        match self { Self::Architect => 0.0, Self::Artist => 1.0, Self::Cartoonist => 2.1 }
     }
 
     pub fn fmt_key(self) -> &'static str {
@@ -1026,41 +887,13 @@ impl CanvasRoughness {
     }
 }
 
-/// Excalidraw-style corner edges stored in `props["edges"]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasEdges {
-    Sharp,
-    Round,
-}
-
-impl CanvasEdges {
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("sharp") => Self::Sharp,
-            _ => Self::Round,
-        }
+canvas_enum! {
+    /// Excalidraw-style corner edges stored in `props["edges"]`.
+    pub enum CanvasEdges {
+        Sharp => ("sharp", "Sharp", "canvas-fmt-edges-sharp"),
+        Round => ("round", "Round", "canvas-fmt-edges-round"),
     }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Sharp => "sharp",
-            Self::Round => "round",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Sharp => "Sharp",
-            Self::Round => "Round",
-        }
-    }
-
-    pub fn fmt_key(self) -> &'static str {
-        match self {
-            Self::Sharp => "canvas-fmt-edges-sharp",
-            Self::Round => "canvas-fmt-edges-round",
-        }
-    }
+    default = Round;
 }
 
 /// Excalidraw-style horizontal text alignment stored in `props["textAlign"]`.
@@ -1077,24 +910,17 @@ impl CanvasTextAlign {
             Some("left") => Self::Left,
             Some("center") => Self::Center,
             Some("right") => Self::Right,
-            _ => if node.kind == "shape" { Self::Center } else { Self::Left },
+            _ if node.kind == "shape" => Self::Center,
+            _ => Self::Left,
         }
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Self::Left => "left",
-            Self::Center => "center",
-            Self::Right => "right",
-        }
+        match self { Self::Left => "left", Self::Center => "center", Self::Right => "right" }
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Left => "Left",
-            Self::Center => "Center",
-            Self::Right => "Right",
-        }
+        match self { Self::Left => "Left", Self::Center => "Center", Self::Right => "Right" }
     }
 
     pub fn fmt_key(self) -> &'static str {
@@ -1106,46 +932,14 @@ impl CanvasTextAlign {
     }
 }
 
-/// Excalidraw-style connector routing type stored in `edge.props["arrowType"]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CanvasArrowType {
-    Sharp,
-    Curved,
-    Elbow,
-}
-
-impl CanvasArrowType {
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
-            Some("sharp") => Self::Sharp,
-            Some("elbow") => Self::Elbow,
-            _ => Self::Curved,
-        }
+canvas_enum! {
+    /// Excalidraw-style connector routing type stored in `edge.props["arrowType"]`.
+    pub enum CanvasArrowType {
+        Sharp => ("sharp", "Sharp arrow", "canvas-fmt-arrow-sharp"),
+        Curved => ("curved", "Curved arrow", "canvas-fmt-arrow-curved"),
+        Elbow => ("elbow", "Elbow arrow", "canvas-fmt-arrow-elbow"),
     }
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Sharp => "sharp",
-            Self::Curved => "curved",
-            Self::Elbow => "elbow",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Sharp => "Sharp arrow",
-            Self::Curved => "Curved arrow",
-            Self::Elbow => "Elbow arrow",
-        }
-    }
-
-    pub fn fmt_key(self) -> &'static str {
-        match self {
-            Self::Sharp => "canvas-fmt-arrow-sharp",
-            Self::Curved => "canvas-fmt-arrow-curved",
-            Self::Elbow => "canvas-fmt-arrow-elbow",
-        }
-    }
+    default = Curved;
 }
 
 /// Excalidraw-style arrowhead shape stored in `edge.props["startHead"]` / `edge.props["endHead"]`.
@@ -1164,35 +958,21 @@ impl CanvasArrowhead {
             Some("arrow") => Self::Arrow,
             Some("dot") => Self::Dot,
             Some("bar") => Self::Bar,
-            _ => if default_arrow { Self::Arrow } else { Self::None },
+            _ if default_arrow => Self::Arrow,
+            _ => Self::None,
         }
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::Arrow => "arrow",
-            Self::Dot => "dot",
-            Self::Bar => "bar",
-        }
+        match self { Self::None => "none", Self::Arrow => "arrow", Self::Dot => "dot", Self::Bar => "bar" }
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::None => "None",
-            Self::Arrow => "Arrow",
-            Self::Dot => "Dot",
-            Self::Bar => "Bar",
-        }
+        match self { Self::None => "None", Self::Arrow => "Arrow", Self::Dot => "Dot", Self::Bar => "Bar" }
     }
 
     pub fn next(self) -> Self {
-        match self {
-            Self::None => Self::Arrow,
-            Self::Arrow => Self::Dot,
-            Self::Dot => Self::Bar,
-            Self::Bar => Self::None,
-        }
+        match self { Self::None => Self::Arrow, Self::Arrow => Self::Dot, Self::Dot => Self::Bar, Self::Bar => Self::None }
     }
 }
 
@@ -1307,13 +1087,9 @@ impl CanvasNodeStyle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResizeHandle {
     Nw,
-    N,
     Ne,
-    E,
     Se,
-    S,
     Sw,
-    W,
 }
 
 /// Alignment snap guide drawn in world coordinates while dragging/resizing a card.
@@ -1420,7 +1196,6 @@ pub struct LiftedEditSession {
     pub before_note: String,
     pub range: std::ops::Range<usize>,
     pub orig_kind: String,
-    pub orig_under: String,
     pub multi: bool,
 }
 
@@ -1511,6 +1286,10 @@ pub struct CanvasPlay {
     pub idx: usize,
     pub saved_cam: CanvasCamera,
 }
+
+type NestedMiniCache = HashMap<(u64, u64, String), Option<Vec<NestedMiniRect>>>;
+type BlocksCache = HashMap<(u64, u64, String), Rc<Vec<canvas::IndexedBlock>>>;
+type WikilinksCache = ((u64, u64, u64), Vec<(String, String, Option<usize>)>);
 
 /// Runtime state for canvas mode on `App`.
 pub struct CanvasState {
@@ -1638,11 +1417,11 @@ pub struct CanvasState {
     /// read PDF files, parse nested canvases, index blocks, or scan the vault on every frame.
     pub doc_gen: u64,
     pdf_pages_cache: RefCell<HashMap<(u64, u64, String), Option<usize>>>,
-    nested_mini_cache: RefCell<HashMap<(u64, u64, String), Option<Vec<NestedMiniRect>>>>,
+    nested_mini_cache: RefCell<NestedMiniCache>,
     pile_matches_cache: RefCell<HashMap<(u64, u64, String), Vec<String>>>,
-    blocks_cache: RefCell<HashMap<(u64, u64, String), Rc<Vec<canvas::IndexedBlock>>>>,
+    blocks_cache: RefCell<BlocksCache>,
     /// `(from_card_id, to_card_id, source_block_line)` (`m5`, `S18`).
-    wikilinks_cache: RefCell<Option<((u64, u64, u64), Vec<(String, String, Option<usize>)>)>>,
+    wikilinks_cache: RefCell<Option<WikilinksCache>>,
     /// Real laid-out block rects per canvas card in unscaled layout coords (`S3`, `m5`, `MF4`):
     /// `card_id -> (0-based line -> [x, y, w, h])`.
     pub card_block_rects: RefCell<HashMap<String, BTreeMap<usize, [f32; 4]>>>,
@@ -2002,19 +1781,6 @@ impl App {
     /// Current zoom scale of the active canvas camera (1.0 if none).
     pub fn active_canvas_zoom(&self) -> f32 {
         self.canvas_camera().zoom.max(0.05)
-    }
-
-    /// Set of vault-relative file paths currently placed on the active canvas (for sidebar dots).
-    pub fn canvas_placed_files(&self) -> HashSet<String> {
-        let mut out = HashSet::new();
-        if let Some(doc) = &self.canvas.doc {
-            for n in &doc.nodes {
-                if let Some(f) = &n.file {
-                    out.insert(f.clone());
-                }
-            }
-        }
-        out
     }
 
     /// Active canvas camera (creates default if missing).
@@ -2818,7 +2584,6 @@ impl App {
                 && self.canvases().contains_key(&rel)
             {
                 self.canvas_enter_nested(&rel, tx);
-                return;
             }
         } else if factor < 1.0 && new_z <= 0.32 && !self.canvas.canvas_stack.is_empty() {
             self.canvas_leave_nested(None, tx);
@@ -3561,32 +3326,20 @@ impl App {
                         _ => (160.0f32, 72.0f32),
                     })
                     .unwrap_or((160.0f32, 72.0f32));
-                let mut x = orig[0];
-                let mut y = orig[1];
-                let mut w = orig[2];
-                let mut h = orig[3];
-                match handle {
-                    ResizeHandle::E | ResizeHandle::Ne | ResizeHandle::Se => {
-                        w = (orig[2] + dx).max(min_w);
-                    }
-                    ResizeHandle::W | ResizeHandle::Nw | ResizeHandle::Sw => {
+                let (x, mut w) = match handle {
+                    ResizeHandle::Ne | ResizeHandle::Se => (orig[0], (orig[2] + dx).max(min_w)),
+                    ResizeHandle::Nw | ResizeHandle::Sw => {
                         let nw = (orig[2] - dx).max(min_w);
-                        x = orig[0] + (orig[2] - nw);
-                        w = nw;
+                        (orig[0] + (orig[2] - nw), nw)
                     }
-                    _ => {}
-                }
-                match handle {
-                    ResizeHandle::S | ResizeHandle::Se | ResizeHandle::Sw => {
-                        h = (orig[3] + dy).max(min_h);
-                    }
-                    ResizeHandle::N | ResizeHandle::Ne | ResizeHandle::Nw => {
+                };
+                let (y, mut h) = match handle {
+                    ResizeHandle::Se | ResizeHandle::Sw => (orig[1], (orig[3] + dy).max(min_h)),
+                    ResizeHandle::Ne | ResizeHandle::Nw => {
                         let nh = (orig[3] - dy).max(min_h);
-                        y = orig[1] + (orig[3] - nh);
-                        h = nh;
+                        (orig[1] + (orig[3] - nh), nh)
                     }
-                    _ => {}
-                }
+                };
                 // Snap resized edges unless Alt is held.
                 let mut guides = Vec::new();
                 if !tx.mods().alt
@@ -3602,7 +3355,7 @@ impl App {
                         let oy0 = other.y as f32;
                         let ox1 = (other.x + other.width) as f32;
                         let oy1 = (other.y + other.height) as f32;
-                        if matches!(handle, ResizeHandle::E | ResizeHandle::Ne | ResizeHandle::Se) {
+                        if matches!(handle, ResizeHandle::Ne | ResizeHandle::Se) {
                             for ov in [ox0, ox1] {
                                 if (ov - x1).abs() <= SNAP_THRESH {
                                     w = (ov - x).max(min_w);
@@ -3611,7 +3364,7 @@ impl App {
                                 }
                             }
                         }
-                        if matches!(handle, ResizeHandle::S | ResizeHandle::Se | ResizeHandle::Sw) {
+                        if matches!(handle, ResizeHandle::Se | ResizeHandle::Sw) {
                             for ov in [oy0, oy1] {
                                 if (ov - y1).abs() <= SNAP_THRESH {
                                     h = (ov - y).max(min_h);
@@ -3622,10 +3375,7 @@ impl App {
                         }
                     }
                 }
-                let is_corner = matches!(
-                    handle,
-                    ResizeHandle::Nw | ResizeHandle::Ne | ResizeHandle::Se | ResizeHandle::Sw
-                );
+                let is_corner = true;
                 let sx = w / orig[2].max(1.0);
                 let sy = h / orig[3].max(1.0);
                 if let Some(doc) = &mut self.canvas.doc {
@@ -4364,12 +4114,11 @@ impl App {
     /// Toggles the docked Open-beside split pane (`Ctrl+Enter`) for the selected note card.
     pub fn canvas_toggle_beside(&mut self, tx: &mut Tx) {
         let sel = self.selected_note_side_view();
-        if let Some(cur) = &self.canvas.beside {
-            if sel.as_ref().is_none_or(|sv| sv.file == cur.file) {
+        if let Some(cur) = &self.canvas.beside
+            && sel.as_ref().is_none_or(|sv| sv.file == cur.file) {
                 self.canvas_close_beside(tx);
                 return;
             }
-        }
         let Some(sv) = sel else { return };
         self.canvas.peek = None;
         self.canvas.format_sub = None;
@@ -4629,6 +4378,7 @@ impl App {
 
     /// Adds a directed edge between `from` and `to` with optional explicit `fromBlock`/`toBlock`
     /// targets (`S3`: dropping a line onto a specific block/line inside a note card).
+    #[allow(clippy::too_many_arguments)]
     pub fn canvas_add_edge_with_blocks(
         &mut self,
         from: &str,
@@ -6025,10 +5775,7 @@ impl App {
             }
             let is_drawing = matches!(n.kind.as_str(), "shape" | "ink")
                 || (n.kind == "text" && n.prop_bool("sticky") == Some(true));
-            if is_drawing && !self.canvas.show.shapes_stickies {
-                return false;
-            }
-            true
+            !(is_drawing && !self.canvas.show.shapes_stickies)
         };
         let cur = self
             .canvas
@@ -6407,15 +6154,14 @@ impl App {
             }
         }
 
-        if m == Mods::default() || (m.shift && !ctrl && !m.alt && !m.logo && matches!(ev.key, Key::Tab)) {
-            if matches!(ev.key, Key::Tab) {
+        if (m == Mods::default() || (m.shift && !ctrl && !m.alt && !m.logo && matches!(ev.key, Key::Tab)))
+            && matches!(ev.key, Key::Tab) {
                 self.canvas_tab_next(m.shift);
                 if self.canvas.autofit {
                     self.canvas_fit_selection_centered(tx);
                 }
                 return true;
             }
-        }
         // Plain `b` / `B` toggles the sidebar on canvas, matching Reader/Map/Board.
         if !ctrl && !m.alt && !m.logo && matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("b")) {
             self.toggle_left(tx);
@@ -6439,12 +6185,10 @@ impl App {
         // Shift+L: open Lift block or section picker for the selected note card (Stage 6).
         if m.shift && !ctrl && !m.alt && !m.logo
             && matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("l"))
-        {
-            if let Some(id) = self.canvas.selected.last().cloned() {
+            && let Some(id) = self.canvas.selected.last().cloned() {
                 self.canvas_open_lift_picker(&id, tx);
                 return true;
             }
-        }
         if m == Mods::default() {
             match &ev.key {
                 Key::Enter => {
@@ -6861,10 +6605,7 @@ impl App {
                     let node = CanvasNode::file(
                         nid.clone(),
                         rel,
-                        x,
-                        y,
-                        w,
-                        h,
+                        [x, y, w, h],
                         mode.id(),
                         layout.map(|l| l.id()),
                     );
@@ -7448,7 +7189,6 @@ impl App {
             before_note: text,
             range: lift_range,
             orig_kind: first.kind.clone(),
-            orig_under: first.under.clone(),
             multi,
         });
         if let Some(sc) = self.canvas_node_view_scope(id) {
@@ -7528,12 +7268,10 @@ impl App {
             && let Some(doc) = &mut self.canvas.doc
             && let Some(n) = doc.nodes.iter_mut().find(|n| n.id == card_id)
             && let Ok(val) = serde_json::to_value(updated_refs)
-        {
-            if n.props.get("blocks") != Some(&val) {
+            && n.props.get("blocks") != Some(&val) {
                 n.props.insert("blocks".into(), val);
                 updated = true;
             }
-        }
         if updated {
             self.save_active_canvas();
         }
@@ -7731,6 +7469,7 @@ impl App {
 
     /// Creates a vector shape (`rect`, `ellipse`, `diamond`, or `line`) with explicit world bounds
     /// (from drag-to-draw, `S7`).
+    #[allow(clippy::too_many_arguments)]
     pub fn canvas_new_shape_rect(
         &mut self,
         shape_kind: &str,
@@ -7997,8 +7736,8 @@ impl App {
                 id
             }
             RecognizedShape::Line { points: lpts, closed, arrow } => {
-                if arrow && lpts.len() == 2 {
-                    if let (Some(from_id), Some(to_id)) = (
+                if arrow && lpts.len() == 2
+                    && let (Some(from_id), Some(to_id)) = (
                         self.canvas_node_at_world(lpts[0]),
                         self.canvas_node_at_world(lpts[1]),
                     ) && from_id != to_id
@@ -8007,7 +7746,6 @@ impl App {
                         self.canvas.tool = CanvasTool::AutoShape;
                         return None;
                     }
-                }
                 self.canvas_finish_polyline(lpts, closed, arrow, false, tx)
             }
             RecognizedShape::Ink => self.canvas_finish_ink_stroke(points, tx),
@@ -8024,7 +7762,7 @@ impl App {
             && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == id && n.kind == "shape" && n.prop_str("shape") == Some("line"))
         {
             // Materialize explicit `points` if this is a legacy 2-point line.
-            if node.props.get("points").is_none() {
+            if !node.props.contains_key("points") {
                 let local = line_node_points(node);
                 let world: Vec<[f32; 2]> = local.iter().map(|p| [node.x as f32 + p[0], node.y as f32 + p[1]]).collect();
                 Self::write_world_points_to_line_node(node, &world);
@@ -8322,28 +8060,33 @@ impl App {
         }
     }
 
+    fn set_opt_prop(
+        props: &mut BTreeMap<String, serde_json::Value>,
+        key: &str,
+        next: Option<serde_json::Value>,
+    ) -> bool {
+        if props.get(key) == next.as_ref() {
+            return false;
+        }
+        match next {
+            Some(v) => {
+                props.insert(key.into(), v);
+            }
+            None => {
+                props.remove(key);
+            }
+        }
+        true
+    }
+
+    fn set_str_prop(props: &mut BTreeMap<String, serde_json::Value>, key: &str, id: Option<&str>) -> bool {
+        Self::set_opt_prop(props, key, id.map(|s| serde_json::Value::String(s.into())))
+    }
+
     pub fn canvas_format_selected_font(&mut self, font: CanvasFont) {
         self.canvas_mutate_selected_style(|n| {
-            if n.kind == "ink" {
-                return false;
-            }
-            let next = if font == CanvasFont::default_for_node(n) {
-                None
-            } else {
-                Some(serde_json::Value::String(font.id().into()))
-            };
-            if n.props.get("font") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("font".into(), v);
-                }
-                None => {
-                    n.props.remove("font");
-                }
-            }
-            true
+            let is_default = font == CanvasFont::default_for_node(n);
+            n.kind != "ink" && Self::set_str_prop(&mut n.props, "font", (!is_default).then_some(font.id()))
         });
     }
 
@@ -8353,45 +8096,13 @@ impl App {
                 return false;
             }
             let had_custom = n.props.remove("fontSizePx").is_some();
-            let next = if sz == CanvasFontSize::Md {
-                None
-            } else {
-                Some(serde_json::Value::String(sz.id().into()))
-            };
-            if n.props.get("fontSize") == next.as_ref() && !had_custom {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("fontSize".into(), v);
-                }
-                None => {
-                    n.props.remove("fontSize");
-                }
-            }
-            true
+            Self::set_str_prop(&mut n.props, "fontSize", (sz != CanvasFontSize::Md).then_some(sz.id())) || had_custom
         });
     }
 
     pub fn canvas_format_selected_text_color(&mut self, color: CanvasInkColor) {
         self.canvas_mutate_selected_style(|n| {
-            let next = if color == CanvasInkColor::Default {
-                None
-            } else {
-                Some(serde_json::Value::String(color.id().into()))
-            };
-            if n.props.get("textColor") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("textColor".into(), v);
-                }
-                None => {
-                    n.props.remove("textColor");
-                }
-            }
-            true
+            Self::set_str_prop(&mut n.props, "textColor", (color != CanvasInkColor::Default).then_some(color.id()))
         });
     }
 
@@ -8400,56 +8111,21 @@ impl App {
             if n.kind == "ink" {
                 return false;
             }
-            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
-            let default_fill = if is_sticky {
+            let default_fill = if n.kind == "text" && n.prop_bool("sticky") == Some(true) {
                 CanvasFillColor::Sand
             } else if n.kind == "text" {
                 CanvasFillColor::Transparent
             } else {
                 CanvasFillColor::Surface
             };
-            let next = if color == default_fill {
-                None
-            } else {
-                Some(serde_json::Value::String(color.id().into()))
-            };
-            if n.props.get("color") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("color".into(), v);
-                }
-                None => {
-                    n.props.remove("color");
-                }
-            }
-            true
+            Self::set_str_prop(&mut n.props, "color", (color != default_fill).then_some(color.id()))
         });
     }
 
     pub fn canvas_format_selected_stroke_width(&mut self, width: CanvasStrokeWidth) {
         self.canvas_mutate_selected_style(|n| {
-            if !matches!(n.kind.as_str(), "shape" | "ink") {
-                return false;
-            }
-            let next = if width == CanvasStrokeWidth::Thin {
-                None
-            } else {
-                Some(serde_json::Value::String(width.id().into()))
-            };
-            if n.props.get("strokeWidth") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("strokeWidth".into(), v);
-                }
-                None => {
-                    n.props.remove("strokeWidth");
-                }
-            }
-            true
+            matches!(n.kind.as_str(), "shape" | "ink")
+                && Self::set_str_prop(&mut n.props, "strokeWidth", (width != CanvasStrokeWidth::Thin).then_some(width.id()))
         });
     }
 
@@ -8458,104 +8134,38 @@ impl App {
             if matches!(n.kind.as_str(), "shape" | "ink") {
                 return false;
             }
-            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
-            let default_framed = !(n.kind == "text" && !is_sticky);
-            let next = if framed == default_framed {
-                None
-            } else {
-                Some(serde_json::Value::Bool(framed))
-            };
-            if n.props.get("frame") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("frame".into(), v);
-                }
-                None => {
-                    n.props.remove("frame");
-                }
-            }
-            true
+            let default_framed = !(n.kind == "text" && n.prop_bool("sticky") != Some(true));
+            Self::set_opt_prop(&mut n.props, "frame", (framed != default_framed).then_some(serde_json::Value::Bool(framed)))
         });
     }
 
     pub fn canvas_format_selected_fill_style(&mut self, fill_style: CanvasFillStyle) {
         self.canvas_mutate_selected_style(|n| {
-            if n.kind != "shape" {
-                return false;
-            }
-            let next = Some(serde_json::Value::String(fill_style.id().into()));
-            if n.props.get("fillStyle") == next.as_ref() {
-                return false;
-            }
-            n.props.insert("fillStyle".into(), next.unwrap());
-            true
+            n.kind == "shape" && Self::set_str_prop(&mut n.props, "fillStyle", Some(fill_style.id()))
         });
     }
 
     pub fn canvas_format_selected_stroke_style(&mut self, stroke_style: CanvasStrokeStyle) {
         self.canvas_mutate_selected_style(|n| {
-            if !matches!(n.kind.as_str(), "shape" | "ink") {
-                return false;
-            }
-            let next = if stroke_style == CanvasStrokeStyle::Solid {
-                None
-            } else {
-                Some(serde_json::Value::String(stroke_style.id().into()))
-            };
-            if n.props.get("strokeStyle") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("strokeStyle".into(), v);
-                }
-                None => {
-                    n.props.remove("strokeStyle");
-                }
-            }
-            true
+            matches!(n.kind.as_str(), "shape" | "ink")
+                && Self::set_str_prop(
+                    &mut n.props,
+                    "strokeStyle",
+                    (stroke_style != CanvasStrokeStyle::Solid).then_some(stroke_style.id()),
+                )
         });
     }
 
     pub fn canvas_format_selected_roughness(&mut self, roughness: CanvasRoughness) {
         self.canvas_mutate_selected_style(|n| {
-            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
-            if !(n.kind == "shape" || is_sticky) {
-                return false;
-            }
-            let next = Some(serde_json::Value::String(roughness.id().into()));
-            if n.props.get("roughness") == next.as_ref() {
-                return false;
-            }
-            n.props.insert("roughness".into(), next.unwrap());
-            true
+            (n.kind == "shape" || (n.kind == "text" && n.prop_bool("sticky") == Some(true)))
+                && Self::set_str_prop(&mut n.props, "roughness", Some(roughness.id()))
         });
     }
 
     pub fn canvas_format_selected_edges(&mut self, edges: CanvasEdges) {
         self.canvas_mutate_selected_style(|n| {
-            if n.kind == "ink" {
-                return false;
-            }
-            let next = if edges == CanvasEdges::Round {
-                None
-            } else {
-                Some(serde_json::Value::String(edges.id().into()))
-            };
-            if n.props.get("edges") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("edges".into(), v);
-                }
-                None => {
-                    n.props.remove("edges");
-                }
-            }
-            true
+            n.kind != "ink" && Self::set_str_prop(&mut n.props, "edges", (edges != CanvasEdges::Round).then_some(edges.id()))
         });
     }
 
@@ -8564,51 +8174,15 @@ impl App {
             if n.kind == "ink" {
                 return false;
             }
-            let default_align = if n.kind == "shape" {
-                CanvasTextAlign::Center
-            } else {
-                CanvasTextAlign::Left
-            };
-            let next = if align == default_align {
-                None
-            } else {
-                Some(serde_json::Value::String(align.id().into()))
-            };
-            if n.props.get("textAlign") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("textAlign".into(), v);
-                }
-                None => {
-                    n.props.remove("textAlign");
-                }
-            }
-            true
+            let default_align = if n.kind == "shape" { CanvasTextAlign::Center } else { CanvasTextAlign::Left };
+            Self::set_str_prop(&mut n.props, "textAlign", (align != default_align).then_some(align.id()))
         });
     }
 
     pub fn canvas_format_selected_opacity(&mut self, opacity: u8) {
         let clamped = opacity.min(100);
         self.canvas_mutate_selected_style(|n| {
-            let next = if clamped == 100 {
-                None
-            } else {
-                Some(serde_json::Value::Number((clamped as u64).into()))
-            };
-            if n.props.get("opacity") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    n.props.insert("opacity".into(), v);
-                }
-                None => {
-                    n.props.remove("opacity");
-                }
-            }
-            true
+            Self::set_opt_prop(&mut n.props, "opacity", (clamped != 100).then_some(serde_json::Value::Number((clamped as u64).into())))
         });
     }
 
@@ -8634,167 +8208,48 @@ impl App {
 
     pub fn canvas_format_edge_color(&mut self, color: CanvasInkColor) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if color == CanvasInkColor::Default {
-                None
-            } else {
-                Some(serde_json::Value::String(color.id().into()))
-            };
-            if e.props.get("color") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("color".into(), v);
-                }
-                None => {
-                    e.props.remove("color");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "color", (color != CanvasInkColor::Default).then_some(color.id()))
         });
     }
 
     pub fn canvas_format_edge_stroke_width(&mut self, width: CanvasStrokeWidth) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if width == CanvasStrokeWidth::Thin {
-                None
-            } else {
-                Some(serde_json::Value::String(width.id().into()))
-            };
-            if e.props.get("strokeWidth") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("strokeWidth".into(), v);
-                }
-                None => {
-                    e.props.remove("strokeWidth");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "strokeWidth", (width != CanvasStrokeWidth::Thin).then_some(width.id()))
         });
     }
 
     pub fn canvas_format_edge_stroke_style(&mut self, style: CanvasStrokeStyle) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if style == CanvasStrokeStyle::Solid {
-                None
-            } else {
-                Some(serde_json::Value::String(style.id().into()))
-            };
-            if e.props.get("strokeStyle") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("strokeStyle".into(), v);
-                }
-                None => {
-                    e.props.remove("strokeStyle");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "strokeStyle", (style != CanvasStrokeStyle::Solid).then_some(style.id()))
         });
     }
 
     pub fn canvas_format_edge_roughness(&mut self, roughness: CanvasRoughness) {
-        self.canvas_mutate_selected_edge(|e| {
-            let next = Some(serde_json::Value::String(roughness.id().into()));
-            if e.props.get("roughness") == next.as_ref() {
-                return false;
-            }
-            e.props.insert("roughness".into(), next.unwrap());
-            true
-        });
+        self.canvas_mutate_selected_edge(|e| Self::set_str_prop(&mut e.props, "roughness", Some(roughness.id())));
     }
 
     pub fn canvas_format_edge_arrow_type(&mut self, arrow_type: CanvasArrowType) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if arrow_type == CanvasArrowType::Curved {
-                None
-            } else {
-                Some(serde_json::Value::String(arrow_type.id().into()))
-            };
-            if e.props.get("arrowType") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("arrowType".into(), v);
-                }
-                None => {
-                    e.props.remove("arrowType");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "arrowType", (arrow_type != CanvasArrowType::Curved).then_some(arrow_type.id()))
         });
     }
 
     pub fn canvas_format_edge_start_head(&mut self, head: CanvasArrowhead) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if head == CanvasArrowhead::None {
-                None
-            } else {
-                Some(serde_json::Value::String(head.id().into()))
-            };
-            if e.props.get("startHead") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("startHead".into(), v);
-                }
-                None => {
-                    e.props.remove("startHead");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "startHead", (head != CanvasArrowhead::None).then_some(head.id()))
         });
     }
 
     pub fn canvas_format_edge_end_head(&mut self, head: CanvasArrowhead) {
         self.canvas_mutate_selected_edge(|e| {
-            let next = if head == CanvasArrowhead::Arrow {
-                None
-            } else {
-                Some(serde_json::Value::String(head.id().into()))
-            };
-            if e.props.get("endHead") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("endHead".into(), v);
-                }
-                None => {
-                    e.props.remove("endHead");
-                }
-            }
-            true
+            Self::set_str_prop(&mut e.props, "endHead", (head != CanvasArrowhead::Arrow).then_some(head.id()))
         });
     }
 
     pub fn canvas_format_edge_opacity(&mut self, opacity: u8) {
         let clamped = opacity.min(100);
         self.canvas_mutate_selected_edge(|e| {
-            let next = if clamped == 100 {
-                None
-            } else {
-                Some(serde_json::Value::Number((clamped as u64).into()))
-            };
-            if e.props.get("opacity") == next.as_ref() {
-                return false;
-            }
-            match next {
-                Some(v) => {
-                    e.props.insert("opacity".into(), v);
-                }
-                None => {
-                    e.props.remove("opacity");
-                }
-            }
-            true
+            Self::set_opt_prop(&mut e.props, "opacity", (clamped != 100).then_some(serde_json::Value::Number((clamped as u64).into())))
         });
     }
 
@@ -9380,7 +8835,7 @@ impl App {
                 out.push((rel.clone(), "links to canvas"));
             }
         }
-        out.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        out.sort_by_key(|a| a.0.to_lowercase());
         out
     }
 
@@ -9479,7 +8934,7 @@ impl App {
                 }
             }
         }
-        out.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()));
+        out.sort_by_key(|a| a.to_lowercase());
         let mut cache = self.canvas.pile_matches_cache.borrow_mut();
         if cache.len() > 64 {
             cache.clear();
