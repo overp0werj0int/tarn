@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Quire</string>
-  <key>CFBundleDisplayName</key><string>Quire</string>
-  <key>CFBundleIdentifier</key><string>app.quire.desktop</string>
-  <key>CFBundleExecutable</key><string>quire</string>
-  <key>CFBundleIconFile</key><string>quire</string>
+  <key>CFBundleName</key><string>Tarn</string>
+  <key>CFBundleDisplayName</key><string>Tarn</string>
+  <key>CFBundleIdentifier</key><string>app.tarn.desktop</string>
+  <key>CFBundleExecutable</key><string>tarn</string>
+  <key>CFBundleIconFile</key><string>tarn</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
   <key>CFBundleVersion</key><string>@VERSION@</string>

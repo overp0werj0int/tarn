@@ -1,4 +1,4 @@
-A layout word Quire does not know lays the map out on both sides, exactly as a note with no layout does (layout-default-is-both).
+A layout word Tarn does not know lays the map out on both sides, exactly as a note with no layout does (layout-default-is-both).
 note: Plan.md
 events: key:m+cmd@0.3
 expect: rect:map-node:5: [744.16, 397.17, 85.25, 44.09]

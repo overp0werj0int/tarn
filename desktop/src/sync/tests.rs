@@ -93,7 +93,7 @@ fn custom(endpoint: &str, bucket: &str, secret: &str, encrypt: bool) -> Remote {
     for (k, v) in [("endpoint", endpoint), ("bucket", bucket), ("accessKey", "test"), ("secretKey", secret), ("addressing", "path"), ("region", "eu-north-1")] {
         cfg.insert(k.to_string(), v.to_string());
     }
-    Remote { provider: "custom".into(), cfg, prefix: clean_prefix("quire/Field Notes"), encrypt, pass: "a long enough passphrase".into() }
+    Remote { provider: "custom".into(), cfg, prefix: clean_prefix("tarn/Field Notes"), encrypt, pass: "a long enough passphrase".into() }
 }
 
 
@@ -104,7 +104,7 @@ fn custom(endpoint: &str, bucket: &str, secret: &str, encrypt: bool) -> Remote {
 fn two_apps_sync_through_s3() {
     use rune::{Env, Runtime};
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-appsync-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-appsync-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // SAFETY: the ENV lock keeps other tests that read these variables out.
     unsafe {
@@ -129,7 +129,7 @@ fn two_apps_sync_through_s3() {
             sy.provider = "custom".into();
             sy.cfg.insert("custom".into(), remote.cfg.clone());
             // Two notes folders with other names share one remote folder only when told to.
-            sy.folders.insert(key, "quire/apps/".into());
+            sy.folders.insert(key, "tarn/apps/".into());
             sy.when = "manual".into();
             sy.connected = true;
         });

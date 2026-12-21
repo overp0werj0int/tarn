@@ -1,4 +1,4 @@
-Editing a lifted section uses Quire's real WYSIWYM Edit view with multi-line Enter continuation, and a rewritten line never silently rebinds to an identical line under a different heading (M8, M9).
+Editing a lifted section uses Tarn's real WYSIWYM Edit view with multi-line Enter continuation, and a rewritten line never silently rebinds to an identical line under a different heading (M8, M9).
 note: Brief.md
 state: {"left_open": true}
 at: 3.2

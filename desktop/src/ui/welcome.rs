@@ -31,9 +31,9 @@ pub fn welcome(v: V) -> El {
         .key("lockup")
         .gap(14.0)
         .center_y()
-        .label("Quire")
+        .label("Tarn")
         .child(rune::icon(if p.dark { &MARK_ON_INK } else { &MARK }, 48.0).a11y_hidden())
-        .child(label("quire", sans(scale::DISPLAY_SM, weight::SEMIBOLD).lh(scale::DISPLAY_SM), p.ink).a11y_hidden());
+        .child(label("tarn", sans(scale::DISPLAY_SM, weight::SEMIBOLD).lh(scale::DISPLAY_SM), p.ink).a11y_hidden());
     let title = col()
         .key("brand")
         .gap(12.0)

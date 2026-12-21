@@ -1579,7 +1579,7 @@ mod tests {
     #[test]
     fn map_selection_mask_covers_link_under_node_and_preserves_fold_ring() {
         let _env = crate::gui_tests::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-map-sel-mask-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-map-sel-mask-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let md = "# Root\n\n## Branch A\n\n- Leaf 1\n- Leaf 2\n\n## Branch B\n\n- Leaf 3\n";
         let (mut rt, _) = open(&dir, md, Mode::Map);
@@ -1664,7 +1664,7 @@ mod tests {
     #[test]
     fn vertical_map_selection_mask_passes_over_braces_without_unmounting() {
         let _env = crate::gui_tests::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-map-vert-brace-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-map-vert-brace-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let md = "# Root\n\n## Branch A\n\n- Leaf 1\n\n## Branch B\n\n- Leaf 2\n\n## Branch C\n\n- Leaf 3\n";
         let (mut rt, _) = open(&dir, md, Mode::Map);

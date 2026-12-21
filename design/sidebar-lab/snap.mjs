@@ -45,7 +45,7 @@ function startServer() {
 }
 
 async function captureWithCDP(port, jobs) {
-  const userData = fs.mkdtempSync("/tmp/quire-lab-chrome-");
+  const userData = fs.mkdtempSync("/tmp/tarn-lab-chrome-");
   const chrome = spawn("/usr/bin/chromium", [
     "--headless=new",
     "--no-sandbox",

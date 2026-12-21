@@ -29,7 +29,7 @@ pub fn lang(name: &str) -> Option<&'static Grammar> {
     limn::lang::all().lookup(n).filter(|g| g.name() != "plain")
 }
 
-/// One `limn` semantic token kind to a Quire style (PAGE-50).
+/// One `limn` semantic token kind to a Tarn style (PAGE-50).
 pub fn style(kind: TokenKind) -> Style {
     use Style::*;
     match kind {

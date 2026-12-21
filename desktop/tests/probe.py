@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay input in a headless Quire and print what you asked about: where focus is, where an
+"""Replay input in a headless Tarn and print what you asked about: where focus is, where an
 element sits, how far the page has scrolled, what is on disk. No window opens.
 
     tests/probe.py EVENTS [--print WHAT[,WHAT...]] [--at T] [--series T0:T1:STEP]
@@ -7,7 +7,7 @@ element sits, how far the page has scrolled, what is on disk. No window opens.
                    [--snap OUT.png] [--fast | --bin PATH]
 
 Run it from `desktop/`. It drives the binary `./dev app` (or `cargo build`) makes,
-target/debug/quire; `--fast` picks the one `./dev build` makes, target/fast/quire.
+target/debug/tarn; `--fast` picks the one `./dev build` makes, target/fast/tarn.
 
 EVENTS is a JSON file of script events, or `-` for stdin, or a short form:
 
@@ -100,7 +100,7 @@ import time
 import tempfile
 
 DESKTOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOCK_PATH = "/tmp/quire-run.lock"
+LOCK_PATH = "/tmp/tarn-run.lock"
 
 
 def at(where):
@@ -201,7 +201,7 @@ def parse_events(arg):
 
 
 def probe_timeout(extra=0.0):
-    raw = os.environ.get("QUIRE_PROBE_TIMEOUT", "45")
+    raw = os.environ.get("TARN_PROBE_TIMEOUT", "45")
     base = max(0.0, float(raw))
     return None if base == 0.0 else base + extra
 
@@ -299,7 +299,7 @@ def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, f
             HOME=home,
             XDG_CONFIG_HOME=home + "/.config",
             XDG_DATA_HOME=home + "/.local/share",
-            QUIRE_PROBE_STATE=os.path.join(work, "probe-state.json"),
+            TARN_PROBE_STATE=os.path.join(work, "probe-state.json"),
             RUNE_PERF_WARN="0",
         )
         env.update(env_add or {})
@@ -313,19 +313,19 @@ def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, f
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "wb") as f:
                     f.write(data)
-            env.update(QUIRE_FOLDER=notes, QUIRE_NOTE=os.path.basename(note))
+            env.update(TARN_FOLDER=notes, TARN_NOTE=os.path.basename(note))
         elif folder:
             name = os.path.basename(os.path.normpath(folder)) or "notes"
             notes = os.path.join(work, name)
             shutil.rmtree(notes, ignore_errors=True)
             shutil.copytree(folder, notes)
-            env.update(QUIRE_FOLDER=notes)
+            env.update(TARN_FOLDER=notes)
             if open_note:
-                env.update(QUIRE_NOTE=open_note)
+                env.update(TARN_NOTE=open_note)
         if state:
             with open(os.path.join(work, "state.json"), "w") as f:
                 f.write(state)
-            env.update(QUIRE_STATE=os.path.join(work, "state.json"))
+            env.update(TARN_STATE=os.path.join(work, "state.json"))
         timed = any(e.get("type") == "mark" and e.get("name", "").startswith(("probe-write:", "probe-delete:")) for e in events)
         if timed and not (note or folder):
             raise SystemExit("probe: write and delete need --note or --folder")
@@ -596,7 +596,7 @@ def main():
     ap.add_argument("--size", default="1280x800")
     ap.add_argument("--scale", default="1")
     ap.add_argument("--theme")
-    ap.add_argument("--bin", default=os.environ.get("QUIRE_BIN"))
+    ap.add_argument("--bin", default=os.environ.get("TARN_BIN"))
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--print", dest="what", default="focus,doc-y")
     ap.add_argument("--series")
@@ -612,10 +612,10 @@ def main():
     for spec in a.outside:
         name, _, path = spec.partition("=")
         outside[name] = open(path, "rb").read()
-    a.bin = a.bin or os.path.join(DESKTOP, "target", "fast" if a.fast else "debug", "quire")
+    a.bin = a.bin or os.path.join(DESKTOP, "target", "fast" if a.fast else "debug", "tarn")
     if not os.path.exists(a.bin):
         raise SystemExit("probe: no binary at %s. Build it with `./dev %s`." % (a.bin, "build" if a.fast else "app"))
-    a.work = tempfile.mkdtemp(prefix="quire-probe-")
+    a.work = tempfile.mkdtemp(prefix="tarn-probe-")
     events = parse_events(a.events)
     whats = [w for w in a.what.split(",") if w]
     try:

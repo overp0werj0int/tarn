@@ -1,6 +1,6 @@
 //! Multi-instance live note views (`ViewId`, `ViewLayout`, `NoteViewSpec`, `NoteViewStore`).
 //!
-//! Decouples Quire's five real views (`Source`, `Edit`, `Preview`, `Map`, `Board`) from "the active
+//! Decouples Tarn's five real views (`Source`, `Edit`, `Preview`, `Map`, `Board`) from "the active
 //! note in the main window" so a canvas can mount multiple live views (including two views of the
 //! same note in different modes/layouts) with independent scroll, camera, folds, and non-clashing
 //! element keys while keeping `ViewId::Primary` 100% identical to existing single-note behaviour.
@@ -175,7 +175,7 @@ pub struct ViewSlot {
     pub source_edit: Option<(String, rune::TextEdit)>,
 }
 
-/// Specification telling any of Quire's five real views what note, mode, layout, and viewport size
+/// Specification telling any of Tarn's five real views what note, mode, layout, and viewport size
 /// to render.
 #[derive(Clone, Debug)]
 pub struct NoteViewSpec {

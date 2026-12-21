@@ -9,7 +9,7 @@ const DT: f64 = 1.0 / 60.0;
 #[test]
 fn wr_77_esc_in_the_editor_goes_to_the_preview() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-escape-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-escape-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // SAFETY: the ENV lock keeps other tests that read these variables out.
     unsafe {
@@ -64,7 +64,7 @@ fn wr_77_esc_in_the_editor_goes_to_the_preview() {
 #[test]
 fn batch_floating_bars_heading_fold_and_sheet_padding() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-batch-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-batch-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // SAFETY: the ENV lock keeps other tests that read these variables out.
     unsafe {
@@ -184,7 +184,7 @@ fn batch_floating_bars_heading_fold_and_sheet_padding() {
 fn minicard_board_lightbox_keys_and_esc_flow() {
     use crate::bench::DT;
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-minicard-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-minicard-{}", std::process::id()));
     let mut long_body = String::new();
     for i in 1..=45 {
         long_body.push_str(&format!("  Line {i} of card details with enough words to overflow the mini editor.\n"));
@@ -383,7 +383,7 @@ fn minicard_board_lightbox_keys_and_esc_flow() {
 #[test]
 fn batch_search_tag_focus_tabbable_edit_and_zen_map_chrome() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-batch-ui-fixes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-batch-ui-fixes-{}", std::process::id()));
     let md = "---\ntags:\n  - alpha\n  - beta\n---\n\n# Heading\n\nParagraph text.\n\n```rs\nlet x = 1;\n```\n";
     let (mut rt, _) = crate::bench::open(&dir, md, crate::app::Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
@@ -486,7 +486,7 @@ fn batch_search_tag_focus_tabbable_edit_and_zen_map_chrome() {
 #[test]
 fn help_modal_fixed_size_neutral_tabs_and_no_default_selection() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-help-fixed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-help-fixed-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Hello\n\nBody.\n", crate::app::Mode::Source);
     rt.on_key = Some(crate::keys::on_key);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -552,7 +552,7 @@ fn help_modal_fixed_size_neutral_tabs_and_no_default_selection() {
 #[test]
 fn help_enter_modal_slides_and_minizoom_edit() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-ui-polish-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-ui-polish-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Root\n\n## Alpha\n\n## Beta\n", crate::app::Mode::Source);
     rt.on_key = Some(crate::keys::on_key);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -736,7 +736,7 @@ fn help_enter_modal_slides_and_minizoom_edit() {
 #[test]
 fn canvas_esc_order_and_zen_mode_preservation() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-zen-esc-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-zen-esc-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -936,7 +936,7 @@ fn canvas_esc_order_and_zen_mode_preservation() {
 #[test]
 fn canvas_zoom_keys_and_per_element_zoom_persistence() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-elem-zoom-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-elem-zoom-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1145,7 +1145,7 @@ fn canvas_zoom_keys_and_per_element_zoom_persistence() {
 #[test]
 fn canvas_stepped_in_p_pulls_onto_canvas() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-pull-p-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-pull-p-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1255,7 +1255,7 @@ fn canvas_stepped_in_p_pulls_onto_canvas() {
 #[test]
 fn canvas_excalidraw_font_defaults_resize_zoom_and_rough_shapes() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-excali-resize-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-excali-resize-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1410,7 +1410,7 @@ fn canvas_excalidraw_font_defaults_resize_zoom_and_rough_shapes() {
 #[test]
 fn canvas_arrow_navigate_shift_select_and_alt_move() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-arrows-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-arrows-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1575,7 +1575,7 @@ fn canvas_arrow_navigate_shift_select_and_alt_move() {
 #[test]
 fn canvas_no_lod_placeholder_and_step_in_auto_zoom_restores() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-nolod-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-nolod-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1715,7 +1715,7 @@ fn canvas_no_lod_placeholder_and_step_in_auto_zoom_restores() {
 #[test]
 fn canvas_edges_stay_pinned_to_card_ports_across_inner_scroll_and_zoom() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-edge-ports-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-edge-ports-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1775,7 +1775,7 @@ fn canvas_edges_stay_pinned_to_card_ports_across_inner_scroll_and_zoom() {
 #[test]
 fn canvas_excalidraw_right_sidebar_and_edge_formatting() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-right-fmt-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-right-fmt-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -1884,7 +1884,7 @@ fn canvas_excalidraw_right_sidebar_and_edge_formatting() {
 #[test]
 fn canvas_excalidraw_multiline_polygon_line_editor_and_autoshape() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-multiline-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-multiline-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");
@@ -2043,7 +2043,7 @@ fn canvas_excalidraw_multiline_polygon_line_editor_and_autoshape() {
 #[test]
 fn canvas_shapes_and_edges_have_no_degenerate_triangle_artifacts() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-canvas-tri-art-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-canvas-tri-art-{}", std::process::id()));
     let (mut rt, _) = crate::bench::open(&dir, "# Start\n", Mode::Preview);
     rt.on_key = Some(crate::keys::on_key);
     let root = dir.join("notes");

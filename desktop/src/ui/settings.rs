@@ -1115,7 +1115,7 @@ mod tests {
     #[test]
     fn settings_appearance_toggles_outline_blur() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-set-outline-blur-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-set-outline-blur-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "# Note\n", crate::app::Mode::Source);
         rt.on_key = Some(crate::keys::on_key);
         rt.update(|s, tx| {

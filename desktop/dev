@@ -5,27 +5,27 @@
 #   ./dev check            types and borrows only, no code: 1 to 3 seconds after an edit
 #   ./dev clippy           the same, with lints
 #   ./dev test [filter]    the tests, built unoptimized with Cranelift: seconds to build
-#   ./dev build            a runnable binary at target/fast/quire, to try a change at once
+#   ./dev build            a runnable binary at target/fast/tarn, to try a change at once
 #   ./dev run -- ARGS      build that binary and run it
-#   ./dev app              the app itself: plain `cargo build`, target/debug/quire
+#   ./dev app              the app itself: plain `cargo build`, target/debug/tarn
 #
 # All but the last use a nightly toolchain, their own profile (`fast` in Cargo.toml and
 # .cargo/fast.toml) and their own folder (target/fast). So they never touch
-# target/debug/quire, the optimized debug build that an installed Quire may point at. The fast
+# target/debug/tarn, the optimized debug build that an installed Tarn may point at. The fast
 # binary runs the app's own code unoptimized: right for behaviour, wrong for timing. Measure
 # frame times, and make screenshots others will judge, on `./dev app` or a release build.
 #
 # Every command runs at the lowest CPU and disk priority and under a memory cap, so a compile
-# cannot take the desktop down or make it stutter. QUIRE_DEV_MEM (default 2400M) and
+# cannot take the desktop down or make it stutter. TARN_DEV_MEM (default 2400M) and
 # CARGO_BUILD_JOBS (default 2) change the limits.
 #
 # `./dev test` runs through `tests/run-bounded.py` with a stall timeout
-# (QUIRE_TEST_STALL_SECS, default 120s), a wall-clock cap (QUIRE_TEST_MAX_SECS, default 900s),
-# and RUST_TEST_THREADS defaulted to 1 (QUIRE_TEST_THREADS) to prevent ENV-lock stalls.
+# (TARN_TEST_STALL_SECS, default 120s), a wall-clock cap (TARN_TEST_MAX_SECS, default 900s),
+# and RUST_TEST_THREADS defaulted to 1 (TARN_TEST_THREADS) to prevent ENV-lock stalls.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-toolchain="${QUIRE_DEV_TOOLCHAIN:-nightly-2026-11-17}"
+toolchain="${TARN_DEV_TOOLCHAIN:-nightly-2026-11-17}"
 cmd="${1:-check}"
 [ $# -gt 0 ] && shift
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
@@ -38,7 +38,7 @@ case "$cmd" in
         fi
         run=(nice -n 19 cargo "+$toolchain" --config .cargo/fast.toml "$cmd" --profile fast "$@")
         if [ "$cmd" = "test" ]; then
-            export RUST_TEST_THREADS="${QUIRE_TEST_THREADS:-1}"
+            export RUST_TEST_THREADS="${TARN_TEST_THREADS:-1}"
             run=(python3 tests/run-bounded.py "${run[@]}")
         fi
         ;;
@@ -53,7 +53,7 @@ case "$cmd" in
 esac
 if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true 2>/dev/null; then
     exec systemd-run --user --scope --quiet \
-        -p MemoryMax="${QUIRE_DEV_MEM:-2400M}" -p MemorySwapMax=0 -p CPUWeight=20 -p IOWeight=20 \
+        -p MemoryMax="${TARN_DEV_MEM:-2400M}" -p MemorySwapMax=0 -p CPUWeight=20 -p IOWeight=20 \
         "${run[@]}"
 fi
 exec "${run[@]}"

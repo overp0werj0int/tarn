@@ -6746,7 +6746,7 @@ impl App {
         self.files().get(rel).is_some_and(|raw| crate::lock::is_locked(raw))
     }
 
-    /// Writes updated Markdown text to `rel` through Quire's standard vault/save/sync pipeline.
+    /// Writes updated Markdown text to `rel` through Tarn's standard vault/save/sync pipeline.
     pub(crate) fn canvas_write_note_text(&mut self, rel: &str, next: String) {
         if self.is_note_locked_file(rel) || !self.files().contains_key(rel) {
             return;
@@ -7394,7 +7394,7 @@ impl App {
         self.canvas_remove_card(lifted_id, tx);
     }
 
-    /// Starts editing a lifted block or section card using Quire's real `Mode::Edit` (`wysiwym`)
+    /// Starts editing a lifted block or section card using Tarn's real `Mode::Edit` (`wysiwym`)
     /// view scoped strictly to the lifted lines (`M8`, `N2`, `N3`).
     pub fn canvas_start_lifted_edit(&mut self, id: &str, tx: &mut Tx) {
         self.canvas_commit_lifted_edit();
@@ -7514,7 +7514,7 @@ impl App {
     }
 
     /// Keeps a lifted card's `props.blocks` fingerprint synchronized live while editing in
-    /// Quire's WYSIWYM view without ever rebinding across block kinds (`N2`).
+    /// Tarn's WYSIWYM view without ever rebinding across block kinds (`N2`).
     pub(crate) fn canvas_sync_lifted_edit_fingerprint(&mut self, card_id: &str) {
         let Some(sess) = self.canvas.lifted_edit_session.clone() else {
             return;
@@ -9897,7 +9897,7 @@ mod tests {
 
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
-            "quire-canvas-batch-{}-{}",
+            "tarn-canvas-batch-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));

@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ITEM = re.compile(r"^- \*\*([A-Z]+-\d+)\*\*\s*(.*)$")
-STATUS = re.compile(r"^\[(in|quire|deferred|dropped|adapted: (\d{4}))\]\s*")
+STATUS = re.compile(r"^\[(in|tarn|deferred|dropped|adapted: (\d{4}))\]\s*")
 VERIFY = re.compile(r"^\[verify: (unit|state|geometry|golden|script|bench|manual|-)((?:, ?(?:unit|state|geometry|golden|script|bench|manual))*)\]\s*")
 
 
@@ -38,7 +38,7 @@ def main():
                 errors.append(f"{where}: missing or unknown verify tag")
                 continue
             none = v.group(1) == "-"
-            if status in ("quire", "deferred", "dropped") and not none:
+            if status in ("tarn", "deferred", "dropped") and not none:
                 errors.append(f"{where}: status {status} takes [verify: -]")
             if status in ("in", "adapted") and none:
                 errors.append(f"{where}: status {status} needs a verify method")

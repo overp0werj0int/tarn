@@ -116,7 +116,7 @@ impl SearchJob {
             .collect();
         let q = query.clone();
         let (tx, rx) = std::sync::mpsc::channel();
-        let _ = std::thread::Builder::new().name("quire-search".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-search".into()).spawn(move || {
             let mut idx = Index::from_entries(key, snapshot);
             let res = idx.search(&q, From::All);
             let _ = tx.send((idx, res));

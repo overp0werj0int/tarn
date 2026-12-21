@@ -26,7 +26,7 @@ Read from Chromium's sources on 2026-11-17, Chrome on Linux does four things:
   stop, keeps heading the same way and moves fast enough adds to the throw. The stopped
   fling's start speed is added to its own, and the travel cap grows by the same factor.
 
-Decision: Quire does all four, in Rune, so every Rune scroll view behaves this way. Rune's
+Decision: Tarn does all four, in Rune, so every Rune scroll view behaves this way. Rune's
 winit carries each Wayland axis event's own time, so frames that arrive together after a slow
 paint still throw by their real spacing. It also reports the hold gesture.
 
@@ -39,4 +39,4 @@ Two consequences differ from omarky's spec:
 
 The code is in Rune: `runtime/input/throw.rs` handles the release, the stop and the boost, and
 `runtime/scroll/fling.rs` is the curve. `vendor/winit` adds the event times and the hold.
-Quire's `desktop/src/throw_tests.rs` checks the reader against the numbers above.
+Tarn's `desktop/src/throw_tests.rs` checks the reader against the numbers above.

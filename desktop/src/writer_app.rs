@@ -1721,7 +1721,7 @@ mod tests {
 
     #[test]
     fn ac_tag_excludes_active_novel_tag_but_keeps_existing_tags() {
-        let dir = std::env::temp_dir().join(format!("quire-ac-tag-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-ac-tag-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Alpha.md"), "---\ntags: [design, roadmap]\n---\n\n# Alpha\n").unwrap();
@@ -1775,7 +1775,7 @@ mod tests {
 
     #[test]
     fn ac_wiki_heading_autocomplete_suggests_headings_for_note_and_self() {
-        let dir = std::env::temp_dir().join(format!("quire-ac-head-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-ac-head-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Alpha.md"), "# Alpha\n\n## Intro\n\nSee [[Beta#").unwrap();
@@ -1826,7 +1826,7 @@ mod tests {
     fn coldpace_incremental_patch_matches_full_assembly() {
         use crate::roles::Roles;
         use crate::writer::Ink;
-        let dir = std::env::temp_dir().join(format!("quire-coldpace-patch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-coldpace-patch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let initial = "# Title\n\nFirst paragraph with **bold** and ~~strike~~.\n\n## Second\n\n- bullet item\n- another item\n\n```rust\nlet x = 1;\n```\n\nTail line.\n";
@@ -1896,7 +1896,7 @@ mod tests {
 
     #[test]
     fn source_heading_wikilink_jumps_to_target_line() {
-        let dir = std::env::temp_dir().join(format!("quire-src-hlink-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-src-hlink-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Alpha.md"), "# Alpha\n\nSee [[Beta#Details]] and [[#Section Two]].\n\n## Section Two\n\nBody.\n").unwrap();
@@ -1933,12 +1933,12 @@ mod tests {
 
     #[test]
     fn sheet_and_map_inline_share_wiki_tag_and_url_autocomplete_with_esc_dismiss() {
-        let dir = std::env::temp_dir().join(format!("quire-ac-mini-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-ac-mini-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("Refs.md"),
-            "---\ntags: [design, shipping]\n---\n\n# Refs\n\n## API\n\nSee [Quire Docs](https://quire.example/docs).\n",
+            "---\ntags: [design, shipping]\n---\n\n# Refs\n\n## API\n\nSee [Tarn Docs](https://tarn.example/docs).\n",
         )
         .unwrap();
         std::fs::write(
@@ -1997,12 +1997,12 @@ mod tests {
 
             // Re-typing clears dismissal and accepts URL with closing ')'.
             let sh = s.sheet_mut().unwrap();
-            sh.edit.replace_text("- [ ] Check [Docs](quire");
+            sh.edit.replace_text("- [ ] Check [Docs](tarn");
             let n = sh.edit.text.len();
             sh.edit.set_selection(n, n);
             s.ac_after_edit();
             assert!(s.ac_accept(None, tx), "accept completes URL in [Docs](...)");
-            assert_eq!(s.sheet().unwrap().edit.text, "- [ ] Check [Docs](https://quire.example/docs)");
+            assert_eq!(s.sheet().unwrap().edit.text, "- [ ] Check [Docs](https://tarn.example/docs)");
             s.close_layer(tx);
         });
 
@@ -2044,7 +2044,7 @@ mod tests {
 
     #[test]
     fn p_md_07_source_autopair_wikilink_ac_table_and_follow_every_link() {
-        let dir = std::env::temp_dir().join(format!("quire-pmd07-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmd07-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(

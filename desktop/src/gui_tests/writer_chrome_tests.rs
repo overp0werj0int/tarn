@@ -10,7 +10,7 @@ fn info(rt: &rune::Runtime<crate::app::App>, key: &str) -> Option<rune::ElementI
 fn wr_102_86_a_jump_places_its_line() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
     for typewriter in [false, true] {
-        let dir = std::env::temp_dir().join(format!("quire-place-{typewriter}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-place-{typewriter}-{}", std::process::id()));
         let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
         rt.update(|s, _| s.persist.settings.typewriter_scroll = typewriter);
         for _ in 0..10 {
@@ -39,7 +39,7 @@ fn wr_102_86_a_jump_places_its_line() {
 #[test]
 fn typing_leaves_the_chrome_in_place() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-chrome-stays-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-chrome-stays-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| s.persist.right_open = true);
     for _ in 0..10 {
@@ -62,7 +62,7 @@ fn typing_leaves_the_chrome_in_place() {
 #[test]
 fn the_toolbar_and_the_find_bar_look_alike() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-bar-edge-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-bar-edge-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, tx| s.toggle_find(tx));
     rt.update(|s, tx| s.scroll_by(400.0, tx));
@@ -83,7 +83,7 @@ fn the_toolbar_and_the_find_bar_look_alike() {
 #[test]
 fn the_toolbar_stands_on_the_text_column() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-toolbar-x-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-toolbar-x-{}", std::process::id()));
     let (mut rt, _) = open(&dir, "A plain line.\n\nAnother one.\n", crate::app::Mode::Source);
     rt.update(|s, tx| {
         s.cur_edit().set_selection(0, 0);
@@ -113,7 +113,7 @@ fn the_toolbar_stands_on_the_text_column() {
 #[test]
 fn the_current_section_is_shaded_and_has_no_dot() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-outline-mark-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-outline-mark-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Preview);
     rt.update(|s, _| s.persist.right_open = true);
     for _ in 0..30 {
@@ -159,7 +159,7 @@ fn the_current_section_is_shaded_and_has_no_dot() {
 #[test]
 fn wr_189_counts_above_the_writers_footer() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-counts-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-counts-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| s.persist.right_open = true);
     for _ in 0..30 {
@@ -210,7 +210,7 @@ fn wr_189_counts_above_the_writers_footer() {
 #[test]
 fn targets24_preview_targets_and_zoom_scaling() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-targets24-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-targets24-{}", std::process::id()));
     let md = "# Check\n\n```rust\nfn main() {}\n```\n\n- [ ] Open task\n- [x] Done task\n";
     let (mut rt, _) = open(&dir, md, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -245,7 +245,7 @@ fn targets24_preview_targets_and_zoom_scaling() {
 #[test]
 fn taskoverlap_zoomed_out_checkboxes_never_overlap() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-taskoverlap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-taskoverlap-{}", std::process::id()));
     let md = "# Tasks\n\n- [ ] First task\n- [ ] Second task\n";
     let (mut rt, _) = open(&dir, md, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -285,7 +285,7 @@ fn taskoverlap_zoomed_out_checkboxes_never_overlap() {
 #[test]
 fn codeclear_copy_chip_clears_first_line_and_badge_reads() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-codeclear-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-codeclear-{}", std::process::id()));
     let md = "# Code\n\n```rust\nfn very_long_first_line_of_code_that_reaches_all_the_way_to_the_right_edge_of_the_block() -> usize { 42 }\nlet second = 2;\n```\n";
     let (mut rt, _) = open(&dir, md, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -323,7 +323,7 @@ fn codeclear_copy_chip_clears_first_line_and_badge_reads() {
 #[test]
 fn scrollfade_unresolved_wikilink_and_unified_kbd() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-scrollfade-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-scrollfade-{}", std::process::id()));
     let md = "# Wiki\n\nLink to [[Missing target]] right here.\n\n";
     let (mut rt, _) = open(&dir, md, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -353,7 +353,7 @@ fn scrollfade_unresolved_wikilink_and_unified_kbd() {
 #[test]
 fn prevfade_preview_scroll_fade_and_thumb_parity() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-prevfade-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-prevfade-{}", std::process::id()));
     let md = format!("# Top\n\n{}", "Dense line of readable prose for Preview fade and thumb parity.\n\n".repeat(45));
     let (mut rt, _) = open(&dir, &md, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
@@ -385,7 +385,7 @@ fn prevfade_preview_scroll_fade_and_thumb_parity() {
 #[test]
 fn thumbfix_aligns_under_find_and_shows_under_reduced_motion() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-thumbfix-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-thumbfix-{}", std::process::id()));
     let md = format!("# Scroll Thumb\n\n{}", "Paragraph of steady reading text to test scroll thumb placement.\n\n".repeat(45));
     let shown = |rt: &rune::Runtime<crate::app::App>| rt.presented("thumb").map_or(0.0, |p| p.1);
 
@@ -456,7 +456,7 @@ fn thumbfix_aligns_under_find_and_shows_under_reduced_motion() {
 fn findstate_pending_empty_anchor_and_toast_centering() {
     use rune::{Key, KeyEvent, Mods};
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-findstate-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-findstate-{}", std::process::id()));
     let mut md = String::from("# Anchor Heading\n\n");
     for i in 1..36 {
         md.push_str(&format!("Paragraph {i:02} has ordinary prose lines for scroll stability testing.\n\n"));
@@ -617,7 +617,7 @@ fn findstate_pending_empty_anchor_and_toast_centering() {
 fn wordsel_front_matter_selection_and_keyboard_task_checkbox() {
     use rune::{Key, KeyEvent, Mods};
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-wordsel-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-wordsel-{}", std::process::id()));
 
     // 1. Source Ctrl+A with front matter -> "4 of 4 words" in right outline.
     let front = "---\ntitle: Front Matter Words\ntags: [alpha, beta]\n---\n\nOne two three four.\n";
@@ -728,7 +728,7 @@ fn typopolish_menu_labels_lock_heading_swatch_border_and_folder_weight() {
         "folder row style requests Linear medium (510) weight"
     );
 
-    let dir = std::env::temp_dir().join(format!("quire-typopolish-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-typopolish-{}", std::process::id()));
     let (mut rt, _) = open(&dir, "# Title\n\nBody.\n", crate::app::Mode::Source);
     rt.set_viewport((1280.0, 800.0), 1.0);
     rt.update(|s, tx| s.ask_lock(tx));
@@ -759,7 +759,7 @@ fn typopolish_menu_labels_lock_heading_swatch_border_and_folder_weight() {
 #[test]
 fn wr_223_the_zen_hint_sits_in_the_top_bar() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-hint-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-hint-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, tx| s.toggle_focus(tx));
     rt.pointer_move(640.0, 400.0);
@@ -801,7 +801,7 @@ fn wr_223_the_zen_hint_sits_in_the_top_bar() {
 #[test]
 fn the_placeholder_sits_on_the_text_column() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-placeholder-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-placeholder-{}", std::process::id()));
     let (mut rt, _) = open(&dir, "", crate::app::Mode::Source);
     rt.set_viewport((640.0, 600.0), 1.0);
     rt.update(|s, tx| s.focus_editor(tx));
@@ -820,7 +820,7 @@ fn the_placeholder_sits_on_the_text_column() {
 #[test]
 fn the_zen_hint_keeps_its_place_and_its_distance() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-place-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-place-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, tx| s.toggle_focus(tx));
     let mut bad = Vec::new();
@@ -853,7 +853,7 @@ fn the_zen_hint_keeps_its_place_and_its_distance() {
 #[test]
 fn zen_preview_fades_the_page_edges() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-fade-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-fade-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Preview);
     for _ in 0..60 {
         rt.frame(DT);
@@ -884,7 +884,7 @@ fn zen_preview_fades_the_page_edges() {
 #[test]
 fn zen_mode_floats_the_bar_buttons_on_hover() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-bar-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-bar-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, tx| s.toggle_focus(tx));
     for _ in 0..60 {
@@ -942,7 +942,7 @@ fn zen_mode_floats_the_bar_buttons_on_hover() {
 #[test]
 fn a_drag_selection_held_below_the_page_scrolls_it() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-drag-scroll-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-drag-scroll-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     for _ in 0..10 {
         rt.frame(DT);
@@ -981,7 +981,7 @@ fn a_drag_selection_held_below_the_page_scrolls_it() {
 fn wr_178_zen_progress_runs_along_the_window_top() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
     for mode in [crate::app::Mode::Source, crate::app::Mode::Preview] {
-        let dir = std::env::temp_dir().join(format!("quire-zen-bar-{mode:?}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-zen-bar-{mode:?}-{}", std::process::id()));
         let (mut rt, _) = open(&dir, LONG, mode);
         for _ in 0..10 {
             rt.frame(DT);
@@ -1007,7 +1007,7 @@ fn wr_178_zen_progress_runs_along_the_window_top() {
 #[test]
 fn shared_title_bar_buttons_keep_their_place_across_modes() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-slots-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-slots-{}", std::process::id()));
     let (mut rt, _) = open(&dir, "# A\n\nText.\n", crate::app::Mode::Source);
     let places = |rt: &mut rune::Runtime<crate::app::App>| {
         for _ in 0..60 {
@@ -1028,7 +1028,7 @@ fn shared_title_bar_buttons_keep_their_place_across_modes() {
 #[test]
 fn wr_178_progress_means_one_thing_in_both_modes() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-progress-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-progress-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     let lines = LONG.split('\n').count();
     let share = |rt: &rune::Runtime<crate::app::App>| info(rt, "progress").map_or(0.0, |e| e.rect[2]) / info(rt, "doc-scroll").unwrap().rect[2];
@@ -1066,7 +1066,7 @@ fn wr_178_progress_means_one_thing_in_both_modes() {
 #[test]
 fn wr_108_the_first_block_leaves_preview_at_the_top() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-top-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-top-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     let share = |rt: &rune::Runtime<crate::app::App>| info(rt, "progress").map_or(0.0, |e| e.rect[2]);
     for _ in 0..90 {
@@ -1088,7 +1088,7 @@ fn wr_108_the_first_block_leaves_preview_at_the_top() {
 #[test]
 fn the_sidebar_toggle_stays_in_the_corner() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-toggle-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-toggle-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| {
         s.persist.left_open = true;
@@ -1135,7 +1135,7 @@ fn the_sidebar_toggle_stays_in_the_corner() {
 #[test]
 fn sidebar_slides_as_one_full_height_piece() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-side-slide-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-side-slide-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| s.persist.left_open = true);
     for _ in 0..30 {
@@ -1178,7 +1178,7 @@ fn sidebar_slides_as_one_full_height_piece() {
 #[test]
 fn topbar_icons_have_even_spacing_and_margins() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-bar-space-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-bar-space-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Preview);
     for _ in 0..20 {
         rt.frame(DT);
@@ -1217,7 +1217,7 @@ fn topbar_icons_have_even_spacing_and_margins() {
 #[test]
 fn wr_118_find_centres_its_match() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-find-centre-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-find-centre-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     for _ in 0..10 {
         rt.frame(DT);
@@ -1254,7 +1254,7 @@ fn wr_118_find_centres_its_match() {
 fn wr_118_find_marks_every_match() {
     use rune::render::{KIND_GLYPH, KIND_RECT};
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-find-marks-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-find-marks-{}", std::process::id()));
     let text = "# Notes\n\nMost of it isn't. A tool that responds disappears, and a tool that hesitates does not.\n\n## A tool\n";
     let (mut rt, _) = open(&dir, text, crate::app::Mode::Source);
     rt.update(|s, tx| {
@@ -1290,7 +1290,7 @@ fn wr_118_find_marks_every_match() {
 #[test]
 fn wr_93_177_the_thumb_and_the_fade_bands() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-thumb-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-thumb-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| s.persist.settings.toolbar = false);
     for _ in 0..60 {
@@ -1348,7 +1348,7 @@ fn caret_at(rt: &mut rune::Runtime<crate::app::App>, at: usize) -> [f32; 4] {
 #[test]
 fn wr_16_225_marks_hang_in_the_gutter() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-hang-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-hang-{}", std::process::id()));
     let long = "word ".repeat(60);
     let text = format!("# Title\nPlain line\n- item\n  - nested\n> quote\n[^1]: note\n- [ ] task\n- {long}\n");
     let (mut rt, _) = open(&dir, &text, crate::app::Mode::Source);
@@ -1407,7 +1407,7 @@ fn wr_16_225_marks_hang_in_the_gutter() {
 #[test]
 fn wr_99_the_outline_slides() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-slide-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-slide-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Source);
     rt.update(|s, _| s.persist.right_open = false);
     for _ in 0..30 {
@@ -1439,7 +1439,7 @@ fn wr_99_the_outline_slides() {
 #[test]
 fn p_md_03_regex_find_replace_and_inline_error() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-regex-find-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-regex-find-{}", std::process::id()));
     let md = "---\nkanban-plugin: board\n---\n\n# Sprint\n\n## Todo\n\n- [ ] fix(ui): task 10\n- [ ] FEAT(sync): task 25\n- [ ] fix(ui_extra): task 99\n";
     let (mut rt, _) = open(&dir, md, crate::app::Mode::Source);
     rt.on_key = Some(crate::keys::on_key);
@@ -1572,7 +1572,7 @@ fn p_md_03_regex_find_replace_and_inline_error() {
 #[test]
 fn linear_shell_layout_framing_alignment_and_full_bleed_unframe() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-linear-shell-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-linear-shell-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Preview);
     rt.set_viewport((1280.0, 800.0), 1.0);
     rt.update(|s, _| {

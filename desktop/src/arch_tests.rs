@@ -1,7 +1,7 @@
 //! Structural Axiomatic Design guardrails (`docs/axiomatic-design.md`).
 //!
 //! These tests enforce the lower-triangular module boundaries established across the
-//! `quire-core` / `desktop` workspace so cyclic imports, UI leakage into `quire-core`,
+//! `tarn-core` / `desktop` workspace so cyclic imports, UI leakage into `tarn-core`,
 //! controller-to-UI inversions, upward Mindmap-to-Board coupling, and scattered mode-toggle
 //! omissions fail CI immediately.
 
@@ -12,7 +12,7 @@ fn src_dir() -> PathBuf {
 }
 
 fn core_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("crates/quire-core")
+    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("crates/tarn-core")
 }
 
 /// Returns the production (non-`#[cfg(test)]`) portion of a Rust source file.
@@ -50,16 +50,16 @@ fn assert_no_tokens(rel: &str, forbidden: &[&str]) {
 }
 
 fn assert_no_core_tokens(rel: &str, forbidden: &[&str]) {
-    assert_no_tokens_in(&core_dir().join("src"), "crates/quire-core/src", rel, forbidden);
+    assert_no_tokens_in(&core_dir().join("src"), "crates/tarn-core/src", rel, forbidden);
 }
 
 #[test]
-fn quire_core_is_strictly_ui_and_rune_free() {
-    let cargo_toml = std::fs::read_to_string(core_dir().join("Cargo.toml")).expect("read crates/quire-core/Cargo.toml");
+fn tarn_core_is_strictly_ui_and_rune_free() {
+    let cargo_toml = std::fs::read_to_string(core_dir().join("Cargo.toml")).expect("read crates/tarn-core/Cargo.toml");
     for forbidden_dep in ["rune", "winit", "wgpu", "accesskit", "limn-hl", "html5ever"] {
         assert!(
             !cargo_toml.contains(forbidden_dep),
-            "crates/quire-core/Cargo.toml must stay UI-free (found `{forbidden_dep}`)"
+            "crates/tarn-core/Cargo.toml must stay UI-free (found `{forbidden_dep}`)"
         );
     }
 

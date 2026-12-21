@@ -22,7 +22,7 @@ tags: [design, shipping]
 
 ## API
 
-See [Quire Docs](https://quire.example/docs).
+See [Tarn Docs](https://tarn.example/docs).
 --- after
 ---
 kanban-plugin: board
@@ -32,4 +32,4 @@ kanban-plugin: board
 
 ## Todo
 
-- [ ] Ship [[Refs#API]] #design #shipping [Docs](https://quire.example/docs)
+- [ ] Ship [[Refs#API]] #design #shipping [Docs](https://tarn.example/docs)

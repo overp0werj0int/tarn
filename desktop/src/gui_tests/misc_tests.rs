@@ -4,7 +4,7 @@ mod theme_choice_tests {
     #[test]
     fn each_mode_uses_its_own_theme() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-themes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-themes-{}", std::process::id()));
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
             std::env::set_var("HOME", &dir);
@@ -32,7 +32,7 @@ mod toolbar_tests {
     #[test]
     fn toolbar_actions_edit_the_selection() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-toolbar-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-toolbar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -67,7 +67,7 @@ mod lock_tests {
     #[test]
     fn a_note_locks_and_unlocks() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-lock-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-lock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -119,7 +119,7 @@ mod lock_tests {
     #[test]
     fn locked_note_gates_find_and_copy_all() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-lockact-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-lockact-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -165,7 +165,7 @@ mod a11y_tests {
     #[test]
     fn the_editor_exposes_each_line_once() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-a11y-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-a11y-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -206,7 +206,7 @@ mod a11y_tests {
     #[test]
     fn kbda11y_focusable_chrome_labelled_find_and_disabled_locked_buttons() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-kbda11y-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-kbda11y-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "# Hello\n\nBody text.\n", crate::app::Mode::Source);
         rt.on_key = Some(crate::keys::on_key);
         rt.update(|s, tx| {
@@ -247,7 +247,7 @@ mod a11y_tests {
     fn focus_model_matrix() {
         use rune::{Env, Key, KeyEvent, Mods, Runtime};
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-focusmodel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-focusmodel-{}", std::process::id()));
         let dt = 1.0 / 60.0;
         let step = |rt: &mut Runtime<crate::app::App>, n: usize| {
             for _ in 0..n {
@@ -409,7 +409,7 @@ mod chip_tests {
     #[test]
     fn blk_51_the_chip_says_copied_for_1400_ms() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-chip-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-chip-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -473,7 +473,7 @@ mod chip_tests {
     #[test]
     fn blk_15_30_hover_timing() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-hover-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-hover-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -530,7 +530,7 @@ mod bar_focus_tests {
     #[test]
     fn bar_buttons_leave_the_editor_focused() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-bar-focus-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bar-focus-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -583,7 +583,7 @@ mod bar_focus_tests {
     #[test]
     fn bar_buttons_leave_the_preview_scrolling() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-bar-focus-preview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bar-focus-preview-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, crate::bench::LONG, Mode::Preview);
         rt.on_key = Some(crate::keys::on_key);
         let (px, py) = rt.find(crate::reader::SCROLL).expect("the page");
@@ -645,7 +645,7 @@ mod edit_menu_tests {
     #[test]
     fn menus_work_from_the_keyboard() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-key-menu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-key-menu-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "# Head\n\nBody.\n", crate::app::Mode::Source);
         rt.on_key = Some(crate::keys::on_key);
         let key = |rt: &mut Runtime<crate::app::App>, key: Key| {
@@ -728,12 +728,12 @@ mod edit_menu_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// RD-68: a right-click on a preview block, or in the gap above it, opens Quire's menu for
+    /// RD-68: a right-click on a preview block, or in the gap above it, opens Tarn's menu for
     /// that block instead of copying at once, and its rows act on that block.
     #[test]
     fn rd_68_a_right_click_in_preview_opens_the_block_menu() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-block-menu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-block-menu-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "# Head\n\nFirst *one*.\n\nSecond one.\n", crate::app::Mode::Preview);
         for _ in 0..10 {
             rt.frame(DT);
@@ -788,7 +788,7 @@ mod edit_menu_tests {
     #[test]
     fn front_matter_card_omits_front_matter_label() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-front-label-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-front-label-{}", std::process::id()));
         let md = "---\ntitle: Architecture Notes\ndate: 2026-11-19\nstatus: active\n---\n\n# Body\n";
         let (mut rt, _) = crate::bench::open(&dir, md, crate::app::Mode::Preview);
         for _ in 0..10 {
@@ -822,7 +822,7 @@ mod edit_menu_tests {
     #[test]
     fn preview_mouse_selection_supports_copy_and_multi_block_edit() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-preview-sel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-preview-sel-{}", std::process::id()));
         let md = "# One\n\nFirst paragraph here.\n\n## Two\n\nSecond paragraph here.\n\nThird paragraph here.\n";
         let (mut rt, _) = crate::bench::open(&dir, md, crate::app::Mode::Preview);
         rt.on_key = Some(crate::keys::on_key);
@@ -927,7 +927,7 @@ mod edit_menu_tests {
     #[test]
     fn p_key_03_ctrl_a_selects_preview_and_help_surfaces_shift_f10() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pkey03-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pkey03-{}", std::process::id()));
         let md = "# Heading One\n\nFirst **bold** paragraph.\n\n## Section Two\n\nClosing line here.\n";
         let (mut rt, _) = crate::bench::open(&dir, md, crate::app::Mode::Preview);
         rt.on_key = Some(crate::keys::on_key);
@@ -1027,13 +1027,13 @@ mod edit_menu_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// WR-135: a right-click with no selection moves the caret to the click and opens Quire's
+    /// WR-135: a right-click with no selection moves the caret to the click and opens Tarn's
     /// menu with Cut and Copy off; one in the selection keeps it, Cut takes the text out, and
     /// focus is back in the editor after.
     #[test]
     fn wr_135_the_editor_menu_cuts_the_selection() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-edit-menu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-edit-menu-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // SAFETY: the ENV lock keeps other tests that read these variables out.
         unsafe {
@@ -1123,7 +1123,7 @@ mod note_mode_tests {
     #[test]
     fn notes_open_as_files_in_note_mode() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-note-mode-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-note-mode-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (notes, loose, other) = (dir.join("notes"), dir.join("loose"), dir.join("other"));
         for d in [&notes, &loose.join("sub"), &other] {
@@ -1269,7 +1269,7 @@ mod note_mode_tests {
     #[test]
     fn a_note_keeps_its_undo_and_unlock_across_switches() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-note-park-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-note-park-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (one, two) = (dir.join("one"), dir.join("two"));
         std::fs::create_dir_all(&one).unwrap();
@@ -1333,7 +1333,7 @@ mod note_mode_tests {
     #[test]
     fn edits_autosave_in_both_modes() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-autosave-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-autosave-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (folder, loose) = (dir.join("folder"), dir.join("loose"));
         std::fs::create_dir_all(&folder).unwrap();
@@ -1381,7 +1381,7 @@ mod note_mode_tests {
     #[test]
     fn board_column_fold_and_unfold_glide_in_place() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-fold-dir-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-fold-dir-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let note = "---\nkanban-plugin: board\n---\n\n# Sprint\n\n## Todo\n\n- [ ] Alpha #ui\n\n## Doing\n\n- [ ] Beta #docs\n\n## Done\n\n- [x] Gamma #ux\n";
@@ -1463,7 +1463,7 @@ mod note_mode_tests {
     #[test]
     fn board_tags_dropdown_drag_animates_sliding_dropzone() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-tag-dropzone-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-tag-dropzone-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let note = "---\nkanban-plugin: board\n---\n\n# Sprint\n\n## Todo\n\n- [ ] One #ui\n- [ ] Two #docs\n- [ ] Three #ux\n";

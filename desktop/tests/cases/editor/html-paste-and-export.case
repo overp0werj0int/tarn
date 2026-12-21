@@ -10,13 +10,13 @@ expect: file:Note.html: Note.html ({any} bytes)
 # Intro
 
 --- file clip.html
-<!--StartFragment--><p class="MsoHeading2">Summary</p><p>Hello <strong>bold</strong>, <em>italic</em>, <mark>key</mark>, and <a href="https://quire.app">Quire</a>.</p><ul><li><input type="checkbox" checked> Shipped</li><li><input type="checkbox"> Next</li></ul><p>Ready.</p><!--EndFragment-->
+<!--StartFragment--><p class="MsoHeading2">Summary</p><p>Hello <strong>bold</strong>, <em>italic</em>, <mark>key</mark>, and <a href="https://tarn.app">Tarn</a>.</p><ul><li><input type="checkbox" checked> Shipped</li><li><input type="checkbox"> Next</li></ul><p>Ready.</p><!--EndFragment-->
 --- after
 # Intro
 
 ## Summary
 
-Hello **bold**, *italic*, ==key==, and [Quire](https://quire.app).
+Hello **bold**, *italic*, ==key==, and [Tarn](https://tarn.app).
 
 - [x] Shipped
 - [ ] Next

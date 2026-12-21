@@ -6,7 +6,7 @@ pub(crate) static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[test]
 fn settings_body_scrolls() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-scroll-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-scroll-{}", std::process::id()));
     // SAFETY: tests in this module run before any thread reads these variables.
     unsafe {
         std::env::set_var("HOME", &dir);
@@ -41,7 +41,7 @@ fn settings_body_scrolls() {
 fn the_settings_box_fits_its_page() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-setbox-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-setbox-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     let show = |rt: &mut Runtime<crate::app::App>, sec: crate::app::Sec| {
         rt.update(|s, tx| {
@@ -79,7 +79,7 @@ fn the_settings_box_fits_its_page() {
 fn every_scrolling_sheet_fades_alike() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-sheet-fades-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-sheet-fades-{}", std::process::id()));
     let notes: Vec<(String, &str)> = (0..40).map(|i| (format!("note {i:02}.md"), "# A\n")).collect();
     let notes: Vec<(&str, &str)> = notes.iter().map(|(n, t)| (n.as_str(), *t)).collect();
     let mut rt = vault(&dir, &notes, crate::watch::EVERY);
@@ -126,7 +126,7 @@ fn every_scrolling_sheet_fades_alike() {
 fn new_notes_follow_the_open_note() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-new-follows-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-new-follows-{}", std::process::id()));
     let mut rt = vault(&dir, &[("Box/a.md", "# A\n"), ("b.md", "# B\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
     let active = |rt: &mut Runtime<crate::app::App>| {
@@ -176,7 +176,7 @@ fn new_notes_follow_the_open_note() {
 fn section_labels_share_one_style() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-labels-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-labels-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n"), ("b.md", "# B\n")], crate::watch::EVERY);
     rt.set_viewport((1280.0, 800.0), 1.0);
     rt.update(|s, tx| {
@@ -206,7 +206,7 @@ fn section_labels_share_one_style() {
 fn title_bar_icons_share_one_size() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-baricons-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-baricons-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     for mode in [crate::app::Mode::Preview, crate::app::Mode::Source] {
         rt.update(|s, _| s.mode = mode);
@@ -226,7 +226,7 @@ fn title_bar_icons_share_one_size() {
 fn tooltips_name_the_key_in_the_panel_family() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tooltips-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tooltips-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     let line = crate::ui::styles::panel_line(crate::ui::styles::scale::SMALL);
     let mut per_char = Vec::new();
@@ -259,7 +259,7 @@ fn tooltips_name_the_key_in_the_panel_family() {
 fn a_cut_name_keeps_a_thin_gap_before_its_extension() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-elgap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-elgap-{}", std::process::id()));
     let name = "A very long name for a note that keeps going and going on and on past every edge";
     let folder = "Quarterly planning notes for the product and design teams across every region";
     let mut rt = vault(&dir, &[(&format!("{folder}/{name}.md"), "# A\n"), (&format!("{folder}/Short.md"), "# B\n")], crate::watch::EVERY);
@@ -309,7 +309,7 @@ fn a_cut_name_keeps_a_thin_gap_before_its_extension() {
 fn long_names_stay_in_their_room() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-longnames-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-longnames-{}", std::process::id()));
     let long = "A moderately long but perfectly normal note title about planning the next product release";
     let folder = "Quarterly planning notes for the product and design teams across every region";
     let mut rt = vault(&dir, &[(&format!("{long}.md"), "# A\n"), (&format!("{folder}/{long} two.md"), "# B\n")], crate::watch::EVERY);
@@ -361,7 +361,7 @@ fn long_names_stay_in_their_room() {
 fn sidebar_targets_are_large_enough() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-targets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-targets-{}", std::process::id()));
     let mut rt = vault(&dir, &[("a/note.md", "# A\n"), ("b.md", "# B\n")], crate::watch::EVERY);
     for _ in 0..10 {
         rt.frame(DT);
@@ -389,7 +389,7 @@ fn settings_fit_a_small_window() {
     use crate::app::Sec;
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-setsmall-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-setsmall-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     for (w, h) in [(520.0, 400.0), (640.0, 480.0)] {
         rt.set_viewport((w, h), 1.0);
@@ -459,7 +459,7 @@ pub(crate) fn vault(dir: &std::path::Path, files: &[(&str, &str)], every: std::t
 fn rd_19_live_reload_keeps_the_top_block() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-live-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-live-{}", std::process::id()));
     let blocks: Vec<String> = (0..80).map(|i| format!("Paragraph {i}, which says something of its own and runs on to fill the line.")).collect();
     let text = blocks.join("\n\n") + "\n";
     let mut rt = vault(&dir, &[("note.md", &text)], std::time::Duration::from_millis(50));
@@ -546,7 +546,7 @@ fn rd_19_live_reload_keeps_the_top_block() {
 #[test]
 fn a_name_tooltip_shows_only_when_the_name_is_cut() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-cut-tips-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-cut-tips-{}", std::process::id()));
     let long = "A note whose name is far too long for the sidebar to show.md";
     let mut rt = vault(&dir, &[("short.md", "# A\n"), (long, "# B\n")], crate::watch::EVERY);
     rt.update(move |s, tx| s.open_file(long, None, tx));
@@ -582,7 +582,7 @@ fn a_name_tooltip_shows_only_when_the_name_is_cut() {
 fn tooltips_and_palette_names_agree() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tip-names-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tip-names-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nSome text.\n")], crate::watch::EVERY);
     // A window where the view switch beside the sidebar shows its icons alone, with tooltips;
     // where it shows its names, its buttons have none.
@@ -647,7 +647,7 @@ fn tooltips_and_palette_names_agree() {
 fn rd_34_35_preview_buttons() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-buttons-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-buttons-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nText.\n"), ("b.md", "# B\n")], crate::watch::EVERY);
     for key in ["find", "copy-all", "wide", "toggle-right", "help"] {
         assert!(rt.find(key).is_some(), "{key} in preview");
@@ -729,7 +729,7 @@ fn rd_34_35_preview_buttons() {
 fn palette_fits_a_small_window() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-palette-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-palette-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nText.\n")], crate::watch::EVERY);
     for (w, h) in [(520.0, 400.0), (640.0, 480.0), (1400.0, 1000.0)] {
         rt.set_viewport((w, h), 1.0);
@@ -753,7 +753,7 @@ fn rd_86_help_fits_and_holds_the_note() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-help-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-help-{}", std::process::id()));
     let long = format!("# A\n\n{}", "A paragraph of text that runs on.\n\n".repeat(200));
     let mut rt = vault(&dir, &[("note.md", &long)], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
@@ -810,7 +810,7 @@ fn help_sheet_scrolls_by_keyboard_and_lists_primary_chords() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-helpkbd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-helpkbd-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nBody.\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
     rt.set_viewport((520.0, 400.0), 1.0);
@@ -898,7 +898,7 @@ fn welcome_keyboard_focus_recent_menu_and_narrow_lock() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-welkbd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-welkbd-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
     let settle = |rt: &mut Runtime<crate::app::App>| {
@@ -1004,7 +1004,7 @@ fn welcome_keyboard_focus_recent_menu_and_narrow_lock() {
 fn wr_122_find_bar_clears_the_toolbar() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-findbar-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-findbar-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nText with the word the in it.\n")], crate::watch::EVERY);
     rt.update(|s, tx| {
         s.mode = crate::app::Mode::Source;
@@ -1038,7 +1038,7 @@ fn wr_122_find_bar_clears_the_toolbar() {
 fn narrowfind_spans_width_and_compacts_source_stack() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-narrowfind-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-narrowfind-{}", std::process::id()));
     let md = "# Rendering probes\n\nA long paragraph with the word the near the start.\n\n".repeat(12);
     let mut rt = vault(&dir, &[("note.md", md.as_str())], crate::watch::EVERY);
     rt.set_viewport((520.0, 400.0), 1.0);
@@ -1092,7 +1092,7 @@ fn narrowfind_spans_width_and_compacts_source_stack() {
 fn findpolish_progress_breakpoint_steppers_and_aligned_toolbar() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-findpolish-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-findpolish-{}", std::process::id()));
     let md = format!("# Title\n\n{}", "Paragraph of readable prose for Find polish checks.\n\n".repeat(45));
     let mut rt = vault(&dir, &[("note.md", md.as_str())], crate::watch::EVERY);
     // 1. 520×400 scrolled Preview: progress quad paints after find-narrow-band; steppers are 24×24.
@@ -1168,7 +1168,7 @@ fn findpolish_progress_breakpoint_steppers_and_aligned_toolbar() {
 fn findmodel_wide_narrow_backing_progress_and_drawer_crumb() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-findmodel-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-findmodel-{}", std::process::id()));
     let md = format!("# Rendering probes\n\n| Col A | Col B |\n| --- | --- |\n| one | two |\n\n{}", "A paragraph with the word the for Find backing tests.\n\n".repeat(40));
     let mut rt = vault(&dir, &[("d01/d02/d03/d04/d05/d06/Leaf.md", md.as_str())], crate::watch::EVERY);
     // 1. Preview across 520×400, 680×480, 760×480, 1280×800 (closed sidebar):
@@ -1263,7 +1263,7 @@ fn wr_122_the_caret_stays_below_the_find_band() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-findband-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-findband-{}", std::process::id()));
     let long = format!("# A\n\n{}", "A line of text.\n\n".repeat(60));
     let mut rt = vault(&dir, &[("note.md", long.as_str())], crate::watch::EVERY);
     rt.set_viewport((640.0, 480.0), 1.0);
@@ -1306,7 +1306,7 @@ fn the_outline_opens_over_a_narrow_page() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-overlay-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-overlay-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\n## B\n\nText.\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
     rt.update(|s, _| s.mode = crate::app::Mode::Source);
@@ -1393,7 +1393,7 @@ fn the_outline_opens_over_a_narrow_page() {
 fn wr_109_the_mode_switch_shows_one_text() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-swap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-swap-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nSome text to read.\n")], crate::watch::EVERY);
     rt.update(|s, _| s.mode = crate::app::Mode::Source);
     for _ in 0..40 {
@@ -1427,7 +1427,7 @@ fn wr_109_the_mode_switch_shows_one_text() {
 fn tab_switch_slides_directionally_without_blank_flash() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tab-slide-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tab-slide-{}", std::process::id()));
     let mut rt = vault(
         &dir,
         &[("a.md", "# Alpha\n\nFirst tab content.\n"), ("b.md", "# Beta\n\nSecond tab content.\n")],
@@ -1502,7 +1502,7 @@ fn tab_switch_slides_directionally_without_blank_flash() {
 fn page_84_reduced_motion_lands_at_once() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-reduced-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-reduced-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nSome text to read.\n")], crate::watch::EVERY);
     rt.set_system_reduced_motion(true);
     rt.update(|s, _| s.mode = crate::app::Mode::Source);
@@ -1532,7 +1532,7 @@ fn page_84_reduced_motion_lands_at_once() {
 fn one_sidebar_toggle_stays_put() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-toggle-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-toggle-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nSome text.\n")], crate::watch::EVERY);
     rt.update(|s, _| s.persist.right_open = true);
     for _ in 0..40 {
@@ -1583,7 +1583,7 @@ fn one_sidebar_toggle_stays_put() {
 fn a_delete_can_be_undone() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-undo-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-undo-{}", std::process::id()));
     let mut rt = vault(&dir, &[("a.md", "# A\n"), ("Drafts/b.md", "# B\n"), ("c.md", "# C\n")], crate::watch::EVERY);
     let root = dir.join("notes");
     rt.update(|s, tx| {
@@ -1700,7 +1700,7 @@ fn settings_work_from_the_keyboard() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-setkeys-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-setkeys-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n")], crate::watch::EVERY);
     rt.update(|s, tx| {
         s.open_settings(tx);
@@ -1771,7 +1771,7 @@ fn the_sidebar_opens_over_a_narrow_page() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-sidedrawer-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-sidedrawer-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nText.\n"), ("other.md", "# O\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
     let settle = |rt: &mut Runtime<crate::app::App>| {
@@ -1892,7 +1892,7 @@ fn a_drawer_holds_the_keyboard_and_the_scroll() {
     use crate::bench::DT;
     use rune::{Key, KeyEvent, Mods};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-drawerkeys-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-drawerkeys-{}", std::process::id()));
     let long = format!("# A\n\n## B\n\n{}", "A line of text.\n\n".repeat(80));
     let mut rt = vault(&dir, &[("note.md", long.as_str())], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
@@ -1994,7 +1994,7 @@ fn a_drawer_holds_the_keyboard_and_the_scroll() {
 fn wr_223_the_zen_pill_stays_put() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-{}", std::process::id()));
     let mut rt = vault(&dir, &[("note.md", "# A\n\nSome text.\n")], crate::watch::EVERY);
     rt.update(|s, _| s.mode = crate::app::Mode::Source);
     for _ in 0..40 {
@@ -2019,7 +2019,7 @@ fn wr_223_the_zen_pill_stays_put() {
 fn rd_102_wiki_link_to_a_heading() {
     use crate::bench::DT;
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-wiki-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-wiki-{}", std::process::id()));
     let para = "A paragraph long enough to take a line or two of the page, said again. ".repeat(3);
     let other = format!("# Other\n\n{}## Far Heading\n\nThe end.\n\n{}", format!("{para}\n\n").repeat(60), format!("{para}\n\n").repeat(30));
     let mut rt = vault(&dir, &[("note.md", "See [[other#Far Heading]].\n"), ("other.md", &other)], crate::watch::EVERY);
@@ -2045,7 +2045,7 @@ fn rd_102_wiki_link_to_a_heading() {
 fn the_page_reaches_rows_not_built() {
     use crate::bench::{DT, LONG, open};
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-virtual-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-virtual-{}", std::process::id()));
     let (mut rt, _) = open(&dir, LONG, crate::app::Mode::Preview);
     let doc = crate::blocks::build(LONG);
     let line = LONG.lines().position(|l| l == "# Chapter 42: Code").unwrap();

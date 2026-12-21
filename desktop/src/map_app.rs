@@ -3700,7 +3700,7 @@ impl App {
 mod tests {
     #[test]
     fn map_armed_esc_disarms_on_resumed_typing() {
-        let dir = std::env::temp_dir().join(format!("quire-map-esc-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-map-esc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Beta.md"), "# Beta\n\n## Details\n\nBody.\n").unwrap();
@@ -3736,7 +3736,7 @@ mod tests {
 
     #[test]
     fn map_paste_key_prefers_live_clipboard_and_falls_back_to_last_copied() {
-        let dir = std::env::temp_dir().join(format!("quire-map-paste-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-map-paste-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Beta.md"), "# Beta\n\n## One\n\nParagraph.\n").unwrap();
@@ -3773,7 +3773,7 @@ mod tests {
     #[test]
     fn show_branch_only_isolates_branch_and_places_back_icon_on_opposite_side() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-map-branch-only-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-map-branch-only-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let md = "# Root\n\n## Alpha\n\n- A1\n- A2\n\n## Beta\n\n- B1\n";

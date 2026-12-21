@@ -1,8 +1,8 @@
-# Quire design system
+# Tarn design system
 
-Quire is a Markdown notes desktop app written in Rust and drawn with Rune. This describes
+Tarn is a Markdown notes desktop app written in Rust and drawn with Rune. This describes
 the desktop design system implemented in `desktop/src/ui/tokens.rs`,
-`desktop/src/ui/styles.rs`, and `desktop/src/ui/components/`. `quire-design-system.html` shows
+`desktop/src/ui/styles.rs`, and `desktop/src/ui/components/`. `tarn-design-system.html` shows
 it; `tokens.css` holds the values; `ISSUES.md` tracks settled and remaining findings.
 
 ## Character
@@ -156,7 +156,7 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 
 ## Components
 
-**Two-size cap & reuse rule** (enforced by `components_lock_to_at_most_two_sizes`, `no_hand_rolled_components_outside_components_dir`, and `every_component_registered_in_design_system_docs_and_fsm` in `desktop/src/ui/tokens.rs`): every component in `desktop/src/ui/components/` is locked to **at most 2 sizes** (`Sm`/`Md` or `Panel`/`Dialog`), screens never hand-roll duplicate widgets, and every component module below is declared here, built into `quire-design-system.html`, and state-machine verified in `desktop/tests/component_fsm.py`.
+**Two-size cap & reuse rule** (enforced by `components_lock_to_at_most_two_sizes`, `no_hand_rolled_components_outside_components_dir`, and `every_component_registered_in_design_system_docs_and_fsm` in `desktop/src/ui/tokens.rs`): every component in `desktop/src/ui/components/` is locked to **at most 2 sizes** (`Sm`/`Md` or `Panel`/`Dialog`), screens never hand-roll duplicate widgets, and every component module below is declared here, built into `tarn-design-system.html`, and state-machine verified in `desktop/tests/component_fsm.py`.
 
 | Module | Exports & 2-size cap | Purpose & callers |
 |---|---|---|
@@ -331,7 +331,7 @@ autocomplete popup, formatting toolbar, and undo toasts):
 ## Unified Selection (Chrome & Spatial)
 
 Every selectable bar button, list row, menu item, modal row, text input, choice card, Map node,
-Kanban Board card/column, and Attachments tile in Quire routes through one customizable selection
+Kanban Board card/column, and Attachments tile in Tarn routes through one customizable selection
 codepath in `desktop/src/ui/components/highlight.rs` (`Selectable`, `SelectionStyle`, `Highlight`,
 enforced by `chrome_highlights_use_unified_highlight_codepath` and
 `no_selection_glass_in_menus_settings_palette_or_help` in `ui/tokens.rs`):

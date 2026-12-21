@@ -120,7 +120,7 @@ pub fn start(root: PathBuf, only: Option<Vec<String>>, waker: Option<rune::Waker
     let inbox: Arc<Mutex<Changes>> = Arc::default();
     let stop = Arc::new(AtomicBool::new(false));
     let (inbox2, stop2) = (inbox.clone(), stop.clone());
-    let _ = std::thread::Builder::new().name("quire-watch".into()).spawn(move || {
+    let _ = std::thread::Builder::new().name("tarn-watch".into()).spawn(move || {
         let mut last = snapshot(&root, only.as_deref());
         let mut last_att = if only.is_none() { attachments_stamp(&root) } else { BTreeMap::new() };
         while !stop2.load(Ordering::SeqCst) {
@@ -169,7 +169,7 @@ pub fn watch_theme(waker: rune::Waker) -> Arc<AtomicBool> {
         return flag;
     }
     let f2 = flag.clone();
-    let _ = std::thread::Builder::new().name("quire-theme".into()).spawn(move || {
+    let _ = std::thread::Builder::new().name("tarn-theme".into()).spawn(move || {
         let stamp = || {
             let d = crate::theme::omarchy_dir()?;
             let generation = d.parent().map(|p| p.join("theme.generation"));
@@ -194,7 +194,7 @@ pub fn watch_theme(waker: rune::Waker) -> Arc<AtomicBool> {
 mod tests {
     #[test]
     fn reports_outside_edits_and_removals() {
-        let dir = std::env::temp_dir().join(format!("quire-watch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-watch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Sub")).unwrap();
         std::fs::write(dir.join("A.md"), "one").unwrap();
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn a_lone_note_is_watched_alone() {
-        let dir = std::env::temp_dir().join(format!("quire-watch-lone-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-watch-lone-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         for f in ["a.md", "b.md", "sub/c.md"] {
             std::fs::write(dir.join(f), "x").unwrap();

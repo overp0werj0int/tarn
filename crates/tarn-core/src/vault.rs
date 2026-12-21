@@ -385,7 +385,7 @@ pub fn count_notes(root: &Path) -> usize {
     n
 }
 
-/// External plain-Markdown app whose vault config Quire detected read-only on disk (`P-SIDE-04`).
+/// External plain-Markdown app whose vault config Tarn detected read-only on disk (`P-SIDE-04`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DetectedSource {
     Obsidian,
@@ -414,7 +414,7 @@ const MAX_EXTERNAL_CONFIG_BYTES: u64 = 1024 * 1024;
 
 /// Discovers existing Obsidian and Logseq vaults strictly read-only from the current environment
 /// (`HOME` / `USERPROFILE`, `XDG_CONFIG_HOME`, Windows `APPDATA`), excluding folders already known
-/// to Quire and deduplicating by canonical path (`P-SIDE-04`).
+/// to Tarn and deduplicating by canonical path (`P-SIDE-04`).
 pub fn detect_existing_vaults(known: &[PathBuf]) -> Vec<DetectedVault> {
     let home = std::env::var_os("HOME")
         .filter(|s| !s.is_empty())
@@ -1307,7 +1307,7 @@ pub fn content_rev(text: &str) -> String {
 }
 
 /// Reported by the `Writer` thread when an `Op::Write` guarded by `expect_rev` finds that the
-/// file on disk was modified or removed outside Quire.
+/// file on disk was modified or removed outside Tarn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WriteConflict {
     pub root: PathBuf,
@@ -1493,7 +1493,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     }
     let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let seq = NEXT_TMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.quire-tmp", std::process::id()));
+    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tarn-tmp", std::process::id()));
     if let Err(e) = std::fs::write(&tmp, bytes) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
@@ -1637,7 +1637,7 @@ mod tests {
 
     #[test]
     fn write_atomic_concurrent_writes_leave_valid_files_and_no_tmp_leftovers() {
-        let root = std::env::temp_dir().join(format!("quire-atomic-conc-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-atomic-conc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let target = root.join("Shared.md");
@@ -1662,15 +1662,15 @@ mod tests {
         let stray_tmp = std::fs::read_dir(&root)
             .unwrap()
             .flatten()
-            .any(|e| e.file_name().to_string_lossy().contains("quire-tmp"));
-        assert!(!stray_tmp, "no .quire-tmp files may remain");
+            .any(|e| e.file_name().to_string_lossy().contains("tarn-tmp"));
+        assert!(!stray_tmp, "no .tarn-tmp files may remain");
         let _ = std::fs::remove_dir_all(&root);
     }
 
 
     #[test]
     fn purge_expired_trash_removes_old_files_and_folders_and_keeps_meta_consistent() {
-        let root = std::env::temp_dir().join(format!("quire-trash-expiry-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-expiry-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let trash_dir = root.join(".trash");
         std::fs::create_dir_all(trash_dir.join("OldFolder")).unwrap();
@@ -1720,10 +1720,10 @@ mod tests {
     /// `~/.config`, macOS `Library/Application Support`, Windows `APPDATA`) and Logseq
     /// (`~/.logseq/graphs/*.transit` URL-encoded and `+`-encoded, `.edn`, `preferences.json`,
     /// `~/.logseq/config/`), ignores invalid JSON/missing/file paths, deduplicates canonical paths,
-    /// and excludes already-known Quire folders.
+    /// and excludes already-known Tarn folders.
     #[test]
     fn detect_existing_vaults_parses_obsidian_and_logseq_read_only() {
-        let root = std::env::temp_dir().join(format!("quire-detect-vaults-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-detect-vaults-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let home = root.join("home");
         let xdg = root.join("xdg");
@@ -1734,7 +1734,7 @@ mod tests {
         let obs_b = home.join("Vaults/Obsidian Personal");
         let obs_mac = home.join("Vaults/MacVault");
         let obs_win = home.join("Vaults/WinVault");
-        let known_dir = home.join("Vaults/AlreadyInQuire");
+        let known_dir = home.join("Vaults/AlreadyInTarn");
         let ls_url = home.join("Graphs/Logseq URL");
         let ls_plus = home.join("Graphs/LogseqPlus");
         let ls_pref = home.join("Graphs/LogseqPref");

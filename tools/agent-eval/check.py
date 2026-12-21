@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Self-contained end-to-end eval for Quire's agent surface (P-ENG-02).
+"""Self-contained end-to-end eval for Tarn's agent surface (P-ENG-02).
 
-Exercises the compiled `quire` binary against an isolated temporary vault and
-`QUIRE_STATE` file (never touching the user's notes or settings):
+Exercises the compiled `tarn` binary against an isolated temporary vault and
+`TARN_STATE` file (never touching the user's notes or settings):
   - Thin CLI: ls, outline, read --section, search, edit (--dry-run, --section,
     --expect-rev, stale_rev, stale_section), move (--dry-run, wikilink rewrite)
   - Locked-note refusal across outline, read, edit, and move
-  - Strictly validated navigation-only `quire://open?doc=...&heading=...` links
-  - MCP JSON-RPC stdio round-trip (`quire mcp --folder <vault>`)
+  - Strictly validated navigation-only `tarn://open?doc=...&heading=...` links
+  - MCP JSON-RPC stdio round-trip (`tarn mcp --folder <vault>`)
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import tempfile
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOCKED_NOTE_BODY = (
     "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAA\n\n"
-    "This note is locked with a password. Open it in Quire to read it.\n\n"
+    "This note is locked with a password. Open it in Tarn to read it.\n\n"
     "BBBB\n"
 )
 
@@ -35,12 +35,12 @@ def find_binary(explicit: str | None, prefer_fast: bool) -> Path:
         p = Path(explicit).expanduser().resolve()
         if p.is_file():
             return p
-        raise SystemExit(f"quire binary not found at --bin {p}")
+        raise SystemExit(f"tarn binary not found at --bin {p}")
 
     candidates = [
-        REPO_ROOT / "desktop/target/fast/quire",
-        REPO_ROOT / "desktop/target/debug/quire",
-        REPO_ROOT / "desktop/target/release/quire",
+        REPO_ROOT / "desktop/target/fast/tarn",
+        REPO_ROOT / "desktop/target/debug/tarn",
+        REPO_ROOT / "desktop/target/release/tarn",
     ]
     if not prefer_fast:
         # Prefer newest existing build among fast/debug/release so `./dev build` works out of the box.
@@ -54,11 +54,11 @@ def find_binary(explicit: str | None, prefer_fast: bool) -> Path:
     for c in candidates:
         if c.is_file():
             return c
-    which = shutil.which("quire")
+    which = shutil.which("tarn")
     if which:
         return Path(which)
     raise SystemExit(
-        "No compiled `quire` binary found. Build one first with `cd desktop && ./dev build`."
+        "No compiled `tarn` binary found. Build one first with `cd desktop && ./dev build`."
     )
 
 
@@ -144,7 +144,7 @@ def write_mcp_state(state_path: Path, vault: Path) -> None:
 
 def run_eval(binary: Path) -> list[str]:
     passed: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="quire-agent-eval-") as td:
+    with tempfile.TemporaryDirectory(prefix="tarn-agent-eval-") as td:
         base = Path(td)
         vault = base / "Notes"
         vault.mkdir()
@@ -153,20 +153,20 @@ def run_eval(binary: Path) -> list[str]:
         write_mcp_state(state_path, vault)
 
         env = os.environ.copy()
-        env["QUIRE_STATE"] = str(state_path)
-        env.pop("QUIRE_FOLDER", None)
+        env["TARN_STATE"] = str(state_path)
+        env.pop("TARN_FOLDER", None)
 
-        # 1. `quire ls`
+        # 1. `tarn ls`
         p = run_cli(binary, ["ls", "--folder", str(vault), "--json"], env)
-        assert_eq(p.returncode, 0, f"quire ls failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn ls failed: {p.stderr}")
         ls_data = json.loads(p.stdout)
         assert_eq(ls_data["notes"], ["Drafts/Plan.md", "Index.md", "Locked.md"], "ls notes")
         assert_eq(ls_data["folders"], ["Drafts"], "ls folders")
         passed.append("cli: ls")
 
-        # 2. `quire outline`
+        # 2. `tarn outline`
         p = run_cli(binary, ["outline", "Drafts/Plan.md", "--folder", str(vault), "--json"], env)
-        assert_eq(p.returncode, 0, f"quire outline failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn outline failed: {p.stderr}")
         outline = json.loads(p.stdout)
         rev1 = outline["rev"]
         assert_eq(len(rev1), 12, "outline rev length")
@@ -176,15 +176,15 @@ def run_eval(binary: Path) -> list[str]:
         assert_true(sec_ref.startswith("#1.1.1~") and len(sec_ref) == len("#1.1.1~") + 4, f"bad ref {sec_ref}")
         passed.append("cli: outline (hierarchical refs + fingerprints)")
 
-        # 3. `quire read --section` (valid ref, heading name, and tampered fingerprint)
+        # 3. `tarn read --section` (valid ref, heading name, and tampered fingerprint)
         p = run_cli(binary, ["read", "Drafts/Plan.md", "--section", sec_ref, "--folder", str(vault), "--json"], env)
-        assert_eq(p.returncode, 0, f"quire read --section failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn read --section failed: {p.stderr}")
         sec_read = json.loads(p.stdout)
         assert_eq(sec_read["content"], "### Section Refs\nAddress blocks by #id~hash.", "section content")
         assert_eq(sec_read["section_ref"], sec_ref, "section_ref echoed")
 
         p_name = run_cli(binary, ["read", "Drafts/Plan.md", "--section", "Risks", "--folder", str(vault)], env)
-        assert_eq(p_name.returncode, 0, f"quire read by heading failed: {p_name.stderr}")
+        assert_eq(p_name.returncode, 0, f"tarn read by heading failed: {p_name.stderr}")
         assert_true("Stale writes overwrite human edits." in p_name.stdout, f"unexpected heading read: {p_name.stdout}")
 
         p_bad = run_cli(binary, ["read", "Drafts/Plan.md", "--section", "#1.1.1~0000", "--folder", str(vault), "--json"], env)
@@ -192,9 +192,9 @@ def run_eval(binary: Path) -> list[str]:
         assert_eq(json.loads(p_bad.stderr)["error"], "stale_section", "stale_section error code")
         passed.append("cli: read --section (ref, title, stale_section guard)")
 
-        # 4. `quire search`
+        # 4. `tarn search`
         p = run_cli(binary, ["search", "#ops", "--folder", str(vault), "--json"], env)
-        assert_eq(p.returncode, 0, f"quire search failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn search failed: {p.stderr}")
         s_data = json.loads(p.stdout)
         assert_eq([m["path"] for m in s_data["matches"]], ["Index.md"], "search #ops matches")
         p_lock_search = run_cli(binary, ["search", "pbkdf2", "--folder", str(vault), "--json"], env)
@@ -202,7 +202,7 @@ def run_eval(binary: Path) -> list[str]:
         assert_eq(json.loads(p_lock_search.stdout)["matches"], [], "locked note must not appear in search")
         passed.append("cli: search (tag + locked-note skip)")
 
-        # 5. `quire edit --dry-run` (unified diff, disk untouched)
+        # 5. `tarn edit --dry-run` (unified diff, disk untouched)
         before_plan = (vault / "Drafts/Plan.md").read_text(encoding="utf-8")
         new_sec = "### Section Refs\nAddress blocks by #id~hash with rev guard."
         p = run_cli(
@@ -223,7 +223,7 @@ def run_eval(binary: Path) -> list[str]:
             ],
             env,
         )
-        assert_eq(p.returncode, 0, f"quire edit --dry-run failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn edit --dry-run failed: {p.stderr}")
         dry_edit = json.loads(p.stdout)
         assert_eq(dry_edit["dry_run"], True, "dry_run flag")
         assert_true("-Address blocks by #id~hash." in dry_edit["diff"], f"missing - line in diff: {dry_edit['diff']}")
@@ -231,7 +231,7 @@ def run_eval(binary: Path) -> list[str]:
         assert_eq((vault / "Drafts/Plan.md").read_text(encoding="utf-8"), before_plan, "dry_run must leave disk untouched")
         passed.append("cli: edit --dry-run (unified diff, zero disk writes)")
 
-        # 6. `quire edit` real section edit + stale_rev + stale_section guards
+        # 6. `tarn edit` real section edit + stale_rev + stale_section guards
         p = run_cli(
             binary,
             [
@@ -249,7 +249,7 @@ def run_eval(binary: Path) -> list[str]:
             ],
             env,
         )
-        assert_eq(p.returncode, 0, f"quire edit failed: {p.stderr}")
+        assert_eq(p.returncode, 0, f"tarn edit failed: {p.stderr}")
         edit_res = json.loads(p.stdout)
         rev2 = edit_res["rev"]
         assert_true(rev2 != rev1, "rev must advance after edit")
@@ -267,13 +267,13 @@ def run_eval(binary: Path) -> list[str]:
         assert_eq((vault / "Drafts/Plan.md").read_text(encoding="utf-8"), updated_plan, "stale edit must not touch disk")
         passed.append("cli: edit --section --expect-rev + stale_rev refusal")
 
-        # 7. `quire move --dry-run` and real `quire move` with wikilink rewrite
+        # 7. `tarn move --dry-run` and real `tarn move` with wikilink rewrite
         p_mv_dry = run_cli(
             binary,
             ["move", "Drafts/Plan.md", "Archive/Roadmap.md", "--expect-rev", rev2, "--dry-run", "--folder", str(vault), "--json"],
             env,
         )
-        assert_eq(p_mv_dry.returncode, 0, f"quire move --dry-run failed: {p_mv_dry.stderr}")
+        assert_eq(p_mv_dry.returncode, 0, f"tarn move --dry-run failed: {p_mv_dry.stderr}")
         mv_dry = json.loads(p_mv_dry.stdout)
         assert_eq(mv_dry["dry_run"], True, "move dry_run flag")
         assert_eq(mv_dry["updated_links"], 1, "move dry_run updated_links count")
@@ -285,13 +285,13 @@ def run_eval(binary: Path) -> list[str]:
             ["move", "Drafts/Plan.md", "Archive/Roadmap.md", "--expect-rev", rev2, "--folder", str(vault), "--json"],
             env,
         )
-        assert_eq(p_mv.returncode, 0, f"quire move failed: {p_mv.stderr}")
+        assert_eq(p_mv.returncode, 0, f"tarn move failed: {p_mv.stderr}")
         assert_true(not (vault / "Drafts/Plan.md").exists() and (vault / "Archive/Roadmap.md").is_file(), "file moved")
         idx_text = (vault / "Index.md").read_text(encoding="utf-8")
         assert_true("[[Archive/Roadmap#Goals|launch goals]]" in idx_text, f"path-qualified wikilink rewritten: {idx_text}")
         assert_true("[[Roadmap]]" in idx_text, f"bare wikilink rewritten: {idx_text}")
-        stray_tmp = [x for x in vault.rglob("*quire-tmp*")]
-        assert_eq(stray_tmp, [], "no .quire-tmp leftovers")
+        stray_tmp = [x for x in vault.rglob("*tarn-tmp*")]
+        assert_eq(stray_tmp, [], "no .tarn-tmp leftovers")
         passed.append("cli: move --dry-run + atomic wikilink rewrite")
 
         # 8. Locked-note refusal across CLI subcommands
@@ -306,34 +306,34 @@ def run_eval(binary: Path) -> list[str]:
             assert_true("password-locked" in pr.stderr, f"expected lock message for {cmd}, got {pr.stderr!r}")
         passed.append("cli: locked-note refusal (outline/read/edit/move)")
 
-        # 9. Strictly validated `quire://` deep links via `quire open --dry-run`
+        # 9. Strictly validated `tarn://` deep links via `tarn open --dry-run`
         p_ok = run_cli(
             binary,
-            ["open", "quire://open?doc=Archive/Roadmap.md&heading=Goals", "--dry-run", "--json"],
+            ["open", "tarn://open?doc=Archive/Roadmap.md&heading=Goals", "--dry-run", "--json"],
             env,
         )
-        assert_eq(p_ok.returncode, 0, f"valid quire:// open failed: {p_ok.stderr}")
+        assert_eq(p_ok.returncode, 0, f"valid tarn:// open failed: {p_ok.stderr}")
         open_res = json.loads(p_ok.stdout)
         assert_eq(open_res["note"], "Archive/Roadmap.md", "deep link note")
         assert_eq(open_res["heading"], "Goals", "deep link heading")
 
         bad_uris = [
-            "quire://open?doc=../etc/passwd",
-            "quire://open?doc=Archive/%2e%2e/secret.md",
-            "quire://open?doc=/etc/passwd",
-            "quire://open?doc=.git/config",
-            "quire://delete?doc=Archive/Roadmap.md",
-            "quire://open?doc=Archive/Roadmap.md&content=pwn",
-            "quire://open?doc=Archive/Roadmap.md&mode=replace",
+            "tarn://open?doc=../etc/passwd",
+            "tarn://open?doc=Archive/%2e%2e/secret.md",
+            "tarn://open?doc=/etc/passwd",
+            "tarn://open?doc=.git/config",
+            "tarn://delete?doc=Archive/Roadmap.md",
+            "tarn://open?doc=Archive/Roadmap.md&content=pwn",
+            "tarn://open?doc=Archive/Roadmap.md&mode=replace",
         ]
         for uri in bad_uris:
             p_rej = run_cli(binary, ["open", uri, "--dry-run"], env)
-            assert_true(p_rej.returncode != 0, f"unsafe URI must be rejected by `quire open`: {uri}")
+            assert_true(p_rej.returncode != 0, f"unsafe URI must be rejected by `tarn open`: {uri}")
             p_direct = run_cli(binary, [uri], env)
             assert_true(p_direct.returncode != 0, f"unsafe URI must be rejected directly: {uri}")
-        passed.append("cli: quire:// navigation-only URI validation")
+        passed.append("cli: tarn:// navigation-only URI validation")
 
-        # 10. MCP JSON-RPC stdio round-trip (`quire mcp --folder <vault>`)
+        # 10. MCP JSON-RPC stdio round-trip (`tarn mcp --folder <vault>`)
         mcp_requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
@@ -341,7 +341,7 @@ def run_eval(binary: Path) -> list[str]:
         ]
         stdin_payload = "\n".join(json.dumps(m) for m in mcp_requests) + "\n"
         p_mcp = run_cli(binary, ["mcp", "--folder", str(vault)], env, stdin_text=stdin_payload)
-        assert_eq(p_mcp.returncode, 0, f"quire mcp failed: {p_mcp.stderr}")
+        assert_eq(p_mcp.returncode, 0, f"tarn mcp failed: {p_mcp.stderr}")
         replies = [json.loads(line) for line in p_mcp.stdout.splitlines() if line.strip()]
         assert_eq(len(replies), 3, f"expected 3 MCP replies, got {len(replies)}")
         tool_names = {t["name"] for t in replies[1]["result"]["tools"]}
@@ -366,7 +366,7 @@ def run_eval(binary: Path) -> list[str]:
             env,
             stdin_text="\n".join(json.dumps(m) for m in mcp_requests2) + "\n",
         )
-        assert_eq(p_mcp2.returncode, 0, f"quire mcp round 2 failed: {p_mcp2.stderr}")
+        assert_eq(p_mcp2.returncode, 0, f"tarn mcp round 2 failed: {p_mcp2.stderr}")
         r2 = {m["id"]: m["result"] for m in (json.loads(line) for line in p_mcp2.stdout.splitlines() if line.strip())}
         assert_eq(r2[10]["structuredContent"]["section_ref"], risks_ref, "MCP read_note section_ref")
         assert_eq(r2[11]["structuredContent"]["dry_run"], True, "MCP update_note dry_run")
@@ -385,9 +385,9 @@ def run_eval(binary: Path) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Quire agent CLI + MCP eval suite.")
-    parser.add_argument("--bin", dest="binary", help="Explicit path to the quire binary")
-    parser.add_argument("--fast", action="store_true", help="Prefer desktop/target/fast/quire")
+    parser = argparse.ArgumentParser(description="Run Tarn agent CLI + MCP eval suite.")
+    parser.add_argument("--bin", dest="binary", help="Explicit path to the tarn binary")
+    parser.add_argument("--fast", action="store_true", help="Prefer desktop/target/fast/tarn")
     args = parser.parse_args()
 
     binary = find_binary(args.binary, args.fast)

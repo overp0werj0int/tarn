@@ -1386,7 +1386,7 @@ mod tests {
 
     fn test_app(notes: &[(&str, &str)], active: &str) -> (App, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "quire-cmds-{}-{}",
+            "tarn-cmds-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));

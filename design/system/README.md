@@ -1,4 +1,4 @@
-# Quire design system
+# Tarn design system
 
 The unified desktop design system in `desktop/src/ui/tokens.rs`, `desktop/src/ui/styles.rs` and
 `desktop/src/ui/components/`, together with the audit of 61 inconsistencies (42 settled in code;
@@ -6,7 +6,7 @@ The unified desktop design system in `desktop/src/ui/tokens.rs`, `desktop/src/ui
 
 | File | What it is |
 | --- | --- |
-| `quire-design-system.html` | The whole system on one page: tokens, 18 components drawn on Paper and Ink, views, rules, and a card for each finding. One file, no scripts. This is the file to take into Claude Design. |
+| `tarn-design-system.html` | The whole system on one page: tokens, 18 components drawn on Paper and Ink, views, rules, and a card for each finding. One file, no scripts. This is the file to take into Claude Design. |
 | `DESIGN.md` | The same system in words, for a model or a person to read first. |
 | `tokens.css`, `tokens.json` | The `--q-*` variables: 14 themes and the radius, size, space, type and shadow values, each with the file and line it lives at. |
 | `ISSUES.md`, `issues.json` | The 61 findings (42 settled, 19 open). `issues.json` is the source; each has a `decision` field. |
@@ -20,7 +20,7 @@ Claude Design's help says a design system can come from "a GitHub repo, design f
 uploads, or your local codebase". It does not say which file types an upload takes, so this
 has not been tried from here. In order of how likely each is to work:
 
-1. Upload `quire-design-system.html`, `DESIGN.md` and `tokens.css` when you create the design
+1. Upload `tarn-design-system.html`, `DESIGN.md` and `tokens.css` when you create the design
    system or a project.
 2. Commit and push `design/system/`, then link the repository.
 3. Run `/design-sync` in Claude Code from the repository. Reports describe it for React and
@@ -28,8 +28,8 @@ has not been tried from here. In order of how likely each is to work:
 
 Then tell it how the page is built, so the way back keeps working:
 
-> This page is Quire's design system as built. The tokens are the `--q-*` CSS variables in the
-> `<style id="quire-tokens">` block; every component is drawn from them. Each component is an
+> This page is Tarn's design system as built. The tokens are the `--q-*` CSS variables in the
+> `<style id="tarn-tokens">` block; every component is drawn from them. Each component is an
 > `<article data-component="…">` and each inconsistency an `<article data-issue="…">`. When we
 > settle an inconsistency, change the tokens and components to match and write the decision
 > into that card's `data-decision` attribute and its "Decision" line. Keep the variable names,

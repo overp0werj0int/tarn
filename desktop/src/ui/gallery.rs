@@ -1,6 +1,6 @@
-//! Live native Rune component gallery (`quire --components` / `--scene components`, `P-ENG-08`).
+//! Live native Rune component gallery (`tarn --components` / `--scene components`, `P-ENG-08`).
 //!
-//! Renders Quire's real canonical components from `ui/components/` directly on Rune so GPU
+//! Renders Tarn's real canonical components from `ui/components/` directly on Rune so GPU
 //! rendering, contrast, elevation, typography, and interactive state transitions can be verified
 //! live in both Light and Dark themes.
 
@@ -107,7 +107,7 @@ fn header_bar(v: V) -> El {
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(space::PX_2)
-                        .child(text("Quire Component Gallery").font(styles::title()).color(p.ink))
+                        .child(text("Tarn Component Gallery").font(styles::title()).color(p.ink))
                         .child(
                             text("Live Rune specimens backed by ui/components/, ui/tokens.rs, and ui/styles.rs")
                                 .font(styles::desc())
@@ -297,7 +297,7 @@ fn inputs_section(v: V) -> El {
         .px(space::PAD_INPUT_X)
         .child(label("invalid/path/..", styles::field(), p.ink));
 
-    let mono_sample = mono_box(p, "gallery-mono-box", "quire --components --snap gallery.png", false);
+    let mono_sample = mono_box(p, "gallery-mono-box", "tarn --components --snap gallery.png", false);
 
     specimen_card(
         p,
@@ -687,8 +687,8 @@ fn data_and_feedback_section(v: V) -> El {
         vec![
             diff_row(DiffLineKind::Ctx, " ", "pub mod blocks;"),
             diff_row(DiffLineKind::Del, "-", "use rune::Color;"),
-            diff_row(DiffLineKind::Add, "+", "pub use quire_core::blocks;"),
-            diff_row(DiffLineKind::Add, "+", "pub use quire_core::writer;"),
+            diff_row(DiffLineKind::Add, "+", "pub use tarn_core::blocks;"),
+            diff_row(DiffLineKind::Add, "+", "pub use tarn_core::writer;"),
         ],
     )
     .key("gallery-diff-view")
@@ -814,7 +814,7 @@ mod tests {
     use crate::app::{App, Screen};
 
     fn gallery_runtime() -> (Runtime<App>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("quire-gallery-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-gallery-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // SAFETY: callers hold `crate::scroll_tests::ENV`.

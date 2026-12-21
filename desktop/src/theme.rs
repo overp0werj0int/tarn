@@ -148,7 +148,7 @@ pub const CODE_FONTS: [FontChoice; 4] = [
     choice("spline", "Spline", "Spline Sans Mono"),
 ];
 
-/// The choice with `id`, or the slot's default (the first) for an id Quire does not know.
+/// The choice with `id`, or the slot's default (the first) for an id Tarn does not know.
 pub fn pick<'a>(list: &'a [FontChoice], id: &str) -> &'a FontChoice {
     list.iter().find(|f| f.id == id).unwrap_or(&list[0])
 }
@@ -236,7 +236,7 @@ pub fn start_system_font_scan(waker: Option<rune::Waker>) {
     if SYSTEM_FONT_SCAN_STARTED.swap(true, std::sync::atomic::Ordering::AcqRel) {
         return;
     }
-    let spawned = std::thread::Builder::new().name("quire-fonts".into()).spawn(|| {
+    let spawned = std::thread::Builder::new().name("tarn-fonts".into()).spawn(|| {
         let list = collect_system_fonts();
         let _ = SYSTEM_FONTS.set(list);
         let wakers = {
@@ -443,7 +443,7 @@ pub fn contrast(a: Color, b: Color) -> f32 {
     la.max(lb) / la.min(lb)
 }
 
-/// Quire's palette made from an Omarchy theme: its background is the paper, its foreground
+/// Tarn's palette made from an Omarchy theme: its background is the paper, its foreground
 /// the ink, its accent the accent. The rest mixes from those, as the design's tones do. An
 /// accent that reads as the text (Kanagawa sets the two equal) gives way to the theme's blue,
 /// the colour its links already take (PAGE-43), so the selection, tags and buttons still stand out.
@@ -715,7 +715,7 @@ mod theme_tests {
 mod font_tests {
     use super::*;
 
-    /// PAGE-02: a bold run must never match a Regular file, so every face Quire registers
+    /// PAGE-02: a bold run must never match a Regular file, so every face Tarn registers
     /// declares the weight its style says, whatever the shipped file declares.
     #[test]
     fn page_02_each_face_declares_its_own_weight() {

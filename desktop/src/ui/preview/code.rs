@@ -421,7 +421,7 @@ mod tests {
         const DT: f64 = 1.0 / 60.0;
 
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pprv07-code-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pprv07-code-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let mut long_lines = Vec::new();

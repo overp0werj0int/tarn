@@ -1,5 +1,5 @@
 //! Native Mermaid diagram rendering in Preview (`rune-mermaid`, `P-MD-06`):
-//! - Renders ```` ```mermaid ```` fences with Rune shapes and text derived from Quire's active `Roles`.
+//! - Renders ```` ```mermaid ```` fences with Rune shapes and text derived from Tarn's active `Roles`.
 //! - Hover/focus top-right `mini_bar` toggles `Source` / `Diagram`, copies source, opens Edit Sheet,
 //!   and expands into a zoomable `MiniCard` modal (`Layer::Mermaid`).
 //! - Off the page (Card Mini Window, Edit Sheet context) the diagram draws on its panel without the bar.
@@ -26,7 +26,7 @@ pub(crate) fn is_mermaid(lang: &str) -> bool {
     lang.trim().eq_ignore_ascii_case("mermaid")
 }
 
-/// Builds a Quire-themed `rune_mermaid::DiagramStyle` from the active page `Look` at `max_width`.
+/// Builds a Tarn-themed `rune_mermaid::DiagramStyle` from the active page `Look` at `max_width`.
 pub(in crate::ui) fn diagram_style(look: &Look, max_width: f32) -> rune_mermaid::DiagramStyle {
     let c = &look.c;
     let font_sz = r(look.b * 0.9).clamp(11.0, 15.0);
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn mermaid_renders_toggles_source_expands_zoomable_modal_and_falls_back_on_invalid() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmd06-mermaid-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmd06-mermaid-{}", std::process::id()));
         let md = "\
 # Diagrams
 

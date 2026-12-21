@@ -32,7 +32,7 @@ struct Device {
 
 impl Device {
     fn new(tag: &str, name: &'static str) -> Device {
-        let root = std::env::temp_dir().join(format!("quire-sync-{}-{tag}-{name}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-sync-{}-{tag}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         Device { base: Some(root.with_extension("base.json")), root, name }
@@ -249,7 +249,7 @@ fn custom(endpoint: &str, bucket: &str, secret: &str, encrypt: bool) -> Remote {
     for (k, v) in [("endpoint", endpoint), ("bucket", bucket), ("accessKey", "test"), ("secretKey", secret), ("addressing", "path"), ("region", "eu-north-1")] {
         cfg.insert(k.to_string(), v.to_string());
     }
-    Remote { provider: "custom".into(), cfg, prefix: clean_prefix("quire/Field Notes"), encrypt, pass: "a long enough passphrase".into() }
+    Remote { provider: "custom".into(), cfg, prefix: clean_prefix("tarn/Field Notes"), encrypt, pass: "a long enough passphrase".into() }
 }
 
 #[test]
@@ -258,7 +258,7 @@ fn s3_requests_are_signed_and_stored() {
     for encrypt in [false, true] {
         let mut r = custom(&url, "notes", "testsecret", encrypt);
         if encrypt {
-            r.prefix = clean_prefix("quire/Secret Notes");
+            r.prefix = clean_prefix("tarn/Secret Notes");
         }
         let tag = format!("http-{encrypt}");
         let (a, b) = (Device::new(&tag, "laptop"), Device::new(&tag, "phone"));
@@ -277,11 +277,11 @@ fn s3_requests_are_signed_and_stored() {
         assert_eq!(run_with(store.as_ref(), &r, &a.root, "laptop", &a.base).unwrap().deleted_remote, 1);
     }
     let keys: Vec<String> = objects.lock().unwrap().keys().cloned().collect();
-    assert!(keys.contains(&"/notes/quire/Field%20Notes/Notater/Bl%C3%A5b%C3%A6r%20og%20fl%C3%B8te.md".to_string()), "{keys:?}");
-    assert!(keys.contains(&"/notes/quire/Field%20Notes/.quire/manifest.json".to_string()), "{keys:?}");
-    assert!(keys.contains(&"/notes/quire/Secret%20Notes/.quire/manifest.bin".to_string()), "{keys:?}");
+    assert!(keys.contains(&"/notes/tarn/Field%20Notes/Notater/Bl%C3%A5b%C3%A6r%20og%20fl%C3%B8te.md".to_string()), "{keys:?}");
+    assert!(keys.contains(&"/notes/tarn/Field%20Notes/.quire/manifest.json".to_string()), "{keys:?}");
+    assert!(keys.contains(&"/notes/tarn/Secret%20Notes/.quire/manifest.bin".to_string()), "{keys:?}");
     assert!(!keys.iter().any(|k| k.contains("Ideas")), "the deleted note is gone: {keys:?}");
-    assert!(!keys.iter().any(|k| k.starts_with("/notes/quire/Secret%20Notes/Notater")), "encrypted names hide paths: {keys:?}");
+    assert!(!keys.iter().any(|k| k.starts_with("/notes/tarn/Secret%20Notes/Notater")), "encrypted names hide paths: {keys:?}");
 }
 
 #[test]
@@ -366,16 +366,16 @@ fn an_unsaved_base_loses_no_remote_edit() {
 }
 
 /// A read-only check against the store in a real settings file, with timings:
-/// `QUIRE_LIVE_STATE=~/.config/quire/state.json cargo test live_store_check -- --ignored --nocapture`.
+/// `TARN_LIVE_STATE=~/.config/tarn/state.json cargo test live_store_check -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn live_store_check() {
-    let Ok(path) = std::env::var("QUIRE_LIVE_STATE") else { return };
+    let Ok(path) = std::env::var("TARN_LIVE_STATE") else { return };
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let sy = &state["settings"]["sync"];
     let provider = sy["provider"].as_str().unwrap_or("none").to_string();
     let cfg: BTreeMap<String, String> = sy["cfg"][&provider].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect();
-    let prefix = clean_prefix(cfg.get("prefix").map_or("quire/notes/", |s| s.as_str()));
+    let prefix = clean_prefix(cfg.get("prefix").map_or("tarn/notes/", |s| s.as_str()));
     let r = Remote { provider, cfg, prefix, encrypt: sy["encrypt"].as_bool().unwrap_or(false), pass: sy["pass"].as_str().unwrap_or("").to_string() };
     let store = open_store(&r).unwrap();
     for key in [".quire/format.json", ".quire/manifest.json", ".quire/manifest.json", "missing-object.md"] {
@@ -391,16 +391,16 @@ fn live_store_check() {
 }
 
 /// Prints a summary of the remote manifest in a real settings file: counts, devices and
-/// conflict copies. `QUIRE_LIVE_STATE=… cargo test live_manifest_summary -- --ignored --nocapture`.
+/// conflict copies. `TARN_LIVE_STATE=… cargo test live_manifest_summary -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn live_manifest_summary() {
-    let Ok(path) = std::env::var("QUIRE_LIVE_STATE") else { return };
+    let Ok(path) = std::env::var("TARN_LIVE_STATE") else { return };
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let sy = &state["settings"]["sync"];
     let provider = sy["provider"].as_str().unwrap_or("none").to_string();
     let cfg: BTreeMap<String, String> = sy["cfg"][&provider].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect();
-    let prefix = clean_prefix(cfg.get("prefix").map_or("quire/notes/", |s| s.as_str()));
+    let prefix = clean_prefix(cfg.get("prefix").map_or("tarn/notes/", |s| s.as_str()));
     let r = Remote { provider, cfg, prefix, encrypt: sy["encrypt"].as_bool().unwrap_or(false), pass: sy["pass"].as_str().unwrap_or("").to_string() };
     let store = open_store(&r).unwrap();
     let keys = open_format(store.as_ref(), &r, false).unwrap();
@@ -421,16 +421,16 @@ fn live_manifest_summary() {
 }
 
 /// Reads every object in the remote manifest once, as a first sync does, and counts the
-/// answers. Read-only. `QUIRE_LIVE_STATE=… cargo test live_burst -- --ignored --nocapture`.
+/// answers. Read-only. `TARN_LIVE_STATE=… cargo test live_burst -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn live_burst() {
-    let Ok(path) = std::env::var("QUIRE_LIVE_STATE") else { return };
+    let Ok(path) = std::env::var("TARN_LIVE_STATE") else { return };
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let sy = &state["settings"]["sync"];
     let provider = sy["provider"].as_str().unwrap_or("none").to_string();
     let cfg: BTreeMap<String, String> = sy["cfg"][&provider].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect();
-    let prefix = clean_prefix(cfg.get("prefix").map_or("quire/notes/", |s| s.as_str()));
+    let prefix = clean_prefix(cfg.get("prefix").map_or("tarn/notes/", |s| s.as_str()));
     let r = Remote { provider, cfg, prefix, encrypt: sy["encrypt"].as_bool().unwrap_or(false), pass: sy["pass"].as_str().unwrap_or("").to_string() };
     let store = open_store(&r).unwrap();
     let keys = open_format(store.as_ref(), &r, false).unwrap();
@@ -462,5 +462,5 @@ fn a_busy_gateway_is_retried() {
     assert!(objects.lock().unwrap().len() >= 42);
     let (url, _) = s3_server_failing("testsecret", 1);
     let err = test(&custom(&url, "notes", "testsecret", false), 0, false).unwrap_err();
-    assert_eq!(err, "The storage service did not answer in time (504). Quire tries again on the next sync.");
+    assert_eq!(err, "The storage service did not answer in time (504). Tarn tries again on the next sync.");
 }

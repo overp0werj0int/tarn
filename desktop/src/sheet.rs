@@ -1,6 +1,6 @@
 //! The edit sheet (`docs/reader-writer/behavior/edit-sheet.md`, phase 8): `e` and `E` in the
 //! reader open one block, or its section, as source lines in the writer's editor over the
-//! page, and save them back through Quire's own save path. The view is `ui/sheet.rs`.
+//! page, and save them back through Tarn's own save path. The view is `ui/sheet.rs`.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn preview_lightbox_edit_opens_edit_sheet() {
-        let dir = std::env::temp_dir().join(format!("quire-lb-edit-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-lb-edit-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Pic.md"), "# Pic\n\n![alt](attachments/a.png)\n").unwrap();
@@ -808,7 +808,7 @@ mod tests {
 
     #[test]
     fn board_card_mini_window_preview_edit_save_returns_to_preview() {
-        let dir = std::env::temp_dir().join(format!("quire-card-mini-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-card-mini-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = "---\nkanban-plugin: board\n---\n\n# Sprint\n\n## Todo\n\n- [ ] Write spec\n\n  Initial details.\n";
@@ -856,7 +856,7 @@ mod tests {
 
     #[test]
     fn board_mode_gating_and_explicit_note_mode_memory() {
-        let dir = std::env::temp_dir().join(format!("quire-board-gate-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Board.md"), "---\nkanban-plugin: board\n---\n\n# Board\n\n## Todo\n\n- [ ] Task\n").unwrap();
@@ -901,7 +901,7 @@ mod tests {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
         let was_reduced = crate::motion::reduced();
         crate::motion::set(false);
-        let dir = std::env::temp_dir().join(format!("quire-prv02-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-prv02-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut src = String::from("# Reflow\n\n");

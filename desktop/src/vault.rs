@@ -1,11 +1,11 @@
 //! Desktop writer thread (`Writer`, `Op`), sample-folder writer, and re-exports of
-//! UI-free vault helpers from `quire_core::vault`.
+//! UI-free vault helpers from `tarn_core::vault`.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 
-pub use quire_core::vault::*;
+pub use tarn_core::vault::*;
 
 #[derive(Debug)]
 pub enum Op {
@@ -49,7 +49,7 @@ pub enum Op {
     SaveSyncBase { path: PathBuf, bytes: Vec<u8>, failures_before: usize },
 }
 
-/// Outcome reported back to the UI thread after `quire-writer` handles an [`Op::Write`].
+/// Outcome reported back to the UI thread after `tarn-writer` handles an [`Op::Write`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WriteOutcome {
     /// Atomic write succeeded; `rev` is the 12-hex content rev now on disk.
@@ -93,7 +93,7 @@ impl Writer {
             }
         };
         std::thread::Builder::new()
-            .name("quire-writer".into())
+            .name("tarn-writer".into())
             .spawn(move || {
                 let mut trash = Trash::new();
                 while let Ok(op) = rx.recv() {
@@ -184,7 +184,7 @@ impl Writer {
                             write_atomic(path, bytes)
                         };
                         if let Err(e) = r {
-                            eprintln!("quire: could not save the sync record: {e}");
+                            eprintln!("tarn: could not save the sync record: {e}");
                         }
                         continue;
                     }
@@ -439,7 +439,7 @@ mod tests {
 
     #[test]
     fn a_deleted_folder_moves_to_the_trash_with_its_files() {
-        let root = std::env::temp_dir().join(format!("quire-delfolder-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-delfolder-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for p in ["Drafts/Old/A.md", "Drafts/Old/img.png"] {
             std::fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
@@ -463,7 +463,7 @@ mod tests {
 
     #[test]
     fn a_restore_puts_back_what_the_last_delete_moved() {
-        let root = std::env::temp_dir().join(format!("quire-restore-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-restore-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let mut trash = Trash::new();
         let mut run = |op: Op| apply(&op, &mut trash);
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn trash_list_restore_and_empty_round_trip() {
-        let root = std::env::temp_dir().join(format!("quire-trash-view-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-view-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Drafts")).unwrap();
         std::fs::write(root.join("Drafts/Idea.md"), "# Idea\n").unwrap();
@@ -526,7 +526,7 @@ mod tests {
 
     #[test]
     fn trash_preserves_dash_filenames_and_nested_paths() {
-        let root = std::env::temp_dir().join(format!("quire-trash-dash-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-dash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Sub")).unwrap();
         std::fs::create_dir_all(root.join("Folder/Sub")).unwrap();
@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn trash_restore_clears_stale_undo_toast() {
-        let root = std::env::temp_dir().join(format!("quire-trash-undo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("2026 - Plan.md"), "# Plan\n").unwrap();
@@ -612,7 +612,7 @@ mod tests {
 
     #[test]
     fn nav_back_and_forward_history() {
-        let root = std::env::temp_dir().join(format!("quire-nav-hist-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-nav-hist-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("Alpha.md"), "# Alpha\n").unwrap();
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn trash_per_item_delete_and_multi_restore_stays_open() {
-        let root = std::env::temp_dir().join(format!("quire-trash-c45-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-c45-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("One.md"), "# First Heading\nBody preview line.\n").unwrap();
@@ -702,7 +702,7 @@ mod tests {
 
     #[test]
     fn keep_conflict_version_supports_full_undo_recovery() {
-        let root = std::env::temp_dir().join(format!("quire-conflict-undo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-conflict-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("Beta.md"), "# Original Beta\nOriginal body.\n").unwrap();
@@ -736,7 +736,7 @@ mod tests {
 
     #[test]
     fn trash_records_true_deletion_timestamp_and_reads_legacy_meta() {
-        let root = std::env::temp_dir().join(format!("quire-trash-ts-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-trash-ts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Drafts")).unwrap();
         std::fs::write(root.join("Drafts/Old.md"), "# Old\n").unwrap();
@@ -763,7 +763,7 @@ mod tests {
     #[test]
     fn dirty_open_tab_surfaces_conflict_banner_instead_of_clobbering_mcp_edit() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-dirty-conflict-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-dirty-conflict-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -803,7 +803,7 @@ mod tests {
         .unwrap();
         assert!(upd_res["result"].get("isError").is_none(), "{upd_res}");
 
-        // Now Quire's 0.5s autosave fires BEFORE the 1.5s watcher has even polled.
+        // Now Tarn's 0.5s autosave fires BEFORE the 1.5s watcher has even polled.
         rt.update(|s, tx| {
             s.poll(1.0, tx);
         });
@@ -884,7 +884,7 @@ mod tests {
     #[test]
     fn continuous_typing_across_autosave_and_watcher_echo_never_shows_conflict_banner() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-autosave-echo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-autosave-echo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -911,7 +911,7 @@ mod tests {
             s.poll(1.1, tx);
             s.set_text("Draft.md", "# Draft\nEdit 1 and Edit 2.\n".into());
         });
-        // Simulate the watcher delivering Quire's own autosave ("Edit 1.") while Edit 2 is dirty.
+        // Simulate the watcher delivering Tarn's own autosave ("Edit 1.") while Edit 2 is dirty.
         if let Some(w) = &rt.state.watcher {
             w.inbox.lock().unwrap().changed.push(("Draft.md".into(), "# Draft\nEdit 1.\n".into()));
         }
@@ -938,7 +938,7 @@ mod tests {
 
     #[test]
     fn scan_trash_notes_reconstructs_nested_and_duplicate_paths() {
-        let root = std::env::temp_dir().join(format!("quire-scan-trash-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-scan-trash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Docs")).unwrap();
         std::fs::create_dir_all(root.join("Archive/Sub")).unwrap();
@@ -963,7 +963,7 @@ mod tests {
 
     #[test]
     fn delete_batch_and_restore_batch_round_trip_with_meta() {
-        let root = std::env::temp_dir().join(format!("quire-batch-trash-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-batch-trash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("attachments")).unwrap();
         std::fs::write(root.join("attachments/a.png"), b"png-a").unwrap();
@@ -995,7 +995,7 @@ mod tests {
     #[test]
     fn writer_purge_expired_trash_and_non_destructive_sample_restore() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let work = std::env::temp_dir().join(format!("quire-eng05-flow-{}", std::process::id()));
+        let work = std::env::temp_dir().join(format!("tarn-eng05-flow-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&work);
         let home = work.join("home");
         let docs = home.join("Documents");
@@ -1069,7 +1069,7 @@ mod tests {
     #[test]
     fn trash_inline_undo_reverses_restore_and_permanent_delete() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-trash-inline-undo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-trash-inline-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -1147,7 +1147,7 @@ mod tests {
     #[test]
     fn welcome_detected_vaults_render_and_open_in_place() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let work = std::env::temp_dir().join(format!("quire-wel-detect-{}", std::process::id()));
+        let work = std::env::temp_dir().join(format!("tarn-wel-detect-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&work);
         let home = work.join("home");
         let cfg = home.join(".config");
@@ -1158,13 +1158,13 @@ mod tests {
         let prev_home = std::env::var_os("HOME");
         let prev_cfg = std::env::var_os("XDG_CONFIG_HOME");
         let prev_data = std::env::var_os("XDG_DATA_HOME");
-        let prev_state = std::env::var_os("QUIRE_STATE");
+        let prev_state = std::env::var_os("TARN_STATE");
         // SAFETY: guarded by `scroll_tests::ENV`.
         unsafe {
             std::env::set_var("HOME", &home);
             std::env::set_var("XDG_CONFIG_HOME", &cfg);
             std::env::set_var("XDG_DATA_HOME", &data);
-            std::env::set_var("QUIRE_STATE", work.join("state.json"));
+            std::env::set_var("TARN_STATE", work.join("state.json"));
         }
 
         let settle = |rt: &mut rune::Runtime<crate::app::App>| {
@@ -1238,7 +1238,7 @@ mod tests {
             match prev_home { Some(v) => std::env::set_var("HOME", v), None => std::env::remove_var("HOME") }
             match prev_cfg { Some(v) => std::env::set_var("XDG_CONFIG_HOME", v), None => std::env::remove_var("XDG_CONFIG_HOME") }
             match prev_data { Some(v) => std::env::set_var("XDG_DATA_HOME", v), None => std::env::remove_var("XDG_DATA_HOME") }
-            match prev_state { Some(v) => std::env::set_var("QUIRE_STATE", v), None => std::env::remove_var("QUIRE_STATE") }
+            match prev_state { Some(v) => std::env::set_var("TARN_STATE", v), None => std::env::remove_var("TARN_STATE") }
         }
         let _ = std::fs::remove_dir_all(&work);
     }

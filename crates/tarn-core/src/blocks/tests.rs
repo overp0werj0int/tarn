@@ -1,4 +1,4 @@
-//! omarky's `test/tst_blocks.qml`, ported (VER-38), plus Quire's own syntax (BLK-101) and the
+//! omarky's `test/tst_blocks.qml`, ported (VER-38), plus Tarn's own syntax (BLK-101) and the
 //! inline rules the parser owns (PAGE-80 to PAGE-82).
 
 use super::*;
@@ -435,7 +435,7 @@ fn keys_survive_edits_elsewhere() {
     assert_ne!(ka[1], ka[3]);
 }
 
-// ---------- Quire's syntax and the inline rules ----------
+// ---------- Tarn's syntax and the inline rules ----------
 
 #[test]
 fn blk_101_wiki_links_tags_and_embeds() {

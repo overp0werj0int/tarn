@@ -2,13 +2,13 @@
 
 Status: accepted, 2026-11-17. Revised the same day after the first version was tried.
 
-The user wants Quire as the default app for `.md` files, including files outside the folders
-in its list. Before this change, `quire path/to/note.md` opened the note's whole parent folder
+The user wants Tarn as the default app for `.md` files, including files outside the folders
+in its list. Before this change, `tarn path/to/note.md` opened the note's whole parent folder
 as a notes folder. That had four side effects. The folder joined the list. It became the
 folder opened at the next start. The app read and watched all of it. If sync was connected,
 the app synced it.
 
-Decision: Quire has two separate modes.
+Decision: Tarn has two separate modes.
 
 - **Folder mode** treats a folder as a vault: files, search, tags, sync, the MCP server,
   sessions. This is the app as it was.

@@ -496,7 +496,7 @@ mod tests {
 
     fn open_vault(tag: &str, mode: Mode, left_open: bool) -> (Runtime<App>, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "quire-pal04-{tag}-{}-{}",
+            "tarn-pal04-{tag}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));

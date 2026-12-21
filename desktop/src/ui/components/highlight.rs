@@ -2,7 +2,7 @@
 //! `MAP-055`, `BRD-012`).
 //!
 //! One configurable codepath — [`SelectionStyle`], the [`Selectable`] extension trait on
-//! [`rune::El`], and the [`Highlight`] builder — governs every selectable surface in Quire
+//! [`rune::El`], and the [`Highlight`] builder — governs every selectable surface in Tarn
 //! using a Fey / Linear-inspired accent language completely independent of pointer hover:
 //! - Crisp `1.5 pt` contrast-verified accent border (`>= 3.1:1` on every light and dark theme).
 //! - No fill: the border alone marks the selection, so nothing behind it is tinted.
@@ -343,7 +343,7 @@ impl SelectionStyle {
 
 /// Uniform keyboard & pointer selection extension trait for any Rune element (`El`).
 ///
-/// Applies Quire's canonical Fey/Linear-inspired accent selection independently of pointer
+/// Applies Tarn's canonical Fey/Linear-inspired accent selection independently of pointer
 /// hover (so `.hover(...)` remains completely decoupled from selection), while allowing
 /// per-item customization through [`SelectionStyle`] whenever a special surface needs it.
 pub trait Selectable: Sized {
@@ -515,7 +515,7 @@ impl<'a> Highlight<'a> {
 
     /// Standard UI chrome selection + independent zone hover for `zone`.
     ///
-    /// Keyboard selection renders Quire's canonical Fey/Linear accent border (no fill)
+    /// Keyboard selection renders Tarn's canonical Fey/Linear accent border (no fill)
     /// via [`Selectable`]; pointer hover renders `zone.hover(p)` independently.
     pub fn chrome(p: &'a Pal, zone: Zone) -> Self {
         let style = SelectionStyle::standard(p, zone);
@@ -615,7 +615,7 @@ impl<'a> Highlight<'a> {
     }
 
     /// Externally-indexed list row selection (`Ctrl+K` Command Palette, Tag Picker, Keyboard Help,
-    /// Editor Autocomplete): renders Quire's canonical Fey/Linear accent border and optional
+    /// Editor Autocomplete): renders Tarn's canonical Fey/Linear accent border and optional
     /// inner glow when `active` is true, completely independent of pointer hover.
     pub fn controlled(p: &'a Pal, active: bool) -> Self {
         let style = SelectionStyle::standard(p, Zone::Chrome);
@@ -682,7 +682,7 @@ impl<'a> Highlight<'a> {
 
     /// Spatial sliding selection overlay for Map, Kanban Board, and Attachments Gallery.
     ///
-    /// Defaults to Quire's unified Fey/Linear accent selection (`SelectionStyle::spatial`: crisp
+    /// Defaults to Tarn's unified Fey/Linear accent selection (`SelectionStyle::spatial`: crisp
     /// `1.5 pt` contrast-lifted accent border flush on the item's edge, no fill, and optional
     /// diffused inner accent edge glow, with zero zoom or drop shadow). Callers can
     /// customize any property or opt into `.glass(GlassConfig)` through the same builder.
@@ -1230,7 +1230,7 @@ mod tests {
     #[test]
     fn keyboard_selection_is_independent_of_hover_and_unscaled_on_board_and_map() {
         let _env = crate::gui_tests::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-sel-uniform-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-sel-uniform-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let note = "---\nkanban-plugin: list\n---\n\n# Board\n\n## Todo\n\n- [ ] First card\n- [ ] Second card\n";
         let (mut rt, _) = crate::bench::open(&dir, note, crate::app::Mode::Board);

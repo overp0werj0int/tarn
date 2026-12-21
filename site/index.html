@@ -1,35 +1,35 @@
 <!doctype html>
 <!--
-  REPOSITORY URL: data-repo below holds the GitHub repository of Quire.
+  REPOSITORY URL: data-repo below holds the GitHub repository of Tarn.
   site.js builds every source and release link from this one value.
   The Pages workflow replaces the placeholder at deploy time.
 -->
-<html lang="en" data-repo="https://github.com/bjarneo/quire">
+<html lang="en" data-repo="https://github.com/overp0werj0int/tarn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quire · A plain editor for folders of Markdown files</title>
-<meta name="description" content="Quire edits a folder of plain Markdown files on your disk. Wiki links, tags, search, focus mode, sync to storage you control and an MCP server for AI apps. For Linux desktop.">
+<title>Tarn · A plain editor for folders of Markdown files</title>
+<meta name="description" content="Tarn edits a folder of plain Markdown files on your disk. Wiki links, tags, search, focus mode, sync to storage you control and an MCP server for AI apps. For Linux desktop.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1f1d1a" media="(prefers-color-scheme: dark)">
 
 <!-- SITE URL: crawlers need absolute URLs here. The Pages workflow replaces the placeholder. -->
-<link rel="canonical" href="https://bjarneo.github.io/quire/">
+<link rel="canonical" href="https://overp0werj0int.github.io/tarn/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Quire">
-<meta property="og:title" content="Quire">
+<meta property="og:site_name" content="Tarn">
+<meta property="og:title" content="Tarn">
 <meta property="og:description" content="A plain editor for folders of Markdown files. For Linux desktop.">
-<meta property="og:url" content="https://bjarneo.github.io/quire/">
-<meta property="og:image" content="https://bjarneo.github.io/quire/assets/og.png">
+<meta property="og:url" content="https://overp0werj0int.github.io/tarn/">
+<meta property="og:image" content="https://overp0werj0int.github.io/tarn/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The name Quire above a screenshot of the Quire editor with a Markdown note open.">
+<meta property="og:image:alt" content="The name Tarn above a screenshot of the Tarn editor with a Markdown note open.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Quire">
+<meta name="twitter:title" content="Tarn">
 <meta name="twitter:description" content="A plain editor for folders of Markdown files. For Linux desktop.">
-<meta name="twitter:image" content="https://bjarneo.github.io/quire/assets/og.png">
-<meta name="twitter:image:alt" content="The name Quire above a screenshot of the Quire editor with a Markdown note open.">
+<meta name="twitter:image" content="https://overp0werj0int.github.io/tarn/assets/og.png">
+<meta name="twitter:image:alt" content="The name Tarn above a screenshot of the Tarn editor with a Markdown note open.">
 
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -41,7 +41,7 @@
   (function () {
     var root = document.documentElement, choice = null;
     root.classList.add('js');
-    try { choice = window.localStorage.getItem('quire-theme'); } catch (e) {}
+    try { choice = window.localStorage.getItem('tarn-theme'); } catch (e) {}
     if (choice === 'light' || choice === 'dark') root.setAttribute('data-theme', choice);
   })();
 </script>
@@ -52,7 +52,7 @@
 
 <header class="site-header">
   <div class="wrap header-row">
-    <a class="lockup lockup--header" href="#top"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">quire</span></a>
+    <a class="lockup lockup--header" href="#top"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">tarn</span></a>
     <nav class="nav" aria-label="Sections">
       <a href="#plain-files">Features</a>
       <a href="#mcp">AI tools</a>
@@ -73,11 +73,11 @@
   <section class="hero" id="top" aria-labelledby="hero-title">
     <div class="wrap hero-text">
       <div class="hero-name">
-        <h1 class="lockup lockup--hero" id="hero-title"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">quire</span></h1>
+        <h1 class="lockup lockup--hero" id="hero-title"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">tarn</span></h1>
         <p class="tagline">A plain editor for folders of Markdown files.</p>
       </div>
       <div class="hero-lede">
-        <p class="lede">Quire keeps each note as a plain <code>.md</code> file in a folder you choose. Write in source with live highlighting, read in preview, and link notes with <span class="wl"><span class="wl-b">[[</span>wiki links<span class="wl-b">]]</span></span>.</p>
+        <p class="lede">Tarn keeps each note as a plain <code>.md</code> file in a folder you choose. Write in source with live highlighting, read in preview, and link notes with <span class="wl"><span class="wl-b">[[</span>wiki links<span class="wl-b">]]</span></span>.</p>
         <div class="actions">
           <a class="btn btn--primary" href="#download">
             <svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -96,7 +96,7 @@
         <div class="shot shot--hero">
           <picture data-themed>
             <source media="(prefers-color-scheme: dark)" srcset="assets/editor-dark.png">
-            <img src="assets/editor-light.png" width="1280" height="800" fetchpriority="high" alt="The Quire desktop app with a note open in source mode. The file tree is on the left. The formatting toolbar is above the highlighted Markdown text. The outline and backlinks are on the right.">
+            <img src="assets/editor-light.png" width="1280" height="800" fetchpriority="high" alt="The Tarn desktop app with a note open in source mode. The file tree is on the left. The formatting toolbar is above the highlighted Markdown text. The outline and backlinks are on the right.">
           </picture>
         </div>
       </div>
@@ -112,7 +112,7 @@
         </div>
       </div>
       <div class="shot shot--video">
-        <video data-promo src="assets/quire.mp4" poster="assets/quire-poster.png" width="1280" height="800" muted loop playsinline controls preload="metadata" aria-label="A 38 second recording of the Quire desktop app."></video>
+        <video data-promo src="assets/tarn.mp4" poster="assets/tarn-poster.png" width="1280" height="800" muted loop playsinline controls preload="metadata" aria-label="A 38 second recording of the Tarn desktop app."></video>
       </div>
     </div>
   </section>
@@ -121,10 +121,10 @@
     <div class="wrap split">
       <div class="split-main">
         <h2 id="plain-files-title"><span class="md" aria-hidden="true">##</span>Plain files</h2>
-        <p class="statement">Your notes are Markdown files in a folder on your disk. Quire opens the folder and edits the files in place.</p>
+        <p class="statement">Your notes are Markdown files in a folder on your disk. Tarn opens the folder and edits the files in place.</p>
         <ul class="points">
-          <li><strong>Any app can open them.</strong> A text editor, <code>grep</code> or <code>git</code> sees the same files that Quire sees.</li>
-          <li><strong>No database, no lock-in.</strong> There is no import step and no export step. If you stop using Quire, your notes stay where they are.</li>
+          <li><strong>Any app can open them.</strong> A text editor, <code>grep</code> or <code>git</code> sees the same files that Tarn sees.</li>
+          <li><strong>No database, no lock-in.</strong> There is no import step and no export step. If you stop using Tarn, your notes stay where they are.</li>
           <li><strong>Use the folder you have.</strong> Open any folder of <code>.md</code> files, or create a new folder anywhere on your disk.</li>
         </ul>
       </div>
@@ -153,7 +153,7 @@
           <p>Source mode shows your Markdown with live highlighting in a monospaced font. The syntax stays in view, so the screen always matches the file.</p>
           <p>Preview renders the note like a page, in a serif or a sans typeface. Press <kbd>Ctrl+E</kbd> to switch between the two.</p>
           <p>A floating toolbar at the top of the note stays in view while you scroll. It adds bold, italics, headings, links, lists, tasks, quotes, code and images. <kbd>Ctrl+B</kbd>, <kbd>Ctrl+I</kbd> and <kbd>Ctrl+K</kbd> work too. The lock button at the end of the toolbar locks a note with its own password.</p>
-          <p>Images show in the preview. Drag an image onto a note, paste one, or pick one with the image button. Quire copies it into the <code>attachments</code> folder and links it.</p>
+          <p>Images show in the preview. Drag an image onto a note, paste one, or pick one with the image button. Tarn copies it into the <code>attachments</code> folder and links it.</p>
           <ul class="ticks">
             <li>Task lists have checkboxes that you can tick in preview.</li>
             <li>Lists continue when you press <kbd>Enter</kbd>.</li>
@@ -190,10 +190,10 @@
       <div class="head">
         <h2 id="links-title"><span class="md" aria-hidden="true">##</span>Links, tags and backlinks</h2>
         <div class="prose">
-          <p>Put a note name in double square brackets to link to it, as in <span class="wl"><span class="wl-b">[[</span>Reading list<span class="wl-b">]]</span></span>. <kbd>Ctrl</kbd>-click a link to follow it. If the note does not exist yet, Quire creates it.</p>
+          <p>Put a note name in double square brackets to link to it, as in <span class="wl"><span class="wl-b">[[</span>Reading list<span class="wl-b">]]</span></span>. <kbd>Ctrl</kbd>-click a link to follow it. If the note does not exist yet, Tarn creates it.</p>
           <p>Add <span class="tag">#tags</span> anywhere in a note. The tags panel lists each tag with a count. Full-text search looks through every note in the folder.</p>
           <p>The <span class="label">outline</span> shows the headings of the open note. Under it, <span class="label">linked from</span> lists the notes that link to this one.</p>
-          <p>When you rename a note, Quire rewrites the links to it in your other notes.</p>
+          <p>When you rename a note, Tarn rewrites the links to it in your other notes.</p>
         </div>
       </div>
       <figure class="figure" data-switch>
@@ -243,7 +243,7 @@
     <div class="wrap">
       <div class="focus-text">
         <h2 id="focus-title"><span class="md" aria-hidden="true">##</span>Focus mode</h2>
-        <p>Press <kbd>Ctrl+.</kbd> to hide the sidebar, the tabs and every other control. Quire dims all paragraphs except the one you write in.</p>
+        <p>Press <kbd>Ctrl+.</kbd> to hide the sidebar, the tabs and every other control. Tarn dims all paragraphs except the one you write in.</p>
         <p>Typewriter scrolling keeps the line you type near the middle of the screen. Press <kbd>Ctrl+.</kbd> again to leave focus mode.</p>
       </div>
       <figure class="focus-figure">
@@ -290,7 +290,7 @@
       <div class="head">
         <h2 id="mcp-title"><span class="md" aria-hidden="true">##</span>Works with your AI tools</h2>
         <div class="prose">
-          <p>Quire includes an MCP server. MCP is the Model Context Protocol. With it, AI apps such as Claude Desktop or Cursor can list, read and search the notes in a folder.</p>
+          <p>Tarn includes an MCP server. MCP is the Model Context Protocol. With it, AI apps such as Claude Desktop or Cursor can list, read and search the notes in a folder.</p>
           <p>Access is read only by default. If you allow writes, an AI app can also create, change, rename and delete notes. A deleted note goes to the <code>.trash</code> folder inside your notes folder.</p>
           <p>Each tool has its own switch. Hidden folders do not show up in listings or search results.</p>
         </div>
@@ -305,11 +305,11 @@
             <button type="button" class="btn btn--small" data-copy>Copy</button>
           </div>
           <div data-panel="stdio">
-            <p class="config-note">The AI app starts <code>quire mcp</code> itself. Put this in its MCP settings:</p>
+            <p class="config-note">The AI app starts <code>tarn mcp</code> itself. Put this in its MCP settings:</p>
 <pre class="code"><code>{
   "mcpServers": {
-    "quire": {
-      "command": "quire",
+    "tarn": {
+      "command": "tarn",
       "args": [
         "mcp",
         "--folder",
@@ -320,10 +320,10 @@
 }</code></pre>
           </div>
           <div data-panel="http" class="is-off">
-            <p class="config-note">While Quire is open, it serves a local endpoint on <code>127.0.0.1</code>. Copy the token from the MCP settings.</p>
+            <p class="config-note">While Tarn is open, it serves a local endpoint on <code>127.0.0.1</code>. Copy the token from the MCP settings.</p>
 <pre class="code"><code>{
   "mcpServers": {
-    "quire": {
+    "tarn": {
       "url": "http://127.0.0.1:3917/mcp",
       "headers": {
         "Authorization": "Bearer &lt;token&gt;"
@@ -351,8 +351,8 @@
       <div class="head">
         <h2 id="sync-title"><span class="md" aria-hidden="true">##</span>Sync to storage you control</h2>
         <div class="prose">
-          <p>Your notes stay on your device first. Quire can keep a copy in object storage that you control.</p>
-          <p>Turn on Encrypt before upload, and Quire encrypts each note with <span class="nowrap">AES-256-GCM</span> before upload. The key comes from a passphrase. The storage provider sees no note names and no note text.</p>
+          <p>Your notes stay on your device first. Tarn can keep a copy in object storage that you control.</p>
+          <p>Turn on Encrypt before upload, and Tarn encrypts each note with <span class="nowrap">AES-256-GCM</span> before upload. The key comes from a passphrase. The storage provider sees no note names and no note text.</p>
           <p>A note you write on one machine opens on another through the same storage bucket.</p>
         </div>
       </div>
@@ -382,11 +382,11 @@
           </div>
           <div>
             <dt>conflicts</dt>
-            <dd><p>If two devices change the same note, Quire keeps both versions. The second version is a copy named <code>&lt;name&gt; (conflict &lt;device&gt;).md</code>.</p></dd>
+            <dd><p>If two devices change the same note, Tarn keeps both versions. The second version is a copy named <code>&lt;name&gt; (conflict &lt;device&gt;).md</code>.</p></dd>
           </div>
           <div>
             <dt>format</dt>
-            <dd><p>The format is open and documented in <a href="https://github.com/bjarneo/quire/blob/main/SYNC.md" data-repo-path="/blob/main/SYNC.md">SYNC.md</a>.</p></dd>
+            <dd><p>The format is open and documented in <a href="https://github.com/overp0werj0int/tarn/blob/main/SYNC.md" data-repo-path="/blob/main/SYNC.md">SYNC.md</a>.</p></dd>
           </div>
         </dl>
         <figure class="figure" data-switch>
@@ -413,7 +413,7 @@
         <p class="prose-p">The desktop app uses these shortcuts. Press <kbd>Ctrl+P</kbd> to find a command when you forget its keys.</p>
       </div>
       <table class="keys">
-        <caption class="visually-hidden">Keyboard shortcuts in Quire</caption>
+        <caption class="visually-hidden">Keyboard shortcuts in Tarn</caption>
         <thead>
           <tr><th scope="col">Action</th><th scope="col">Keys</th></tr>
         </thead>
@@ -452,11 +452,11 @@
         <div class="first-steps">
           <figure class="figure">
             <div class="shot">
-              <img class="zoom" style="--z: 1.7; --at: 50% 46%; --z-sm: 2.2; --at-sm: 50% 42%" src="assets/welcome.png" width="1280" height="800" loading="lazy" decoding="async" alt="The first screen of Quire, with the choices Create a new folder and Open a folder.">
+              <img class="zoom" style="--z: 1.7; --at: 50% 46%; --z-sm: 2.2; --at-sm: 50% 42%" src="assets/welcome.png" width="1280" height="800" loading="lazy" decoding="async" alt="The first screen of Tarn, with the choices Create a new folder and Open a folder.">
             </div>
           </figure>
           <ol class="steps">
-            <li>Start Quire.</li>
+            <li>Start Tarn.</li>
             <li>Create a new folder, or open a folder of <code>.md</code> files that you already have.</li>
             <li>Press <kbd>Ctrl+N</kbd> to write your first note.</li>
           </ol>
@@ -470,7 +470,7 @@
 <footer class="site-footer">
   <div class="wrap footer-grid">
     <div>
-      <p class="lockup lockup--footer"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">quire</span></p>
+      <p class="lockup lockup--footer"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect class="mark-back" x="38" y="10" width="46" height="60" rx="6"/><rect class="mark-mid" x="27" y="20" width="46" height="60" rx="6"/><rect class="mark-front" x="16" y="30" width="46" height="60" rx="6"/></svg><span class="wordmark">tarn</span></p>
       <p class="footer-line">Open source under the MIT licence.</p>
     </div>
     <ul class="footer-links">

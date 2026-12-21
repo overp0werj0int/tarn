@@ -219,7 +219,7 @@ fn code(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: usize, tail: &st
 
 /// MAP-049: a Mermaid block as the preview draws its diagram (`P-MD-06`), the whole drawing
 /// fitted inside the card bounds on its panel as a picture is (MAP-046).
-/// None when the source is not a diagram Quire can draw: the card then shows it as code.
+/// None when the source is not a diagram Tarn can draw: the card then shows it as code.
 fn diagram(cx: &Cx, src: &str, tail: &str) -> Option<(El, [f32; 2])> {
     let look = cx.look;
     let c = &look.c;

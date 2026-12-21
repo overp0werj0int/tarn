@@ -101,7 +101,7 @@ def main():
     undecided = [i for i in issues if i not in got]
     lines += [f"Still open: {len(undecided)} of {len(issues)}" + (": " + ", ".join(undecided) if undecided and got else "") + ".", ""]
 
-    base_html = (HERE / "quire-design-system.html").read_text()
+    base_html = (HERE / "tarn-design-system.html").read_text()
     known = set(re.findall(r'data-component="([^"]+)"', base_html))
     seen = re.findall(r'data-component="([^"]+)"', text)
     fresh = sorted({c for c in seen if c not in known})

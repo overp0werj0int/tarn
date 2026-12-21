@@ -137,7 +137,7 @@ pub(super) fn dialog(v: V, dlg: &LockDialog) -> Card {
     let desc = if changing {
         "Re-encrypts this note with a new password without writing plain text to disk. If you forget it, nobody can open the note."
     } else {
-        "Quire encrypts the note with this password. If you forget it, nobody can open the note."
+        "Tarn encrypts the note with this password. If you forget it, nobody can open the note."
     };
     let field = |key: &'static str, title: &str, ph: &'static str, submit: fn(&mut App, &mut Tx)| {
         col().w_full().gap(space::GAP_FIELD).child(label(title, styles::control_medium(), p.ink2)).child(password(v, key, ph, err.is_some(), submit))

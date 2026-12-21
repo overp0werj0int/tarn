@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Quire
+Name=Tarn
 GenericName=Markdown Editor
 Comment=A plain editor for folders of Markdown files
-Exec=quire %U
-Icon=quire
+Exec=tarn %U
+Icon=tarn
 Terminal=false
 Categories=Office;TextEditor;Utility;
-MimeType=inode/directory;text/markdown;x-scheme-handler/quire;
-StartupWMClass=quire
+MimeType=inode/directory;text/markdown;x-scheme-handler/tarn;
+StartupWMClass=tarn
 Keywords=markdown;notes;editor;wiki;

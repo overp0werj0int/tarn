@@ -1,6 +1,6 @@
 # Changes mode (deferred)
 
-Deferred by decision 0006. This is omarky's changes-mode behaviour as extracted from omarky 0.7.0, kept unchanged as the starting point for a later pass. Citations point into omarky. Nothing here is a Quire decision yet.
+Deferred by decision 0006. This is omarky's changes-mode behaviour as extracted from omarky 0.7.0, kept unchanged as the starting point for a later pass. Citations point into omarky. Nothing here is a Tarn decision yet.
 
 ## Concepts
 

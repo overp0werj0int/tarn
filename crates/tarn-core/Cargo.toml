@@ -1,9 +1,9 @@
 [package]
-name = "quire-core"
+name = "tarn-core"
 version = "0.5.2"
 edition = "2024"
 license = "MIT"
-description = "UI-free core logic for Quire: Markdown, blocks, writer, map, board, lock, vault, and sync."
+description = "UI-free core logic for Tarn: Markdown, blocks, writer, map, board, lock, vault, and sync."
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

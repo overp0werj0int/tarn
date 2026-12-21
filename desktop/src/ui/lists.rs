@@ -73,7 +73,7 @@ pub(super) enum Branch {
     /// A canvas, by path, so F2 renames it and Delete trashes it from the tree.
     Canvas { path: String },
     /// A folder, by path, whether it is open, its first row inside when it has one, and whether
-    /// it is a Quire-managed special folder (which ignores F2 and Delete).
+    /// it is a Tarn-managed special folder (which ignores F2 and Delete).
     Folder { path: String, open: bool, first: Option<String>, special: bool },
 }
 

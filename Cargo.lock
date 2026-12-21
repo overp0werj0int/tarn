@@ -2854,49 +2854,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "quire"
-version = "0.5.2"
-dependencies = [
- "aes-gcm",
- "base64",
- "embed-resource",
- "getrandom 0.2.17",
- "hmac",
- "html5ever",
- "limn-hl",
- "markup5ever_rcdom",
- "pbkdf2",
- "pulldown-cmark",
- "quire-core",
- "regex",
- "rsa",
- "rune",
- "rune-mermaid",
- "serde",
- "serde_json",
- "sha2",
- "ureq",
-]
-
-[[package]]
-name = "quire-core"
-version = "0.5.2"
-dependencies = [
- "aes-gcm",
- "base64",
- "getrandom 0.2.17",
- "hmac",
- "pbkdf2",
- "pulldown-cmark",
- "regex",
- "rsa",
- "serde",
- "serde_json",
- "sha2",
- "ureq",
-]
-
-[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4017,6 +3974,49 @@ dependencies = [
  "serde",
  "slotmap",
  "smallvec",
+]
+
+[[package]]
+name = "tarn"
+version = "0.5.2"
+dependencies = [
+ "aes-gcm",
+ "base64",
+ "embed-resource",
+ "getrandom 0.2.17",
+ "hmac",
+ "html5ever",
+ "limn-hl",
+ "markup5ever_rcdom",
+ "pbkdf2",
+ "pulldown-cmark",
+ "regex",
+ "rsa",
+ "rune",
+ "rune-mermaid",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tarn-core",
+ "ureq",
+]
+
+[[package]]
+name = "tarn-core"
+version = "0.5.2"
+dependencies = [
+ "aes-gcm",
+ "base64",
+ "getrandom 0.2.17",
+ "hmac",
+ "pbkdf2",
+ "pulldown-cmark",
+ "regex",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
 ]
 
 [[package]]

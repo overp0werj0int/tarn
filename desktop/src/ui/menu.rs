@@ -1,4 +1,4 @@
-//! Quire's in-app menus (WR-193), one layer each (`crate::layer::Menu`): the folder's menu
+//! Tarn's in-app menus (WR-193), one layer each (`crate::layer::Menu`): the folder's menu
 //! under its name, the tree's, the editor's (WR-135, SHEET-032), the page's block menu (RD-68),
 //! the map node menu (MAP-062), and the board card menu (BRD-028).
 //!
@@ -2465,7 +2465,7 @@ mod tests {
     #[test]
     fn reserved_trailing_check_slot_never_shifts_labels_on_toggle() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmot02-slot-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmot02-slot-{}", std::process::id()));
         let mut rt = setup_runtime(&dir, (1280.0, 800.0), 1);
 
         rt.update(|s, tx| s.focus_editor(tx));
@@ -2510,7 +2510,7 @@ mod tests {
     #[test]
     fn trigger_aligned_submenus_arrows_and_hover_intent_grace() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmot02-sub-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmot02-sub-{}", std::process::id()));
         let mut rt = setup_runtime(&dir, (1280.0, 800.0), 3);
 
         // Open tree-menu on Alpha.md via keyboard Shift+F10.
@@ -2603,7 +2603,7 @@ mod tests {
     #[test]
     fn tall_menus_cap_at_vh_minus_32_and_scroll() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmot02-scroll-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmot02-scroll-{}", std::process::id()));
         let mut rt = setup_runtime(&dir, (640.0, 320.0), 16);
 
         // Open tree-menu on Alpha.md and open Move to › (16 folder rows > 480 pt tall on 320 pt viewport).
@@ -2632,7 +2632,7 @@ mod tests {
         assert!(first_after[1] < first_before[1] - 20.0, "tall submenu must scroll vertically: before={first_before:?} after={first_after:?}");
 
         // Tall parent menu (edit-menu on very short 640x220 viewport -> cap = 188 pt).
-        let dir2 = std::env::temp_dir().join(format!("quire-pmot02-scroll-parent-{}", std::process::id()));
+        let dir2 = std::env::temp_dir().join(format!("tarn-pmot02-scroll-parent-{}", std::process::id()));
         let mut short_rt = setup_runtime(&dir2, (640.0, 220.0), 1);
         short_rt.update(|s, tx| s.focus_editor(tx));
         short_rt.frame(DT);
@@ -2649,7 +2649,7 @@ mod tests {
     #[test]
     fn folder_mode_sidebar_omits_open_shelf_and_topbar_tabs_dropdown_manages_open_tabs() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-open-tabs-menu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-open-tabs-menu-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(vault.join("Docs/Guides")).unwrap();

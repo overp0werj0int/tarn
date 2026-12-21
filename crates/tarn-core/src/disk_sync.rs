@@ -1,7 +1,7 @@
 //! Pure per-note disk synchronization and external-conflict state machine.
 //!
 //! Decouples autosave scheduling, in-flight `Writer` FIFO operations, and asynchronous `Watcher`
-//! filesystem polls so Quire's own writes (including delayed or out-of-order watcher echoes while
+//! filesystem polls so Tarn's own writes (including delayed or out-of-order watcher echoes while
 //! the user keeps typing) NEVER trigger false "Changed on disk" conflicts or revert newer local
 //! edits, while genuine external edits or deletions on dirty notes always pause autosave and
 //! surface a conflict.
@@ -13,7 +13,7 @@ use crate::vault::content_rev;
 /// Maximum number of unconsumed self-written revs retained per note for watcher echo suppression.
 const MAX_OWN_REVS: usize = 32;
 
-/// An external on-disk change detected while a note had unsaved local edits in Quire.
+/// An external on-disk change detected while a note had unsaved local edits in Tarn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExternalConflict {
     Modified { disk_text: String },
@@ -31,7 +31,7 @@ pub struct PlannedWrite {
 /// Action the host app should take after [`DiskSyncTracker::on_watcher_changed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WatcherChangeAction {
-    /// Watcher delivered an echo of Quire's own write or matching text; ignore it.
+    /// Watcher delivered an echo of Tarn's own write or matching text; ignore it.
     Ignore { conflict_cleared: bool },
     /// Note was clean and changed externally on disk; ingest `text` into the vault/editor.
     IngestExternal { text: String },
@@ -329,7 +329,7 @@ impl DiskSyncTracker {
         }
 
         if let Some(st) = self.notes.get_mut(rel) {
-            // 2. Echo of one of Quire's own writes (including an earlier autosave echoed while
+            // 2. Echo of one of Tarn's own writes (including an earlier autosave echoed while
             //    the user kept typing or while a newer write is in flight): consume and ignore!
             if st.consume_just_written(&rev) || st.has_in_flight_target(&rev) {
                 return WatcherChangeAction::Ignore { conflict_cleared: false };
@@ -424,32 +424,32 @@ mod tests {
     #[test]
     fn typing_across_autosave_and_watcher_echo_never_triggers_false_conflict() {
         let mut sm = DiskSyncTracker::new();
-        sm.seed_from_disk("quire.md", "T0");
+        sm.seed_from_disk("tarn.md", "T0");
 
         // User types T1, autosave fires.
-        sm.mark_dirty("quire.md");
+        sm.mark_dirty("tarn.md");
         let writes = sm.prepare_flush(|_| Some("T1"));
         assert_eq!(writes.len(), 1);
         assert_eq!(writes[0].expect_rev.as_deref(), Some(content_rev("T0").as_str()));
 
         // Writer writes T1 to disk and acks.
-        sm.on_write_ok("quire.md", &writes[0].written_rev);
+        sm.on_write_ok("tarn.md", &writes[0].written_rev);
 
         // User immediately keeps typing T2 (now dirty again).
-        sm.mark_dirty("quire.md");
+        sm.mark_dirty("tarn.md");
 
         // 1.5s polling Watcher wakes up and echoes our OWN autosave T1 while local text is T2!
-        let act = sm.on_watcher_changed("quire.md", "T1".into(), Some("T2"));
+        let act = sm.on_watcher_changed("tarn.md", "T1".into(), Some("T2"));
         assert_eq!(act, WatcherChangeAction::Ignore { conflict_cleared: false });
-        assert!(!sm.has_conflict("quire.md"), "own autosave echo must NEVER cause conflict");
-        assert!(sm.is_dirty("quire.md"), "T2 must stay dirty for next autosave");
+        assert!(!sm.has_conflict("tarn.md"), "own autosave echo must NEVER cause conflict");
+        assert!(sm.is_dirty("tarn.md"), "T2 must stay dirty for next autosave");
 
         // Next autosave writes T2 expecting H(T1) cleanly.
         let writes2 = sm.prepare_flush(|_| Some("T2"));
         assert_eq!(writes2.len(), 1);
         assert_eq!(writes2[0].expect_rev.as_deref(), Some(content_rev("T1").as_str()));
-        sm.on_write_ok("quire.md", &writes2[0].written_rev);
-        assert!(!sm.is_dirty("quire.md"));
+        sm.on_write_ok("tarn.md", &writes2[0].written_rev);
+        assert!(!sm.is_dirty("tarn.md"));
     }
 
     #[test]

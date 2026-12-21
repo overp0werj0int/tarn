@@ -110,7 +110,7 @@ The editor has keyboard focus nearly always and handles every key itself; window
 
 ### Undo granularity
 
-- **WR-63** Key-driven edits are applied as "remove range, then insert text" (`components/Editor.qml:54-62`). Whether that is one undo step is not guaranteed in omarky (inferred: a wrap with a selection can be two undo steps). Only accepting a rewrite uses a guaranteed single-step replace (`components/Editor.qml:64-71`, `native/markdownhighlighter.cpp:797-809`). Quire should decide this explicitly; one step per key is the obvious intent (inferred).
+- **WR-63** Key-driven edits are applied as "remove range, then insert text" (`components/Editor.qml:54-62`). Whether that is one undo step is not guaranteed in omarky (inferred: a wrap with a selection can be two undo steps). Only accepting a rewrite uses a guaranteed single-step replace (`components/Editor.qml:64-71`, `native/markdownhighlighter.cpp:797-809`). Tarn should decide this explicitly; one step per key is the obvious intent (inferred).
 
 ### Window command keys
 
@@ -180,7 +180,7 @@ All raised by the editor (`components/Editor.qml:368-383`). Without Shift: S sav
 - **WR-111** In the preview, Esc or Ctrl+P returns to the editor and focuses it; Ctrl+S saves. Other keys are the reader's (`writer/ui/app/WriterWindow.qml:381-385`).
 - **WR-112** Returning puts the user at the same place in the source: the editor's scroll and cursor are untouched while the preview is up (`README.md:93`; mechanism inferred from `writer/ui/app/WriterWindow.qml:102-105`).
 - **WR-113** While the preview shows, the outline is hidden, the header's bottom hairline shows, the top progress bar tracks the preview's progress, and the chrome stays visible (`writer/ui/app/WriterWindow.qml:47`, `writer/ui/app/WriterWindow.qml:415`, `writer/ui/app/WriterWindow.qml:429`, `writer/ui/app/WriterWindow.qml:604`).
-- **WR-114** The preview's text size follows the reader's saved zoom (omarky-reader state), not the writer's zoom (inferred from `services/Reading.qml:13`, `services/Prefs.qml:16-17`). Quire should decide whether that coupling is wanted.
+- **WR-114** The preview's text size follows the reader's saved zoom (omarky-reader state), not the writer's zoom (inferred from `services/Reading.qml:13`, `services/Prefs.qml:16-17`). Tarn should decide whether that coupling is wanted.
 
 ## 7. Find
 
@@ -224,7 +224,7 @@ All raised by the editor (`components/Editor.qml:368-383`). Without Shift: S sav
 - **WR-146** Reload when clean: with no unsaved edits, the new text replaces the editor text, the cursor keeps its offset (clamped to the new length), and the toast says "Reloaded from disk" (`writer/ui/app/WriterWindow.qml:199-206`, `writer/tools/check:56-58`).
 - **WR-147** Conflict when dirty: a banner `S(40)` tall under the header, across the window, washed with yellow at alpha 0.1 (light) or 0.09 (dark), a 1 px yellow line at alpha 0.25 along its bottom, centred content `S(10)` apart: "The file changed on disk." (bodySmall, text colour), a "Load theirs" chip and a "Keep mine" chip (bodySmall) (`writer/ui/app/WriterWindow.qml:487-523`).
 - **WR-148** "Load theirs" replaces the editor text with the disk text and clears the banner (cursor not preserved). "Keep mine" writes the editor text over the file and clears the banner (`writer/ui/app/WriterWindow.qml:506-521`).
-- **WR-149** While the banner is up, autosave is not suspended: further typing writes the editor text over the disk version 900 ms later, with the banner still showing (inferred from `writer/ui/app/WriterWindow.qml:216-224`). Quire should decide whether to pause autosave during a conflict.
+- **WR-149** While the banner is up, autosave is not suspended: further typing writes the editor text over the disk version 900 ms later, with the banner still showing (inferred from `writer/ui/app/WriterWindow.qml:216-224`). Tarn should decide whether to pause autosave during a conflict.
 - **WR-150** Open (Ctrl+O): a dialog titled "Open a Markdown file", filters "Markdown (*.md *.markdown *.mdown *.mkd *.txt)" and "All files (*)", starting in the file's folder, or home for a draft (`writer/ui/app/WriterWindow.qml:236-245`).
 - **WR-151** Opening a file from an empty draft window (empty or whitespace) loads it into that window and deletes the draft file; otherwise it opens in a new window, or brings forward the window that already has it (`writer/ui/app/WriterWindow.qml:87-93`, `writer/ui/app/WriterWindow.qml:316-320`, `writer/ui/shell.qml:33-50`).
 - **WR-152** Save As (Ctrl+Shift+S, or Ctrl+S on a draft): a save dialog titled "Save as", default suffix `md`, filters "Markdown (*.md)" and "All files (*)", starting in the file's folder, or `~/Documents` for a draft. On success the window switches to the new path, a former draft file is deleted, the path joins the recent list, and the toast says "Saved as NAME". On failure the toast says "Could not save: ERROR" (`writer/ui/app/WriterWindow.qml:247-282`).
@@ -237,7 +237,7 @@ All raised by the editor (`components/Editor.qml:368-383`). Without Shift: S sav
 ## 10. Help sheet (Ctrl+/)
 
 - **WR-158** Ctrl+/ or the `?` chip toggles the sheet; Esc or a click anywhere outside the card closes it; clicks on the card do nothing. Closing focuses the editor (`writer/ui/app/WriterWindow.qml:173`, `writer/ui/app/WriterWindow.qml:621-626`, `writer/ui/app/HelpSheet.qml:37`, `writer/ui/app/HelpSheet.qml:82`).
-- **WR-159** The editor keeps keyboard focus under the sheet, so typed characters still edit the hidden text (inferred: the sheet takes no focus). Quire should probably block text input while it shows.
+- **WR-159** The editor keeps keyboard focus under the sheet, so typed characters still edit the hidden text (inferred: the sheet takes no focus). Tarn should probably block text input while it shows.
 - **WR-160** Scrim: the page background at alpha 0.72 over the whole window (`writer/ui/app/HelpSheet.qml:12`).
 - **WR-161** Card: centred, width `min(window - S(48), content + S(48))`, height content plus `S(44)`, radius `max(6, cornerRadius)`, popup background, 1 px hairline border. Content starts at `(S(24), S(22))` (`writer/ui/app/HelpSheet.qml:74-97`).
 - **WR-162** Version label: "OmarkyWriter VERSION" at the card's top right, `S(24)` from the right edge, `S(22)` from the top, caption size, ghost colour (`writer/ui/app/HelpSheet.qml:84-92`).
@@ -287,7 +287,7 @@ The rewrite line and card are a shared component also used by the reader's edit 
 - **WR-184** "Typing" means the text changed within the last 1400 ms (`components/Editor.qml:44`, `components/Editor.qml:139`, `components/Editor.qml:209`).
 - **WR-185** The chrome (header, outline, word count) is visible when not typing, or while the pointer is over the header or the outline, or while the preview, the find bar or the conflict banner is shown (`writer/ui/app/WriterWindow.qml:415`).
 - **WR-186** Stepping aside fades to opacity 0 over 600 ms; returning fades to 1 over 160 ms (`writer/ui/app/WriterWindow.qml:423`, `writer/ui/app/WriterWindow.qml:339`, `writer/ui/app/WriterWindow.qml:597`).
-- **WR-187** The README says the chrome comes back "when you move the mouse", but the code only brings it back after the 1400 ms pause or when the pointer is over the (invisible) header or outline. A page-wide hover handler and a `lastMove` property exist and are unused (`README.md:16`, `README.md:87`, `writer/ui/app/WriterWindow.qml:413-415`). Quire must pick one; the README's intent is "any mouse move" (inferred).
+- **WR-187** The README says the chrome comes back "when you move the mouse", but the code only brings it back after the 1400 ms pause or when the pointer is over the (invisible) header or outline. A page-wide hover handler and a `lastMove` property exist and are unused (`README.md:16`, `README.md:87`, `writer/ui/app/WriterWindow.qml:413-415`). Tarn must pick one; the README's intent is "any mouse move" (inferred).
 
 ### Word count
 
@@ -343,4 +343,4 @@ All derive from the live Omarchy theme and follow theme switches (`services/Them
 
 ## 16. Plain editor fallback
 
-- **WR-219** When the native formatter is unavailable, the editor still opens and edits in the right font, size and measure, with the same keys and autosave, but with no painted Markdown, no hanging marks, no line-height change and no spelling items; the log says it runs without the native highlighter (`docs/decisions/0016-the-editor-in-the-library.md:7`, `components/Editor.qml:267-276`, `writer/tools/check:114-116`). The writer's launcher requires the native build and refuses to start (with a desktop notification) if it fails (`writer/launcher/omarky_writer/cli.rb:24-32`). For Quire this item only matters if it ships an unpainted mode.
+- **WR-219** When the native formatter is unavailable, the editor still opens and edits in the right font, size and measure, with the same keys and autosave, but with no painted Markdown, no hanging marks, no line-height change and no spelling items; the log says it runs without the native highlighter (`docs/decisions/0016-the-editor-in-the-library.md:7`, `components/Editor.qml:267-276`, `writer/tools/check:114-116`). The writer's launcher requires the native build and refuses to start (with a desktop notification) if it fails (`writer/launcher/omarky_writer/cli.rb:24-32`). For Tarn this item only matters if it ships an unpainted mode.

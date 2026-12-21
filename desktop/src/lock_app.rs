@@ -22,7 +22,7 @@ enum LockResult {
     Unlocked { id: u64, rel: String, res: Result<(String, lock::Key), String> },
 }
 
-/// Off-UI-thread PBKDF2 key-derivation job (`quire-kdf`).
+/// Off-UI-thread PBKDF2 key-derivation job (`tarn-kdf`).
 pub struct LockJob {
     pub kind: LockJobKind,
     rx: Receiver<LockResult>,
@@ -183,7 +183,7 @@ impl App {
         let rel_w = rel.clone();
         self.lock_job_seq = self.lock_job_seq.wrapping_add(1);
         let id = self.lock_job_seq;
-        let _ = std::thread::Builder::new().name("quire-kdf".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-kdf".into()).spawn(move || {
             let key = lock::new_key(&pass);
             let _ = tx_res.send(LockResult::Locked { id, rel: rel_w, text, key, changing });
             if let Some(w) = waker {
@@ -310,7 +310,7 @@ impl App {
         let rel_w = rel.to_string();
         self.lock_job_seq = self.lock_job_seq.wrapping_add(1);
         let id = self.lock_job_seq;
-        let _ = std::thread::Builder::new().name("quire-kdf".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-kdf".into()).spawn(move || {
             let res = lock::open(&text, &pass);
             let _ = tx_res.send(LockResult::Unlocked { id, rel: rel_w, res });
             if let Some(w) = waker {
@@ -510,7 +510,7 @@ impl App {
 mod tests {
     #[test]
     fn idle_auto_lock_locks_all_notes_after_timeout() {
-        let dir = std::env::temp_dir().join(format!("quire-autolock-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-autolock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("secret.md"), "# Secret\n").unwrap();
@@ -540,7 +540,7 @@ mod tests {
 
     #[test]
     fn cancelling_in_flight_lock_aborts_encryption() {
-        let dir = std::env::temp_dir().join(format!("quire-lock-cancel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-lock-cancel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let plain = "# Secret\n\nKeep me plain.\n";
@@ -575,7 +575,7 @@ mod tests {
 
     #[test]
     fn pointer_press_and_scroll_update_last_activity() {
-        let dir = std::env::temp_dir().join(format!("quire-activity-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-activity-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut body = String::from("# Long Note\n\n");
@@ -615,7 +615,7 @@ mod tests {
 
     #[test]
     fn parked_note_mode_unlocked_notes_lock_on_lock_all_and_auto_lock() {
-        let dir = std::env::temp_dir().join(format!("quire-park-lock-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-park-lock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let key = crate::lock::new_key("parked secret");
@@ -666,7 +666,7 @@ mod tests {
 
     #[test]
     fn change_password_reseals_in_place_without_plaintext_on_disk() {
-        let dir = std::env::temp_dir().join(format!("quire-change-pass-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-change-pass-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let plain = "# Secret\nTop secret line.\n";
@@ -709,7 +709,7 @@ mod tests {
 
     #[test]
     fn lock_all_notes_focuses_unlock_pass_when_active_locked() {
-        let dir = std::env::temp_dir().join(format!("quire-lock-all-focus-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-lock-all-focus-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Secret.md"), "# Secret\n").unwrap();
@@ -738,7 +738,7 @@ mod tests {
 
     #[test]
     fn failed_unlock_selects_password_and_retyping_clears_error() {
-        let dir = std::env::temp_dir().join(format!("quire-unlock-err-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-unlock-err-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let key = crate::lock::new_key("right password");

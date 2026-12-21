@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Quire — Left Sidebar Lab (Cycle 3 · v3)</title>
+<title>Tarn — Left Sidebar Lab (Cycle 3 · v3)</title>
 <script type="importmap">
 {
   "imports": {
@@ -263,7 +263,7 @@
   .board-frame .page-body p { font-size: 11px; white-space: nowrap; }
 
   /* =====================================================================
-     QUIRE LEFT SIDEBAR COMPONENT — CYCLE 3 (v3)
+     TARN LEFT SIDEBAR COMPONENT — CYCLE 3 (v3)
      Persistent-shell DOM · Smooth enter/exit transitions · Strict x=16/232
      Accent = "you are here" only · Middle-elided chains · Multi-tag chips
      ===================================================================== */
@@ -1140,7 +1140,7 @@
 </head>
 <body>
   <div class="studio-bar" id="studio-bar">
-    <span class="studio-title">Quire Left Sidebar Lab</span>
+    <span class="studio-title">Tarn Left Sidebar Lab</span>
     <span class="studio-badge" id="version-badge">Cycle 3 · v3 (Persistent Shell)</span>
     <div class="studio-sep"></div>
     <select class="studio-select" id="theme-select" title="Theme">
@@ -1336,9 +1336,9 @@ function cloneVaults(includeStress = false) {
         { path: "Weekly Roadmap & Planning Specification for Q4 Release.md", headings: ["Milestones"], tags: ["work", "design"], body: "Key deliverables for #work and #design roadmap milestones plus design review notes." },
         { path: "Private Vault Key.md", headings: [], tags: [], locked: true, body: "" },
         { path: "Field Guide (conflict macbook).md", headings: ["Overview"], tags: ["design"], conflict: true, body: "Conflicting remote edit for #design sync conflict resolution." },
-        { path: "Projects/Quire/Architecture.md", headings: ["State and View", "Rendering Pipeline"], tags: ["architecture", "rust"], body: "Elm-style single state struct with #architecture and #rust GPU rendering." },
-        { path: "Projects/Quire/Design System Notes.md", headings: ["Duplicate Name"], tags: ["design"], body: "Same filename in nested folder to verify caption disambiguation (#design)." },
-        { path: "Projects/Quire/Deep/Level3/Level4/Level5/Level6/Very Deeply Nested Specification Note.md", headings: ["Deep Node"], tags: ["architecture"], body: "Compacted single-child folder chains keep deep notes readable (#architecture)." },
+        { path: "Projects/Tarn/Architecture.md", headings: ["State and View", "Rendering Pipeline"], tags: ["architecture", "rust"], body: "Elm-style single state struct with #architecture and #rust GPU rendering." },
+        { path: "Projects/Tarn/Design System Notes.md", headings: ["Duplicate Name"], tags: ["design"], body: "Same filename in nested folder to verify caption disambiguation (#design)." },
+        { path: "Projects/Tarn/Deep/Level3/Level4/Level5/Level6/Very Deeply Nested Specification Note.md", headings: ["Deep Node"], tags: ["architecture"], body: "Compacted single-child folder chains keep deep notes readable (#architecture)." },
         { path: "Reading/Typography Notes.md", headings: ["Inter Variable"], tags: ["reading", "design"], body: "Optical tracking and tabular numerals for #reading and #design craft." },
         { path: "Reading/Essays on Craft.md", headings: ["Restraint"], tags: ["reading"], body: "Good tools disappear behind the work (#reading)." },
         { path: "Journal/2026-11-30.md", headings: ["Morning"], tags: ["work"], body: "Reviewed sidebar hierarchy and search ergonomics (#work)." },
@@ -1493,7 +1493,7 @@ function createDefaultState(preset = "default") {
               "Field Guide.md",
               "Design System Notes.md",
               "Weekly Roadmap & Planning Specification for Q4 Release.md",
-              "Projects/Quire/Architecture.md",
+              "Projects/Tarn/Architecture.md",
             ]),
     active: isStress ? "Note 0001.md" : (preset === "empty" ? null : "Field Guide.md"),
     activeHeading: 0,
@@ -1502,7 +1502,7 @@ function createDefaultState(preset = "default") {
     shelfH: null,
     sidebarW: 248,
     dockedCollapsed: false,
-    expanded: isStress ? new Set() : new Set(["Projects", "Projects/Quire"]),
+    expanded: isStress ? new Set() : new Set(["Projects", "Projects/Tarn"]),
     query: "",
     activeTags: [],
     searchFocused: false,
@@ -1526,10 +1526,10 @@ function createDefaultState(preset = "default") {
   else if (preset === "tags") { st.query = "#"; st.searchFocused = true; }
   else if (preset === "tagged") { st.activeTags = ["design"]; st.searchFocused = true; }
   else if (preset === "deep") {
-    st.tabs = ["Projects/Quire/Architecture.md"];
-    st.active = "Projects/Quire/Architecture.md";
-    st.expanded = new Set(["Projects", "Projects/Quire", "Projects/Quire/Deep/Level3/Level4/Level5/Level6"]);
-    st.simHoverFolder = "Projects/Quire";
+    st.tabs = ["Projects/Tarn/Architecture.md"];
+    st.active = "Projects/Tarn/Architecture.md";
+    st.expanded = new Set(["Projects", "Projects/Tarn", "Projects/Tarn/Deep/Level3/Level4/Level5/Level6"]);
+    st.simHoverFolder = "Projects/Tarn";
   }
   else if (preset === "drawer") { st.asDrawer = true; st.drawerOpen = true; st.windowMode = "narrow"; }
   else if (preset === "sync") st.sync = { label: "Synced 2m ago", state: "idle" };
@@ -1904,7 +1904,7 @@ function patchFrame(root, st, opts = {}) {
           <div class="locked-card" data-key="locked-note-view">
             <div class="locked-card-icon">${svgIcon("LOCK", 18)}</div>
             <h3>${escapeHtml(baseName(activeNote.path))}</h3>
-            <p>This note is encrypted with AES-256-GCM. Enter its password in Quire to unlock.</p>
+            <p>This note is encrypted with AES-256-GCM. Enter its password in Tarn to unlock.</p>
           </div>`;
       } else {
         const headings = activeNote?.headings?.length ? activeNote.headings : ["Overview", "Navigation & Structure", "Spatial Rhythm", "Keyboard Ergonomics"];
@@ -2302,7 +2302,7 @@ function mount() {
     ];
     stage.innerHTML = `
       <div class="board-header">
-        <h1>Quire Left Sidebar — Experiment Canvas</h1>
+        <h1>Tarn Left Sidebar — Experiment Canvas</h1>
         <span class="sub" id="board-subtitle">Cycle 3 · v3 (Persistent Shell · Smooth Enter/Exit Motion · Middle-Elided Chains · Multi-Tag Chips · 1k-Note Ready)</span>
       </div>
       <div class="board-grid">

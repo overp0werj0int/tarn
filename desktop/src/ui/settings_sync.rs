@@ -80,7 +80,7 @@ pub fn spec(s: &App, pid: &str) -> Vec<Field> {
     let cfg = s.settings().sync.cfg.get(pid).cloned().unwrap_or_default();
     let val = |k: &str, d: &str| cfg.get(k).filter(|v| !v.is_empty()).cloned().unwrap_or_else(|| d.to_string());
     let vault = s.vault.as_ref().map_or(String::new(), |v| v.name.clone());
-    let prefix = || f("prefix", "Remote folder").opt().def(format!("quire/{vault}/")).hint("inside the bucket");
+    let prefix = || f("prefix", "Remote folder").opt().def(format!("tarn/{vault}/")).hint("inside the bucket");
     let mut out = Vec::new();
     match pid {
         "none" => return out,
@@ -344,7 +344,7 @@ pub fn sync(v: V) -> El {
             })
             .child(status_el),
     );
-    c.child(text("Keys and passphrases are stored as plain text in Quire's local settings file (0600 permissions), never inside the notes folder.").font(styles::control().lh(17.0)).color(p.mute).pt(14.0).wrap().w_full())
+    c.child(text("Keys and passphrases are stored as plain text in Tarn's local settings file (0600 permissions), never inside the notes folder.").font(styles::control().lh(17.0)).color(p.mute).pt(14.0).wrap().w_full())
 }
 
 fn field(v: V, pid: &str, fd: &Field, bad: bool) -> El {

@@ -1,17 +1,23 @@
-# Quire sync format
+# Tarn sync format
 
-Quire keeps a notes folder the same on every device through an object store that you own. The
+Tarn keeps a notes folder the same on every device through an object store that you own. The
 desktop app uses the format in this file. Any other client that follows it can read and write
 the same notes.
 
-The reference code is in `desktop/src/sync/`. The tests in `desktop/src/sync/tests.rs` run two
+Tarn was called Quire. The names inside the format keep that spelling: the `.quire/` folder,
+the `QUIRE1` blob marker, the check text `quire` and the `%QUIRE-LOCKED-NOTE` header. They are
+identifiers, not branding, so buckets and locked notes made before the rename work unchanged.
+
+The reference code is in `crates/tarn-core/src/sync/`. The tests in `desktop/src/sync/tests.rs` run two
 devices against one bucket.
 
 ## Remote folder
 
 All objects of one notes folder sit under one key prefix. The default prefix is
-`quire/<folder name>/`. You can change it in the **Remote folder** field. The prefix always ends
-in `/`, unless it is empty.
+`tarn/<folder name>/`. You can change it in the **Remote folder** field. The prefix always ends
+in `/`, unless it is empty. The default was `quire/<folder name>/` before the rename, and the
+desktop app keeps that value for folders it brings over from a Quire install. A new device that
+joins such a folder must set the same value.
 
 Each notes folder on a device has its own prefix. Two notes folders with one prefix merge their
 notes, so an app must not use one prefix value for all its folders. To sync one notes folder
@@ -99,7 +105,7 @@ both sides had. Its JSON form is:
 
 `stamps` is optional. It holds the size, the file time in nanoseconds and the hash of each
 image, so an image that did not change is not read again. The desktop app keeps the base in
-`sync/` in its config folder, which is `~/.config/quire/sync/` on Linux. The base never goes to
+`sync/` in its config folder, which is `~/.config/tarn/sync/` on Linux. The base never goes to
 the store.
 
 For each path in the local folder, the manifest or the base, compare the local hash `L`, the
@@ -230,13 +236,13 @@ A note can have its own password, apart from the sync passphrase. A locked note 
 ```text
 %QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 <iterations> <salt, standard base64>
 
-This note is locked with a password. Open it in Quire to read it.
+This note is locked with a password. Open it in Tarn to read it.
 
 <the sealed text, standard base64, in lines of 76 characters>
 ```
 
 1. Derive 64 bytes with PBKDF2-HMAC-SHA256 from the password as UTF-8, the salt and the
-   iteration count in the first line. Quire uses 16 random bytes of salt and 600000 iterations.
+   iteration count in the first line. Tarn uses 16 random bytes of salt and 600000 iterations.
 2. Use bytes 0 to 31 as the AES-256-GCM key.
 3. The sealed text is a sealed blob, as in "Encryption": `QUIRE1`, a 12-byte nonce, then the
    ciphertext of the note text as UTF-8 with its tag.
@@ -246,7 +252,8 @@ new nonce and keeps the salt, so the file changes even when the text does not. A
 line starts with `%QUIRE-LOCKED-NOTE` and has a version other than `v1` must stay locked.
 
 An app keeps the plain text of a locked note in memory only. Search, the link index and the tag
-list skip locked notes. The password needs at least 8 characters.
+list skip locked notes. The password needs at least 8 characters. Notes locked before the rename say "Open it in
+Quire to read it." in the notice line, and a reader accepts that sentence too.
 
 ## Test vectors
 
@@ -273,7 +280,7 @@ comes from `cargo test print_locked_note -- --nocapture`:
 ```text
 %QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 1000 MDEyMzQ1Njc4OWFiY2RlZg==
 
-This note is locked with a password. Open it in Quire to read it.
+This note is locked with a password. Open it in Tarn to read it.
 
 UVVJUkUxuYsECSutmGY8MVrT44GXP+mqVNaRrkyLtnVcXqlJUQ/+AdtwaCyZUuSDFLdqVw==
 ```

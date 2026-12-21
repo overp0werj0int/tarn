@@ -18,7 +18,7 @@ pub enum EmptyStateSize {
     Md,
 }
 
-/// Builder for Quire's unified empty-state component.
+/// Builder for Tarn's unified empty-state component.
 pub struct EmptyState<'a> {
     p: &'a Pal,
     key: String,

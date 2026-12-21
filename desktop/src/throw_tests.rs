@@ -64,7 +64,7 @@ fn settle(rt: &mut Runtime<App>) -> f32 {
 }
 
 fn reader(name: &str, text: &str) -> (Runtime<App>, (f32, f32), std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("quire-throw-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-throw-{name}-{}", std::process::id()));
     let (mut rt, _) = open(&dir, text, Mode::Preview);
     let at = rt.find(crate::reader::SCROLL).expect("the page is drawn");
     rt.pointer_move(at.0, at.1);
@@ -213,7 +213,7 @@ fn a_sideways_swipe_throws_a_wide_code_block() {
 #[test]
 fn fingers_landing_stop_the_map() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-throw-map-hold-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-throw-map-hold-{}", std::process::id()));
     let text = (1..=200).map(|i| format!("- item {i}\n")).collect::<String>();
     let (mut rt, _) = open(&dir, &format!("# Map\n\n{text}"), Mode::Preview);
     rt.set_on_touchpad_hold(Some(App::touchpad_hold));
@@ -265,7 +265,7 @@ fn tall_board() -> String {
 }
 
 fn board_rt(name: &str, text: &str) -> (Runtime<App>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("quire-throw-board-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-throw-board-{name}-{}", std::process::id()));
     let (mut rt, _) = open(&dir, text, Mode::Preview);
     rt.set_on_touchpad_hold(Some(App::touchpad_hold));
     rt.update(|s, tx| s.enter_board(tx));
@@ -444,7 +444,7 @@ fn board_vertical_swipe_over_column_throws_and_stops_on_hold() {
 fn map_quick_second_swipe_boosts_like_preview() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
     let run_map = |name: &str, after: f64| {
-        let dir = std::env::temp_dir().join(format!("quire-throw-map-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-throw-map-{name}-{}", std::process::id()));
         let text = (1..=200).map(|i| format!("- item {i}\n")).collect::<String>();
         let (mut rt, _) = open(&dir, &format!("# Map\n\n{text}"), Mode::Preview);
         rt.set_on_touchpad_hold(Some(App::touchpad_hold));

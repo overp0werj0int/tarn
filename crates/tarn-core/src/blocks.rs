@@ -63,9 +63,9 @@ pub enum Link {
     Url(String),
     /// `#fn-N` and other anchors in the note.
     Anchor(String),
-    /// `[[target]]`, Quire's note link (BLK-101).
+    /// `[[target]]`, Tarn's note link (BLK-101).
     Wiki(String),
-    /// `#tag`, Quire's tag (BLK-101).
+    /// `#tag`, Tarn's tag (BLK-101).
     Tag(String),
 }
 

@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn keyboard_opens_and_esc_dismissals_are_instant_while_pointer_animates() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmot01-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmot01-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();

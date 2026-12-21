@@ -233,7 +233,7 @@ fn find_note_slot(root: &Folder, parent: &str, rel: &str) -> Option<usize> {
     cur.notes.iter().position(|n| n == rel)
 }
 
-/// Whether `path` is a Quire-managed special folder (`Attachments`, `Canvases`, or inside one).
+/// Whether `path` is a Tarn-managed special folder (`Attachments`, `Canvases`, or inside one).
 pub fn is_special_folder(path: &str) -> bool {
     for special in [crate::images::ATTACHMENTS, crate::canvas::CANVASES_DIR] {
         if path == special
@@ -1201,7 +1201,7 @@ mod tests {
 
     #[test]
     fn undo_reverses_note_move_and_link_rewrites() {
-        let root = std::env::temp_dir().join(format!("quire-move-undo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tarn-move-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("Archive")).unwrap();
         std::fs::write(root.join("Beta.md"), "# Beta\n").unwrap();
@@ -1260,7 +1260,7 @@ mod tests {
 
     #[test]
     fn folder_rename_updates_paths_tabs_and_links() {
-        let dir = std::env::temp_dir().join(format!("quire-folder-rename-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-folder-rename-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Archive/Sub")).unwrap();
         std::fs::write(dir.join("Archive/Old.md"), "# Old").unwrap();
@@ -1350,7 +1350,7 @@ mod tests {
     #[test]
     fn pinned_notes_follow_rename_move_delete_and_undo() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pinned-life-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pinned-life-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(root.join("Work")).unwrap();
@@ -1414,7 +1414,7 @@ mod tests {
     #[test]
     fn inline_undo_row_expires_at_4s_while_toast_stays_6s() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-side-inline-undo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-side-inline-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -1472,7 +1472,7 @@ mod tests {
     fn new_note_on_attachments_or_canvas_creates_in_vault_root_and_canvases_shows_in_notes_tree() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
-            "quire-special-folders-{}-{}",
+            "tarn-special-folders-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));

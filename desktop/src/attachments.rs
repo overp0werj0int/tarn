@@ -2111,7 +2111,7 @@ mod tests {
     #[test]
     fn gallery_tab_end_to_end_navigation_filters_sort_lightbox_jump_copy_and_trash_undo() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-e2e-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-e2e-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         let att_dir = vault.join("Attachments");
@@ -2568,7 +2568,7 @@ mod tests {
     #[test]
     fn inspector_shows_linked_from_excerpts_details_footer_and_jumps_to_image_line() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-insp-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-insp-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         let att_dir = vault.join("Attachments");
@@ -2832,7 +2832,7 @@ mod tests {
     #[test]
     fn unlinked_badge_and_two_step_cleanup_in_gallery_and_settings_respect_trash() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-p03-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-p03-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         let att_dir = vault.join("Attachments");
@@ -3006,7 +3006,7 @@ mod tests {
     #[test]
     fn gallery_scrolls_vertically_with_wheel_and_updates_floating_thumb() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-scroll-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-scroll-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("notes");
         let att_dir = vault.join("Attachments");
@@ -3056,7 +3056,7 @@ mod tests {
     #[test]
     fn gallery_supports_zen_mode_via_unified_layout_pipeline() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-zen-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-zen-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("notes");
         let att_dir = vault.join("Attachments");
@@ -3160,7 +3160,7 @@ mod tests {
     #[test]
     fn gallery_find_and_help_sheet_work_via_unified_layout_pipeline() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-att-find-help-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-att-find-help-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("notes");
         let att_dir = vault.join("Attachments");

@@ -1449,7 +1449,7 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
 
 pub(crate) use crate::writer::{hang_gutter, paragraph_styles};
 
-/// Quire's own menu on a right-click in field `key` where Rune has no native one, as on Linux
+/// Tarn's own menu on a right-click in field `key` where Rune has no native one, as on Linux
 /// (WR-135, SHEET-032). Elsewhere the field keeps Rune's menu, spelling included.
 pub fn with_edit_menu(input: rune::El, key: &'static str) -> rune::El {
     with_edit_menu_in(input, key.to_string(), crate::note_view::ViewScope::Primary)

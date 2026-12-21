@@ -1,4 +1,4 @@
-//! Quire's state and the actions that change it.
+//! Tarn's state and the actions that change it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ pub enum Drawer {
 pub enum Screen {
     Welcome,
     Vault,
-    /// Live native Rune component gallery (`quire --components`, `P-ENG-08`).
+    /// Live native Rune component gallery (`tarn --components`, `P-ENG-08`).
     Components,
 }
 
@@ -897,7 +897,7 @@ pub struct App {
     pub detected_vaults: Vec<vault::DetectedVault>,
     /// Set by a view that wants the editor focused once it exists.
     pub want_editor_focus: bool,
-    /// Heading or section ref from a startup `quire://open?doc=...&heading=...` link, jumped once laid out.
+    /// Heading or section ref from a startup `tarn://open?doc=...&heading=...` link, jumped once laid out.
     pub pending_heading: Option<String>,
     /// The system appearance as the last view saw it, for commands run from keys.
     pub sys_dark: std::cell::Cell<bool>,
@@ -1004,7 +1004,7 @@ pub struct App {
     /// Input modality of the latest mode switch (`P-MOT-04`, `P-MOT-01`): pointer clicks glide
     /// the raised titlebar mode indicator on `TAB_SLIDE_SPRING`; keyboard switches snap instantly.
     pub(crate) mode_source: crate::motion::InputSource,
-    /// User keybinding overrides loaded from `~/.config/quire/keybindings.json`.
+    /// User keybinding overrides loaded from `~/.config/tarn/keybindings.json`.
     pub keymap: crate::keymap::Overrides,
     /// Active keybinding capture row in Settings → Shortcuts.
     pub key_edit: Option<KeyEdit>,
@@ -1034,7 +1034,7 @@ pub struct App {
     /// Per-vault conflict lookup and inline diff cache so `ui/editor.rs` never scans every vault
     /// key or runs O(N*M) LCS diff on every frame.
     conflict_cache: std::cell::RefCell<ConflictCache>,
-    /// Interactive state for the live native Rune component gallery (`quire --components`).
+    /// Interactive state for the live native Rune component gallery (`tarn --components`).
     pub gallery: GalleryState,
     /// Canvas mode state (`Canvases/*.canvas`).
     pub canvas: crate::canvas_app::CanvasState,
@@ -1361,7 +1361,7 @@ pub fn init() -> App {
 }
 
 /// The sample folder: `~/Documents/Field Notes`, as the design has it. If a folder with that
-/// name already exists and is not Quire's sample, the sample goes to Quire's data folder.
+/// name already exists and is not Tarn's sample, the sample goes to Tarn's data folder.
 pub fn sample_path() -> PathBuf {
     let docs = store::documents_dir().join(crate::sample::NAME);
     let fallback = store::dirs().map(|d| d.data().join(crate::sample::NAME));
@@ -1376,7 +1376,7 @@ pub fn sample_path() -> PathBuf {
 }
 
 /// Writes a fresh non-destructive sample folder (`Field Notes (sample)`, `Field Notes (sample 2)`, …)
-/// in `~/Documents`, falling back to Quire's data folder if `~/Documents` is not writable (`P-ENG-05`).
+/// in `~/Documents`, falling back to Tarn's data folder if `~/Documents` is not writable (`P-ENG-05`).
 fn create_fresh_sample_folder() -> std::io::Result<PathBuf> {
     let primary = crate::sample::fresh_restore_path(&store::documents_dir());
     match vault::write_sample(&primary) {
@@ -2021,7 +2021,7 @@ impl App {
         any
     }
 
-    /// Drains `WriteOutcome` reports from the background `quire-writer` thread into `disk_sync`
+    /// Drains `WriteOutcome` reports from the background `tarn-writer` thread into `disk_sync`
     /// (`Written` advances confirmed disk rev + echo tracking, `Conflict` pauses autosave and
     /// surfaces the inline conflict banner, `Failed` keeps the note dirty for retry).
     fn poll_write_outcomes(&mut self) -> bool {
@@ -2205,12 +2205,12 @@ impl App {
         (self.active_text() != before).then_some(before)
     }
 
-    /// Writes the active hold's tilt state to `QUIRE_PROBE_STATE` during headless probe runs (B3).
+    /// Writes the active hold's tilt state to `TARN_PROBE_STATE` during headless probe runs (B3).
     pub(crate) fn write_probe_state(&self) {
         if !rune::is_headless() {
             return;
         }
-        let Some(path) = std::env::var_os("QUIRE_PROBE_STATE") else { return };
+        let Some(path) = std::env::var_os("TARN_PROBE_STATE") else { return };
         let path = std::path::PathBuf::from(path);
         let payload = match self.board.hold.tilt(self.now.get()) {
             Some((key, lean)) => format!("{{\"tilt_key\":{},\"tilt\":{lean:.6}}}", serde_json::to_string(&key).unwrap_or_else(|_| "null".into())),
@@ -2396,7 +2396,7 @@ impl App {
                     rel.clone()
                 };
                 if let Err(e) = vault::write_note(&v.path, &target, text) {
-                    eprintln!("quire: could not save {target}: {e}");
+                    eprintln!("tarn: could not save {target}: {e}");
                 } else if target == rel {
                     self.disk_sync.seed_from_disk(&rel, text);
                 }
@@ -2943,7 +2943,7 @@ impl App {
         match self.load_vault(&path) {
             Ok(()) => {
                 if let Some(v) = &self.vault {
-                    tx.set_title(format!("{} · Quire", v.name));
+                    tx.set_title(format!("{} · Tarn", v.name));
                 }
                 self.focus_editor(tx);
             }
@@ -2976,7 +2976,7 @@ impl App {
         self.watcher = None;
         self.refresh_counts();
         self.persist_later();
-        tx.set_title("Quire");
+        tx.set_title("Tarn");
     }
 
     pub fn new_vault_path(&self) -> PathBuf {
@@ -5350,7 +5350,7 @@ impl App {
         }
     }
 
-    /// Resolves an external-change conflict on `rel` by writing Quire's local version over disk.
+    /// Resolves an external-change conflict on `rel` by writing Tarn's local version over disk.
     pub fn resolve_external_keep_mine(&mut self, rel: &str, tx: &mut Tx) {
         if self.conflict_diff.as_deref() == Some(rel) {
             self.conflict_diff = None;

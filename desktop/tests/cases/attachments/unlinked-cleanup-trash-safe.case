@@ -1,6 +1,6 @@
 Quiet Unlinked badge marks only truly unreferenced attachments (never files referenced by .trash/), and 2-step cleanup sweeps unused files safely into .trash/.
 note: Home.md
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 file: Attachments/live.png ../map/fixtures/small.png
 file: Attachments/trashed-ref.png ../map/fixtures/wide.png
 file: Attachments/orphan.png ../map/fixtures/small.png

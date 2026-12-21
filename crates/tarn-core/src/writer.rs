@@ -622,7 +622,7 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
         }
     }
 
-    // Tags (WR-221), as Quire's index reads them.
+    // Tags (WR-221), as Tarn's index reads them.
     for (t, r) in md::inline_tokens(&ln[from..to]) {
         let (a, z) = (from + r.start, from + r.end);
         if t == md::Tok::Tag && free(&taken, a, z) {
@@ -3416,9 +3416,9 @@ mod tests {
 
     #[test]
     fn link_at_caret_detects_wiki_markdown_autolink_and_bare_urls() {
-        let line = "See [[Beta#Details|B]], [Quire](https://example.com \"home\"), <mailto:a@b.c>, www.rust-lang.org. and `https://skip.me`";
+        let line = "See [[Beta#Details|B]], [Tarn](https://example.com \"home\"), <mailto:a@b.c>, www.rust-lang.org. and `https://skip.me`";
         assert_eq!(link_at_caret(line, line.find("Beta").unwrap()), Some(CaretLink::Wiki("Beta#Details".into())));
-        assert_eq!(link_at_caret(line, line.find("Quire").unwrap() + 5), Some(CaretLink::Url("https://example.com".into())));
+        assert_eq!(link_at_caret(line, line.find("Tarn").unwrap() + 5), Some(CaretLink::Url("https://example.com".into())));
         assert_eq!(link_at_caret(line, line.find("a@b.c").unwrap()), Some(CaretLink::Url("mailto:a@b.c".into())));
         assert_eq!(link_at_caret(line, line.find("rust-lang").unwrap()), Some(CaretLink::Url("https://www.rust-lang.org".into())));
         assert_eq!(link_at_caret(line, line.find("skip.me").unwrap()), None);
@@ -3465,14 +3465,14 @@ mod tests {
 
     #[test]
     fn extract_urls_collects_markdown_autolink_and_bare_urls() {
-        let doc = "See [Rust Docs](https://doc.rust-lang.org) and <https://example.com/a> and https://quire.app.\n![img](https://skip.img/a.png)\n`https://skip.code`\n```\nhttps://skip.fence\n```\n";
+        let doc = "See [Rust Docs](https://doc.rust-lang.org) and <https://example.com/a> and https://tarn.app.\n![img](https://skip.img/a.png)\n`https://skip.code`\n```\nhttps://skip.fence\n```\n";
         let got = extract_urls(doc);
         assert_eq!(
             got,
             vec![
                 ("https://doc.rust-lang.org".into(), "Rust Docs".into()),
                 ("https://example.com/a".into(), "".into()),
-                ("https://quire.app".into(), "".into()),
+                ("https://tarn.app".into(), "".into()),
             ]
         );
     }
@@ -3664,14 +3664,14 @@ mod tests {
 
     #[test]
     fn p_md_07_link_at_caret_handles_anchors_refs_relative_notes_and_balanced_parens() {
-        let doc = "# Title\n\n## Deep Dive\n\nSee [Jump](#deep-dive), [Rel](sub/Note.md#sec), [Wiki](https://en.wikipedia.org/wiki/Rust_(lang)), [Ref][r1], #deep-dive, #not-a-heading, and https://en.wikipedia.org/wiki/Foo_(bar).\n\n[r1]: https://quire.app\n";
+        let doc = "# Title\n\n## Deep Dive\n\nSee [Jump](#deep-dive), [Rel](sub/Note.md#sec), [Wiki](https://en.wikipedia.org/wiki/Rust_(lang)), [Ref][r1], #deep-dive, #not-a-heading, and https://en.wikipedia.org/wiki/Foo_(bar).\n\n[r1]: https://tarn.app\n";
         assert_eq!(link_at_caret(doc, doc.find("Jump").unwrap()), Some(CaretLink::Anchor("deep-dive".into())));
         assert_eq!(link_at_caret(doc, doc.find("Rel").unwrap()), Some(CaretLink::Url("sub/Note.md#sec".into())));
         assert_eq!(
             link_at_caret(doc, doc.find("Wiki").unwrap()),
             Some(CaretLink::Url("https://en.wikipedia.org/wiki/Rust_(lang)".into()))
         );
-        assert_eq!(link_at_caret(doc, doc.find("Ref").unwrap()), Some(CaretLink::Url("https://quire.app".into())));
+        assert_eq!(link_at_caret(doc, doc.find("Ref").unwrap()), Some(CaretLink::Url("https://tarn.app".into())));
         assert_eq!(link_at_caret(doc, doc.find("#deep-dive,").unwrap() + 2), Some(CaretLink::Anchor("deep-dive".into())));
         assert_eq!(link_at_caret(doc, doc.find("#not-a-heading").unwrap() + 2), None, "plain #tag is not treated as an anchor link");
         assert_eq!(

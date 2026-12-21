@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""External finite-state-machine (FSM) verification suite for every canonical Quire UI component.
+"""External finite-state-machine (FSM) verification suite for every canonical Tarn UI component.
 
-Drives the real compiled headless Quire binary via `tests/probe.py` across live interactive
+Drives the real compiled headless Tarn binary via `tests/probe.py` across live interactive
 state transitions (Closed/Idle -> Focus/Hover -> Active/Selected/HasQuery -> Reset/Close) and
 asserts live rendered geometry (including the strict 2-size-maximum lock), ARIA roles, and
 state convergence for every module in `desktop/src/ui/components/`.
 
 Run from `desktop/`:
     python3 tests/component_fsm.py --fast
-    python3 tests/component_fsm.py          # uses target/debug/quire
+    python3 tests/component_fsm.py          # uses target/debug/tarn
 """
 
 import argparse
@@ -724,9 +724,9 @@ TESTS = [
 
 
 def main():
-    ap = argparse.ArgumentParser(description="External FSM verification suite for Quire UI components.")
-    ap.add_argument("--fast", action="store_true", help="Use target/fast/quire binary (./dev build)")
-    ap.add_argument("--bin", dest="bin_path", help="Explicit Quire binary path")
+    ap = argparse.ArgumentParser(description="External FSM verification suite for Tarn UI components.")
+    ap.add_argument("--fast", action="store_true", help="Use target/fast/tarn binary (./dev build)")
+    ap.add_argument("--bin", dest="bin_path", help="Explicit Tarn binary path")
     ap.add_argument("--filter", default="", help="Run only FSM functions containing this substring")
     args = ap.parse_args()
 
@@ -750,7 +750,7 @@ def main():
 
     passed = 0
     failed = []
-    with tempfile.TemporaryDirectory(prefix="quire-fsm-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tarn-fsm-") as tmp:
         for fn in TESTS:
             if args.filter and args.filter not in fn.__name__:
                 continue

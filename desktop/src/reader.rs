@@ -584,7 +584,7 @@ impl HelpScroll {
 }
 
 /// Where each top-level block of the page sits in the scroll viewport's content, so the block at
-/// the top of the view follows from the scroll offset alone. Quire keeps this itself, so it can
+/// the top of the view follows from the scroll offset alone. Tarn keeps this itself, so it can
 /// mark the block you are in. The page is a virtual list: each row laid out reports its height
 /// and where it is (`El::on_layout`), and a row not yet laid out counts the list's estimate.
 /// The rows add up to where each block would be, and the last row laid out says how far that is
@@ -1879,7 +1879,7 @@ impl App {
     }
 
     /// Renders the note at `path` as a standalone, self-contained HTML5 document themed with the
-    /// active Quire palette and opens a Save dialog (`Export › HTML` and Command Palette
+    /// active Tarn palette and opens a Save dialog (`Export › HTML` and Command Palette
     /// `"Export as HTML…"`, `P-MD-05`).
     pub fn export_note_html(&mut self, path: &str, tx: &mut Tx) {
         let Some(html) = self.render_note_html_document(path, true) else {
@@ -2131,7 +2131,7 @@ impl App {
         let root = v.path.clone();
         let inbox = w.inbox.clone();
         let waker = self.waker.clone();
-        let _ = std::thread::Builder::new().name("quire-read".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-read".into()).spawn(move || {
             let mut loaded = Vec::new();
             for rel in rels {
                 if let Ok(text) = std::fs::read_to_string(root.join(&rel)) {
@@ -2592,7 +2592,7 @@ impl App {
 
     /// Esc in the reader (RD-85): dismiss the notice, else close an open bloom card (keeping focus
     /// on its link), else close find, else dismiss any open Zen edge panel, else clear the
-    /// selection (and dismiss any selection mini-bar), else Quire's Esc.
+    /// selection (and dismiss any selection mini-bar), else Tarn's Esc.
     pub fn reader_escape(&mut self, tx: &mut Tx) -> bool {
         let primary = self.active_view == crate::note_view::ViewId::Primary;
         if primary && self.dismiss_notice() {
@@ -4412,7 +4412,7 @@ mod tests {
 
     #[test]
     fn preview_undo_redo_reverts_and_reapplies_task_toggle() {
-        let dir = std::env::temp_dir().join(format!("quire-preview-undo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-preview-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Tasks.md"), "# Tasks\n\n- [ ] First task\n").unwrap();
@@ -4594,7 +4594,7 @@ mod tests {
 
     #[test]
     fn bloom_excerpts_handle_footnotes_headings_missing_and_never_leak_locked_notes() {
-        let dir = std::env::temp_dir().join(format!("quire-bloom-excerpts-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bloom-excerpts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
@@ -4607,7 +4607,7 @@ mod tests {
             "---\ntags: [ref]\n---\n\n# Guide\n\nLead overview paragraph for the guide.\n\n## Typography\n\nMeasure stays around 68 characters for comfortable scanning.\n\n## Next\n\nOther section.\n",
         )
         .unwrap();
-        let sealed = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Quire to read it.\n\nVE9QIFNFQ1JFVCBQTEFJTlRFWFQ=\n";
+        let sealed = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Tarn to read it.\n\nVE9QIFNFQ1JFVCBQTEFJTlRFWFQ=\n";
         std::fs::write(dir.join("Secret.md"), sealed).unwrap();
 
         let app = crate::app::init();
@@ -4708,7 +4708,7 @@ mod tests {
     #[test]
     fn preview_typeset_layout_picker_sidenotes_booktabs_and_undo() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-preview-typeset-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-preview-typeset-{}", std::process::id()));
         let md = concat!(
             "# Book Essay\n\n",
             "He said \"hello -- it's typeset...\"[^1]\n\n",
@@ -4790,7 +4790,7 @@ mod tests {
     #[test]
     fn preview_typeset_centering_latex_elements_and_collision_free_sidenotes() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-preview-typeset-center-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-preview-typeset-center-{}", std::process::id()));
 
         // A. Note WITHOUT footnotes: reading column MUST be dead-centered in the reading area,
         // both with sidebars closed and with the left sidebar docked open.
@@ -4865,7 +4865,7 @@ mod tests {
             "[^1]: First multi-line Tufte sidenote that wraps across several lines in the right margin to test vertical clearance.\n",
             "[^2]: {-} An unnumbered margin note right after the first sidenote that must never collide with sidenote one.\n",
         );
-        let dir2 = std::env::temp_dir().join(format!("quire-preview-typeset-sn-{}", std::process::id()));
+        let dir2 = std::env::temp_dir().join(format!("tarn-preview-typeset-sn-{}", std::process::id()));
         let mut rt2 = crate::scroll_tests::vault(&dir2, &[("Notes.md", notes_md)], crate::watch::EVERY);
         rt2.set_viewport((1280.0, 800.0), 1.0);
         rt2.update(|s, tx| {

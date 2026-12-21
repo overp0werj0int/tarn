@@ -1,7 +1,7 @@
 Opening Attachments/ shows LINKED FROM backlinks and file details in the right inspector; clicking a backlink row jumps to that note and scrolls to the image line.
 note: Guide.md
 state: {"mode": "source", "right_open": true}
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 file: Attachments/zeta-wide.png ../map/fixtures/wide.png
 events: tap:dir:Attachments@0.4 tap:insp-bl-1@1.0
 expect: text:crumb-file: 'Overview'

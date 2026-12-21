@@ -1,6 +1,6 @@
 Clicking Attachments/ opens the live Gallery Tab, sorts by Size via the sort dropdown, filters by Images via the filter dropdown, frames only the filename on selection, navigates with arrow keys, and opens the shared Lightbox on Space.
 note: Overview.md
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 file: Attachments/alpha-small.png ../map/fixtures/small.png
 file: Attachments/zeta-wide.png ../map/fixtures/wide.png
 file: Attachments/notes.txt base64:SGVsbG8gZnJvbSBBdHRhY2htZW50cw==

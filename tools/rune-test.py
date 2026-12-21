@@ -38,7 +38,7 @@ from pathlib import Path
 
 
 DEFAULT_RUNE_DIR = Path("/home/p0werj0int/Projects/rune-quire")
-DEFAULT_CRANELIFT_TOOLCHAIN = os.environ.get("QUIRE_DEV_TOOLCHAIN", "nightly-2026-11-17")
+DEFAULT_CRANELIFT_TOOLCHAIN = os.environ.get("TARN_DEV_TOOLCHAIN", "nightly-2026-11-17")
 STALL_RE = re.compile(r"^test (\S+) has been running for over \d+ seconds")
 TEST_RESULT_RE = re.compile(
     r"test result:\s+(\w+)\.\s+(\d+) passed;\s+(\d+) failed;\s+(\d+) ignored;"

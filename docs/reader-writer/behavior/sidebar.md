@@ -6,7 +6,7 @@ Search and Tags tabs and the New note and Settings rows. Decision 0013 says what
 in decisions 0007, 0008 and 0011.
 
 The designer's spec draws five screens for a pointer, in one dark theme. This file turns it
-into Quire's terms: Quire's colour roles and text styles, both themes, the keyboard, and what
+into Tarn's terms: Tarn's colour roles and text styles, both themes, the keyboard, and what
 today's sidebar does that the spec does not mention.
 
 Each item ends with its source:
@@ -14,7 +14,7 @@ Each item ends with its source:
 - `spec`: the designer's spec, by screen (S1 to S5), the interactions table, the sizes and
   colours, or the "removed" list.
 - `user`: the user's answers to the spec's open questions, 2026-11-19. They outrank the spec.
-- `kept`: what Quire does today, kept as it is, with the item or code that does it.
+- `kept`: what Tarn does today, kept as it is, with the item or code that does it.
 - `[proposed]`, after the verify tag: a choice made here that nobody confirmed. The item says
   what the other choice was.
 
@@ -30,10 +30,10 @@ All items are `adapted: 0013`, or `dropped` for what goes. Sizes are in points a
 
 ## Colours, type and sizes
 
-The spec gives values for its mock. Each role maps to a Quire token where one exists. The mock
-is 264 pt wide; Quire keeps 248, so names cut 16 pt sooner.
+The spec gives values for its mock. Each role maps to a Tarn token where one exists. The mock
+is 264 pt wide; Tarn keeps 248, so names cut 16 pt sooner.
 
-| Role (spec) | Mock, dark | Quire, dark theme | Quire, light theme |
+| Role (spec) | Mock, dark | Tarn, dark theme | Tarn, light theme |
 | --- | --- | --- | --- |
 | Search field fill | `#14171d` | `Roles::panel(p).shelf` (black at 32 % over `Pal::side`) | `Roles::panel(p).shelf` (the text colour at 4.5 % over `Pal::side`) |
 | Panel & Open card surface: top bar, Open card, vault, footer | `#1b1f27` | `Pal::side` (Open card elevated with `1 pt` `hairline` border + `Elevation::Card`) | `Pal::side` (Open card elevated with `1 pt` `hairline` border + `Elevation::Card`) |
@@ -46,7 +46,7 @@ is 264 pt wide; Quire keeps 248, so names cut 16 pt sooner.
 | Accent: folder icons | `#e0a36a` | `Pal::acc` | `Pal::acc` |
 | Accent as text: current entry, matched letters | `#e0a36a` | new `Roles::panel(p).accent_text`: the accent moved toward the text colour until it reads at 4.5:1 | the same rule |
 
-| Element | Mock | Quire |
+| Element | Mock | Tarn |
 | --- | --- | --- |
 | Row: vault note, folder | 12.5 px mono, about 27 tall, padding 5 and 8, 1 px gap, radius 6 | `styles::nav(12.5, false)` (panel family: iA Writer Quattro S by default, SB-07); 28 pt tall (shared side-panel row height); 8 pt outer inset, 8 pt side padding, 1 pt gap, radius 6 |
 | Folder name | weight 500, text strong | `styles::medium(12.5)` (weight 600, resolving to Bold on Quattro S) |
@@ -164,7 +164,7 @@ is 264 pt wide; Quire keeps 248, so names cut 16 pt sooner.
 
 ## Keyboard and focus
 
-The spec is drawn for a pointer. These items follow Quire's focus rules (KEY-95, KEY-98, the
+The spec is drawn for a pointer. These items follow Tarn's focus rules (KEY-95, KEY-98, the
 focus model in `ARCHITECTURE.md`) wherever the spec says nothing.
 
 - **SB-80** [adapted: 0013] [verify: script] Tab goes through the docked sidebar in composite order: the header (`side-head`, one Tab stop holding the corner sidebar toggle `toggle-left`, the Vault Switcher `vault-switcher` and "+" `new-note`; Left and Right move across them and wrap, Home and End go to the ends, and Tab comes back to the one the keyboard was on last; over the drawer the toggle lies outside the drawer, so the stop holds the switcher and "+"), the Open tabs list while it shows (`open-notes`, arrow keys move inside, SB-125), the vault tree (`tree`, arrow keys move inside; folded section headers remain Tab stops while unfolded headers are skipped in Tab order), the bottom search field (`search`, Down/Up navigate results), its "×" while it shows, the sidebar footer toolbar (`side-foot`, one Tab stop with Left/Right across tags, trash, sync when configured, and settings), then the top bar (`crumb`, `right-zone`) and the note. Shift+Tab goes back. A folded vault leaves its tree out. While search or tags show: the header, the results, the bottom search field, "×", and the footer toolbar (kept: one composite stop per section, KEY-98).

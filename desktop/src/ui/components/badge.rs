@@ -75,7 +75,7 @@ pub struct InlineTag {
     pub pad_y: f32,
 }
 
-/// Builder for Quire's single canonical tag/chip badge (`radius::INNER`, soft borderless fill,
+/// Builder for Tarn's single canonical tag/chip badge (`radius::INNER`, soft borderless fill,
 /// 11 pt medium Inter Variable). Supports tones, optional `#` prefix, leading icon, clickable
 /// link/button actions, dropdown chevron, and inline `×` remove action.
 pub struct TagBadge<'a> {

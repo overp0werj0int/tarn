@@ -1,6 +1,6 @@
 Enabling Trash auto-expiry in Settings purges expired .trash entries while keeping fresh ones, and Restore sample notes creates a fresh Field Notes (sample) folder without overwriting existing Field Notes edits.
 note: Home.md
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 events: key:,+cmd@0.3 key:Down@0.5 key:Down@0.7 tap:set-trash-expiry-7d@1.0 tap:restore@1.6
 expect: file:.trash/Expired.md: none
 expect: file:.trash/Fresh.md: .trash/Fresh.md (8 bytes)

@@ -1,19 +1,19 @@
 # The reader and writer port
 
-Quire's desktop app gets the reading and writing experience of omarky
+Tarn's desktop app gets the reading and writing experience of omarky
 (`/home/p0werj0int/Projects/omarky`, version 0.7.0). omarky is a Markdown reader that sets a
 file like a printed page, and a writer whose live-formatted source keeps the file's exact text.
-This folder holds what Quire must do, why, and the path to get there. It covers the desktop app
+This folder holds what Tarn must do, why, and the path to get there. It covers the desktop app
 only.
 
 | Path | Holds |
 | --- | --- |
-| `decisions/` | The decisions that adapt omarky to Quire, one record each |
-| `behavior/` | What Quire must do, one numbered item per behaviour, each with how it is checked |
+| `decisions/` | The decisions that adapt omarky to Tarn, one record each |
+| `behavior/` | What Tarn must do, one numbered item per behaviour, each with how it is checked |
 | `deferred/` | omarky behaviour kept for later passes: changes mode, rewrite with Claude |
 | `source/omarky-0.7.0/` | The behaviour extracted from omarky's code and docs, with citations. The behaviour files are adapted from it |
 | `tools/check-specs.py` | Checks the behaviour files' format, and that no extracted item is missing |
-| `tools/parity.py` | The parity pass (VER-30): renders Quire beside omarky's shots under the review themes, measures each line's drift, and writes a page for sign-off |
+| `tools/parity.py` | The parity pass (VER-30): renders Tarn beside omarky's shots under the review themes, measures each line's drift, and writes a page for sign-off |
 | `reference/omarky-0.7.0/shots` | omarky's own screenshots of the samples under the review themes: the parity target |
 | `TODO.md` | Work left for later passes |
 | `decisions.tsv` | The decision trail of the planning run |
@@ -21,21 +21,21 @@ only.
 
 ## The decisions in one place
 
-- Preview mode becomes omarky's reader. Source mode becomes omarky's writer. Quire keeps its
+- Preview mode becomes omarky's reader. Source mode becomes omarky's writer. Tarn keeps its
   notes folder, file tree, tabs and outline (decision 0001).
 - iA Writer Quattro S, Duospace and Mono S are bundled. Quattro S and Mono S are the defaults.
   The default body is omarky's 14 px, and the size stays configurable. Every other size is a
   ratio of the body (decision 0002).
-- Keys go through one keymap with an omarky preset and a quire preset (decision 0003).
-- Quire patches Rune so a text field can hang marks in the margin and give a line its own
+- Keys go through one keymap with an omarky preset and a tarn preset (decision 0003).
+- Tarn patches Rune so a text field can hang marks in the margin and give a line its own
   leading (decision 0004).
-- Page colours derive from Quire's active theme with omarky's factors (decision 0005).
+- Page colours derive from Tarn's active theme with omarky's factors (decision 0005).
 - In scope: the page, every block, reader behaviour, the writer, the edit sheet, the keymap.
   Changes mode, rewrite with Claude and spell checking come later (decision 0006).
-- Quire's panels stay where they are, and the column leans from both sides (decision 0007).
+- Tarn's panels stay where they are, and the column leans from both sides (decision 0007).
 - Both side panels take omarky's outline type, spacing and text colours (decision 0008).
 
-## How Quire knows it is done
+## How Tarn knows it is done
 
 The port is done when all of these hold:
 
@@ -45,7 +45,7 @@ The port is done when all of these hold:
 3. Every `manual` item is signed off by the user in a side-by-side review with omarky.
 4. Typing and scrolling stay inside the budgets in `behavior/writer.md` (WR-224) and
    `behavior/verification.md` (VER-32).
-5. `cargo test` passes, including Quire's existing sync, lock and folder tests.
+5. `cargo test` passes, including Tarn's existing sync, lock and folder tests.
 
 ## Rigor
 
@@ -69,10 +69,10 @@ samples are in the fixtures, Rune runtime tests read the layout, `--snap` render
 benches, and `tools/check-specs.py` lists items with no check. Only the clean-log gate has no
 replacement.
 
-Build the checks before the work, and record Quire as it is today, so every later check reads
+Build the checks before the work, and record Tarn as it is today, so every later check reads
 "old value, new value".
 
-- Copy omarky's samples into Quire's test fixtures (`behavior/verification.md` lists them).
+- Copy omarky's samples into Tarn's test fixtures (`behavior/verification.md` lists them).
 - A state dump and a geometry dump of the preview and the editor, readable from
   `rune::Runtime` tests and from `--tree`.
 - Golden PNGs of today's preview and source mode for each sample, at 1400 × 1000 and
@@ -88,8 +88,8 @@ Done when the harness runs headless and the baseline numbers and images are comm
 ### Phase 2. Rune patch spike
 
 Status: done in phase 10 E, 2026-11-15. The paragraph styles moved onto Rune branch
-`quire/by-paragraph-fixes` (now `quire/dev`, decision 0009), carried on the fork `overp0werj0int/rune` (decision 0004). Caret,
-clicks in the gutter and wrapping are tested in Quire; typing stays within WR-224's budget (0.7,
+`tarn/by-paragraph-fixes` (now `tarn/dev`, decision 0009), carried on the fork `overp0werj0int/rune` (decision 0004). Caret,
+clicks in the gutter and wrapping are tested in Tarn; typing stays within WR-224's budget (0.7,
 1.1 and 3.3 ms median at 400, 1,000 and 3,000 lines). Rune's own tests for the patch are not run
 on this machine.
 
@@ -101,7 +101,7 @@ field with honest caret behaviour and acceptable typing speed.
 - Measure the two ways to carry the patch: a fork branch of Rune pinned by revision, or a
   vendored crate through `[patch]`. Pick one.
 - Implement it in Rune with Rune-side tests.
-- Try it in Quire's editor on one sample note: hanging `#`, `-` and `>`, and heading leading.
+- Try it in Tarn's editor on one sample note: hanging `#`, `-` and `>`, and heading leading.
 - Check WR-03 (undo after typing `- `), WR-225 (caret, selection, clicks and IME on hanging
   marks), and typing latency with `dir_by_paragraph` on, against the phase 1 numbers.
 
@@ -176,7 +176,7 @@ Status: done on branch `rw/phase-3-typography`, except hanging marks in the shee
 (SHEET-028, as in phase 7) and the caret's width and blink (SHEET-029), listed in
 `decisions.tsv`. The right-click menu (SHEET-032) landed in phase 9.
 
-`E` and `Shift+E` in the reader, the sheet over the page, saving through Quire's save path,
+`E` and `Shift+E` in the reader, the sheet over the page, saving through Tarn's save path,
 locked notes, and refusing to write over a change that landed while the sheet was open
 (`behavior/edit-sheet.md`).
 
@@ -187,7 +187,7 @@ mode rename, the budgets as benches (`desktop/src/bench.rs`), typing within budg
 local Rune branch), the editor's right-click menu, the code chip's Copied state, the raised
 footnote mark (`Span::raise`, dropped since by decision 0009), the page as a virtual list, and the measured parity pass
 (`tools/parity.py`): over the 7 samples and 6 review themes every matched line sits within
-2 px of omarky's, except the first block under Quire's file-name line (3 px) and threshold
+2 px of omarky's, except the first block under Tarn's file-name line (3 px) and threshold
 artifacts, listed in `decisions.tsv`. The scroll bench holds its budget (mean 0.7 ms, worst
 6.9 ms).
 
@@ -230,13 +230,18 @@ the recommended default unless the user decides otherwise. These change what use
 most:
 
 - The default keymap preset. Recommended: omarky (`decisions/0003`, `behavior/keymap.md`).
-- Quire's `Ctrl+.` focus mode and omarky's paragraph focus share a name. Recommended: call
-  Quire's mode "Zen mode", and make omarky's paragraph fade and typewriter scrolling separate
+- Tarn's `Ctrl+.` focus mode and omarky's paragraph focus share a name. Recommended: call
+  Tarn's mode "Zen mode", and make omarky's paragraph fade and typewriter scrolling separate
   toggles, off by default as in omarky (`behavior/writer.md`).
 - The outline's side. Recommended: keep it on the right (`decisions/0007`).
-- A note changed on disk while it has unsaved edits. Recommended: keep Quire's rule, where your
+- A note changed on disk while it has unsaved edits. Recommended: keep Tarn's rule, where your
   edits win (`behavior/writer.md`).
 - The floating formatting toolbar. Recommended: keep it, and let it step aside while typing
   (`behavior/writer.md`). Since decision 0010 it stays while typing.
-- Code colours on Quire's built-in themes. Resolved in phase 5: each theme carries its upstream
+- Code colours on Tarn's built-in themes. Resolved in phase 5: each theme carries its upstream
   palette's colours, and Paper, White, Ink and Black have their own set (`decisions.tsv`).
+
+## Inspiration & Acknowledgements
+
+This plan was written for [Quire](https://github.com/bjarneo/quire) (MIT), which Tarn grew from,
+and adapts the behaviour of omarky.

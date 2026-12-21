@@ -589,7 +589,7 @@ mod tests {
     /// so shelf tests never read or overwrite the user's real `state.json`.
     fn isolate(tag: &str) -> (std::sync::MutexGuard<'static, ()>, std::path::PathBuf, std::path::PathBuf) {
         let guard = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();

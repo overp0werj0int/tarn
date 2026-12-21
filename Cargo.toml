@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/quire-core",
+    "crates/tarn-core",
     "desktop",
 ]
 default-members = ["desktop"]
@@ -28,7 +28,7 @@ debug = false
 
 # The fast loop (`./dev`, see that script): the crate being edited is unoptimized and keeps
 # only line tables, for the shortest rebuild. It has its own folder, target/fast, so it never
-# replaces target/debug/quire. `.cargo/fast.toml` adds what only a nightly toolchain accepts.
+# replaces target/debug/tarn. `.cargo/fast.toml` adds what only a nightly toolchain accepts.
 [profile.fast]
 inherits = "dev"
 opt-level = 0

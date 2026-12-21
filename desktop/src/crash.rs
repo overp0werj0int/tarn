@@ -2,7 +2,7 @@
 //!
 //! Writes panic reports (message, source location, forced backtrace, build metadata) into
 //! `<data_dir>/logs/crash-YYYYMMDD-HHMMSS.log`, respecting `XDG_DATA_HOME` / `HOME` (or an
-//! explicit `QUIRE_LOG_DIR`) and rotating old crash logs beyond [`MAX_CRASH_LOGS`].
+//! explicit `TARN_LOG_DIR`) and rotating old crash logs beyond [`MAX_CRASH_LOGS`].
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -16,9 +16,9 @@ pub const MAX_CRASH_LOGS: usize = 5;
 pub const MAX_CRASH_BYTES: usize = 256 * 1024;
 
 /// Directory where crash logs are written. Evaluated dynamically so tests that override
-/// `XDG_DATA_HOME`, `HOME`, or `QUIRE_LOG_DIR` never touch the user's real log folder.
+/// `XDG_DATA_HOME`, `HOME`, or `TARN_LOG_DIR` never touch the user's real log folder.
 pub fn logs_dir() -> Option<PathBuf> {
-    if let Ok(raw) = std::env::var("QUIRE_LOG_DIR") {
+    if let Ok(raw) = std::env::var("TARN_LOG_DIR") {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             return Some(PathBuf::from(trimmed));
@@ -73,7 +73,7 @@ pub fn format_crash_report(
     max_bytes: usize,
 ) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "Quire {version} crash report");
+    let _ = writeln!(out, "Tarn {version} crash report");
     let _ = writeln!(out, "Timestamp: {}", format_iso_utc(epoch_secs));
     let _ = writeln!(out, "Platform: {}/{}", std::env::consts::OS, std::env::consts::ARCH);
     let _ = writeln!(out, "Thread: {thread}");
@@ -164,7 +164,7 @@ fn payload_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     }
 }
 
-/// Installs Quire's startup panic hook once, chaining the default hook after persisting a
+/// Installs Tarn's startup panic hook once, chaining the default hook after persisting a
 /// rotated crash report under [`logs_dir`]. Never panics on I/O errors.
 pub fn install_panic_hook() {
     static INSTALLED: Once = Once::new();
@@ -193,7 +193,7 @@ pub fn install_panic_hook() {
             if let Some(dir) = logs_dir()
                 && let Ok(path) = write_crash_log(&dir, &report, now_secs, MAX_CRASH_LOGS)
             {
-                eprintln!("quire: crash log written to {}", path.display());
+                eprintln!("tarn: crash log written to {}", path.display());
             }
             prev(info);
         }));
@@ -222,16 +222,16 @@ mod tests {
             "main",
             "boom 💥",
             Some(("src/app.rs", 42, 7)),
-            "0: quire::main\n1: std::rt::lang_start",
+            "0: tarn::main\n1: std::rt::lang_start",
             1_700_000_000,
             MAX_CRASH_BYTES,
         );
-        assert!(rep.contains("Quire 0.5.2 crash report"));
+        assert!(rep.contains("Tarn 0.5.2 crash report"));
         assert!(rep.contains("Timestamp: 2023-11-14T22:13:20Z"));
         assert!(rep.contains("Thread: main"));
         assert!(rep.contains("Location: src/app.rs:42:7"));
         assert!(rep.contains("Message: boom 💥"));
-        assert!(rep.contains("0: quire::main"));
+        assert!(rep.contains("0: tarn::main"));
 
         // Truncating inside multi-byte UTF-8 must stay valid UTF-8 and fit within max_bytes.
         let huge_bt = "é".repeat(500);
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn crash_logs_rotate_keeping_newest_and_preserving_other_files() {
-        let dir = std::env::temp_dir().join(format!("quire-crash-rot-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-crash-rot-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("notes.txt"), "keep me").unwrap();
@@ -289,23 +289,23 @@ mod tests {
     #[test]
     fn logs_dir_respects_xdg_data_home() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-logs-env-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-logs-env-{}", std::process::id()));
         let prev_xdg = std::env::var_os("XDG_DATA_HOME");
-        let prev_log = std::env::var_os("QUIRE_LOG_DIR");
+        let prev_log = std::env::var_os("TARN_LOG_DIR");
         // SAFETY: guarded by ENV lock.
         unsafe {
-            std::env::remove_var("QUIRE_LOG_DIR");
+            std::env::remove_var("TARN_LOG_DIR");
             std::env::set_var("XDG_DATA_HOME", &dir);
         }
         let resolved = logs_dir().expect("logs_dir");
-        assert_eq!(resolved, dir.join("quire").join("logs"));
+        assert_eq!(resolved, dir.join("tarn").join("logs"));
         unsafe {
             match prev_xdg {
                 Some(v) => std::env::set_var("XDG_DATA_HOME", v),
                 None => std::env::remove_var("XDG_DATA_HOME"),
             }
             if let Some(v) = prev_log {
-                std::env::set_var("QUIRE_LOG_DIR", v);
+                std::env::set_var("TARN_LOG_DIR", v);
             }
         }
     }

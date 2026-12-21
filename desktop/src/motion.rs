@@ -40,11 +40,11 @@ impl InputSource {
     }
 }
 
-/// Quire's own reasons, read once: `QUIRE_REDUCED_MOTION=1`, or Hyprland with
+/// Tarn's own reasons, read once: `TARN_REDUCED_MOTION=1`, or Hyprland with
 /// `animations:enabled` off. The system setting comes from Rune, per frame.
 pub fn forced() -> bool {
     static F: OnceLock<bool> = OnceLock::new();
-    *F.get_or_init(|| env_says(std::env::var("QUIRE_REDUCED_MOTION").ok().as_deref()) || hyprland_off())
+    *F.get_or_init(|| env_says(std::env::var("TARN_REDUCED_MOTION").ok().as_deref()) || hyprland_off())
 }
 
 fn env_says(v: Option<&str>) -> bool {

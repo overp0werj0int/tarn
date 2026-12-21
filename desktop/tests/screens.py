@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Screenshot every screen variant of Quire on a busy demo folder, headless.
+"""Screenshot every screen variant of Tarn on a busy demo folder, headless.
 
     tests/screens.py [--out DIR] [--only REGEX] [--list] [--bin PATH] [--scale N] [--no-sheets]
 
@@ -379,7 +379,7 @@ def capture(s, binary, work, demos, ids, lines, rich, scale, path, keys=False):
 
 
 def write_index(out, results):
-    parts = ["<!doctype html><meta charset=utf-8><title>Quire screens</title>",
+    parts = ["<!doctype html><meta charset=utf-8><title>Tarn screens</title>",
              "<style>body{font:14px system-ui;margin:24px;background:#777;color:#fff}figure{display:inline-block;margin:0 16px 24px 0;width:480px;vertical-align:top}img{width:100%}b{color:#fd6}</style>"]
     group = None
     for r in results:
@@ -427,7 +427,7 @@ def main():
     ap.add_argument("--only", help="a regular expression over `group/id`")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--keys", action="store_true", help="print the element keys each variant drew")
-    ap.add_argument("--bin", default=os.environ.get("QUIRE_BIN") or os.path.join(DESKTOP, "target", "debug", "quire"))
+    ap.add_argument("--bin", default=os.environ.get("TARN_BIN") or os.path.join(DESKTOP, "target", "debug", "tarn"))
     ap.add_argument("--scale", default="1")
     ap.add_argument("--no-sheets", action="store_true")
     a = ap.parse_args()
@@ -446,7 +446,7 @@ def main():
         for group in {s["group"] for s in SHOTS}:
             shutil.rmtree(os.path.join(out, group), ignore_errors=True)
     results = []
-    with tempfile.TemporaryDirectory(prefix="quire-screens-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tarn-screens-") as tmp:
         work = os.path.join(tmp, "work")
         os.makedirs(work)
         demo = shutil.copytree(DEMO, os.path.join(tmp, "plain", "Lumen Launch"))

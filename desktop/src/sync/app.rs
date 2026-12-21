@@ -18,7 +18,7 @@ impl<T: Send + 'static> Job<T> {
     fn spawn(waker: Option<rune::Waker>, f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Job<T> {
         let slot: Arc<Mutex<Option<Result<T, String>>>> = Arc::default();
         let s2 = slot.clone();
-        let _ = std::thread::Builder::new().name("quire-sync".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-sync".into()).spawn(move || {
             let r = f();
             if let Ok(mut g) = s2.lock() {
                 *g = Some(r);
@@ -93,9 +93,9 @@ impl App {
 
     /// The remote folder of the open notes folder, as the settings show it.
     pub fn remote_folder(&self) -> String {
-        let Some(v) = &self.vault else { return "quire/notes/".into() };
+        let Some(v) = &self.vault else { return "tarn/notes/".into() };
         let key = v.path.to_string_lossy().into_owned();
-        self.settings().sync.folders.get(&key).filter(|p| !p.trim().is_empty()).cloned().unwrap_or_else(|| format!("quire/{}/", v.name))
+        self.settings().sync.folders.get(&key).filter(|p| !p.trim().is_empty()).cloned().unwrap_or_else(|| format!("tarn/{}/", v.name))
     }
 
     /// Sync is set up and its test passed.
@@ -411,7 +411,7 @@ impl App {
         }
         if !conflicts.is_empty() {
             self.notice = Some(format!(
-                "{} changed on two devices. Quire kept both versions: {}.",
+                "{} changed on two devices. Tarn kept both versions: {}.",
                 if conflicts.len() == 1 { "A note" } else { "Some notes" },
                 conflicts.join(", ")
             ));

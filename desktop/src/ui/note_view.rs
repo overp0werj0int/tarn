@@ -1,5 +1,5 @@
 //! Unified renderer for any live note view (`NoteViewSpec`), used by canvas cards, Peek, and
-//! Open-beside. Dispatches directly to Quire's five real views (`Source`, `Edit`, `Preview`,
+//! Open-beside. Dispatches directly to Tarn's five real views (`Source`, `Edit`, `Preview`,
 //! `Map`, `Board`) and renders a locked-note placeholder when the note is encrypted and locked.
 
 use rune::{El, col, el, icon, text};

@@ -119,7 +119,7 @@ impl Tone {
 }
 
 /// Optical body size for Latin Modern Roman in Typeset mode (`17 pt` at default `14 pt` so its
-/// classic `0.431 em` x-height matches Quire's prose optical size and scales cleanly with zoom).
+/// classic `0.431 em` x-height matches Tarn's prose optical size and scales cleanly with zoom).
 fn typeset_body_size(set_size: f32) -> f32 {
     r(set_size * 1.22).clamp(14.0, 28.0)
 }
@@ -788,7 +788,7 @@ pub(super) fn scroll_fade() -> rune::ScrollFade {
     rune::ScrollFade::strength(40.0).full_at(1.0).linear()
 }
 
-/// Renders a short standalone Markdown string (such as a canvas `text` card) using Quire's real
+/// Renders a short standalone Markdown string (such as a canvas `text` card) using Tarn's real
 /// block renderer (`blocks::build` + `Cx::top_block`) with optional font, size, and ink overrides.
 pub(super) fn render_markdown_styled(
     v: V,
@@ -3370,7 +3370,7 @@ mod tests {
     #[test]
     fn front_matter_collapses_to_24pt_line_and_toggles_with_click_and_enter() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-prv-01-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-prv-01-{}", std::process::id()));
         let md = "\
 ---
 tags: [design, preview]
@@ -3538,7 +3538,7 @@ Body paragraph.
     #[test]
     fn footnote_and_wikilink_bloom_cards_hover_space_escape_flip_and_navigate() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-prv-05-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-prv-05-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut filler = String::new();
         for i in 1..=35 {
@@ -3551,7 +3551,7 @@ Body paragraph.
              [^1]: Primary source citation explaining the exact measurement.\n"
         );
         let ref_md = "# Reference\n\nGeneral intro.\n\n## Details\n\nExact typography rules live in this section.\n";
-        let secret_md = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Quire to read it.\n\nU1VQRVIgU0VDUkVUIENPTlRFTlQ=\n";
+        let secret_md = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Tarn to read it.\n\nU1VQRVIgU0VDUkVUIENPTlRFTlQ=\n";
 
         let (mut rt, _) = crate::bench::open(&dir, &main_md, crate::app::Mode::Preview);
         let notes_dir = dir.join("notes");
@@ -3724,7 +3724,7 @@ Body paragraph.
     #[test]
     fn selection_anchored_minibar_preview_and_zen_source_p_zen_03() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-zen-03-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-zen-03-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         let initial_md = "# Focus Heading\n\nAlpha beta **quick brown** fox jumps over the lazy dog.\n";
@@ -3999,7 +3999,7 @@ Body paragraph.
         );
 
         // 13. Preview mutating actions (Highlight ==, New task) are strictly guarded on locked notes.
-        let locked_md = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Quire to read it.\n\nU1VQRVIgU0VDUkVUIENPTlRFTlQ=\n";
+        let locked_md = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nThis note is locked with a password. Open it in Tarn to read it.\n\nU1VQRVIgU0VDUkVUIENPTlRFTlQ=\n";
         let _ = std::fs::write(dir.join("notes").join("Locked.md"), locked_md);
         rt.update(|s, tx| {
             if let Some(v) = s.vault.as_mut() {
@@ -4042,7 +4042,7 @@ Body paragraph.
 
         // 2. Headless Preview: ==highlight==, <mark>, ~sub~, ^sup^, <kbd>, and <details> toggle.
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmd06-preview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmd06-preview-{}", std::process::id()));
         let md = "\
 # Syntax Showcase
 

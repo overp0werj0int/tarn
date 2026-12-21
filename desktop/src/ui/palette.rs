@@ -645,7 +645,7 @@ mod tests {
 
     #[test]
     fn palette_dispatches_via_keymap_and_respects_modifiers() {
-        let dir = std::env::temp_dir().join(format!("quire-pal-km-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pal-km-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Alpha.md"), "# Alpha\n").unwrap();
@@ -692,7 +692,7 @@ mod tests {
 
     #[test]
     fn palette_scope_pills_cycle_with_tab_and_preserve_query() {
-        let dir = std::env::temp_dir().join(format!("quire-pal-modes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pal-modes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("docs/behavior")).unwrap();
         std::fs::write(
@@ -809,7 +809,7 @@ mod tests {
     #[test]
     fn palette_rows_match_menu_height_and_render_icons() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pal-icons-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pal-icons-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
@@ -842,7 +842,7 @@ mod tests {
 
     #[test]
     fn palette_executes_heading_task_tag_and_ctrl_enter_new_tab() {
-        let dir = std::env::temp_dir().join(format!("quire-pal-exec-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pal-exec-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("docs/behavior")).unwrap();
         std::fs::write(dir.join("Home.md"), "# Home\n\nWelcome.\n").unwrap();
@@ -927,7 +927,7 @@ mod tests {
 
     #[test]
     fn dynamic_group_promotion_reorders_instantly_and_runs_best_match_on_enter() {
-        let dir = std::env::temp_dir().join(format!("quire-pal-dyn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pal-dyn-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Home.md"), "# Home\n").unwrap();

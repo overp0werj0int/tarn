@@ -3,19 +3,19 @@
 Decision 0006 defers rewrite with Claude (`Ctrl+J` in the edit sheet and the writer) to a later
 pass. This file is omarky's behaviour as extracted (`05-edit-sheet-and-rewrite.md`, the sections
 that start with "Rewrite:"), kept as the starting point for that pass. It is not adapted to
-Quire yet, and it has no status or verify tags. The sheet's entry keys (SHEET-034) and help row
+Tarn yet, and it has no status or verify tags. The sheet's entry keys (SHEET-034) and help row
 (SHEET-111) stay in `../behavior/edit-sheet.md`, marked deferred.
 
 Paths are relative to `/home/p0werj0int/Projects/omarky` (version 0.7.0). "The line" is the
 instruction line, and "the range" is the text it rewrites.
 
-Points the later pass has to settle for Quire:
+Points the later pass has to settle for Tarn:
 
 - A locked note's plain text would go to Anthropic. The pass must decide whether rewrite works
   on locked notes at all, and say so where the user sees it.
-- omarky runs Claude Code through a separate launcher (DEC-0019). In Quire this is a subprocess
+- omarky runs Claude Code through a separate launcher (DEC-0019). In Tarn this is a subprocess
   started from Rust, off the UI thread, with the same no-tools boundary.
-- The style guide and checker live in omarky's config folder. Quire needs its own place for
+- The style guide and checker live in omarky's config folder. Tarn needs its own place for
   them, in its config folder and never in the notes folder.
 - In the reader's sheet Claude sees only the sheet's text (SHEET-062). In the writer it sees
   the whole note. omarky's spec wanted the whole document in both.

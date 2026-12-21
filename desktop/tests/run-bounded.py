@@ -6,8 +6,8 @@ Used by `desktop/dev test` so a hung test cannot stall forever. Lines from libte
 reset the stall timer.
 
 Environment:
-    QUIRE_TEST_STALL_SECS   seconds without real progress before aborting (default 120, 0 = off)
-    QUIRE_TEST_MAX_SECS     total wall-clock ceiling in seconds (default 900, 0 = off)
+    TARN_TEST_STALL_SECS   seconds without real progress before aborting (default 120, 0 = off)
+    TARN_TEST_MAX_SECS     total wall-clock ceiling in seconds (default 900, 0 = off)
 """
 import os
 import re
@@ -52,8 +52,8 @@ def main():
     if len(sys.argv) < 2:
         sys.stderr.write("usage: run-bounded.py COMMAND [ARGS...]\n")
         return 2
-    stall_limit = env_secs("QUIRE_TEST_STALL_SECS", 120)
-    max_limit = env_secs("QUIRE_TEST_MAX_SECS", 900)
+    stall_limit = env_secs("TARN_TEST_STALL_SECS", 120)
+    max_limit = env_secs("TARN_TEST_MAX_SECS", 900)
 
     proc = subprocess.Popen(
         sys.argv[1:],
@@ -103,9 +103,9 @@ def main():
             now = time.monotonic()
             reason = None
             if stall_limit > 0 and now - last_progress >= stall_limit:
-                reason = "stalled for %.0fs without progress (QUIRE_TEST_STALL_SECS=%.0f)" % (now - last_progress, stall_limit)
+                reason = "stalled for %.0fs without progress (TARN_TEST_STALL_SECS=%.0f)" % (now - last_progress, stall_limit)
             elif max_limit > 0 and now - start >= max_limit:
-                reason = "exceeded wall-clock limit of %.0fs (QUIRE_TEST_MAX_SECS=%.0f)" % (max_limit, max_limit)
+                reason = "exceeded wall-clock limit of %.0fs (TARN_TEST_MAX_SECS=%.0f)" % (max_limit, max_limit)
             if reason is not None:
                 suspects = slow or in_flight
                 terminate_group(proc)

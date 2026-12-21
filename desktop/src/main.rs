@@ -1,5 +1,5 @@
-//! Quire: a plain editor for folders of Markdown files.
-// On Windows the app opens no console window. `quire mcp` still talks over the pipes its
+//! Tarn: a plain editor for folders of Markdown files.
+// On Windows the app opens no console window. `tarn mcp` still talks over the pipes its
 // client gives it.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -9,10 +9,10 @@ mod arch_tests;
 mod attachments;
 #[cfg(test)]
 mod bench;
-pub(crate) use quire_core::blocks;
-pub(crate) use quire_core::board;
-pub(crate) use quire_core::board_radial;
-pub(crate) use quire_core::disk_sync;
+pub(crate) use tarn_core::blocks;
+pub(crate) use tarn_core::board;
+pub(crate) use tarn_core::board_radial;
+pub(crate) use tarn_core::disk_sync;
 mod board_app;
 mod board_drag;
 mod canvas;
@@ -23,8 +23,8 @@ mod crash;
 mod export_html;
 mod focus;
 mod folders;
-pub(crate) use quire_core::format;
-pub(crate) use quire_core::front_matter;
+pub(crate) use tarn_core::format;
+pub(crate) use tarn_core::front_matter;
 #[cfg(test)]
 mod fuzz_tests;
 mod help;
@@ -33,14 +33,14 @@ mod keymap;
 mod keys;
 mod layer;
 mod layout;
-pub(crate) use quire_core::lock;
+pub(crate) use tarn_core::lock;
 mod lock_app;
-pub(crate) use quire_core::map;
+pub(crate) use tarn_core::map;
 mod map_app;
 mod map_drag;
 mod map_find;
-pub(crate) use quire_core::map_fold;
-pub(crate) use quire_core::map_geom;
+pub(crate) use tarn_core::map_fold;
+pub(crate) use tarn_core::map_geom;
 mod map_layout;
 mod map_motion;
 mod map_throw;
@@ -54,7 +54,7 @@ mod reveal;
 mod writer;
 mod writer_app;
 mod wysiwym;
-pub(crate) use quire_core::md;
+pub(crate) use tarn_core::md;
 mod roles;
 mod sample;
 mod search;
@@ -93,7 +93,7 @@ fn scene_settings(s: &mut App) {
     s.show_layer(layer::Layer::Settings);
 }
 /// The reader as omarky's screenshots show it, for the parity pass (VER-30): preview mode, body
-/// size 14, the Omarchy theme under `HOME`, no side panels. With `QUIRE_FOLDER` and `QUIRE_NOTE`.
+/// size 14, the Omarchy theme under `HOME`, no side panels. With `TARN_FOLDER` and `TARN_NOTE`.
 fn scene_parity(s: &mut App) {
     s.mode = app::Mode::Preview;
     let set = &mut s.persist.settings;
@@ -121,10 +121,10 @@ fn scene_components(s: &mut App) {
     s.screen = app::Screen::Components;
 }
 
-/// Text rasterization. `QUIRE_SMOOTHING` picks another mode, for comparing renders.
+/// Text rasterization. `TARN_SMOOTHING` picks another mode, for comparing renders.
 pub(crate) fn smoothing() -> rune::FontSmoothing {
     use rune::FontSmoothing as F;
-    match std::env::var("QUIRE_SMOOTHING").as_deref() {
+    match std::env::var("TARN_SMOOTHING").as_deref() {
         Ok("windfoil-chromium") => F::WindfoilChromium,
         Ok("hinted") => F::Hinted,
         Ok("hinted-gpu") => F::HintedGpu,
@@ -149,15 +149,16 @@ fn default_smoothing() -> rune::FontSmoothing {
 
 fn main() {
     crash::install_panic_hook();
+    store::migrate_legacy_config();
     if cli::run_subcommand() {
         return;
     }
     rune::prewarm_gpu();
-    rune::set_app_id("quire");
+    rune::set_app_id("tarn");
     // The Dock icon on macOS, and the title bar and taskbar icon on Windows. Linux takes the
     // icon from the launcher entry.
     if !cfg!(target_os = "linux") {
-        let _ = rune::set_app_icon(&include_bytes!("../packaging/quire-512.png")[..]);
+        let _ = rune::set_app_icon(&include_bytes!("../packaging/tarn-512.png")[..]);
     }
     let spec = AppSpec {
         min_size: Some((520.0, 400.0)),
@@ -167,7 +168,7 @@ fn main() {
         poll: Some(|s: &mut App, t, tx| s.poll(t, tx)),
         setup: Some(|s: &mut App, waker| s.set_waker(waker)),
         scenes: &[("welcome", scene_welcome), ("preview", scene_preview), ("board", scene_board), ("dark", scene_dark), ("focus", scene_focus), ("settings", scene_settings), ("keys", scene_keys), ("parity", scene_parity), ("note", scene_note), ("components", scene_components)],
-        ..AppSpec::new("Quire", (1280.0, 800.0), app::init, ui::view)
+        ..AppSpec::new("Tarn", (1280.0, 800.0), app::init, ui::view)
     };
     rune::App::new(spec)
         .font_smoothing(smoothing())

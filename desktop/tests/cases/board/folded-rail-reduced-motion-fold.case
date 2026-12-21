@@ -1,6 +1,6 @@
 Under reduced motion f folds the selected column to its rail in the next frame, with no glide, and the outline lands on the rail a frame later (BRD-022, BRD-033).
 state: {"mode": "board", "right_open": false}
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 events: key:End@0.3 key:f@0.6 key:f@1.2
 at: 0.612
 expect: rect:board-col-host:3797247949787526136: [848.0, 95.0, 40.0, 100.0]

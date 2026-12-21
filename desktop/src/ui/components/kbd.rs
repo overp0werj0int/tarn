@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn keycaps_match_ctrl_k_golden_standard_across_palette_tag_picker_help_and_settings() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-kbd-parity-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-kbd-parity-{}", std::process::id()));
         let mut rt = crate::scroll_tests::vault(
             &dir,
             &[("Board.md", "---\nkanban-plugin: list\n---\n\n# Board\n\n## Todo\n\n- [ ] Ship unified keycaps #ui\n")],

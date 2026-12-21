@@ -910,7 +910,7 @@ mod tests {
     #[test]
     fn outline_filter_collapse_per_tab_esc_and_board_columns() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-outline-pside02-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-outline-pside02-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();

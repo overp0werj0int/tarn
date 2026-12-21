@@ -2,8 +2,8 @@
 
 Status: accepted, 2026-11-13. Built 2026-11-15 (phase 10 E): `El::paragraph_styles` takes a
 `ParagraphStyle` per paragraph with `indent`, `first_line_indent`, `hang(bytes)`, `lead(bytes)`,
-`line_height` and `space_above`, carried on the fork branch `quire/by-paragraph-fixes` (now `quire/dev` on the fork `overp0werj0int/rune`, decision
-0009), pinned by revision. Quire uses `indent` and `hang` with `lead` so far.
+`line_height` and `space_above`, carried on the fork branch `tarn/by-paragraph-fixes` (now `tarn/dev` on the fork `overp0werj0int/rune`, decision
+0009), pinned by revision. Tarn uses `indent` and `hang` with `lead` so far.
 
 omarky's writer hangs heading marks, list markers and quote marks in the left margin, so every
 line's text starts at the same edge, while the marks stay real characters you can edit. Heading
@@ -21,7 +21,7 @@ A workaround exists: squeeze the mark characters to nearly zero width and redraw
 margin. It makes the caret jump over marks, a click on a hanging mark misses the text, and
 headings keep the body leading. The user chose the patch after comparing omarky's screenshots.
 
-Decision: Quire carries a small patch to Rune that adds, for a multi-line text field:
+Decision: Tarn carries a small patch to Rune that adds, for a multi-line text field:
 
 1. A per-paragraph left indent and first-line indent, which may be negative, set from the app's
    spans or a per-paragraph style. The caret, selection, hit testing and painting all use it.

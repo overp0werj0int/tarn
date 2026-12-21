@@ -16,7 +16,7 @@ pub const ATTACHMENTS: &str = "Attachments";
 /// How many image files stay loaded before those no view still shows are let go.
 const KEEP_FILES: usize = 96;
 /// Larger files neither insert nor sync.
-pub const MAX_BYTES: u64 = quire_core::vault::MAX_IMAGE_BYTES;
+pub const MAX_BYTES: u64 = tarn_core::vault::MAX_IMAGE_BYTES;
 
 /// Where an image's pixels come from.
 pub enum Source {
@@ -174,7 +174,7 @@ impl Images {
         self.remote_any.store(true, std::sync::atomic::Ordering::Relaxed);
         map.insert(url.to_string(), Remote::Loading);
         let (slot, waker, url2) = (self.remote.clone(), self.waker.clone(), url.to_string());
-        let _ = std::thread::Builder::new().name("quire-image".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("tarn-image".into()).spawn(move || {
             let got = fetch(&url2).map(|bytes| cache.load(bytes));
             let r = match got {
                 Ok(img) => Remote::Ready(img),
@@ -210,7 +210,7 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
 
 /// Every image file under `root`, as paths relative to it. Hidden folders stay out.
 pub fn list(root: &Path) -> Vec<String> {
-    quire_core::vault::list_images(root)
+    tarn_core::vault::list_images(root)
 }
 
 /// `name` with a number before the extension until no file in `dir` has it.
@@ -307,7 +307,7 @@ impl App {
                 Some(r) if !r.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) => r.to_string_lossy().replace('\\', "/"),
                 _ => {
                     if std::fs::metadata(p).map_or(0, |m| m.len()) > MAX_BYTES {
-                        self.notice = Some(format!("{} is larger than 50 MB, so Quire did not add it.", p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())));
+                        self.notice = Some(format!("{} is larger than 50 MB, so Tarn did not add it.", p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())));
                         continue;
                     }
                     let dir = root.join(ATTACHMENTS);
@@ -1706,15 +1706,15 @@ mod tests {
 
     #[test]
     fn smart_url_paste_wraps_single_line_selection() {
-        let text = "Read Quire docs here.";
-        let lo = text.find("Quire docs").unwrap();
-        let hi = lo + "Quire docs".len();
-        let (wrapped, end) = smart_url_paste(text, lo, hi, "https://quire.app/docs").unwrap();
-        assert_eq!(wrapped, "[Quire docs](https://quire.app/docs)");
+        let text = "Read Tarn docs here.";
+        let lo = text.find("Tarn docs").unwrap();
+        let hi = lo + "Tarn docs".len();
+        let (wrapped, end) = smart_url_paste(text, lo, hi, "https://tarn.app/docs").unwrap();
+        assert_eq!(wrapped, "[Tarn docs](https://tarn.app/docs)");
         assert_eq!(end, lo + wrapped.len());
-        assert!(smart_url_paste(text, lo, lo, "https://quire.app").is_none(), "empty selection does not wrap");
+        assert!(smart_url_paste(text, lo, lo, "https://tarn.app").is_none(), "empty selection does not wrap");
         assert!(smart_url_paste(text, lo, hi, "plain text").is_none(), "non-URL paste does not wrap");
-        assert!(smart_url_paste("line1\nline2", 0, 11, "https://quire.app").is_none(), "multi-line selection does not wrap");
+        assert!(smart_url_paste("line1\nline2", 0, 11, "https://tarn.app").is_none(), "multi-line selection does not wrap");
         assert!(smart_url_paste("https://a.com", 0, 13, "https://b.com").is_none(), "URL selection replaces normally");
     }
 
@@ -1756,7 +1756,7 @@ mod tests {
             <style>.ignored { color: red; }</style>
             <script>alert(1)</script>
             <h1>Project Plan</h1>
-            <p>Hello <strong>bold </strong>and <em>italic</em>, <del>old</del>, <mark>key</mark>, <code>x`y</code>, and <a href="https://quire.app">Quire</a>.</p>
+            <p>Hello <strong>bold </strong>and <em>italic</em>, <del>old</del>, <mark>key</mark>, <code>x`y</code>, and <a href="https://tarn.app">Tarn</a>.</p>
             <blockquote><p>Quoted insight.</p></blockquote>
             <ul>
               <li><input type="checkbox" checked> Done item</li>
@@ -1775,7 +1775,7 @@ mod tests {
         let md = html_to_markdown(html).expect("formatted HTML converts");
         assert!(!md.contains("ignored") && !md.contains("alert(1)"));
         assert!(md.contains("# Project Plan"));
-        assert!(md.contains("**bold** and *italic*, ~~old~~, ==key==, ``x`y``, and [Quire](https://quire.app)."));
+        assert!(md.contains("**bold** and *italic*, ~~old~~, ==key==, ``x`y``, and [Tarn](https://tarn.app)."));
         assert!(md.contains("> Quoted insight."));
         assert!(md.contains("- [x] Done item"));
         assert!(md.contains("- [ ] Open item\n  2. Nested step"));
@@ -1812,7 +1812,7 @@ mod tests {
     #[test]
     fn runtime_html_paste_plain_paste_and_rich_copy() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pmd05-rt-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pmd05-rt-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "", crate::app::Mode::Source);
         let clip = rune::clipboard::memory();
         rt.use_clipboard(&clip);
@@ -1863,7 +1863,7 @@ mod tests {
     #[test]
     fn insert_image_starts_in_the_notes_folder_then_where_the_last_image_came_from() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-pick-image-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-pick-image-{}", std::process::id()));
         let (mut rt, _) = crate::bench::open(&dir, "", crate::app::Mode::Source);
         let (root, photos) = (dir.join("notes"), dir.join("Photos"));
         std::fs::create_dir_all(root.join("Trips")).unwrap();

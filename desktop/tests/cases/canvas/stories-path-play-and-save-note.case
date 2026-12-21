@@ -16,7 +16,7 @@ Main brief.
  "version": 1,
  "nodes": [
   {"id":"sc1","type":"scene","x":40,"y":60,"width":220,"height":176,"props":{"text":"A folder on a desk."}},
-  {"id":"sc2","type":"scene","x":310,"y":60,"width":220,"height":176,"props":{"text":"Point Quire at it."}},
+  {"id":"sc2","type":"scene","x":310,"y":60,"width":220,"height":176,"props":{"text":"Point Tarn at it."}},
   {"id":"n1","type":"file","file":"Brief.md","x":580,"y":60,"width":260,"height":200,"props":{"view":"preview"}}
  ],
  "edges": [

@@ -2,7 +2,7 @@
 
 Status: proposed, 2026-11-21.
 
-Quire edits a note's Markdown in two views: Source (the live-formatted writer) and Preview (the
+Tarn edits a note's Markdown in two views: Source (the live-formatted writer) and Preview (the
 reader page with the block edit sheet). Users who think spatially or outline long notes want a
 third view: a live mindmap canvas where headings, lists, images and code blocks appear as an
 interactive tree, and every edit writes straight back to the same `.md` file.
@@ -35,44 +35,44 @@ and `behavior/keymap.md` (`KEY-102` to `KEY-149`, plus `KEY-50` to `KEY-54`) def
   `spacingHorizontal`, `spacingVertical`) work as in Markmap
   (`https://markmap.js.org/docs/json-options`).
 
-## What Quire changes
+## What Tarn changes
 
 - **Live editing with Markdown as the single source of truth.** Markmap is a read-only renderer.
-  Quire's Map mode edits nodes inline, adds children and siblings, deletes branches, toggles task
+  Tarn's Map mode edits nodes inline, adds children and siblings, deletes branches, toggles task
   checkboxes, drags nodes to reorder or reparent within valid CommonMark boundaries (refusing
-  cross-kind heading/list conversions and `H7+` shifts in v1), and opens Quire's Edit Sheet on
+  cross-kind heading/list conversions and `H7+` shifts in v1), and opens Tarn's Edit Sheet on
   cards. Every gesture (including task toggles) calls `ensure_edit`, applies the minimal changed
   line range inside one `undo_group` on the note's `TextEdit`, and then calls `App::set_text` so
   undo history is preserved, locked notes are sealed, and writes go via the `Writer` thread.
   Lines the user did not touch stay byte-for-byte identical. No sidecar map file ever goes into a
   notes folder.
 - **No dropped Markdown blocks, and rich cards.** Classic `markmap-html-parser` silently drops
-  plain paragraphs, blockquotes, alerts and raw HTML. Quire builds the tree from `blocks::Doc`
+  plain paragraphs, blockquotes, alerts and raw HTML. Tarn builds the tree from `blocks::Doc`
   so every content block appears as a child node or card in source order: standalone images and
   galleries show visual previews (with a new `Layer::Lightbox` modal layer), code and diff blocks
   render as syntax-highlighted capped cards with Copy and Edit chips, and tables, quotes, alerts
-  and raw HTML render as capped Quire cards (clipping with `"+N more lines/rows"`, no internal
+  and raw HTML render as capped Tarn cards (clipping with `"+N more lines/rows"`, no internal
   scroll view in v1). Footnote definitions gather into a collapsed `Footnotes` branch (with
   `blocks::Footnote` gaining `lines`, supporting Edit, Copy and fold only), and front matter
   stays out of the branch tree behind a root properties badge.
-- **Quire's theme palette and typography.** Markmap's `d3.schemeCategory10` colours and CSS
-  sans-serif are replaced with Quire's active palette (decision 0005) and Settings fonts
+- **Tarn's theme palette and typography.** Markmap's `d3.schemeCategory10` colours and CSS
+  sans-serif are replaced with Tarn's active palette (decision 0005) and Settings fonts
   (decision 0002). The root uses `Roles::accent`, and depth-1 branches cycle through the active
   theme's six named chromatic colours (`blue`, `green`, `orange`, `magenta`, `cyan`, `yellow`),
   each lifted to at least 3.0:1 contrast on `Roles::bg` and frozen per depth-1 branch by default.
   Switching built-in themes, accents or the Omarchy theme recolours the map live.
 - **Default wrapping width and fold counts.** Markmap defaults to `maxWidth: 0` (unbounded
-  lines) and shows only a filled dot when folded. Quire wraps text nodes at `round(B × 22)`
+  lines) and shows only a filled dot when folded. Tarn wraps text nodes at `round(B × 22)`
   (308 px at 14 px) so prose stays legible, caps cards at `round(B × 30)` (420 px), and shows a
   `+N` hidden-descendant pill beside every folded circle.
-- **Infinite canvas and Quire motion.** Dragging empty space, middle-dragging, touchpad swipes
+- **Infinite canvas and Tarn motion.** Dragging empty space, middle-dragging, touchpad swipes
   and the wheel pan without bounds everywhere on the canvas; `Ctrl+wheel`, pinch, `+`/`=` and
   `-` scale the canvas (`0.1` to `4.0`) without changing Settings' text size (`Ctrl+=`/`Ctrl+-`
   stay global text size). Layout transitions take 180 ms and camera glides 200 ms (markmap:
-  500 ms), dropping to 0 ms under Quire's reduced-motion gate (`PAGE-84`). Viewport
+  500 ms), dropping to 0 ms under Tarn's reduced-motion gate (`PAGE-84`). Viewport
   virtualisation keeps pan and zoom frames live-only unless the mounted set changes, with worst
   frame under 16 ms and initial layout under 50 ms on a 2,000-node bench sample in `bench.rs`.
-- **Full Quire integration.** `[[wiki links]]`, `#tags`, task checkboxes, `Attachments/` images,
+- **Full Tarn integration.** `[[wiki links]]`, `#tags`, task checkboxes, `Attachments/` images,
   Find (expanding folded branches to reveal matches, with Map's structure edits disabled from the
   Find field), the Outline panel, Zen mode, Note mode (decision 0011), locked notes and live
   outside-change reloading all work in Map mode.
@@ -87,7 +87,7 @@ and `behavior/keymap.md` (`KEY-102` to `KEY-149`, plus `KEY-50` to `KEY-54`) def
   Writer and Sheet), and global `app.toggle-map` (`KEY-102`) on `Ctrl+M` in both presets, plus
   `KEY-103` to `KEY-149`. `Ctrl+M` enters Map mode or returns to the previous linear mode
   (defaulting to Source when the session started in Map); `app.toggle-mode` (`Ctrl+P` in omarky,
-  `Ctrl+E` in quire) switches from Map to the other linear mode.
+  `Ctrl+E` in tarn) switches from Map to the other linear mode.
 - **Session persistence (`store.rs`).** `Persist.mode` accepts `"source"`, `"preview"` and
   `"map"` in Folder mode. Note mode still opens in Preview and Zen and keeps `"map"` out of
   `state.json` (decision 0011).
@@ -101,4 +101,4 @@ pinning off the tidy tree, collaborative cursors, cross-kind heading/list struct
 (including `H7+` fallback to bullets, the Convert menu, and `Ctrl+Alt+1`..`6` on non-headings),
 multi-line Markdown paste onto the canvas, internal scrolling inside code/diff/table cards, and
 `Space`+drag canvas pan. Markmap's `extraJs` and `extraCss` frontmatter hooks are dropped because
-Quire is a native Rust app and never executes document scripts.
+Tarn is a native Rust app and never executes document scripts.

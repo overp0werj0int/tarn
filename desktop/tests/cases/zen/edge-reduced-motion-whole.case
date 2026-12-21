@@ -1,7 +1,7 @@
 With reduced motion the Zen left-edge panel shows whole on the frame the 120 ms dwell opens it, with no slide (P-ZEN-01, P-MOT-01).
 note: Note.md
 state: {"mode": "source"}
-env: QUIRE_REDUCED_MOTION=1
+env: TARN_REDUCED_MOTION=1
 events: key:.+cmd@0.1 hover:4,150@0.25
 at: 0.38
 expect: rect:zen-tabs-wrap: [0.0, 48.0, 248.0, 82.0]

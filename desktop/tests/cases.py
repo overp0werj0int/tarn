@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run behaviour cases: each replays input in a headless Quire on one note and checks the note
+"""Run behaviour cases: each replays input in a headless Tarn on one note and checks the note
 saved on disk, and any probe readings, against what the case expects.
 
     tests/cases.py [FILTER...] [--fast | --bin PATH] [--keep]
@@ -27,7 +27,7 @@ is WxH, and each `expect` is one line probe.py would print for that reading (`fo
 `color:KEY`, `contrast:KEY`, `selected`, `nodes`, `file:GLOB`, `state:KEY`), compared exactly.
 `at` takes the readings at that time instead of 0.8 s after the last event, to read the app
 mid-gesture: a drag's drop zone before the release, or a node part way through a glide. Each
-`env` line is NAME=VALUE for the app's environment, such as QUIRE_REDUCED_MOTION=1. With
+`env` line is NAME=VALUE for the app's environment, such as TARN_REDUCED_MOTION=1. With
 `password`, the note on disk must be a locked note (SYNC.md), and its text opened with that
 password is what `--- after` holds. The text after `--- before` is the note as it starts. The
 text after `--- after` is the note expected on disk after the replay; without that section the
@@ -157,7 +157,7 @@ def reading(line):
 
 
 def run(case, binary, keep):
-    work = tempfile.mkdtemp(prefix="quire-case-")
+    work = tempfile.mkdtemp(prefix="tarn-case-")
     try:
         src = os.path.join(work, "src")
         os.makedirs(src)
@@ -195,11 +195,11 @@ def run(case, binary, keep):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("filters", nargs="*")
-    ap.add_argument("--bin", default=os.environ.get("QUIRE_BIN"))
+    ap.add_argument("--bin", default=os.environ.get("TARN_BIN"))
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
-    binary = a.bin or os.path.join(probe.DESKTOP, "target", "fast" if a.fast else "debug", "quire")
+    binary = a.bin or os.path.join(probe.DESKTOP, "target", "fast" if a.fast else "debug", "tarn")
     if not os.path.exists(binary):
         raise SystemExit("cases: no binary at %s" % binary)
     paths = sorted(glob.glob(os.path.join(HERE, "cases", "**", "*.case"), recursive=True))

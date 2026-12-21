@@ -1,6 +1,6 @@
-# Quire axiomatic design analysis
+# Tarn axiomatic design analysis
 
-This document extracts Quire's Functional Requirements (FRs) and Design Constraints (Cs) from the repository specifications (`README.md`, `SYNC.md`, `ARCHITECTURE.md`, `docs/reader-writer/`, and `design/system/DESIGN.md`), maps each FR to its Design Parameter (DP) in the desktop codebase, and analyzes the design matrix `[A]` where `{FR} = [A]{DP}` under MIT Axiomatic Design (Nam P. Suh).
+This document extracts Tarn's Functional Requirements (FRs) and Design Constraints (Cs) from the repository specifications (`README.md`, `SYNC.md`, `ARCHITECTURE.md`, `docs/reader-writer/`, and `design/system/DESIGN.md`), maps each FR to its Design Parameter (DP) in the desktop codebase, and analyzes the design matrix `[A]` where `{FR} = [A]{DP}` under MIT Axiomatic Design (Nam P. Suh).
 
 In Axiomatic Design, an uncoupled design has a diagonal matrix and a decoupled design has a lower-triangular matrix. Entries above the diagonal (upper-triangular couplings) mean changing a downstream DP forces changes in an upstream FR.
 
@@ -60,13 +60,13 @@ In Axiomatic Design, an uncoupled design has a diagonal matrix and a decoupled d
 
 | ID | Constraint | Rules and thresholds |
 | --- | --- | --- |
-| C1 | Plain `.md` files and clean folders | UTF-8 `.md` files with `\n` line endings. No database. Only `.trash/` and `attachments/` inside a vault. App state stays in `~/.config/quire/`. |
+| C1 | Plain `.md` files and clean folders | UTF-8 `.md` files with `\n` line endings. No database. Only `.trash/` and `attachments/` inside a vault. App state stays in `~/.config/tarn/`. |
 | C2 | Single source of truth in Markdown | Live formatting is paint-only. Map, Board, and Edit Sheet splice minimal line ranges and leave untouched lines byte-identical. |
-| C3 | Off-UI-thread disk I/O and KDF | UI thread never writes to disk. All writes flow through `quire-writer` with temp-file rename and `Op::Barrier`. PBKDF2 runs on `quire-kdf`. |
+| C3 | Off-UI-thread disk I/O and KDF | UI thread never writes to disk. All writes flow through `tarn-writer` with temp-file rename and `Op::Barrier`. PBKDF2 runs on `tarn-kdf`. |
 | C4 | Pure view builders | `ui/` builders read `&App` and mutate state only inside event closures or `App` methods. |
 | C5 | Locked-note plaintext isolation | Plaintext never enters `vault.files`, disk, search, backlinks, sync plaintext, or MCP. `%QUIRE-LOCKED-NOTE v1`, 600k PBKDF2 iterations, fresh 12-byte nonce per save. |
 | C6 | Open `SYNC.md` wire contract | Sync and locked-note changes must preserve `SYNC.md` wire format compatibility and update its test vectors. |
-| C7 | Native offline GPU stack | Single Rust desktop binary on pinned `overp0werj0int/rune` (`quire/dev`) with no hosted backend. |
+| C7 | Native offline GPU stack | Single Rust desktop binary on pinned `overp0werj0int/rune` (`tarn/dev`) with no hosted backend. |
 | C8 | Design system guardrails | Two chrome font families. Tokens in `ui/tokens.rs` and `ui/styles.rs`. Reuse `ui/components/`. Structural unit tests enforce rules. |
 | C9 | Accessibility and reduced motion | Text contrast at least 4.5:1 (`error_line` 5.0:1). Graphic contrast at least 3.0:1 (3.1:1 on map and board). Targets at least 24x24 pt. Single reduced-motion gate in `motion.rs`. |
 | C10 | Frame-time budgets | Reader scroll under 1 ms mean and 16 ms worst. Writer typing under 8 ms at 1k lines and 16 ms at 3k lines. Map 2k nodes under 50 ms initial and 16 ms pan/zoom/edit. Board 2k cards drag under 16 ms. |

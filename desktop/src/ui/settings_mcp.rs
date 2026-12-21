@@ -1,4 +1,4 @@
-//! Settings: MCP. `quire mcp --folder <path>` is the stdio server an AI app starts; the HTTP
+//! Settings: MCP. `tarn mcp --folder <path>` is the stdio server an AI app starts; the HTTP
 //! transport runs inside this window while it is open.
 
 use rune::{El, Tx, col, el, row, text};
@@ -22,14 +22,14 @@ fn config_json_with(v: V, masked: bool) -> String {
     let s = v.s;
     let m = &s.settings().mcp;
     let path = s.vault.as_ref().map_or_else(String::new, |x| x.path.to_string_lossy().into_owned());
-    let exe = std::env::current_exe().ok().map_or_else(|| "quire".to_string(), |p| p.to_string_lossy().into_owned());
+    let exe = std::env::current_exe().ok().map_or_else(|| "tarn".to_string(), |p| p.to_string_lossy().into_owned());
     let server = if m.transport == "http" {
         let token = if masked { "••••••••" } else { m.token.as_str() };
         serde_json::json!({ "url": url(v), "headers": { "Authorization": format!("Bearer {token}") } })
     } else {
         serde_json::json!({ "command": exe, "args": ["mcp", "--folder", path] })
     };
-    serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "quire": server } })).unwrap_or_default()
+    serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "tarn": server } })).unwrap_or_default()
 }
 
 fn url(v: V) -> String {
@@ -59,7 +59,7 @@ pub fn mcp(v: V) -> El {
         v,
         "transport",
         "Transport",
-        Some("With stdio, the AI app starts Quire's helper itself. HTTP serves a local endpoint on this computer."),
+        Some("With stdio, the AI app starts Tarn's helper itself. HTTP serves a local endpoint on this computer."),
         settings_seg_literal(v, "tr-seg", vec![tr("stdio", "stdio"), tr("http", "HTTP")]),
     ));
     if http {

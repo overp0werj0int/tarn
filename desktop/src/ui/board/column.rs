@@ -1339,7 +1339,7 @@ mod tests {
     #[test]
     fn empty_kanban_column_shows_new_task_button_with_icon_and_creates_task() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-empty-btn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-empty-btn-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
@@ -1394,7 +1394,7 @@ mod tests {
     #[test]
     fn add_column_topbar_inline_commit_undo_cancel_and_palette() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-add-col-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-add-col-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
@@ -1507,7 +1507,7 @@ mod tests {
     #[test]
     fn segmented_progress_rail_header_collapse_subtasks_footer_and_folded_rail() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-seg-rail-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-seg-rail-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let vault = dir.join("vault");
         std::fs::create_dir_all(&vault).unwrap();

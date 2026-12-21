@@ -139,7 +139,7 @@ impl Layout {
     }
 }
 
-/// The `markmap:` options in fenced front matter that Quire honours (MAP-011), clamped.
+/// The `markmap:` options in fenced front matter that Tarn honours (MAP-011), clamped.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub initial_expand_level: Option<usize>,
@@ -148,7 +148,7 @@ pub struct Options {
     pub color_freeze_level: Option<usize>,
     pub spacing_horizontal: Option<f32>,
     pub spacing_vertical: Option<f32>,
-    /// Both sides when the note names none, or one Quire does not know.
+    /// Both sides when the note names none, or one Tarn does not know.
     pub layout: Layout,
 }
 

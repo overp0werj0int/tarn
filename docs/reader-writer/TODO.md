@@ -6,7 +6,7 @@ own pass that writes its behaviour file and decisions, the way `behavior/` was w
 - **Changes mode.** Pick an earlier git version of a note and see what changed on the page:
   word-level marks, margin tags, the fold, next and previous change. Starting point is
   `deferred/changes-mode.md` (CHG items). To settle first: notes folders that are not git
-  repositories, how it fits Quire's sync, and where version resolution lives (omarky decision
+  repositories, how it fits Tarn's sync, and where version resolution lives (omarky decision
   0013 keeps it behind a boundary).
 - **Rewrite with Claude.** `Ctrl+J` in the writer and the edit sheet. Starting point is
   `deferred/rewrite-with-claude.md` (SHEET-051 to SHEET-110). To settle first: locked notes,

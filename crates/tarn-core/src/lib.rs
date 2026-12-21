@@ -1,4 +1,4 @@
-//! UI-free core logic for Quire.
+//! UI-free core logic for Tarn.
 //!
 //! Zero UI, GPU, or windowing dependencies (`rune`, `winit`, `wgpu` stay in `desktop/`).
 //! Powers the desktop app, CLI/MCP tools, deterministic fuzzing, and future UniFFI bindings.

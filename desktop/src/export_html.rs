@@ -2,7 +2,7 @@
 //! (`P-MD-05`).
 //!
 //! Layer-0 pure module (zero `crate::ui::` imports): converts parsed Markdown blocks into either
-//! a self-contained HTML5 document themed with the active Quire `Pal` / `Roles` tokens (including
+//! a self-contained HTML5 document themed with the active Tarn `Pal` / `Roles` tokens (including
 //! syntax-highlighted code blocks, GFM tables, alerts, task lists, footnotes, embedded data-URI
 //! images, and KaTeX-compatible MathML when math is present) or a clean semantic HTML fragment
 //! suitable for pasting into rich-text editors (Word, Google Docs, Mail, Notion).
@@ -36,7 +36,7 @@ pub struct ExportOpts<'a> {
     pub embed_images: bool,
 }
 
-/// Renders `doc` as a standalone, self-contained HTML5 document styled with the active Quire theme.
+/// Renders `doc` as a standalone, self-contained HTML5 document styled with the active Tarn theme.
 pub fn render_document(doc: &Doc, opts: &ExportOpts<'_>) -> String {
     let mut ctx = RenderCtx::new(opts);
     let mut body = String::with_capacity(2048);
@@ -53,7 +53,7 @@ pub fn render_document(doc: &Doc, opts: &ExportOpts<'_>) -> String {
     push_escaped(&mut out, opts.title);
     out.push_str("</title>\n<style>\n");
     out.push_str(&css);
-    out.push_str("</style>\n</head>\n<body>\n<article class=\"quire-doc\">\n");
+    out.push_str("</style>\n</head>\n<body>\n<article class=\"tarn-doc\">\n");
     out.push_str(&body);
     out.push_str("</article>\n</body>\n</html>\n");
     out
@@ -226,8 +226,8 @@ fn build_stylesheet(opts: &ExportOpts<'_>, has_math: bool) -> String {
 html {{ color-scheme: {}; background: var(--bg); color: var(--ink); }}\n\
 body {{ margin: 0; padding: 48px 24px 80px; background: var(--bg); color: var(--ink); font-family: var(--font-prose); font-size: var(--font-size); line-height: 1.65; -webkit-font-smoothing: antialiased; }}\n\
 ::selection {{ background: var(--selection); }}\n\
-.quire-doc {{ max-width: 720px; margin: 0 auto; }}\n\
-.quire-doc > :first-child {{ margin-top: 0; }}\n\
+.tarn-doc {{ max-width: 720px; margin: 0 auto; }}\n\
+.tarn-doc > :first-child {{ margin-top: 0; }}\n\
 h1, h2, h3, h4, h5, h6 {{ color: var(--strong); font-weight: 600; line-height: 1.28; margin: 1.6em 0 0.55em; letter-spacing: -0.015em; }}\n\
 h1 {{ font-size: 1.9em; }} h2 {{ font-size: 1.45em; }} h3 {{ font-size: 1.2em; }} h4 {{ font-size: 1.05em; }} h5, h6 {{ font-size: 0.95em; color: var(--dim); }}\n\
 p {{ margin: 0 0 1em; }}\n\
@@ -1569,7 +1569,7 @@ mod tests {
 
     #[test]
     fn local_image_embeds_as_data_uri_when_enabled() {
-        let dir = std::env::temp_dir().join(format!("quire-export-img-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-export-img-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("attachments")).unwrap();
         let tiny_png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];

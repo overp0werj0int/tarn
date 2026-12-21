@@ -1050,7 +1050,7 @@ pub(super) fn view(v: V) -> El {
         );
     }
 
-    // Standard Quire bottom-right zoom pill (same `mini_bar` + `IconButton(Sm)` + `bar_sep` as Map's `zoom_hud`).
+    // Standard Tarn bottom-right zoom pill (same `mini_bar` + `IconButton(Sm)` + `bar_sep` as Map's `zoom_hud`).
     let pct_num = (cam.zoom * 100.0).round() as i32;
     let pct = format!("{pct_num}%");
     let hud_ink = Roles::readable_on(c.dim, p.bg, 4.8);
@@ -2831,7 +2831,7 @@ fn file_card_body(
         return lifted_card_body(v, node, rel, &display_name, &brefs, nw, nh, stepped_in, style, card_fill);
     }
 
-    // Live Quire note view (`Source`, `Edit`, `Preview`, `Map`, `Board` in any layout!).
+    // Live Tarn note view (`Source`, `Edit`, `Preview`, `Map`, `Board` in any layout!).
     let (mode, layout) = node_view_and_layout(node);
     let view_h = (nh - CARD_HEADER_H).max(40.0);
     let mut spec = NoteViewSpec::card(node.id.clone(), rel.to_string(), mode, layout, [nw, view_h]);
@@ -3147,7 +3147,7 @@ fn card_header_bar(v: V, id: &str, title: &str, mode: Option<Mode>, stepped_in: 
     bar
 }
 
-/// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Quire Markdown
+/// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Tarn Markdown
 /// styled with the node's chosen font, size, and ink color.
 fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, _zoom: f32, style: CanvasNodeStyle) -> El {
     let p = v.p;
@@ -3717,7 +3717,7 @@ fn arrowhead_icon(head: CanvasArrowhead) -> &'static rune::Icon {
 }
 
 /// Excalidraw-style compact right-edge vertical formatting rail (`canvas-format-bar`) paired with
-/// a left-opening floating popout card (`canvas-format-subbar`), built strictly from Quire tokens
+/// a left-opening floating popout card (`canvas-format-subbar`), built strictly from Tarn tokens
 /// and canonical components. Supports every canvas node kind (shapes, stickies, textboxes, notes,
 /// ink, groups) as well as selected connector arrows (`s.canvas.selected_edge`).
 fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) -> Option<(El, Option<El>)> {
@@ -5243,7 +5243,7 @@ pub(super) fn panel(v: V) -> El {
 }
 
 impl App {
-    /// Exports the active canvas to `Attachments/<CanvasName>.png` using Quire's real offscreen
+    /// Exports the active canvas to `Attachments/<CanvasName>.png` using Tarn's real offscreen
     /// renderer (`M12`).
     pub fn canvas_export_png(&mut self, dark: bool, tx: &mut Tx) -> Option<String> {
         let rel = self.active_canvas()?.to_string();
@@ -5269,7 +5269,7 @@ impl App {
     }
 }
 
-/// Renders `canvas_rel` inside `vault_root` using Quire's real Rune offscreen renderer (real live
+/// Renders `canvas_rel` inside `vault_root` using Tarn's real Rune offscreen renderer (real live
 /// Preview/Map/Board/Source/Edit cards, stickies, shapes, ink, scenes, links, PDF cards, nested
 /// canvases, live piles, groups, lines, and labels) and writes a crisp PNG to `out_path` (`M12`).
 pub fn render_canvas_to_png(

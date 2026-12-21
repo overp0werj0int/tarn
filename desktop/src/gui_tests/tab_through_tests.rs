@@ -44,7 +44,7 @@ fn rect(rt: &Runtime<App>, key: &str) -> [f32; 4] {
 #[test]
 fn tab_through_preview_full_cycle_and_arrows() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tab-preview-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tab-preview-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let long_body = (0..35).map(|i| format!("Line {i} of prose to make the page comfortably scrollable.\n")).collect::<String>();
     let main_md = format!("# Intro\n\n{long_body}\n## Second Section\n\nMore prose here.\n\n## Third Section\n\nClosing notes.\n");
@@ -208,7 +208,7 @@ fn tab_through_preview_full_cycle_and_arrows() {
 #[test]
 fn tab_through_kanban_header_columns_folded_and_outline() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tab-kanban-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tab-kanban-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -329,7 +329,7 @@ Sprint scope notes that fold and unfold.
 #[test]
 fn tab_in_map_and_source_stays_special() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-tab-special-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-tab-special-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut rt = vault(&dir, &[("source.md", "- item\n"), ("map.md", "# Root\n\n## Child\n")], crate::watch::EVERY);
     rt.on_key = Some(crate::keys::on_key);
@@ -396,7 +396,7 @@ fn tab_in_map_and_source_stays_special() {
 #[test]
 fn topbar_plus_and_footer_buttons_are_uniform_and_trash_has_no_count() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-uniform-btns-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-uniform-btns-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut rt = vault(&dir, &[("a.md", "# A\n"), ("b.md", "# B\n")], crate::watch::EVERY);
     // Delete a note so `.trash/` is non-empty.
@@ -433,7 +433,7 @@ fn topbar_plus_and_footer_buttons_are_uniform_and_trash_has_no_count() {
 #[test]
 fn board_column_header_double_click_opens_whole_column_preview_miniwindow() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-col-dblclick-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-col-dblclick-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -527,7 +527,7 @@ kanban-plugin: board
 #[test]
 fn minibars_support_arrow_navigation_matching_topbar_when_tabbed_into() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-minibar-arrows-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-minibar-arrows-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -668,7 +668,7 @@ kanban-plugin: board
 #[test]
 fn image_pasting_works_in_kanban_mini_editor_and_all_other_modes() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-img-paste-all-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-img-paste-all-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let png = include_bytes!("../../tests/cases/map/fixtures/small.png");
 
@@ -883,7 +883,7 @@ Second paragraph.
 #[test]
 fn board_swimlanes_fold_by_click_keyboard_nav_and_find() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-swimlanes-fold-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-swimlanes-fold-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -1028,7 +1028,7 @@ kanban-plugin: board
 #[test]
 fn card_preview_and_main_preview_render_inline_images_inside_tight_cards() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-card-inline-img-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-card-inline-img-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(dir.join("attachments"));
     let _ = std::fs::create_dir_all(dir.join("Boards"));
@@ -1120,7 +1120,7 @@ kanban-plugin: list
 #[test]
 fn map_long_text_node_caps_to_golden_ratio_card_with_overflow_clip() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-map-golden-cap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-map-golden-cap-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let long_task = "Multiple selection for kanban cards with shift and arrows and ctrl+shift for single select deselect and mouse support, with drop support for a whole stack of cards on move with fast animation to stack. Columns should also be selectable for multiple column folding, unfolding, and rearrangement. In a similar vein, design multiple selection for map nodes to be moved together with area selection, keyboard navigation, drag preview ghosts, undo grouping, and visual polish across themes so every flow feels cohesive and crisp.";
     let md = format!(
@@ -1140,8 +1140,8 @@ fn map_long_text_node_caps_to_golden_ratio_card_with_overflow_clip() {
             "  | Navigate board | Click card | `h` `j` `k` `l` |\n",
             "  | Search | Titlebar | `Ctrl+F` |\n",
             "  | Fold | Click dot | `{{` / `}}` |\n\n",
-            "## Feature Comparison Matrix (Typora vs Quire)\n\n",
-            "| PRIORITY | GAP | TYPORA | QUIRE TODAY |\n",
+            "## Feature Comparison Matrix (Typora vs Tarn)\n\n",
+            "| PRIORITY | GAP | TYPORA | TARN TODAY |\n",
             "| --- | --- | --- | --- |\n",
             "| 1 | Export and print | PDF (theme, margins, headers, page breaks, bookmarks), HTML, image, Word, EPUB, LaTeX | none |\n",
             "| 2 | Find and replace | replace with regex capture groups | find only, literal |\n",
@@ -1172,7 +1172,7 @@ fn map_long_text_node_caps_to_golden_ratio_card_with_overflow_clip() {
         let long_i = t.nodes.iter().position(|n| n.label.starts_with("Multiple selection")).unwrap();
         let parent_i = t.nodes.iter().position(|n| n.label == "Card with nested table").unwrap();
         let nested_ti = t.nodes[parent_i].children[0];
-        let tall_h = t.nodes.iter().position(|n| n.label == "Feature Comparison Matrix (Typora vs Quire)").unwrap();
+        let tall_h = t.nodes.iter().position(|n| n.label == "Feature Comparison Matrix (Typora vs Tarn)").unwrap();
         let tall_ti = t.nodes[tall_h].children[0];
         let sk = format!("map-node:{}", t.nodes[short_i].own.start + 1);
         let lk = format!("map-node:{}", t.nodes[long_i].own.start + 1);
@@ -1284,7 +1284,7 @@ fn map_long_text_node_caps_to_golden_ratio_card_with_overflow_clip() {
 #[test]
 fn unified_board_and_map_keyboard_preview_edit_and_brace_folding() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-unified-keys-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-unified-keys-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -1573,7 +1573,7 @@ Paragraph leaf with details.
 #[test]
 fn board_card_title_body_and_one_footer_row_with_tags_dots_and_marks() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-board-tag-footer-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-board-tag-footer-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let vault = dir.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
@@ -1714,7 +1714,7 @@ fn board_card_title_body_and_one_footer_row_with_tags_dots_and_marks() {
 #[test]
 fn zen_left_edge_hover_shows_floating_open_tabs_widget_capped_at_one_third() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-open-tabs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-open-tabs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let vault = dir.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
@@ -1833,7 +1833,7 @@ fn zen_left_edge_hover_shows_floating_open_tabs_widget_capped_at_one_third() {
 #[test]
 fn zen_edge_typing_lock_button_held_mutual_exclusion_focus_and_instant_esc() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-hardened-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-hardened-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let vault = dir.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
@@ -1955,7 +1955,7 @@ fn zen_edge_typing_lock_button_held_mutual_exclusion_focus_and_instant_esc() {
 #[test]
 fn zen_quiet_chrome_recession_layout_stability_wake_and_reduced_motion() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-zen-quiet-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-zen-quiet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let vault = dir.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
@@ -2186,7 +2186,7 @@ fn zen_quiet_chrome_recession_layout_stability_wake_and_reduced_motion() {
 #[test]
 fn board_tag_picker_multiselect_tab_complete_split_sections_and_apply() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-board-tag-picker-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-board-tag-picker-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = concat!(
         "---\n",
@@ -2275,7 +2275,7 @@ fn board_tag_picker_multiselect_tab_complete_split_sections_and_apply() {
 #[test]
 fn board_multi_select_cards_and_columns_keyboard_stack_drag_and_batch_actions() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-board-multiselect-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-board-multiselect-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = concat!(
         "---\n",
@@ -2664,7 +2664,7 @@ fn board_multi_select_cards_and_columns_keyboard_stack_drag_and_batch_actions() 
 #[test]
 fn board_move_card_to_column_keeps_outline_in_source_column() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-board-move-focus-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-board-move-focus-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = concat!(
         "---\n",
@@ -2828,7 +2828,7 @@ fn board_move_card_to_column_keeps_outline_in_source_column() {
 #[test]
 fn map_multi_select_keyboard_marquee_and_group_delete() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-map-multiselect-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-map-multiselect-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let map_md = concat!(
         "---\n",
@@ -3115,7 +3115,7 @@ fn map_multi_select_keyboard_marquee_and_group_delete() {
 #[test]
 fn mode_shortcuts_are_one_directional_across_stops_and_ctrl_shift_k_is_unbound() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-mode-shortcuts-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-mode-shortcuts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let board_md = "\
 ---
@@ -3264,7 +3264,7 @@ kanban-plugin: board
 #[test]
 fn board_down_to_last_card_keeps_selection_inside_column_bounds() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-board-scroll-sel-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-board-scroll-sel-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut board_md = String::from("---\nkanban-plugin: board\n---\n\n# Sprint\n\n## Tall Column\n\n");
     for i in 1..=14 {
@@ -3392,7 +3392,7 @@ fn board_down_to_last_card_keeps_selection_inside_column_bounds() {
 #[test]
 fn multi_select_and_tall_column_edge_cases_behave_cleanly() {
     let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-review-edge-cases-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-review-edge-cases-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut board_md = String::from(concat!(
         "---\nkanban-plugin: board\n---\n\n",

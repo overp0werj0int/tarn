@@ -1,7 +1,7 @@
 //! Unified modal mini-card (`MiniCard`): Edit Sheet, Kanban Card Preview/Edit, Map Lightbox,
 //! and Expanded Preview Table (`P-PRV-04`).
 //!
-//! Enforces Quire's mini-card design-system rules structurally:
+//! Enforces Tarn's mini-card design-system rules structurally:
 //! - Built on `dialog_frame` (`radius::DIALOG` 12, `Elevation::Dialog`).
 //! - Three borderless bands: **header** (hover area), **body** (not a hover area, so reading and
 //!   typing keep chrome invisible), and **footer** (hover area).
@@ -24,7 +24,7 @@ pub const MINI_CARD_BAR_PR: f32 = space::PX_12;
 /// Standard top inset for the top-right floating mini-bar inside a 48 pt mini-card header.
 pub const MINI_CARD_BAR_PT: f32 = (48.0 - MINI_BAR_H) / 2.0;
 
-/// Builder for a Quire modal mini-card with shared header/footer hover zones and a top-right
+/// Builder for a Tarn modal mini-card with shared header/footer hover zones and a top-right
 /// icon-only `mini_bar` whose close/cancel (`×`) icon is structurally guaranteed to sit rightmost.
 pub struct MiniCard<'a> {
     p: &'a Pal,

@@ -1,4 +1,4 @@
-//! Command-line arguments, thin vault CLI, `quire mcp`, and strictly validated `quire://` deep links.
+//! Command-line arguments, thin vault CLI, `tarn mcp`, and strictly validated `tarn://` deep links.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,9 @@ pub enum Start {
     Note(PathBuf),
 }
 
-/// A strictly validated, navigation-only `quire://open?doc=...&heading=...` URI.
+const SCHEME: &str = "tarn://";
+
+/// A strictly validated, navigation-only `tarn://open?doc=...&heading=...` URI.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeepLink {
     pub doc: String,
@@ -37,12 +39,12 @@ fn decode_query_value(raw: &str) -> Result<String, String> {
             }
             b'%' => {
                 if i + 2 >= bytes.len() {
-                    return Err("Incomplete percent-escape in quire:// URI".into());
+                    return Err("Incomplete percent-escape in tarn:// URI".into());
                 }
                 let hi = (bytes[i + 1] as char).to_digit(16);
                 let lo = (bytes[i + 2] as char).to_digit(16);
                 let (Some(hi), Some(lo)) = (hi, lo) else {
-                    return Err("Invalid percent-escape in quire:// URI".into());
+                    return Err("Invalid percent-escape in tarn:// URI".into());
                 };
                 out.push((hi * 16 + lo) as u8);
                 i += 3;
@@ -53,9 +55,9 @@ fn decode_query_value(raw: &str) -> Result<String, String> {
             }
         }
     }
-    let decoded = String::from_utf8(out).map_err(|_| "Invalid UTF-8 in quire:// URI".to_string())?;
+    let decoded = String::from_utf8(out).map_err(|_| "Invalid UTF-8 in tarn:// URI".to_string())?;
     if decoded.chars().any(char::is_control) {
-        return Err("Control characters are not allowed in quire:// URI".into());
+        return Err("Control characters are not allowed in tarn:// URI".into());
     }
     Ok(decoded)
 }
@@ -63,27 +65,27 @@ fn decode_query_value(raw: &str) -> Result<String, String> {
 fn validate_doc_path(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return Err("Missing 'doc' parameter in quire:// URI".into());
+        return Err("Missing 'doc' parameter in tarn:// URI".into());
     }
     if trimmed.contains('\\') {
         return Err(format!("Backslashes are not allowed in doc path: {trimmed}"));
     }
     if trimmed.starts_with('/') {
-        return Err(format!("Absolute paths are not allowed in quire:// URI: {trimmed}"));
+        return Err(format!("Absolute paths are not allowed in tarn:// URI: {trimmed}"));
     }
     let bytes = trimmed.as_bytes();
     if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-        return Err(format!("Drive-qualified paths are not allowed in quire:// URI: {trimmed}"));
+        return Err(format!("Drive-qualified paths are not allowed in tarn:// URI: {trimmed}"));
     }
     for seg in trimmed.split('/') {
         if seg.is_empty() || seg == "." || seg == ".." || seg.starts_with('.') || seg == "node_modules" {
-            return Err(format!("Unsafe doc path in quire:// URI: {trimmed}"));
+            return Err(format!("Unsafe doc path in tarn:// URI: {trimmed}"));
         }
     }
     Ok(if trimmed.to_lowercase().ends_with(".md") { trimmed.to_string() } else { format!("{trimmed}.md") })
 }
 
-/// Strictly parses a navigation-only `quire://open?doc=...&heading=...` URI.
+/// Strictly parses a navigation-only `tarn://open?doc=...&heading=...` URI.
 ///
 /// Rejects unknown hosts/actions, unknown or mutating query parameters, duplicate keys,
 /// fragments, control characters, path traversal (`..`), absolute paths, backslashes,
@@ -91,23 +93,23 @@ fn validate_doc_path(raw: &str) -> Result<String, String> {
 pub fn parse_deep_link(raw: &str) -> Result<DeepLink, String> {
     let s = raw.trim();
     if s.chars().any(char::is_control) {
-        return Err("Control characters are not allowed in quire:// URI".into());
+        return Err("Control characters are not allowed in tarn:// URI".into());
     }
-    if s.len() < 8 || !s[..8].eq_ignore_ascii_case("quire://") {
-        return Err("URI must start with quire://".into());
+    if !is_deep_link(s) {
+        return Err("URI must start with tarn://".into());
     }
-    let rest = &s[8..];
+    let rest = &s[SCHEME.len()..];
     if rest.contains('#') {
-        return Err("Fragments (#) are not allowed in quire:// URI; use &heading=...".into());
+        return Err("Fragments (#) are not allowed in tarn:// URI; use &heading=...".into());
     }
     let Some((action, query)) = rest.split_once('?') else {
-        return Err("quire:// URI must have the form quire://open?doc=...".into());
+        return Err("tarn:// URI must have the form tarn://open?doc=...".into());
     };
     if action != "open" {
-        return Err(format!("Unsupported quire:// action '{action}'; only 'open' is allowed"));
+        return Err(format!("Unsupported tarn:// action '{action}'; only 'open' is allowed"));
     }
     if query.is_empty() {
-        return Err("quire://open requires a 'doc' parameter".into());
+        return Err("tarn://open requires a 'doc' parameter".into());
     }
 
     let mut doc: Option<String> = None;
@@ -116,44 +118,44 @@ pub fn parse_deep_link(raw: &str) -> Result<DeepLink, String> {
 
     for pair in query.split('&') {
         let Some((k, v)) = pair.split_once('=') else {
-            return Err(format!("Malformed query parameter in quire:// URI: '{pair}'"));
+            return Err(format!("Malformed query parameter in tarn:// URI: '{pair}'"));
         };
         let val = decode_query_value(v)?;
         match k {
             "doc" => {
                 if doc.is_some() {
-                    return Err("Duplicate 'doc' parameter in quire:// URI".into());
+                    return Err("Duplicate 'doc' parameter in tarn:// URI".into());
                 }
                 doc = Some(validate_doc_path(&val)?);
             }
             "heading" => {
                 if heading.is_some() {
-                    return Err("Duplicate 'heading' parameter in quire:// URI".into());
+                    return Err("Duplicate 'heading' parameter in tarn:// URI".into());
                 }
                 let h = val.trim().to_string();
                 if h.len() > 512 {
-                    return Err("Heading parameter is too long in quire:// URI".into());
+                    return Err("Heading parameter is too long in tarn:// URI".into());
                 }
                 heading = (!h.is_empty()).then_some(h);
             }
             "vault" => {
                 if vault.is_some() {
-                    return Err("Duplicate 'vault' parameter in quire:// URI".into());
+                    return Err("Duplicate 'vault' parameter in tarn:// URI".into());
                 }
                 let v = val.trim().to_string();
                 if v.contains('\\') || v.split('/').any(|c| c == ".." || c.starts_with('.')) {
-                    return Err(format!("Unsafe 'vault' parameter in quire:// URI: {v}"));
+                    return Err(format!("Unsafe 'vault' parameter in tarn:// URI: {v}"));
                 }
                 vault = (!v.is_empty()).then_some(v);
             }
             other => {
-                return Err(format!("Unsupported parameter '{other}' in navigation-only quire:// URI"));
+                return Err(format!("Unsupported parameter '{other}' in navigation-only tarn:// URI"));
             }
         }
     }
 
     let Some(doc) = doc else {
-        return Err("Missing required 'doc' parameter in quire:// URI".into());
+        return Err("Missing required 'doc' parameter in tarn:// URI".into());
     };
     Ok(DeepLink { doc, heading, vault })
 }
@@ -193,7 +195,7 @@ fn resolve_deep_link(link: &DeepLink, explicit_folder: Option<&Path>, known: &[P
             .map(Path::to_path_buf)
             .or_else(|| known.iter().find(|p| p.is_dir()).cloned());
         let Some(dir) = candidate else {
-            return Err("No known notes folder found for quire:// link; open a folder in Quire or pass --folder".into());
+            return Err("No known notes folder found for tarn:// link; open a folder in Tarn or pass --folder".into());
         };
         dir.canonicalize().unwrap_or(dir)
     };
@@ -203,7 +205,7 @@ fn resolve_deep_link(link: &DeepLink, explicit_folder: Option<&Path>, known: &[P
 
 fn is_deep_link(s: &str) -> bool {
     let t = s.trim();
-    t.len() >= 8 && t[..8].eq_ignore_ascii_case("quire://")
+    t.get(..SCHEME.len()).is_some_and(|p| p.eq_ignore_ascii_case(SCHEME))
 }
 
 /// Whether `--components` was passed to open the live native Rune component gallery (`P-ENG-08`).
@@ -217,7 +219,7 @@ pub fn start_target(known: &[PathBuf], last: Option<&Path>) -> Option<Start> {
         return Some(pending.clone());
     }
     if rune::is_headless() {
-        let env_folder = std::env::var_os("QUIRE_FOLDER").map(PathBuf::from);
+        let env_folder = std::env::var_os("TARN_FOLDER").map(PathBuf::from);
         if let Some(uri) = rune::extra_args().iter().find(|a| is_deep_link(a)) {
             if let Ok(link) = parse_deep_link(uri)
                 && let Ok(st) = resolve_deep_link(&link, env_folder.as_deref(), known, last)
@@ -226,8 +228,8 @@ pub fn start_target(known: &[PathBuf], last: Option<&Path>) -> Option<Start> {
             }
             return None;
         }
-        // `QUIRE_NOTE` names a note in that folder to open, for snapshots of one note.
-        return env_folder.map(|p| Start::Folder(p, std::env::var("QUIRE_NOTE").ok(), std::env::var("QUIRE_HEADING").ok()));
+        // `TARN_NOTE` names a note in that folder to open, for snapshots of one note.
+        return env_folder.map(|p| Start::Folder(p, std::env::var("TARN_NOTE").ok(), std::env::var("TARN_HEADING").ok()));
     }
     if let Some(uri) = rune::extra_args().iter().find(|a| is_deep_link(a)) {
         let link = parse_deep_link(uri).ok()?;
@@ -263,7 +265,7 @@ fn resolve_vault_folder(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
         }
         return Ok(p);
     }
-    if let Some(p) = std::env::var_os("QUIRE_FOLDER").map(PathBuf::from)
+    if let Some(p) = std::env::var_os("TARN_FOLDER").map(PathBuf::from)
         && p.is_dir()
     {
         return Ok(p);
@@ -277,7 +279,7 @@ fn resolve_vault_folder(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
     if let Some(v) = st.vaults.into_iter().find(|v| v.path.is_dir()) {
         return Ok(v.path);
     }
-    Err("No notes folder specified. Pass --folder <path> or open a folder in Quire first.".into())
+    Err("No notes folder specified. Pass --folder <path> or open a folder in Tarn first.".into())
 }
 
 fn take_opt_val(args: &[String], i: &mut usize) -> Result<String, String> {
@@ -333,22 +335,22 @@ fn run_ls(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire ls: {e}");
+                    eprintln!("tarn ls: {e}");
                     return 2;
                 }
             },
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire ls [subfolder] [--folder <vault>] [--json]");
+                println!("Usage: tarn ls [subfolder] [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire ls: unknown option {s}");
+                eprintln!("tarn ls: unknown option {s}");
                 return 2;
             }
             s => {
                 if !sub.is_empty() {
-                    eprintln!("quire ls: unexpected argument {s}");
+                    eprintln!("tarn ls: unexpected argument {s}");
                     return 2;
                 }
                 sub = s.to_string();
@@ -359,7 +361,7 @@ fn run_ls(args: &[String]) -> i32 {
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire ls: {e}");
+            eprintln!("tarn ls: {e}");
             return 2;
         }
     };
@@ -382,22 +384,22 @@ fn run_outline(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire outline: {e}");
+                    eprintln!("tarn outline: {e}");
                     return 2;
                 }
             },
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire outline <note> [--folder <vault>] [--json]");
+                println!("Usage: tarn outline <note> [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire outline: unknown option {s}");
+                eprintln!("tarn outline: unknown option {s}");
                 return 2;
             }
             s => {
                 if path.is_some() {
-                    eprintln!("quire outline: unexpected argument {s}");
+                    eprintln!("tarn outline: unexpected argument {s}");
                     return 2;
                 }
                 path = Some(s.to_string());
@@ -406,13 +408,13 @@ fn run_outline(args: &[String]) -> i32 {
         i += 1;
     }
     let Some(path) = path else {
-        eprintln!("Usage: quire outline <note> [--folder <vault>] [--json]");
+        eprintln!("Usage: tarn outline <note> [--folder <vault>] [--json]");
         return 2;
     };
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire outline: {e}");
+            eprintln!("tarn outline: {e}");
             return 2;
         }
     };
@@ -432,29 +434,29 @@ fn run_read(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire read: {e}");
+                    eprintln!("tarn read: {e}");
                     return 2;
                 }
             },
             "--section" | "--ref" | "-s" => match take_opt_val(args, &mut i) {
                 Ok(v) => section = Some(v),
                 Err(e) => {
-                    eprintln!("quire read: {e}");
+                    eprintln!("tarn read: {e}");
                     return 2;
                 }
             },
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire read <note> [--section <ref>] [--folder <vault>] [--json]");
+                println!("Usage: tarn read <note> [--section <ref>] [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire read: unknown option {s}");
+                eprintln!("tarn read: unknown option {s}");
                 return 2;
             }
             s => {
                 if path.is_some() {
-                    eprintln!("quire read: unexpected argument {s}");
+                    eprintln!("tarn read: unexpected argument {s}");
                     return 2;
                 }
                 path = Some(s.to_string());
@@ -463,13 +465,13 @@ fn run_read(args: &[String]) -> i32 {
         i += 1;
     }
     let Some(path) = path else {
-        eprintln!("Usage: quire read <note> [--section <ref>] [--folder <vault>] [--json]");
+        eprintln!("Usage: tarn read <note> [--section <ref>] [--folder <vault>] [--json]");
         return 2;
     };
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire read: {e}");
+            eprintln!("tarn read: {e}");
             return 2;
         }
     };
@@ -492,17 +494,17 @@ fn run_search(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire search: {e}");
+                    eprintln!("tarn search: {e}");
                     return 2;
                 }
             },
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire search <query> [--folder <vault>] [--json]");
+                println!("Usage: tarn search <query> [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire search: unknown option {s}");
+                eprintln!("tarn search: unknown option {s}");
                 return 2;
             }
             s => terms.push(s.to_string()),
@@ -511,13 +513,13 @@ fn run_search(args: &[String]) -> i32 {
     }
     let query = terms.join(" ");
     if query.trim().is_empty() {
-        eprintln!("Usage: quire search <query> [--folder <vault>] [--json]");
+        eprintln!("Usage: tarn search <query> [--folder <vault>] [--json]");
         return 2;
     }
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire search: {e}");
+            eprintln!("tarn search: {e}");
             return 2;
         }
     };
@@ -544,32 +546,32 @@ fn run_edit(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
             "--section" | "--ref" | "-s" => match take_opt_val(args, &mut i) {
                 Ok(v) => section = Some(v),
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
             "--expect-rev" => match take_opt_val(args, &mut i) {
                 Ok(v) => expect_rev = Some(v),
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
             "--mode" => match take_opt_val(args, &mut i) {
                 Ok(v) if v == "replace" || v == "append" => mode = v,
                 Ok(v) => {
-                    eprintln!("quire edit: --mode must be 'replace' or 'append', got '{v}'");
+                    eprintln!("tarn edit: --mode must be 'replace' or 'append', got '{v}'");
                     return 2;
                 }
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
@@ -577,14 +579,14 @@ fn run_edit(args: &[String]) -> i32 {
             "--content" | "-c" => match take_opt_val(args, &mut i) {
                 Ok(v) => content = Some(v),
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
             "--file" => match take_opt_val(args, &mut i) {
                 Ok(v) => from_file = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire edit: {e}");
+                    eprintln!("tarn edit: {e}");
                     return 2;
                 }
             },
@@ -592,16 +594,16 @@ fn run_edit(args: &[String]) -> i32 {
             "--dry-run" => dry_run = true,
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--mode replace|append] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
+                println!("Usage: tarn edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--mode replace|append] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire edit: unknown option {s}");
+                eprintln!("tarn edit: unknown option {s}");
                 return 2;
             }
             s => {
                 if path.is_some() {
-                    eprintln!("quire edit: unexpected argument {s}");
+                    eprintln!("tarn edit: unexpected argument {s}");
                     return 2;
                 }
                 path = Some(s.to_string());
@@ -611,7 +613,7 @@ fn run_edit(args: &[String]) -> i32 {
     }
 
     let Some(path) = path else {
-        eprintln!("Usage: quire edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
+        eprintln!("Usage: tarn edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
         return 2;
     };
     let body = if let Some(c) = content {
@@ -620,26 +622,26 @@ fn run_edit(args: &[String]) -> i32 {
         match std::fs::read_to_string(&f) {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("quire edit: cannot read {}: {e}", f.display());
+                eprintln!("tarn edit: cannot read {}: {e}", f.display());
                 return 1;
             }
         }
     } else if use_stdin || !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
         let mut s = String::new();
         if let Err(e) = std::io::stdin().read_to_string(&mut s) {
-            eprintln!("quire edit: cannot read stdin: {e}");
+            eprintln!("tarn edit: cannot read stdin: {e}");
             return 1;
         }
         s
     } else {
-        eprintln!("quire edit: pass --content <text>, --file <path>, or pipe content on stdin");
+        eprintln!("tarn edit: pass --content <text>, --file <path>, or pipe content on stdin");
         return 2;
     };
 
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire edit: {e}");
+            eprintln!("tarn edit: {e}");
             return 2;
         }
     };
@@ -672,25 +674,25 @@ fn run_move(args: &[String]) -> i32 {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire move: {e}");
+                    eprintln!("tarn move: {e}");
                     return 2;
                 }
             },
             "--expect-rev" => match take_opt_val(args, &mut i) {
                 Ok(v) => expect_rev = Some(v),
                 Err(e) => {
-                    eprintln!("quire move: {e}");
+                    eprintln!("tarn move: {e}");
                     return 2;
                 }
             },
             "--dry-run" => dry_run = true,
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
+                println!("Usage: tarn move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire move: unknown option {s}");
+                eprintln!("tarn move: unknown option {s}");
                 return 2;
             }
             s => pos.push(s.to_string()),
@@ -698,13 +700,13 @@ fn run_move(args: &[String]) -> i32 {
         i += 1;
     }
     if pos.len() != 2 {
-        eprintln!("Usage: quire move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
+        eprintln!("Usage: tarn move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]");
         return 2;
     }
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("quire move: {e}");
+            eprintln!("tarn move: {e}");
             return 2;
         }
     };
@@ -738,30 +740,30 @@ fn run_open(args: &[String]) -> OpenOutcome {
             "--folder" | "-f" => match take_opt_val(args, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
                 Err(e) => {
-                    eprintln!("quire open: {e}");
+                    eprintln!("tarn open: {e}");
                     return OpenOutcome::Exit(2);
                 }
             },
             "--heading" => match take_opt_val(args, &mut i) {
                 Ok(v) => heading = (!v.trim().is_empty()).then_some(v.trim().to_string()),
                 Err(e) => {
-                    eprintln!("quire open: {e}");
+                    eprintln!("tarn open: {e}");
                     return OpenOutcome::Exit(2);
                 }
             },
             "--dry-run" => dry_run = true,
             "--json" => as_json = true,
             "-h" | "--help" => {
-                println!("Usage: quire open <note | quire://open?doc=...&heading=...> [--heading <heading>] [--folder <vault>] [--dry-run] [--json]");
+                println!("Usage: tarn open <note | tarn://open?doc=...&heading=...> [--heading <heading>] [--folder <vault>] [--dry-run] [--json]");
                 return OpenOutcome::Exit(0);
             }
             s if s.starts_with('-') => {
-                eprintln!("quire open: unknown option {s}");
+                eprintln!("tarn open: unknown option {s}");
                 return OpenOutcome::Exit(2);
             }
             s => {
                 if raw_target.is_some() {
-                    eprintln!("quire open: unexpected argument {s}");
+                    eprintln!("tarn open: unexpected argument {s}");
                     return OpenOutcome::Exit(2);
                 }
                 raw_target = Some(s.to_string());
@@ -771,7 +773,7 @@ fn run_open(args: &[String]) -> OpenOutcome {
     }
 
     let Some(raw_target) = raw_target else {
-        eprintln!("Usage: quire open <note | quire://open?doc=...&heading=...> [--folder <vault>] [--dry-run] [--json]");
+        eprintln!("Usage: tarn open <note | tarn://open?doc=...&heading=...> [--folder <vault>] [--dry-run] [--json]");
         return OpenOutcome::Exit(2);
     };
 
@@ -781,11 +783,11 @@ fn run_open(args: &[String]) -> OpenOutcome {
         let link = match parse_deep_link(&raw_target) {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("quire open: {e}");
+                eprintln!("tarn open: {e}");
                 return OpenOutcome::Exit(2);
             }
         };
-        let env_folder = folder.or_else(|| std::env::var_os("QUIRE_FOLDER").map(PathBuf::from));
+        let env_folder = folder.or_else(|| std::env::var_os("TARN_FOLDER").map(PathBuf::from));
         match resolve_deep_link(&link, env_folder.as_deref(), &known, st.last.as_deref()) {
             Ok(mut s) => {
                 if let Start::Folder(_, _, ref mut h) = s
@@ -797,7 +799,7 @@ fn run_open(args: &[String]) -> OpenOutcome {
                 s
             }
             Err(e) => {
-                eprintln!("quire open: {e}");
+                eprintln!("tarn open: {e}");
                 return OpenOutcome::Exit(1);
             }
         }
@@ -809,7 +811,7 @@ fn run_open(args: &[String]) -> OpenOutcome {
                 Some(Start::Folder(dir, note, _)) => Start::Folder(dir, note, heading),
                 Some(Start::Note(file)) => Start::Note(file),
                 None => {
-                    eprintln!("quire open: {raw_target} is not a Markdown note or folder");
+                    eprintln!("tarn open: {raw_target} is not a Markdown note or folder");
                     return OpenOutcome::Exit(2);
                 }
             }
@@ -817,14 +819,14 @@ fn run_open(args: &[String]) -> OpenOutcome {
             let doc = match validate_doc_path(&raw_target) {
                 Ok(d) => d,
                 Err(e) => {
-                    eprintln!("quire open: {e}");
+                    eprintln!("tarn open: {e}");
                     return OpenOutcome::Exit(2);
                 }
             };
             let root = match resolve_vault_folder(folder) {
                 Ok(r) => r,
                 Err(e) => {
-                    eprintln!("quire open: {e}");
+                    eprintln!("tarn open: {e}");
                     return OpenOutcome::Exit(2);
                 }
             };
@@ -871,19 +873,19 @@ fn run_open(args: &[String]) -> OpenOutcome {
 
 fn print_help() {
     println!(
-        "Quire, a plain editor for folders of Markdown files.\n\n\
+        "Tarn, a plain editor for folders of Markdown files.\n\n\
 Usage:\n  \
-  quire [folder | note.md | quire://open?doc=...&heading=...]\n  \
-  quire ls [subfolder] [--folder <vault>] [--json]\n  \
-  quire outline <note> [--folder <vault>] [--json]\n  \
-  quire read <note> [--section <ref>] [--folder <vault>] [--json]\n  \
-  quire search <query> [--folder <vault>] [--json]\n  \
-  quire edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--mode replace|append] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]\n  \
-  quire move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]\n  \
-  quire canvas <ls|read|create|add|connect|export> [...] [--folder <vault>] [--json]\n  \
-  quire open <note | quire://...> [--heading <heading>] [--folder <vault>] [--dry-run] [--json]\n  \
-  quire mcp --folder <path>    Serve a folder to AI apps over MCP (stdio)\n  \
-  quire --components           Open the live native Rune component gallery"
+  tarn [folder | note.md | tarn://open?doc=...&heading=...]\n  \
+  tarn ls [subfolder] [--folder <vault>] [--json]\n  \
+  tarn outline <note> [--folder <vault>] [--json]\n  \
+  tarn read <note> [--section <ref>] [--folder <vault>] [--json]\n  \
+  tarn search <query> [--folder <vault>] [--json]\n  \
+  tarn edit <note> [--content <text> | --file <path> | --stdin] [--section <ref>] [--mode replace|append] [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]\n  \
+  tarn move <from> <to> [--expect-rev <rev>] [--dry-run] [--folder <vault>] [--json]\n  \
+  tarn canvas <ls|read|create|add|connect|export> [...] [--folder <vault>] [--json]\n  \
+  tarn open <note | tarn://...> [--heading <heading>] [--folder <vault>] [--dry-run] [--json]\n  \
+  tarn mcp --folder <path>    Serve a folder to AI apps over MCP (stdio)\n  \
+  tarn --components           Open the live native Rune component gallery"
     );
 }
 
@@ -895,15 +897,15 @@ pub fn run_subcommand() -> bool {
         Some("mcp") => {
             let folder = args.iter().position(|a| a == "--folder").and_then(|i| args.get(i + 1)).map(PathBuf::from);
             let Some(folder) = folder else {
-                eprintln!("Usage: quire mcp --folder <path>");
+                eprintln!("Usage: tarn mcp --folder <path>");
                 std::process::exit(2);
             };
             if !folder.is_dir() {
-                eprintln!("quire mcp: {} is not a folder", folder.display());
+                eprintln!("tarn mcp: {} is not a folder", folder.display());
                 std::process::exit(2);
             }
             if let Err(e) = crate::mcp::serve_stdio(folder) {
-                eprintln!("quire mcp: {e}");
+                eprintln!("tarn mcp: {e}");
                 std::process::exit(1);
             }
             true
@@ -973,20 +975,20 @@ pub fn run_subcommand() -> bool {
             let link = match parse_deep_link(first) {
                 Ok(l) => l,
                 Err(e) => {
-                    eprintln!("quire: {e}");
+                    eprintln!("tarn: {e}");
                     std::process::exit(2);
                 }
             };
             let st = crate::store::load();
             let known: Vec<PathBuf> = st.vaults.iter().map(|v| v.path.clone()).collect();
-            let env_folder = std::env::var_os("QUIRE_FOLDER").map(PathBuf::from);
+            let env_folder = std::env::var_os("TARN_FOLDER").map(PathBuf::from);
             match resolve_deep_link(&link, env_folder.as_deref(), &known, st.last.as_deref()) {
                 Ok(start) => {
                     let _ = PENDING_START.set(start);
                     false
                 }
                 Err(e) => {
-                    eprintln!("quire: {e}");
+                    eprintln!("tarn: {e}");
                     std::process::exit(1);
                 }
             }
@@ -1021,7 +1023,7 @@ fn run_canvas(args: &[String]) -> i32 {
         match rest[i].as_str() {
             "--folder" | "-f" => match take_opt_val(rest, &mut i) {
                 Ok(v) => folder = Some(PathBuf::from(v)),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--json" => as_json = true,
             "--dry-run" => dry_run = true,
@@ -1029,42 +1031,42 @@ fn run_canvas(args: &[String]) -> i32 {
             "--dark" => dark = true,
             "--expect-rev" => match take_opt_val(rest, &mut i) {
                 Ok(v) => expect_rev = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--file" => match take_opt_val(rest, &mut i) {
                 Ok(v) => file_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--text" => match take_opt_val(rest, &mut i) {
                 Ok(v) => text_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--view" => match take_opt_val(rest, &mut i) {
                 Ok(v) => view_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--layout" => match take_opt_val(rest, &mut i) {
                 Ok(v) => layout_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--label" => match take_opt_val(rest, &mut i) {
                 Ok(v) => label_arg = v,
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--x" => match take_opt_val(rest, &mut i).and_then(|v| v.parse::<f64>().map_err(|_| "invalid --x".into())) {
                 Ok(v) => x_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "--y" => match take_opt_val(rest, &mut i).and_then(|v| v.parse::<f64>().map_err(|_| "invalid --y".into())) {
                 Ok(v) => y_arg = Some(v),
-                Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+                Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
             },
             "-h" | "--help" => {
-                println!("Usage: quire canvas <ls|read|create|add|connect|export> [...] [--folder <vault>] [--json]");
+                println!("Usage: tarn canvas <ls|read|create|add|connect|export> [...] [--folder <vault>] [--json]");
                 return 0;
             }
             s if s.starts_with('-') => {
-                eprintln!("quire canvas: unknown option {s}");
+                eprintln!("tarn canvas: unknown option {s}");
                 return 2;
             }
             s => pos.push(s.to_string()),
@@ -1073,7 +1075,7 @@ fn run_canvas(args: &[String]) -> i32 {
     }
     let root = match resolve_vault_folder(folder) {
         Ok(r) => r,
-        Err(e) => { eprintln!("quire canvas: {e}"); return 2; }
+        Err(e) => { eprintln!("tarn canvas: {e}"); return 2; }
     };
     let ctx = crate::mcp::cli_ctx(root.clone());
     match sub {
@@ -1083,7 +1085,7 @@ fn run_canvas(args: &[String]) -> i32 {
         }
         Some("read") => {
             let Some(name) = pos.first() else {
-                eprintln!("Usage: quire canvas read <name> [--folder <vault>] [--json]");
+                eprintln!("Usage: tarn canvas read <name> [--folder <vault>] [--json]");
                 return 2;
             };
             let res = crate::mcp::exec_tool(&ctx, "read_canvas", &json!({ "path": name }));
@@ -1091,7 +1093,7 @@ fn run_canvas(args: &[String]) -> i32 {
         }
         Some("create") => {
             let Some(name) = pos.first() else {
-                eprintln!("Usage: quire canvas create <name> [--folder <vault>] [--json] [--dry-run]");
+                eprintln!("Usage: tarn canvas create <name> [--folder <vault>] [--json] [--dry-run]");
                 return 2;
             };
             let res = crate::mcp::exec_tool(&ctx, "create_canvas", &json!({ "name": name, "dry_run": dry_run }));
@@ -1099,7 +1101,7 @@ fn run_canvas(args: &[String]) -> i32 {
         }
         Some("add") => {
             let Some(name) = pos.first() else {
-                eprintln!("Usage: quire canvas add <name> (--file <note.md> | --text <str>) [--x N --y N --view V --layout L]");
+                eprintln!("Usage: tarn canvas add <name> (--file <note.md> | --text <str>) [--x N --y N --view V --layout L]");
                 return 2;
             };
             let mut node = serde_json::Map::new();
@@ -1110,7 +1112,7 @@ fn run_canvas(args: &[String]) -> i32 {
                 node.insert("type".into(), json!("text"));
                 node.insert("text".into(), json!(t));
             } else {
-                eprintln!("quire canvas add: pass --file <note.md> or --text <str>");
+                eprintln!("tarn canvas add: pass --file <note.md> or --text <str>");
                 return 2;
             }
             if let Some(x) = x_arg { node.insert("x".into(), json!(x)); }
@@ -1126,7 +1128,7 @@ fn run_canvas(args: &[String]) -> i32 {
         }
         Some("connect") => {
             if pos.len() < 3 {
-                eprintln!("Usage: quire canvas connect <name> <from_id> <to_id> [--label L] [--path]");
+                eprintln!("Usage: tarn canvas connect <name> <from_id> <to_id> [--label L] [--path]");
                 return 2;
             }
             let mut body = json!({
@@ -1142,7 +1144,7 @@ fn run_canvas(args: &[String]) -> i32 {
         }
         Some("export") => {
             if pos.len() < 2 {
-                eprintln!("Usage: quire canvas export <name> <out.png> [--dark] [--folder <vault>]");
+                eprintln!("Usage: tarn canvas export <name> <out.png> [--dark] [--folder <vault>]");
                 return 2;
             }
             let res = crate::mcp::exec_tool(&ctx, "read_canvas", &json!({ "path": pos[0] }));
@@ -1166,13 +1168,13 @@ fn run_canvas(args: &[String]) -> i32 {
                     0
                 }
                 Err(e) => {
-                    eprintln!("quire canvas export: {e}");
+                    eprintln!("tarn canvas export: {e}");
                     1
                 }
             }
         }
         Some(other) => {
-            eprintln!("quire canvas: unknown subcommand '{other}' (expected ls, read, create, add, connect, export)");
+            eprintln!("tarn canvas: unknown subcommand '{other}' (expected ls, read, create, add, connect, export)");
             2
         }
     }
@@ -1184,7 +1186,7 @@ mod tests {
 
     #[test]
     fn a_note_opens_in_its_known_folder_or_alone() {
-        let dir = std::env::temp_dir().join(format!("quire-cli-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-cli-{}", std::process::id()));
         let (known, loose) = (dir.join("notes"), dir.join("loose"));
         std::fs::create_dir_all(known.join("Drafts")).unwrap();
         std::fs::create_dir_all(&loose).unwrap();
@@ -1203,35 +1205,35 @@ mod tests {
     #[test]
     fn deep_link_parser_accepts_navigation_only_and_rejects_unsafe_uris() {
         assert_eq!(
-            parse_deep_link("quire://open?doc=Drafts/My%20Plan.md&heading=Next+Steps").unwrap(),
+            parse_deep_link("tarn://open?doc=Drafts/My%20Plan.md&heading=Next+Steps").unwrap(),
             DeepLink { doc: "Drafts/My Plan.md".into(), heading: Some("Next Steps".into()), vault: None }
         );
         assert_eq!(
-            parse_deep_link("quire://open?doc=Drafts/Plan&vault=Notes").unwrap(),
+            parse_deep_link("tarn://open?doc=Drafts/Plan&vault=Notes").unwrap(),
             DeepLink { doc: "Drafts/Plan.md".into(), heading: None, vault: Some("Notes".into()) }
         );
 
         let rejected = [
             "http://open?doc=A.md",
-            "quire://delete?doc=A.md",
-            "quire://edit?doc=A.md",
-            "quire://exec?doc=A.md",
-            "quire://open",
-            "quire://open?",
-            "quire://open?heading=Goals",
-            "quire://open?doc=../etc/passwd",
-            "quire://open?doc=Drafts/%2e%2e/secret.md",
-            "quire://open?doc=/etc/passwd",
-            "quire://open?doc=C:/Windows/win.ini",
-            "quire://open?doc=Drafts\\Plan.md",
-            "quire://open?doc=.git/config",
-            "quire://open?doc=.trash/Note.md",
-            "quire://open?doc=node_modules/pkg.md",
-            "quire://open?doc=A.md&content=pwned",
-            "quire://open?doc=A.md&mode=replace",
-            "quire://open?doc=A.md&doc=B.md",
-            "quire://open?doc=A.md#frag",
-            "quire://open?doc=A%00.md",
+            "tarn://delete?doc=A.md",
+            "tarn://edit?doc=A.md",
+            "tarn://exec?doc=A.md",
+            "tarn://open",
+            "tarn://open?",
+            "tarn://open?heading=Goals",
+            "tarn://open?doc=../etc/passwd",
+            "tarn://open?doc=Drafts/%2e%2e/secret.md",
+            "tarn://open?doc=/etc/passwd",
+            "tarn://open?doc=C:/Windows/win.ini",
+            "tarn://open?doc=Drafts\\Plan.md",
+            "tarn://open?doc=.git/config",
+            "tarn://open?doc=.trash/Note.md",
+            "tarn://open?doc=node_modules/pkg.md",
+            "tarn://open?doc=A.md&content=pwned",
+            "tarn://open?doc=A.md&mode=replace",
+            "tarn://open?doc=A.md&doc=B.md",
+            "tarn://open?doc=A.md#frag",
+            "tarn://open?doc=A%00.md",
         ];
         for uri in rejected {
             assert!(parse_deep_link(uri).is_err(), "expected rejection for {uri}");
@@ -1240,18 +1242,18 @@ mod tests {
 
     #[test]
     fn deep_link_resolves_against_known_vaults() {
-        let dir = std::env::temp_dir().join(format!("quire-cli-dl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-cli-dl-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let v1 = dir.join("Work");
         let v2 = dir.join("Personal");
         std::fs::create_dir_all(&v1).unwrap();
         std::fs::create_dir_all(&v2).unwrap();
 
-        let link = parse_deep_link("quire://open?doc=Plan.md&heading=Goals&vault=Personal").unwrap();
+        let link = parse_deep_link("tarn://open?doc=Plan.md&heading=Goals&vault=Personal").unwrap();
         let st = resolve_deep_link(&link, None, &[v1.clone(), v2.clone()], Some(&v1)).unwrap();
         assert_eq!(st, Start::Folder(v2.canonicalize().unwrap(), Some("Plan.md".into()), Some("Goals".into())));
 
-        let unknown = parse_deep_link("quire://open?doc=Plan.md&vault=/etc").unwrap();
+        let unknown = parse_deep_link("tarn://open?doc=Plan.md&vault=/etc").unwrap();
         assert!(resolve_deep_link(&unknown, None, &[v1.clone()], Some(&v1)).is_err());
 
         let _ = std::fs::remove_dir_all(&dir);

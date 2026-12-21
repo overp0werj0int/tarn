@@ -4660,7 +4660,7 @@ mod tests {
     #[test]
     fn board_inline_undo_restores_deleted_card_and_clears_on_edit() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-inline-undo-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-inline-undo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -4701,7 +4701,7 @@ mod tests {
     #[test]
     fn board_delete_column_removes_open_and_folded_columns_with_undo() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-del-col-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-del-col-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -4746,7 +4746,7 @@ mod tests {
     }
 
     fn setup_board_runtime(tag: &str, note: &str) -> (std::path::PathBuf, rune::Runtime<App>) {
-        let dir = std::env::temp_dir().join(format!("quire-board-layouts-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-layouts-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -5294,7 +5294,7 @@ mod tests {
     #[test]
     fn board_column_right_click_menu_and_no_floating_bars() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-board-col-menu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-board-col-menu-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let md = "---\nkanban-plugin: board\n---\n\n# Board\n\n## Todo\n\n- [ ] Ship fix\n\n## Done\n\n- [x] Old task\n";

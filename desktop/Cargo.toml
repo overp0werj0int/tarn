@@ -1,18 +1,18 @@
 [package]
-name = "quire"
+name = "tarn"
 version = "0.5.2"
 edition = "2024"
 license = "MIT"
 description = "A plain editor for folders of Markdown files."
 
 [[bin]]
-name = "quire"
+name = "tarn"
 path = "src/main.rs"
 
 [dependencies]
-quire-core = { path = "../crates/quire-core" }
-# Rune comes from the fork overp0werj0int/rune, branch quire/dev: upstream origin/dev 4ea92d009
-# (rebased 2026-12-10, +1,410 upstream commits) plus the 6 feature commits Quire still needs and
+tarn-core = { path = "../crates/tarn-core" }
+# Rune comes from the fork overp0werj0int/rune, branch tarn/dev: upstream origin/dev 4ea92d009
+# (rebased 2026-12-10, +1,410 upstream commits) plus the 6 feature commits Tarn still needs and
 # upstream does not have:
 # 1. `El::modal_keeps` (a modal that leaves chosen elements live to the pointer, e.g. title bar),
 # 2. field menus: caret moved before custom right-click menu, keyboard menu opened below caret
@@ -25,7 +25,7 @@ quire-core = { path = "../crates/quire-core" }
 # 6. prefer non-conformant hardware GPUs (Asahi Borealis/Honeykrisp reporting conformance 0.0.0.0)
 #    over conformant lavapipe (`DeviceType::Cpu`), and warn once on software rendering.
 # Dropped at the 2026-12-10 rebase: superscript spans, bisector-joined/tapered/round-joined strokes
-# (replaced by upstream `El::span_baseline_offsets`, `StrokeStyle`, and Quire's `Shape::triangles`
+# (replaced by upstream `El::span_baseline_offsets`, `StrokeStyle`, and Tarn's `Shape::triangles`
 # branch ribbon), Wayland pinch gesture (merged upstream), and `WheelEvent::time` (merged upstream).
 # Linux `accessibility` is re-enabled now that upstream vendored `rune-accesskit-unix` (#4613/#4853).
 # To try a Rune change before pushing it, add a [patch."https://github.com/overp0werj0int/rune"]

@@ -670,7 +670,7 @@ pub fn undo_toast(v: V, d: &crate::folders::Deleted) -> El {
         let msg = row().key("toast-msg").shrink().min_w(0.0).center_y();
         let msg = match fit {
             UndoFit::Named(shown, _) => msg.child(words("Moved ")).child(words(&shown)).child(words(" to the trash")),
-            // Below the short sentence's own width (a window narrower than Quire allows) it is cut.
+            // Below the short sentence's own width (a window narrower than Tarn allows) it is cut.
             UndoFit::Short => msg.child(words("Moved to the trash").truncate().shrink().min_w(0.0)),
         };
         (hint, msg)

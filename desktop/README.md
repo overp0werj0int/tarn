@@ -1,6 +1,6 @@
-# Quire for the desktop
+# Tarn for the desktop
 
-Quire is a plain editor for folders of Markdown files. Each note is a `.md` file on your disk, so any other app can open it. This is the desktop app, built with [Rune](https://github.com/anomalyco/rune), a GPU-rendered Rust UI framework.
+Tarn is a plain editor for folders of Markdown files. Each note is a `.md` file on your disk, so any other app can open it. This is the desktop app, built with [Rune](https://github.com/anomalyco/rune), a GPU-rendered Rust UI framework.
 
 ## Build and run
 
@@ -12,13 +12,13 @@ cargo run --release -- ~/notes   # opens a folder
 cargo run --release -- note.md   # opens a note in its folder
 ```
 
-To install Quire for your user, with a launcher entry and an icon, run:
+To install Tarn for your user, with a launcher entry and an icon, run:
 
 ```sh
 ./install.sh
 ```
 
-The script puts the binary in `~/.local/bin/quire`, the icon in `~/.local/share/icons` and `quire.desktop` in `~/.local/share/applications`.
+The script puts the binary in `~/.local/bin/tarn`, the icon in `~/.local/share/icons` and `tarn.desktop` in `~/.local/share/applications`.
 
 ## What it does
 
@@ -29,7 +29,7 @@ The script puts the binary in `~/.local/bin/quire`, the icon in `~/.local/share/
 - Has a floating formatting toolbar at the top of the note in source mode. It stays in view, and the note scrolls under it. The buttons are bold, italic, strikethrough, heading, link, note link, lists, task, quote, code and image. `Ctrl+B`, `Ctrl+I` and `Ctrl+L` do the same as the first buttons. Turn off Settings, Editor, **Formatting toolbar** to hide it.
 - Hides everything but the text in zen mode. Use `Ctrl+.` or the zen mode button in the title bar.
 - Fits a narrow window. Below 680 points the sidebar button opens the sidebar over the page, and below 1100 points the outline button does the same for the outline. A press outside, Esc or the button closes it. So does switching between source and preview, or another note. A shortcut such as `Ctrl+F` closes it and then acts.
-- Locks a note with its own password: use the lock button at the end of the toolbar, or "Lock note with a password…" in the command palette. Quire encrypts the note with AES-256-GCM and a key from the password. The file on disk, search, the link index and sync see only the encrypted text. To read the note, enter the password. Each save encrypts the note again. The note locks again when you close its tab or select the lock button. "Remove password" in the command palette saves it as plain text again. If you forget the password, nobody can open the note. `../SYNC.md` describes the format.
+- Locks a note with its own password: use the lock button at the end of the toolbar, or "Lock note with a password…" in the command palette. Tarn encrypts the note with AES-256-GCM and a key from the password. The file on disk, search, the link index and sync see only the encrypted text. To read the note, enter the password. Each save encrypts the note again. The note locks again when you close its tab or select the lock button. "Remove password" in the command palette saves it as plain text again. If you forget the password, nobody can open the note. `../SYNC.md` describes the format.
 
 ### Images
 
@@ -47,19 +47,19 @@ The script puts the binary in `~/.local/bin/quire`, the icon in `~/.local/share/
 
 ### Folders
 
-- Shows the folder in the sidebar: the search field and "+" at the top, the open notes on the darker Open shelf, the folder's notes under its label, and the tags, trash, sync status (when configured) and settings buttons at the foot. A click on the Open or folder label folds that list to one row, and dragging the bar between them moves the split. Quire remembers both, the same for every folder.
+- Shows the folder in the sidebar: the search field and "+" at the top, the open notes on the darker Open shelf, the folder's notes under its label, and the tags, trash, sync status (when configured) and settings buttons at the foot. A click on the Open or folder label folds that list to one row, and dragging the bar between them moves the split. Tarn remembers both, the same for every folder.
 - Makes folders: right-click the folder's label in the sidebar or a folder, or use "New folder" in the command palette.
 - Creates a note inside a folder: use the `+` on the folder's row, right-click the folder, or type `Folder/Name` in the quick switcher. A path creates the folders it names.
 - Moves a note into a folder when you drag it onto the folder. Drop it on the folder's label or on the tree's empty space to move it to the root. Links that spell out the old folder follow the note.
 - Moves deleted notes to `.trash` inside the folder.
 - Deletes a folder from its right-click menu. A folder with notes asks first. The folder moves to `.trash` with every file in it, so you can get it back.
 - After a delete, a toast names the note or folder and offers Undo for six seconds, on its button or with `Ctrl+Shift+R`. Undo moves it back from `.trash` and reopens its tab. Opening another folder ends the offer, so a note only ever goes back to its own folder.
-- Picks up changes that other apps make to the folder while Quire is open.
+- Picks up changes that other apps make to the folder while Tarn is open.
 
 ### Look
 
 - Sets notes in iA Writer Quattro S, with code in iA Writer Mono S, at 14 px. Settings, Editor picks the source-mode font (Quattro S, Duospace, Mono S, IBM Plex Mono, Courier Prime or Spline Sans Mono), the code font and the size, from 9 to 32 px. Settings, Appearance picks the preview's font: Quattro S, Newsreader or Instrument Sans.
-- Sets the sidebar, the menus, key names and tooltips in iA Writer Quattro S. For the system's monospace font instead, set `"panel_font": "mono"` under `settings` in `state.json` (`~/.config/quire/state.json` on Linux); `"quattro"` is the default. Settings has no row for it.
+- Sets the sidebar, the menus, key names and tooltips in iA Writer Quattro S. For the system's monospace font instead, set `"panel_font": "mono"` under `settings` in `state.json` (`~/.config/tarn/state.json` on Linux); `"quattro"` is the default. Settings has no row for it.
 - Has 14 themes in Settings, Appearance: 6 for light mode and 8 for dark mode. You pick one for each mode, and "Match system" switches between them.
 - Works Settings from the keyboard. Tab and Shift+Tab move through the controls in reading order, with a ring in the text colour on the one in focus (while selection uses the accent). Space or Return presses it. The arrow keys move through a set of choices, such as the themes or a segmented control, and pick one. Esc closes Settings.
 - Works every menu from the keyboard. Up and Down move through it, a letter jumps to an item, Enter or Space picks one and Esc closes it. Right-click the folder's label in the sidebar, or press `Shift+F10` on it, for its menu. `Shift+F10` or the Menu key opens the editor's menu below the caret.
@@ -67,7 +67,7 @@ The script puts the binary in `~/.local/bin/quire`, the icon in `~/.local/share/
 - Reaches every control from the keyboard. Tab reaches the search field, "+" (New note), the Open and folder labels (Enter or Space folds the list under one), the tags, trash, sync status and settings buttons, and the formatting toolbar (one stop, Left and Right inside it). `F6` and `Shift+F6` move between the sidebar, the note and the outline. Down in the search field moves into the results. While a control in a side panel or the toolbar has focus, no key reaches the note behind it, and when that control goes away the keyboard goes back to the note.
 - Opens one thing over the page at a time: a menu, a drawer, a dialog or the palette. It holds the keyboard while it is open, and when it closes the keyboard goes back where it was.
 - Lets you pick the accent colour from 9 swatches, or type a `#rrggbb` value. An accent that is too dark to read on a dark theme gets lighter for text.
-- On Omarchy, offers the current Omarchy theme in both lists and follows theme switches while Quire runs. Without a pick, "Match system" uses the Omarchy theme.
+- On Omarchy, offers the current Omarchy theme in both lists and follows theme switches while Tarn runs. Without a pick, "Match system" uses the Omarchy theme.
 
 ### Window
 
@@ -76,31 +76,31 @@ The script puts the binary in `~/.local/bin/quire`, the icon in `~/.local/share/
 - On Linux, lifting the fingers mid-swipe throws the page on Chrome's fling curve. Resting the fingers on the touchpad stops it, and so does a new swipe. A quick second swipe the same way adds to the throw, as in Chrome.
 - On macOS the shortcuts use `⌘` in place of `Ctrl`.
 
-On first launch Quire writes a sample folder, Field Notes, to `~/Documents/Field Notes`. If that folder already exists, the sample goes to Quire's data folder instead. Settings and open tabs live in `state.json` in Quire's config folder, `~/.config/quire/` on Linux, never in a notes folder.
+On first launch Tarn writes a sample folder, Field Notes, to `~/Documents/Field Notes`. If that folder already exists, the sample goes to Tarn's data folder instead. Settings and open tabs live in `state.json` in Tarn's config folder, `~/.config/tarn/` on Linux, never in a notes folder.
 
 ## MCP server
 
-Quire can serve a folder to AI apps that speak the Model Context Protocol, such as Claude Desktop or Cursor. Turn it on in Settings, MCP. Settings, MCP also shows the client configuration to copy.
+Tarn can serve a folder to AI apps that speak the Model Context Protocol, such as Claude Desktop or Cursor. Turn it on in Settings, MCP. Settings, MCP also shows the client configuration to copy.
 
-With the stdio transport, the AI app starts Quire's helper itself:
+With the stdio transport, the AI app starts Tarn's helper itself:
 
 ```json
-{ "mcpServers": { "quire": { "command": "quire", "args": ["mcp", "--folder", "/path/to/notes"] } } }
+{ "mcpServers": { "tarn": { "command": "tarn", "args": ["mcp", "--folder", "/path/to/notes"] } } }
 ```
 
-With the HTTP transport, Quire serves `http://127.0.0.1:3917/mcp` while the app is open. Each request needs the access token from Settings as a `Bearer` header.
+With the HTTP transport, Tarn serves `http://127.0.0.1:3917/mcp` while the app is open. Each request needs the access token from Settings as a `Bearer` header.
 
 Access is read-only by default. Each tool has its own switch, and hidden folders stay out of listings, search and note creation. Switching to **Read & write** allows connected apps to apply edits directly; interactive approval prompts are not available in this version.
 
 ## Sync
 
-Settings, Sync & backup connects a notes folder to a bucket. **Test connection** reads the remote folder and reports what it holds. After it passes, Quire syncs when the folder opens, after you save, every 5 minutes, or only when you select **Sync now**, as you choose. The sidebar footer shows the last sync. Select it to open the sync settings.
+Settings, Sync & backup connects a notes folder to a bucket. **Test connection** reads the remote folder and reports what it holds. After it passes, Tarn syncs when the folder opens, after you save, every 5 minutes, or only when you select **Sync now**, as you choose. The sidebar footer shows the last sync. Select it to open the sync settings.
 
-- Each notes folder has its own **Remote folder**. Without a value, it is `quire/<folder name>/`.
+- Each notes folder has its own **Remote folder**. Without a value, it is `tarn/<folder name>/`.
 - Notes, images up to 50 MB and folders sync. A file that you delete on one device moves to `.trash` on the others.
 - A request that the service does not answer in time is tried again up to 4 times. Transfers run 8 at a time.
 
-Quire keeps a record of the last sync for each folder and bucket in `sync/` in its config folder. The record lets Quire tell an edit from a delete. See [`../SYNC.md`](../SYNC.md) for the format.
+Tarn keeps a record of the last sync for each folder and bucket in `sync/` in its config folder. The record lets Tarn tell an edit from a delete. See [`../SYNC.md`](../SYNC.md) for the format.
 
 ## Not in this version
 
@@ -117,8 +117,8 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 ./dev clippy           # the same, with lints
 ./dev test wr_118      # the tests whose names match, built in seconds
 ./dev test             # every test: about 10 seconds to build, 3.5 minutes to run
-./dev build            # an unoptimized binary at target/fast/quire, to try a change at once
-./dev app              # the app itself: plain `cargo build`, target/debug/quire. Once, at the end.
+./dev build            # an unoptimized binary at target/fast/tarn, to try a change at once
+./dev app              # the app itself: plain `cargo build`, target/debug/tarn. Once, at the end.
 ```
 
 - To see what the app does with a click or a key, without opening a window, run `tests/probe.py` (`tests/probe.py --help`). It replays input headless and prints focus, an element's place, the page's scroll position or the saved notes, once or sampled over time.
@@ -133,8 +133,8 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 
 - Plain `cargo build`, `cargo test` and release builds still use the pinned stable toolchain. They work as before and need no nightly.
 - The fast binary runs this crate's code unoptimized, so its timings are not the app's: on a 1,753-line note a mode switch took 81 to 92 ms in it when the app build took 55 to 73 ms (7 to 16 ms in the app build since Rune 98955867). Use it for behaviour. Measure timing on `./dev app` or a release build.
-- Every `./dev` command runs at the lowest CPU and disk priority, under a 2.4 GB memory cap, with two build jobs. `QUIRE_DEV_MEM` and `CARGO_BUILD_JOBS` change the limits.
-- `./dev test` runs through `tests/run-bounded.py` with `RUST_TEST_THREADS=1` by default (`QUIRE_TEST_THREADS` overrides), a 120 s stall timeout (`QUIRE_TEST_STALL_SECS`, ignoring libtest's 60 s wait lines) and a 900 s wall-clock cap (`QUIRE_TEST_MAX_SECS`), aborting with exit code `124` and naming any hung test instead of stalling. `tests/probe.py` (and `tests/cases.py`) enforce a 45 s per-run timeout (`QUIRE_PROBE_TIMEOUT`).
+- Every `./dev` command runs at the lowest CPU and disk priority, under a 2.4 GB memory cap, with two build jobs. `TARN_DEV_MEM` and `CARGO_BUILD_JOBS` change the limits.
+- `./dev test` runs through `tests/run-bounded.py` with `RUST_TEST_THREADS=1` by default (`TARN_TEST_THREADS` overrides), a 120 s stall timeout (`TARN_TEST_STALL_SECS`, ignoring libtest's 60 s wait lines) and a 900 s wall-clock cap (`TARN_TEST_MAX_SECS`), aborting with exit code `124` and naming any hung test instead of stalling. `tests/probe.py` (and `tests/cases.py`) enforce a 45 s per-run timeout (`TARN_PROBE_TIMEOUT`).
 - After a change that touches most of the crate, measured on a 4-core laptop: `./dev check` 1.4 s, `./dev test` builds in 9 s, `./dev build` 7 s, `./dev app` 40 s.
 
 ```sh
@@ -144,13 +144,13 @@ cargo run -- --snap shot.png --scene dark                # scenes: welcome, prev
 cargo run -- --script events.json --snap shot.png --at mark:end   # play input events, then render
 ```
 
-- A headless run opens the folder in `QUIRE_FOLDER`, and the note `QUIRE_NOTE` in it if set. `--scene parity` shows the reader as omarky's screenshots do (VER-30): preview mode, body size 14, the Omarchy theme under `HOME`, no side panels. Set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to an empty folder, so the run does not touch your own settings.
-- The sync tests run two devices against an S3 test server in the test process. Three more tests check a real store, and they only run when you ask for them. Each one reads the settings file in `QUIRE_LIVE_STATE`, and none of them prints a key:
+- A headless run opens the folder in `TARN_FOLDER`, and the note `TARN_NOTE` in it if set. `--scene parity` shows the reader as omarky's screenshots do (VER-30): preview mode, body size 14, the Omarchy theme under `HOME`, no side panels. Set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to an empty folder, so the run does not touch your own settings.
+- The sync tests run two devices against an S3 test server in the test process. Three more tests check a real store, and they only run when you ask for them. Each one reads the settings file in `TARN_LIVE_STATE`, and none of them prints a key:
 
   ```sh
-  QUIRE_LIVE_STATE=~/.config/quire/state.json cargo test live_ -- --ignored --nocapture
+  TARN_LIVE_STATE=~/.config/tarn/state.json cargo test live_ -- --ignored --nocapture
   ```
 
   `live_store_check` also writes and deletes one small object, `.quire/probe.txt`.
-- `QUIRE_SMOOTHING` picks another text rasterizer, for comparing renders. `ref/` holds renders of the design in Chromium, used as the reference for pixel comparisons.
-- `Cargo.toml` pins `rune`, `rune-highlights`, and Rune's patched crates (including `winit`, with Wayland hold/pinch gestures and timestamps) to the same revision of `overp0werj0int/rune` (`quire/dev`).
+- `TARN_SMOOTHING` picks another text rasterizer, for comparing renders. `ref/` holds renders of the design in Chromium, used as the reference for pixel comparisons.
+- `Cargo.toml` pins `rune`, `rune-highlights`, and Rune's patched crates (including `winit`, with Wayland hold/pinch gestures and timestamps) to the same revision of `overp0werj0int/rune` (`tarn/dev`).

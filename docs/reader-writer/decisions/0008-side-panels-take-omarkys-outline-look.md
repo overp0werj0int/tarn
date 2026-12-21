@@ -7,7 +7,7 @@ omarky has one side panel, the outline (`components/Outline.qml`). Its type come
 `Style.font` tokens on a 12 px base, in fontconfig's `monospace` family (JetBrains Mono on
 Omarchy): captions 10 px, small body 11 px, body 12 px.
 
-Decision: both of Quire's side panels, the file tree on the left and the outline on the right,
+Decision: both of Tarn's side panels, the file tree on the left and the outline on the right,
 take the outline panel's type, spacing and text colours. This overrides 0005's "chrome keeps its
 current colours" for the panels' text and row shades only.
 
@@ -24,12 +24,12 @@ current colours" for the panels' text and row shades only.
 - Tree rows: folders 12 px bold, notes 12 px regular, both dim; the open note in the text colour.
   Folder chevrons sit in the 12 px left of the name. The folder icons are gone; omarky has none.
 - The outline panel is filled with a wash of the text colour (2.5 % light, 2 % dark) and edged
-  with the soft hairline. The sidebar keeps Quire's window background, because the sheet is a
+  with the soft hairline. The sidebar keeps Tarn's window background, because the sheet is a
   card that sits on it.
 
 Not changed: panel widths (248 and 236 px), positions (decision 0007), menus (WR-193).
 
-Update, 2026-11-17: the user asked for Quire's accent dot on the outline's current section
+Update, 2026-11-17: the user asked for Tarn's accent dot on the outline's current section
 back. The current row keeps omarky's shading and also has a 5 px accent dot 13 px left of its
 text, in the row's left padding, so the text stays where omarky puts it (RD-47, WR-100).
 

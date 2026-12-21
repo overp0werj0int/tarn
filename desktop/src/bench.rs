@@ -79,7 +79,7 @@ fn kind(b: &crate::blocks::Block) -> String {
 #[ignore]
 fn bench_ver_32_scroll() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-bench-scroll-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-bench-scroll-{}", std::process::id()));
     let t = Instant::now();
     let doc = crate::blocks::build(LONG);
     let parse = ms(t);
@@ -141,7 +141,7 @@ fn bench_wr_224_typing() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
     let mut fails = Vec::new();
     for (n, budget) in [(400, 8.0), (1000, 8.0), (3000, 16.0)] {
-        let dir = std::env::temp_dir().join(format!("quire-bench-type-{n}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bench-type-{n}-{}", std::process::id()));
         let text: String = LONG.lines().take(n).map(|l| format!("{l}\n")).collect();
         let (mut rt, _) = open(&dir, &text, Mode::Source);
         // The caret goes to the middle of the note.
@@ -193,7 +193,7 @@ fn bench_wr_224_typing() {
 #[ignore]
 fn bench_sb_search() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-bench-search-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-bench-search-{}", std::process::id()));
     let (mut rt, _) = open(&dir, "# Note\n", Mode::Source);
     let root = dir.join("notes");
     let words = ["paper", "window", "garden", "search", "letter", "number", "silver", "harbor", "season", "market", "planet", "candle"];
@@ -331,7 +331,7 @@ fn bench_livepace_long() {
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
     let text_1753: String = LONG.lines().take(1753).map(|l| format!("{l}\n")).collect();
     let run_case = |label: &str, text: &str, left_open: bool, right_open: bool| {
-        let dir = std::env::temp_dir().join(format!("quire-bench-livepace-{label}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bench-livepace-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -474,7 +474,7 @@ fn bench_livepace_long() {
         }
     }
     let run_prepared = |label: &str, text: &str| {
-        let dir = std::env::temp_dir().join(format!("quire-bench-prep-{label}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-bench-prep-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("notes");
         std::fs::create_dir_all(&root).unwrap();
@@ -593,7 +593,7 @@ fn bench_map_45_pan_zoom() {
         out
     }
     let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("quire-bench-map-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tarn-bench-map-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let root = dir.join("notes");
     std::fs::create_dir_all(&root).unwrap();

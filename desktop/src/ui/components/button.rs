@@ -77,7 +77,7 @@ impl ButtonSize {
     }
 }
 
-/// Builder for Quire's unified text button.
+/// Builder for Tarn's unified text button.
 pub struct Button<'a> {
     p: &'a Pal,
     key: String,

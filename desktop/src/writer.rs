@@ -1,10 +1,10 @@
-//! Desktop Rune adapter over the UI-free `quire_core::writer` rules.
+//! Desktop Rune adapter over the UI-free `tarn_core::writer` rules.
 
 use rune::{Color, Span};
 
 use crate::roles::Roles;
 
-pub use quire_core::writer::*;
+pub use tarn_core::writer::*;
 
 /// The colours the source uses (WR-197 to WR-209), backed by `rune::Color`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,12 +24,12 @@ pub struct Ink {
 }
 
 #[inline]
-fn to_core_color(c: Color) -> quire_core::writer::Color {
-    quire_core::writer::Color::new(c.r, c.g, c.b, c.a)
+fn to_core_color(c: Color) -> tarn_core::writer::Color {
+    tarn_core::writer::Color::new(c.r, c.g, c.b, c.a)
 }
 
 #[inline]
-fn from_core_color(c: quire_core::writer::Color) -> Color {
+fn from_core_color(c: tarn_core::writer::Color) -> Color {
     Color { r: c.r, g: c.g, b: c.b, a: c.a }
 }
 
@@ -49,8 +49,8 @@ impl Ink {
         }
     }
 
-    fn to_core(&self) -> quire_core::writer::Ink {
-        quire_core::writer::Ink {
+    fn to_core(&self) -> tarn_core::writer::Ink {
+        tarn_core::writer::Ink {
             text: to_core_color(self.text),
             strong: to_core_color(self.strong),
             dim: to_core_color(self.dim),
@@ -73,7 +73,7 @@ pub struct Styled {
     pub hang: (usize, usize),
 }
 
-fn to_rune_span(s: quire_core::writer::Span) -> Span {
+fn to_rune_span(s: tarn_core::writer::Span) -> Span {
     Span {
         weight: s.weight,
         mono: s.mono,
@@ -87,8 +87,8 @@ fn to_rune_span(s: quire_core::writer::Span) -> Span {
     }
 }
 
-fn from_rune_span(s: &Span) -> quire_core::writer::Span {
-    quire_core::writer::Span {
+fn from_rune_span(s: &Span) -> tarn_core::writer::Span {
+    tarn_core::writer::Span {
         start: s.start,
         end: s.end,
         weight: s.weight,
@@ -102,7 +102,7 @@ fn from_rune_span(s: &Span) -> quire_core::writer::Span {
     }
 }
 
-fn from_core_styled(s: quire_core::writer::Styled) -> Styled {
+fn from_core_styled(s: tarn_core::writer::Styled) -> Styled {
     Styled {
         spans: s.spans.into_iter().map(to_rune_span).collect(),
         strikes: s.strikes.into_iter().map(|(a, b, c)| (a, b, from_core_color(c))).collect(),
@@ -110,23 +110,23 @@ fn from_core_styled(s: quire_core::writer::Styled) -> Styled {
     }
 }
 
-fn to_core_styled(s: &Styled) -> quire_core::writer::Styled {
-    quire_core::writer::Styled {
+fn to_core_styled(s: &Styled) -> tarn_core::writer::Styled {
+    tarn_core::writer::Styled {
         spans: s.spans.iter().map(from_rune_span).collect(),
         strikes: s.strikes.iter().map(|&(a, b, c)| (a, b, to_core_color(c))).collect(),
         hang: s.hang,
     }
 }
 
-/// Formats one source line via `quire_core::writer::line` into Rune spans.
+/// Formats one source line via `tarn_core::writer::line` into Rune spans.
 pub fn line(ln: &str, first: bool, st: State, e: f32, ink: &Ink, resolves: &dyn Fn(&str) -> bool) -> (Styled, State) {
-    let (styled, next) = quire_core::writer::line(ln, first, st, e, &ink.to_core(), resolves);
+    let (styled, next) = tarn_core::writer::line(ln, first, st, e, &ink.to_core(), resolves);
     (from_core_styled(styled), next)
 }
 
 /// A line outside the current paragraph (WR-82): swaps colours to `ghost` and drops backgrounds.
 pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
-    from_core_styled(quire_core::writer::fade(&to_core_styled(s), len, to_core_color(ghost)))
+    from_core_styled(tarn_core::writer::fade(&to_core_styled(s), len, to_core_color(ghost)))
 }
 
 /// One line's paragraph layout style for `hang = (lead, end)` at `gutter`.

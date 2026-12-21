@@ -1,4 +1,4 @@
-//! What Quire keeps between runs: settings, known folders and each folder's open tabs.
+//! What Tarn keeps between runs: settings, known folders and each folder's open tabs.
 //! It lives in the user's config folder as `state.json`, never inside a notes folder.
 
 use std::collections::BTreeMap;
@@ -153,7 +153,7 @@ pub struct Sync {
     /// When the last sync finished, in milliseconds since 1970.
     pub last_sync: Option<i64>,
     /// The remote folder of each notes folder, by its path. A notes folder without one uses
-    /// `quire/<folder name>/`, so two notes folders never share a remote folder by accident.
+    /// `tarn/<folder name>/`, so two notes folders never share a remote folder by accident.
     pub folders: BTreeMap<String, String>,
 }
 
@@ -280,7 +280,7 @@ pub struct Session {
 #[serde(default)]
 pub struct Persist {
     pub vaults: Vec<VaultRef>,
-    /// The folder open when Quire quit. None opens the welcome screen.
+    /// The folder open when Tarn quit. None opens the welcome screen.
     pub last: Option<PathBuf>,
     pub sessions: BTreeMap<String, Session>,
     pub mode: String,
@@ -327,28 +327,72 @@ impl Default for Persist {
 }
 
 pub fn dirs() -> Option<rune::dirs::AppDirs> {
-    rune::dirs::AppDirs::new("quire")
+    rune::dirs::AppDirs::new("tarn")
 }
 
-/// Application data directory (`$XDG_DATA_HOME/quire` on Linux, respecting `HOME`).
+/// Carries the settings over from the app's former name, Quire: copies the old config folder's
+/// files into Tarn's, once. The old folder stays, so an old install keeps working.
+pub fn migrate_legacy_config() {
+    if std::env::var_os("TARN_STATE").is_some() {
+        return;
+    }
+    let Some(dirs) = dirs() else { return };
+    let new = dirs.config();
+    if let Err(e) = migrate_config(&new.with_file_name("quire"), new) {
+        eprintln!("tarn: could not bring over the Quire settings: {e}");
+    }
+}
+
+/// `state.json` is written last, so a copy that stopped part way runs again.
+fn migrate_config(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<()> {
+    if new.join("state.json").exists() {
+        return Ok(());
+    }
+    let Ok(bytes) = std::fs::read(old.join("state.json")) else { return Ok(()) };
+    let mut st: Persist = serde_json::from_slice(&bytes)?;
+    // The default remote folder was `quire/<name>/`. Pin it for the folders Quire knew, so
+    // they keep syncing with the notes they already have in the bucket.
+    if st.settings.sync.provider != "none" {
+        for v in &st.vaults {
+            let prefix = st.settings.sync.folders.entry(v.path.to_string_lossy().into_owned()).or_default();
+            if prefix.trim().is_empty() {
+                *prefix = format!("quire/{}/", v.name);
+            }
+        }
+    }
+    std::fs::create_dir_all(new.join("sync"))?;
+    // The last-sync records, without which the first sync keeps both versions of a changed note.
+    if let Ok(records) = std::fs::read_dir(old.join("sync")) {
+        for r in records {
+            let r = r?;
+            std::fs::copy(r.path(), new.join("sync").join(r.file_name()))?;
+        }
+    }
+    if old.join("keybindings.json").exists() {
+        std::fs::copy(old.join("keybindings.json"), new.join("keybindings.json"))?;
+    }
+    write_state(&new.join("state.json"), &st)
+}
+
+/// Application data directory (`$XDG_DATA_HOME/tarn` on Linux, respecting `HOME`).
 pub fn data_dir() -> Option<PathBuf> {
     dirs().map(|d| d.data().to_path_buf())
 }
 
 fn state_path() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("QUIRE_STATE") {
+    if let Ok(p) = std::env::var("TARN_STATE") {
         return Some(PathBuf::from(p));
     }
     dirs().map(|d| d.config().join("state.json"))
 }
 
 pub fn keybindings_path() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("QUIRE_KEYMAP") {
+    if let Ok(p) = std::env::var("TARN_KEYMAP") {
         return Some(PathBuf::from(p));
     }
-    if let Ok(p) = std::env::var("QUIRE_STATE") {
+    if let Ok(p) = std::env::var("TARN_STATE") {
         let p = PathBuf::from(p);
-        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("quire");
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("tarn");
         return Some(p.with_file_name(format!("{stem}.keybindings.json")));
     }
     dirs().map(|d| d.config().join("keybindings.json"))
@@ -401,6 +445,10 @@ pub fn load() -> Persist {
 /// Writes the state file atomically, readable only by the user (it can hold sync keys).
 pub fn save(p: &Persist) -> std::io::Result<()> {
     let Some(path) = state_path() else { return Ok(()) };
+    write_state(&path, p)
+}
+
+fn write_state(path: &std::path::Path, p: &Persist) -> std::io::Result<()> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d)?;
     }
@@ -411,7 +459,7 @@ pub fn save(p: &Persist) -> std::io::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
     }
-    std::fs::rename(&tmp, &path)
+    std::fs::rename(&tmp, path)
 }
 
 /// `~/Documents`, or the XDG documents folder on Linux.
@@ -446,15 +494,42 @@ pub fn tilde(p: &std::path::Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quire_settings_come_over_once_and_keep_their_remote_folder() {
+        let root = std::env::temp_dir().join(format!("tarn-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (old, new) = (root.join("quire"), root.join("tarn"));
+        std::fs::create_dir_all(old.join("sync")).unwrap();
+        std::fs::write(old.join("sync/abc.json"), "{}").unwrap();
+        std::fs::write(old.join("keybindings.json"), "{}").unwrap();
+        std::fs::write(
+            old.join("state.json"),
+            r#"{"vaults":[{"name":"Notes","path":"/n"},{"name":"Work","path":"/w"}],"settings":{"sync":{"provider":"custom","folders":{"/w":"mine/"}}}}"#,
+        )
+        .unwrap();
+        super::migrate_config(&old, &new).unwrap();
+        let read = || -> super::Persist { serde_json::from_slice(&std::fs::read(new.join("state.json")).unwrap()).unwrap() };
+        let folders = read().settings.sync.folders;
+        assert_eq!(folders["/n"], "quire/Notes/");
+        assert_eq!(folders["/w"], "mine/");
+        assert!(new.join("sync/abc.json").exists() && new.join("keybindings.json").exists());
+        assert!(old.join("state.json").exists());
+        // Tarn's own settings are never overwritten.
+        std::fs::write(old.join("state.json"), "{}").unwrap();
+        super::migrate_config(&old, &new).unwrap();
+        assert_eq!(read().vaults.len(), 2);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// PAGE-10, PAGE-20: the body is 14 px by default, and a stored size outside 9 to 32 is
     /// clamped on load.
     #[test]
     fn page_20_stored_size_is_clamped_on_load() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
         assert_eq!(super::Settings::default().size, 14);
-        let path = std::env::temp_dir().join(format!("quire-size-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tarn-size-{}.json", std::process::id()));
         // SAFETY: the ENV lock keeps other tests that read these variables out.
-        unsafe { std::env::set_var("QUIRE_STATE", &path) };
+        unsafe { std::env::set_var("TARN_STATE", &path) };
         for (stored, loaded) in [(40, 32), (4, 9), (20, 20)] {
             std::fs::write(&path, format!(r#"{{"settings":{{"size":{stored},"font":"plex"}}}}"#)).unwrap();
             let st = super::load();
@@ -462,7 +537,7 @@ mod tests {
             assert_eq!(st.settings.font, "plex");
             assert_eq!(st.settings.code_font, "ia-mono", "a missing code font takes the default");
         }
-        unsafe { std::env::remove_var("QUIRE_STATE") };
+        unsafe { std::env::remove_var("TARN_STATE") };
         let _ = std::fs::remove_file(&path);
     }
 
@@ -473,9 +548,9 @@ mod tests {
     fn an_old_state_opens_split() {
         use crate::sidebar::{Layout, Section};
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let path = std::env::temp_dir().join(format!("quire-old-split-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tarn-old-split-{}.json", std::process::id()));
         // SAFETY: the ENV lock keeps other tests that read these variables out.
-        unsafe { std::env::set_var("QUIRE_STATE", &path) };
+        unsafe { std::env::set_var("TARN_STATE", &path) };
         std::fs::write(&path, r#"{"mode":"preview","left_open":true,"settings":{"font":"plex"}}"#).unwrap();
         let st = super::load();
         assert_eq!(st.sidebar, Layout::default(), "no fold and no stored height");
@@ -487,7 +562,7 @@ mod tests {
         assert_eq!(back.sidebar, st.sidebar, "the fold and the handle come back");
         let json = std::fs::read_to_string(&path).unwrap();
         assert!(json.contains(r#""sidebar":{"folded":"vault","shelf_h":212.0}"#), "kept once for the app: {json}");
-        unsafe { std::env::remove_var("QUIRE_STATE") };
+        unsafe { std::env::remove_var("TARN_STATE") };
         let _ = std::fs::remove_file(&path);
     }
 
@@ -496,15 +571,15 @@ mod tests {
     #[test]
     fn an_old_new_folder_setting_still_loads() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let path = std::env::temp_dir().join(format!("quire-old-nf-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tarn-old-nf-{}.json", std::process::id()));
         // SAFETY: the ENV lock keeps other tests that read these variables out.
-        unsafe { std::env::set_var("QUIRE_STATE", &path) };
+        unsafe { std::env::set_var("TARN_STATE", &path) };
         std::fs::write(&path, r#"{"settings":{"font":"plex","new_folder":"Inbox","update_links":false}}"#).unwrap();
         let st = super::load();
         assert_eq!((st.settings.font.as_str(), st.settings.update_links), ("plex", false), "the rest of the settings load");
         let json = serde_json::to_string(&st).unwrap();
         assert!(!json.contains("new_folder"), "the folder is not written back: {json}");
-        unsafe { std::env::remove_var("QUIRE_STATE") };
+        unsafe { std::env::remove_var("TARN_STATE") };
         let _ = std::fs::remove_file(&path);
     }
 

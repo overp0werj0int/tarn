@@ -563,7 +563,7 @@ mod tests {
     #[test]
     fn mode_switcher_pointer_glides_with_locked_sweep_and_keyboard_snaps() {
         let _env = crate::gui_tests::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-seg-glide-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-seg-glide-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (mut rt, _) = open(&dir, "# Title\n\nBody paragraph.\n", Mode::Source);
         rt.on_key = Some(crate::keys::on_key);
@@ -691,7 +691,7 @@ mod tests {
     #[test]
     fn locked_note_mode_segments_expose_disabled_reason_and_refuse_click() {
         let _env = crate::gui_tests::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-seg-locked-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-seg-locked-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let sealed = format!("{} v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nLocked.\n\nAAAA\n", crate::lock::MAGIC);
         let (mut rt, _) = open(&dir, &sealed, Mode::Preview);

@@ -1,6 +1,6 @@
 //! A Model Context Protocol server for one notes folder.
 //!
-//! `quire mcp --folder <path>` serves it over stdio, one JSON-RPC message per line. While the
+//! `tarn mcp --folder <path>` serves it over stdio, one JSON-RPC message per line. While the
 //! app runs with the HTTP transport on, the same handler answers `POST /mcp` on 127.0.0.1.
 //! Settings (tools, access, hidden folders) are read again for every call, so changes made in
 //! the app apply at once.
@@ -250,7 +250,7 @@ pub(crate) fn cli_ctx(root: PathBuf) -> Ctx {
     Ctx { root, mcp, update_links: p.settings.update_links }
 }
 
-/// Executes a single tool call directly (shared by MCP JSON-RPC and the thin `quire` CLI).
+/// Executes a single tool call directly (shared by MCP JSON-RPC and the thin `tarn` CLI).
 pub(crate) fn exec_tool(ctx: &Ctx, name: &str, a: &Value) -> Value {
     call(ctx, name, a)
 }
@@ -273,7 +273,7 @@ fn read_single_note(ctx: &Ctx, raw_path: &str) -> Result<(String, String), Value
 
 fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
     if !MCP_TOOLS.iter().any(|t| t.0 == name) || !ctx.mcp.allows(name) {
-        return fail(format!("The tool {name} is turned off in Quire's settings."));
+        return fail(format!("The tool {name} is turned off in Tarn's settings."));
     }
     // Single-note tools read or write only the target path without scanning the entire vault.
     match name {
@@ -1094,7 +1094,7 @@ pub fn handle(ctx: &Ctx, msg: &Value) -> Option<Value> {
     let result = match method {
         "initialize" => {
             let v = msg.pointer("/params/protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL);
-            json!({ "protocolVersion": v, "capabilities": { "tools": { "listChanged": false } }, "serverInfo": { "name": "quire", "version": env!("CARGO_PKG_VERSION") },
+            json!({ "protocolVersion": v, "capabilities": { "tools": { "listChanged": false } }, "serverInfo": { "name": "tarn", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": "Notes are Markdown files. Link notes with [[Note name]] and tag them with #tag. Use outline_note to get fingerprinted section refs (#3.1~k7f2), pass section/ref to read_note or update_note, pass dry_run: true to preview unified diffs, use move_note to relocate notes with wiki-link rewrites, and pass rev as expect_rev to guard writes." })
         }
         "ping" => json!({}),
@@ -1122,7 +1122,7 @@ fn ctx_for(root: &Path) -> Ctx {
     Ctx { root: root.to_path_buf(), mcp: p.settings.mcp, update_links: p.settings.update_links }
 }
 
-/// `quire mcp --folder <path>`: serves the folder over stdio until stdin closes.
+/// `tarn mcp --folder <path>`: serves the folder over stdio until stdin closes.
 pub fn serve_stdio(root: PathBuf) -> std::io::Result<()> {
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
@@ -1213,7 +1213,7 @@ pub fn serve_http(port: u16, cfg: HttpCfg, waker: Option<rune::Waker>) -> std::i
     }
     let stop = Arc::new(AtomicBool::new(false));
     let (c2, a2, s2) = (cfg.clone(), activity.clone(), stop.clone());
-    std::thread::Builder::new().name("quire-mcp-http".into()).spawn(move || {
+    std::thread::Builder::new().name("tarn-mcp-http".into()).spawn(move || {
         while !s2.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((stream, _)) => {
@@ -1369,14 +1369,14 @@ mod tests {
 
     #[test]
     fn lists_reads_and_renames_with_link_updates() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Docs")).unwrap();
         std::fs::write(dir.join("A.md"), "# A\n\nSee [[B]].").unwrap();
         std::fs::write(dir.join("Docs/B.md"), "# B").unwrap();
         let c = ctx(&dir);
         let init = handle(&c, &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})).unwrap();
-        assert_eq!(init["result"]["serverInfo"]["name"], "quire");
+        assert_eq!(init["result"]["serverInfo"]["name"], "tarn");
         let list = handle(&c, &json!({"jsonrpc":"2.0","id":2,"method":"tools/list"})).unwrap();
         assert!(list["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "read_note"));
         let r = handle(&c, &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_note","arguments":{"path":"Docs/B"}}})).unwrap();
@@ -1392,7 +1392,7 @@ mod tests {
 
     #[test]
     fn http_needs_the_token_and_answers_json_rpc() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-http-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-http-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("A.md"), "# A").unwrap();
         let mcp = Mcp::default();
@@ -1417,7 +1417,7 @@ mod tests {
 
     #[test]
     fn refuses_locked_notes_and_preserves_trash_metadata() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-lock-trash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-lock-trash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Drafts")).unwrap();
         let key = crate::lock::new_key("secret-passphrase");
@@ -1466,7 +1466,7 @@ mod tests {
 
     #[test]
     fn create_note_respects_hidden_folders_and_default_write_settings() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-hidden-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-hidden-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Secret")).unwrap();
         let mut m = Mcp::default();
@@ -1491,7 +1491,7 @@ mod tests {
 
     #[test]
     fn refuses_symlinks_and_node_modules() {
-        let base = std::env::temp_dir().join(format!("quire-mcp-symlink-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("tarn-mcp-symlink-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let vault = base.join("vault");
         let outside = base.join("outside");
@@ -1548,7 +1548,7 @@ mod tests {
 
     #[test]
     fn rev_and_expect_rev_guard_updates_renames_and_deletes() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-rev-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-rev-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("Ref.md"), "See [[Plan]].\n").unwrap();
@@ -1625,19 +1625,19 @@ mod tests {
         assert!(r_del_ok["result"].get("isError").is_none(), "{r_del_ok}");
         assert!(!dir.join("Roadmap.md").exists());
 
-        // No temporary .quire-tmp files remain in the vault directory.
+        // No temporary .tarn-tmp files remain in the vault directory.
         let stray_tmp = std::fs::read_dir(&dir)
             .unwrap()
             .flatten()
-            .any(|e| e.file_name().to_string_lossy().contains("quire-tmp"));
-        assert!(!stray_tmp, "no .quire-tmp leftovers should remain");
+            .any(|e| e.file_name().to_string_lossy().contains("tarn-tmp"));
+        assert!(!stray_tmp, "no .tarn-tmp leftovers should remain");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn outline_section_read_update_and_dry_run_work_with_fingerprints() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-sections-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-sections-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let initial = "# Spec\nOverview text.\n\n## Goals\n- Fast\n- Plain\n\n### Details\nOld details.\n\n## Risks\nNone yet.\n";
@@ -1695,7 +1695,7 @@ mod tests {
 
     #[test]
     fn move_note_rewrites_wikilinks_supports_dry_run_and_guards_locked_and_hidden() {
-        let dir = std::env::temp_dir().join(format!("quire-mcp-move-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-mcp-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Drafts")).unwrap();
         std::fs::create_dir_all(dir.join("Secret")).unwrap();

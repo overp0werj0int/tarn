@@ -1,6 +1,6 @@
 F1 on the map opens its help sheet with unified keys and ignores any legacy preset field in state.json.
 note: Trip.md
-state: {"mode": "map", "settings": {"keymap": "quire"}}
+state: {"mode": "map", "settings": {"keymap": "tarn"}}
 events: key:F1@0.8
 expect: text:help-Find & views: 'FIND & VIEWS ⌃ F / Find n F3 ⌃ G N ⇧ F3 ⌃ ⇧ G Next / previous match ⎋ Close find or cancel drag b B ⌃ B Sidebar o O ⌃ O Outline ⌃ E p ⌃ P m ⌃ M ⌃ ⇧ K Source / preview / map / board z . , i Zen / settings / image ? ⌃ / F1 This sheet'
 expect: rect:help-Navigate: [110.0, 140.0, 510.0, 243.0]

@@ -1,5 +1,5 @@
 # Keep all workspace build outputs in `desktop/target/` so `./dev`, `tests/probe.py`,
 # `tests/cases.py`, `tests/component_fsm.py`, `tools/agent-eval/check.py`, `desktop/install.sh`,
-# and release packaging keep using `desktop/target/{fast,debug,release}/quire`.
+# and release packaging keep using `desktop/target/{fast,debug,release}/tarn`.
 [build]
 target-dir = "desktop/target"

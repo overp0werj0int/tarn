@@ -5,10 +5,13 @@
 //! ```text
 //! %QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 <salt, base64>
 //!
-//! This note is locked with a password. Open it in Quire to read it.
+//! This note is locked with a password. Open it in Tarn to read it.
 //!
 //! <the sealed text, base64, 76 characters a line>
 //! ```
+//!
+//! The header keeps its `QUIRE` spelling from before the app was renamed to Tarn: it is a
+//! format identifier, and notes locked then must stay locked and open now.
 //!
 //! Sync, search and the link index see only this text. The plain text lives in memory while
 //! the note is unlocked, and each save seals it again with a new nonce.
@@ -18,7 +21,9 @@ use base64::Engine;
 use crate::sync::crypto::{self, Keys};
 
 pub const MAGIC: &str = "%QUIRE-LOCKED-NOTE";
-const NOTICE: &str = "This note is locked with a password. Open it in Quire to read it.";
+const NOTICE: &str = "This note is locked with a password. Open it in Tarn to read it.";
+/// The notice written by the app's former name, Quire. Notes on disk still carry it.
+const LEGACY_NOTICE: &str = "This note is locked with a password. Open it in Quire to read it.";
 /// A password shorter than this is refused.
 pub const MIN_PASSWORD: usize = 8;
 
@@ -76,11 +81,11 @@ fn parts(text: &str) -> Result<(Vec<u8>, u32, Vec<u8>), String> {
             let iterations: u32 = iterations.parse().map_err(|_| bad())?;
             let salt = b64().decode(salt).map_err(|_| bad())?;
             // The body is every line after the notice, joined.
-            let body: String = lines.filter(|l| !l.trim().is_empty() && *l != NOTICE).map(str::trim).collect();
+            let body: String = lines.filter(|l| !l.trim().is_empty() && *l != NOTICE && *l != LEGACY_NOTICE).map(str::trim).collect();
             let sealed = b64().decode(body).map_err(|_| bad())?;
             Ok((salt, iterations, sealed))
         }
-        [m, version, ..] if *m == MAGIC => Err(format!("This note is locked with a newer format ({version}). Update Quire to open it.")),
+        [m, version, ..] if *m == MAGIC => Err(format!("This note is locked with a newer format ({version}). Update Tarn to open it.")),
         _ => Err(bad()),
     }
 }
@@ -128,6 +133,16 @@ mod tests {
         // Two seals of one text differ, because each has its own nonce.
         assert_ne!(seal(&key, text), seal(&key, text));
         assert!(!is_locked("# A note"));
+    }
+
+    /// A note locked before the rename, byte for byte as it was written then.
+    #[test]
+    fn a_note_locked_by_quire_still_opens() {
+        let old = "%QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 1000 MDEyMzQ1Njc4OWFiY2RlZg==\n\n\
+            This note is locked with a password. Open it in Quire to read it.\n\n\
+            UVVJUkUxuYsECSutmGY8MVrT44GXP+mqVNaRrkyLtnVcXqlJUQ/+AdtwaCyZUuSDFLdqVw==\n";
+        assert!(is_locked(old));
+        assert_eq!(open(old, "tiger lily").unwrap().0, "# Diary\n\nBlåbær\n");
     }
 }
 

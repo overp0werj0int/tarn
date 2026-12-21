@@ -27,7 +27,7 @@ pub enum SearchFieldVariant {
 /// Callback invoked when the inline search clear button is pressed.
 type ClearAction = Box<dyn Fn(&mut App, &mut Tx)>;
 
-/// Builder for Quire's unified search/filter input shell.
+/// Builder for Tarn's unified search/filter input shell.
 pub struct SearchField<'a> {
     p: &'a Pal,
     box_key: String,

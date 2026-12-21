@@ -114,7 +114,7 @@ def iter_notes(vault_root: Path):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Rewrite attachments/ links to Attachments/ in a Quire vault.")
+    ap = argparse.ArgumentParser(description="Rewrite attachments/ links to Attachments/ in a Tarn vault.")
     ap.add_argument("vault", type=Path, help="Path to the vault root directory")
     ap.add_argument("--dry-run", action="store_true", help="Report changes without writing files")
     args = ap.parse_args()

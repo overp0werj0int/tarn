@@ -72,7 +72,7 @@ enum GlyphContent {
     Text(String),
 }
 
-/// Builder for Quire's unified icon button, icon toggle, and compact text-glyph button.
+/// Builder for Tarn's unified icon button, icon toggle, and compact text-glyph button.
 pub struct IconButton<'a> {
     p: &'a Pal,
     key: String,

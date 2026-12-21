@@ -1,5 +1,5 @@
 {
-  "_note": "Quire desktop, as built. Every token names where its value lives in desktop/src. Hand-kept; build.py merges it with the themes it reads from theme.rs into tokens.json and tokens.css.",
+  "_note": "Tarn desktop, as built. Every token names where its value lives in desktop/src. Hand-kept; build.py merges it with the themes it reads from theme.rs into tokens.json and tokens.css.",
   "radius": [
     ["r-inner", 4, "ui/tokens.rs", "controls inside a control-radius bar, row or field; key caps; inline tags"],
     ["r-control", 6, "ui/tokens.rs", "icon buttons, panel rows, floating bars, menu rows, segments, sidebar search"],

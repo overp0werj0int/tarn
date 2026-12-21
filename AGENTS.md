@@ -9,7 +9,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
 - Desktop: work with `cd desktop && ./dev check` after each edit, and `./dev test <filter>` for what you changed. Run the full `./dev test` and `./dev app` only for the last pass. Do not use `cargo build` or `cargo test` between edits: they take minutes where `./dev check` takes seconds. See "Develop" in `desktop/README.md`.
 - Rune fork: always check and test `/home/p0werj0int/Projects/rune-quire` through `tools/rune-test.py` (never raw parallel `cargo test -p rune --tests`). It enforces `-j 1`, `--test-threads=1`, low priority, and a memory cap, and runs tests sequentially one file/module per process with peak RSS reporting (`tools/rune-test.py check`, `file`, `integration`, `unit`).
 - Desktop: to see what the app does, use `desktop/tests/probe.py`. It replays clicks and keys
-  in a headless Quire and prints where focus is, where an element sits, how far the page has
+  in a headless Tarn and prints where focus is, where an element sits, how far the page has
   scrolled, or what was saved. Use it before a change, to see the behaviour you are about to
   change, and after, to see the new one, before you write or trust a test. From `desktop/`:
 
@@ -59,7 +59,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
        `design/system/DESIGN.md` and `design/system/build.py`, and run
        `python3 design/system/build.py`.
     4. Add external finite-state-machine verification in `desktop/tests/component_fsm.py` and run
-       it against a built Quire binary.
+       it against a built Tarn binary.
   - Keep ALL structural guardrails in `desktop/src/ui/tokens.rs` (`components_lock_to_at_most_two_sizes`,
     `no_hand_rolled_components_outside_components_dir`,
     `every_component_registered_in_design_system_docs_and_fsm`, `no_raw_drop_shadows_outside_tokens`,

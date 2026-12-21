@@ -2,10 +2,10 @@
 
 Status: accepted, 2026-11-13.
 
-Decision: Quire bundles iA Writer Quattro S, iA Writer Duospace and iA Writer Mono S (Regular,
+Decision: Tarn bundles iA Writer Quattro S, iA Writer Duospace and iA Writer Mono S (Regular,
 Bold, Italic and Bold Italic of each), under the SIL Open Font License. Quattro S is the default
 prose font and Mono S the default code font, in both modes. The writer's font cycle steps through
-Quattro S, Duospace and Mono S, as in omarky, and the preview keeps the prose font. Headings use Quattro S Bold. Quire's current fonts (Newsreader, Instrument Sans, IBM Plex
+Quattro S, Duospace and Mono S, as in omarky, and the preview keeps the prose font. Headings use Quattro S Bold. Tarn's current fonts (Newsreader, Instrument Sans, IBM Plex
 Mono, Courier Prime, Spline Sans Mono) stay selectable in Settings.
 
 The default body size is omarky's: 14 px at zoom 1. The size stays configurable. Settings,
@@ -22,5 +22,5 @@ face.
 The measure is 68 average characters of the prose font at the body size, measured from the font,
 not assumed. Wide mode is 100.
 
-When a user picks one of Quire's other fonts, the same ratios apply to it. The measure is
+When a user picks one of Tarn's other fonts, the same ratios apply to it. The measure is
 recomputed from that font's own average character width.

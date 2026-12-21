@@ -483,7 +483,7 @@ mod tests {
     #[test]
     fn preview_table_sticky_head_scroll_fade_hover_focus_copy_and_expand() {
         let _env = crate::scroll_tests::ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-prv-04-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-prv-04-{}", std::process::id()));
         let md = sample_wide_tall_md();
         let (mut rt, _) = crate::bench::open(&dir, &md, crate::app::Mode::Preview);
         let clip = rune::clipboard::memory();

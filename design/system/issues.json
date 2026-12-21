@@ -1,5 +1,5 @@
 {
-  "_note": "Inconsistencies in Quire's design system. Paths are under desktop/src unless they start with docs/ or design/. status: checked = the cited lines were re-read against the code after the mapping; reported = from the Haiku map only, read the lines before acting. decision is yours to fill: keep, fix as proposed, or your own text.",
+  "_note": "Inconsistencies in Tarn's design system. Paths are under desktop/src unless they start with docs/ or design/. status: checked = the cited lines were re-read against the code after the mapping; reported = from the Haiku map only, read the lines before acting. decision is yours to fill: keep, fix as proposed, or your own text.",
   "issues": [
     {
       "id": "SZ-01",
@@ -51,7 +51,7 @@
           }
         }
       ],
-      "why": "outline_button takes its height from each caller, so nothing holds the set together. The prototype already had 30, 32 and 34 (design/Quire.dc.html L347, L434, L220).",
+      "why": "outline_button takes its height from each caller, so nothing holds the set together. The prototype already had 30, 32 and 34 (design/Tarn.dc.html L347, L434, L220).",
       "propose": "Two heights: 32 for a dialog's or page's action, 26 for a button inside a row. Move 30 to 32 and 34 to 32. Make the height a named size, not a number at the call.",
       "decision": "Settled: two button heights in ui/components/button.rs (32 dialog, 28 panel/row via .sm())."
     },
@@ -877,7 +877,7 @@
           }
         }
       ],
-      "why": "The sidebar spec names '6 pt outer / 4 pt inner' as tokens (sidebar.md:59). The rest came from the prototype, which used 5 to 12 by eye (design/Quire.dc.html I06).",
+      "why": "The sidebar spec names '6 pt outer / 4 pt inner' as tokens (sidebar.md:59). The rest came from the prototype, which used 5 to 12 by eye (design/Tarn.dc.html I06).",
       "propose": "Four steps and a pill: 4 inside a control, 6 for controls, rows and bars, 8 for buttons, inputs and cards, 12 for dialogs. 3 and 5 go to 4, 7 to 8, 9 and 10 to 8, 11 to the pill.",
       "decision": "Settled: concentric radius scale in tokens::radius (4 INNER, 6 CONTROL, 8 FIELD, 12 DIALOG, 999 PILL)."
     },
@@ -964,7 +964,7 @@
           }
         }
       ],
-      "why": "Help and the edit sheet came from omarky, whose corners follow a 'rounding' setting Quire does not have (SHEET-017, RD-53). The others came from the prototype.",
+      "why": "Help and the edit sheet came from omarky, whose corners follow a 'rounding' setting Tarn does not have (SHEET-017, RD-53). The others came from the prototype.",
       "propose": "Two elevations: popup (menus, bars, toasts) and dialog (everything modal). Help and the edit sheet take the dialog's radius and shadow.",
       "decision": "Settled: Elevation::Dialog (r=12) for all modal dialogs (Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox) and Elevation::Popup for menus/find/pickers."
     },
@@ -1012,7 +1012,7 @@
           }
         }
       ],
-      "why": "The prototype hard-coded these (design/Quire.dc.html I21). Every other theme derives them from its accent in with_accent (theme.rs:531). Paper's and Ink's colours are also stored twice, in pal() and in THEMES.",
+      "why": "The prototype hard-coded these (design/Tarn.dc.html I21). Every other theme derives them from its accent in with_accent (theme.rs:531). Paper's and Ink's colours are also stored twice, in pal() and in THEMES.",
       "propose": "Build Paper and Ink through with_accent like the rest, or record that the two keep a fixed button violet on purpose.",
       "decision": "Settled: Paper and Ink derive through THEMES + build() + with_accent() in theme.rs like all other built-in themes."
     },
@@ -2098,7 +2098,7 @@
       "variants": [
         {
           "l": "Spec WR-147",
-          "v": "'Quire shows no conflict banner'",
+          "v": "'Tarn shows no conflict banner'",
           "at": "docs/reader-writer/behavior/writer.md:230"
         },
         {
@@ -2314,7 +2314,7 @@
         {
           "l": "Prototype",
           "v": "sidebar tabs files/search/tags, IBM Plex Mono panels, a status bar, no map, no edit sheet, no shelf, no trash",
-          "at": "design/Quire.dc.html"
+          "at": "design/Tarn.dc.html"
         },
         {
           "l": "Desktop",
@@ -2324,7 +2324,7 @@
       ],
       "why": "The desktop took omarky's reader and writer and a new sidebar after the port.",
       "propose": "Make this bundle the reference, and say so in README and ARCHITECTURE. Keep the prototype as history, or redraw it from this.",
-      "decision": "Settled: ARCHITECTURE.md now names design/system/ as the desktop reference and Quire.dc.html as historical prototype."
+      "decision": "Settled: ARCHITECTURE.md now names design/system/ as the desktop reference and Tarn.dc.html as historical prototype."
     }
   ]
 }

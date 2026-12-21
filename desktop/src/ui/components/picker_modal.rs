@@ -19,7 +19,7 @@ pub const PICKER_FOOTER_H: f32 = 36.0;
 /// Native scroll-edge fade band inside picker modal listboxes (`6 pt`).
 pub const PICKER_SCROLL_FADE: f32 = 6.0;
 
-/// Builder for Quire's unified top-anchored search & multiselect picker modal.
+/// Builder for Tarn's unified top-anchored search & multiselect picker modal.
 pub struct PickerModal<'a> {
     p: &'a Pal,
     frame_key: &'static str,

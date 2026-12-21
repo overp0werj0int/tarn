@@ -1,6 +1,6 @@
 //! The page's colour roles and code colours, derived from the active palette with omarky's
 //! factors (`docs/reader-writer/behavior/page-and-typography.md`, sections 4 and 5, and
-//! decision 0005). Quire's chrome keeps the palette's own tones; only the page uses these.
+//! decision 0005). Tarn's chrome keeps the palette's own tones; only the page uses these.
 //!
 //! omarky mixes colours per sRGB channel, as Qt and CSS do, so `mix` here works on encoded
 //! channels, not in linear light as `Color::mix` does. Roles are cheap to derive, so views
@@ -432,7 +432,7 @@ impl Roles {
 }
 
 /// The highlighter's style names, as KSyntaxHighlighting, which omarky uses, calls them. The
-/// highlighter Quire picks maps its own token kinds onto these.
+/// highlighter Tarn picks maps its own token kinds onto these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[allow(dead_code)]
 pub enum Style {

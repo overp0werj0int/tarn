@@ -884,7 +884,7 @@ mod tests {
     #[test]
     fn topbar_edit_button_shortcut_palette_and_locked_note_gating() {
         let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-wysiwym-modes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-wysiwym-modes-{}", std::process::id()));
         let md = "# Welcome\n\nSome **bold** prose.\n\n## Second\n\nMore text.\n";
         let (mut rt, _) = open(&dir, md, Mode::Preview);
         rt.on_key = Some(crate::keys::on_key);
@@ -924,7 +924,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         // 4. Locked notes disable mode-edit and refuse clicks into Edit mode.
-        let lock_dir = std::env::temp_dir().join(format!("quire-wysiwym-lock-{}", std::process::id()));
+        let lock_dir = std::env::temp_dir().join(format!("tarn-wysiwym-lock-{}", std::process::id()));
         let sealed = format!("{} v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==\n\nLocked.\n\nAAAA\n", crate::lock::MAGIC);
         let (mut lrt, _) = open(&lock_dir, &sealed, Mode::Preview);
         lrt.on_key = Some(crate::keys::on_key);
@@ -945,8 +945,8 @@ mod tests {
     #[test]
     fn wysiwym_conceals_inactive_syntax_and_reveals_active_block_on_click() {
         let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-wysiwym-conceal-{}", std::process::id()));
-        let md = "# Typora Heading\n\nWrite **bold** and *italic* with [Quire](https://example.com) and `code`.\n\n- [ ] Ship live mode\n";
+        let dir = std::env::temp_dir().join(format!("tarn-wysiwym-conceal-{}", std::process::id()));
+        let md = "# Typora Heading\n\nWrite **bold** and *italic* with [Tarn](https://example.com) and `code`.\n\n- [ ] Ship live mode\n";
         let (mut rt, _) = open(&dir, md, Mode::Preview);
         rt.on_key = Some(crate::keys::on_key);
         rt.set_viewport((1280.0, 800.0), 1.0);
@@ -965,7 +965,7 @@ mod tests {
             .filter_map(|e| e.text)
             .collect();
         let joined_para = inactive_para_texts.join(" ");
-        assert!(joined_para.contains("bold") && joined_para.contains("Quire"), "inactive paragraph renders prose: {joined_para:?}");
+        assert!(joined_para.contains("bold") && joined_para.contains("Tarn"), "inactive paragraph renders prose: {joined_para:?}");
         assert!(!joined_para.contains("**"), "inactive paragraph hides ** markers: {joined_para:?}");
         assert!(!joined_para.contains("https://example.com"), "inactive paragraph hides raw link URL: {joined_para:?}");
 
@@ -974,7 +974,7 @@ mod tests {
         click_key(&mut rt, "wysiwym-block:2");
         assert_eq!(
             rt.state.wysiwym_active_edit().map(|e| e.text.as_str()),
-            Some("Write **bold** and *italic* with [Quire](https://example.com) and `code`.")
+            Some("Write **bold** and *italic* with [Tarn](https://example.com) and `code`.")
         );
         let inactive_head_texts: Vec<String> = rt
             .elements()
@@ -1008,7 +1008,7 @@ mod tests {
     #[test]
     fn wysiwym_typing_formatting_navigation_enter_split_and_cross_block_undo_redo() {
         let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-wysiwym-edit-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-wysiwym-edit-{}", std::process::id()));
         let md = "# Hello\n\nFirst paragraph.\n\nSecond paragraph.\n";
         let (mut rt, _) = open(&dir, md, Mode::Edit);
         rt.on_key = Some(crate::keys::on_key);
@@ -1084,7 +1084,7 @@ mod tests {
     #[test]
     fn wysiwym_find_replace_outline_jump_paragraph_focus_and_empty_note() {
         let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-wysiwym-tools-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-wysiwym-tools-{}", std::process::id()));
         let md = "# Top\n\nAlpha target word.\n\n## Deep Section\n\nBeta target word.\n";
         let (mut rt, _) = open(&dir, md, Mode::Edit);
         rt.on_key = Some(crate::keys::on_key);
@@ -1124,7 +1124,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         // 4. Empty note in Mode::Edit immediately mounts `"editor"` ready for typing.
-        let empty_dir = std::env::temp_dir().join(format!("quire-wysiwym-empty-{}", std::process::id()));
+        let empty_dir = std::env::temp_dir().join(format!("tarn-wysiwym-empty-{}", std::process::id()));
         let (mut ert, _) = open(&empty_dir, "", Mode::Edit);
         ert.on_key = Some(crate::keys::on_key);
         ert.set_viewport((1280.0, 800.0), 1.0);
@@ -1138,7 +1138,7 @@ mod tests {
     #[test]
     fn wysiwym_block_transitions_keep_stable_heights_without_layout_shift() {
         let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("quire-wysiwym-shift-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-wysiwym-shift-{}", std::process::id()));
         let md = concat!(
             "# Heading One\n\n",
             "A plain paragraph of prose.\n\n",

@@ -19,7 +19,7 @@ The roadmap phases are:
 9. Parity pass.
 
 Citations in parentheses point into omarky 0.7.0 (`/home/p0werj0int/Projects/omarky`), unless
-they start with `quire:`. "Inferred" marks a claim read from code but not yet run.
+they start with `tarn:`. "Inferred" marks a claim read from code but not yet run.
 
 ## How omarky checks itself
 
@@ -50,7 +50,7 @@ they start with `quire:`. "Inferred" marks a claim read from code but not yet ru
 
 ## Fixtures
 
-omarky is MIT, as Quire is. Copy these files from omarky's `samples/` into
+omarky is MIT, as Tarn is. Copy these files from omarky's `samples/` into
 `desktop/tests/fixtures/omarky/`, keeping their names and folders, and put omarky's license text
 beside them as `LICENSE-omarky`, since the MIT license asks that the notice travels with the
 files.
@@ -80,9 +80,9 @@ Two more fixture sets are needed.
   (gruvbox, tokyo-night, catppuccin-latte, rose-pine, flexoki-light, matte-black) and of kanagawa,
   whose accent is close to its text colour, from an Omarchy install (`/usr/share/omarchy/themes/`)
   into `desktop/tests/fixtures/omarchy-themes/`. Tests install one under the temporary home
-  folder at `~/.config/omarchy/current/theme/`, where Quire looks for it (`quire: desktop/src/theme.rs`, `omarchy_dir`).
-- A Quire notes fixture for wiki links, tags and `![[image]]` embeds (BLK-101), written in
-  phase 4 from Quire's "Field Notes" sample (`quire: desktop/src/sample.rs`).
+  folder at `~/.config/omarchy/current/theme/`, where Tarn looks for it (`tarn: desktop/src/theme.rs`, `omarchy_dir`).
+- A Tarn notes fixture for wiki links, tags and `![[image]]` embeds (BLK-101), written in
+  phase 4 from Tarn's "Field Notes" sample (`tarn: desktop/src/sample.rs`).
 
 ## Methods and where they are built
 
@@ -105,7 +105,7 @@ Two more fixture sets are needed.
   light or dark, background and accent hex, size, prose and code font, keymap preset, column
   width, gutter, help shown, find (shown, query, count, current), toast text, banner text,
   clipboard (first 200 characters), selection and edit-sheet state. Phase 1 builds it with the
-  fields Quire has today, and each later phase adds the fields its items need. Guards PAGE-10,
+  fields Tarn has today, and each later phase adds the fields its items need. Guards PAGE-10,
   PAGE-19, PAGE-20, PAGE-47, PAGE-86 to PAGE-88, RD-10 to RD-101, and the state items in
   `writer.md` and `edit-sheet.md`.
 - **VER-26** Scripted input with omarky's key grammar. Build a translator from omarky's key specs
@@ -116,7 +116,7 @@ Two more fixture sets are needed.
   reader keys need. Guards RD-80 to RD-85, the `keymap.md` items, WR-64 to WR-78 and the sheet's
   keys.
 - **VER-27** A virtual clock. Rune's `Runtime::frame(dt)` advances time by a given step, and
-  Quire's `poll` gets its time from the runtime (inferred, confirmed in phase 1). Build an
+  Tarn's `poll` gets its time from the runtime (inferred, confirmed in phase 1). Build an
   `advance(ms)` helper that steps frames, and replace any wall-clock read that drives a UI timer
   with the runtime's time. Then every duration in the specs (110, 120, 140, 150, 160, 900, 1100,
   1400, 1600 ms) is an exact assertion, such as "advance 1399 ms, the chip says Copied; advance
@@ -134,7 +134,7 @@ Two more fixture sets are needed.
   to PAGE-69, PAGE-75 to PAGE-77 and every `geometry` item in `blocks.md`.
 - **VER-29** Golden PNGs on the omarky matrix. A runner snaps each fixture with `--snap` and a
   scene per state, under the six review themes (through the Omarchy option and the copied theme
-  files) plus Quire's Paper and Ink, at 1400 × 1000 and 800 × 1000, three pages each, at scale 1
+  files) plus Tarn's Paper and Ink, at 1400 × 1000 and 800 × 1000, three pages each, at scale 1
   and 2. omarky's shot options become scene parameters (outline, file tree, wide, help, find
   query, reloaded, missing, hovered block, anchor placed S(26) below the top). Goldens live in
   `desktop/tests/golden/` and are compared with a small per-pixel tolerance and a cap on the
@@ -144,9 +144,9 @@ Two more fixture sets are needed.
   Guards every `golden` item, such as PAGE-30, PAGE-39, PAGE-45, PAGE-46, PAGE-70 to PAGE-72 and
   the block looks.
 - **VER-30** Parity pass against omarky. Render the fixtures with omarky's own
-  `reader/tools/screenshot` and render Quire at the same page size, body size 14, the same Omarchy
+  `reader/tools/screenshot` and render Tarn at the same page size, body size 14, the same Omarchy
   theme and no panels. Compare ink positions measured from the PNGs rather than pixels, relative
-  to the page's top-left corner, since Quire adds a title bar. The positions are each block's
+  to the page's top-left corner, since Tarn adds a title bar. The positions are each block's
   first baseline, the left text edge, marker x, heading cap heights, code and table boxes, and
   table column x. Build the ink measurement as a script, and make contact sheets of crops (a
   heading, a list, a code block, a table, an alert, front matter) side by side for a person to
@@ -167,16 +167,16 @@ Two more fixture sets are needed.
 - **VER-33** Fling curve as a pure function. Test Rune's fling (`runtime/scroll/fling.rs`)
   against a line-by-line port of Chromium's `PhysicsBasedFlingCurve`, and the reader against
   v² / 2a, the 200 ms lift window, the hold, the boost and frames that arrive together
-  (`quire: desktop/src/throw_tests.rs`, decision 0012). Separately, record a real swipe's raw deltas on the target
+  (`tarn: desktop/src/throw_tests.rs`, decision 0012). Separately, record a real swipe's raw deltas on the target
   machine (after the vendored winit's touchpad scaling), replay them as a script, and compare the
   distance travelled with the same swipe in Chromium. Phase 6. Guards RD-26 to RD-28 and BLK-47.
 - **VER-34** File-system scripts for reload. Port `check-live`'s six operations against a note
   in a temporary notes folder: append, insert three blocks above the reading position, an
   editor-style atomic rename, a burst of 10 writes, delete and restore. After each, assert that
   the top block is the same block at the same offset, plus the debounce and the re-check while
-  the file is missing as `reader.md` sets them. Quire's watcher polls every 1.5 s today, so its
+  the file is missing as `reader.md` sets them. Tarn's watcher polls every 1.5 s today, so its
   interval is injected in tests. Phase 6. Guards RD-10 to RD-19.
-- **VER-35** Theme switching. In a headless runtime, switch between Quire themes, light and dark,
+- **VER-35** Theme switching. In a headless runtime, switch between Tarn themes, light and dark,
   picked accents, and the Omarchy option with a fake theme folder that is swapped the way
   `omarchy theme set` swaps it. After each switch, assert every page role and syntax colour
   against values computed by the `unit` colour functions, assert the scroll position did not
@@ -204,7 +204,7 @@ Two more fixture sets are needed.
   used the Regular file, and compares its stem width with references rendered from the Regular
   and Bold files. Phase 3. Guards PAGE-01 to PAGE-04, PAGE-07, PAGE-87 and PAGE-88, and omarky
   decision 0003.
-- **VER-40** Reduced motion. Run the scripted suites again with `QUIRE_REDUCED_MOTION=1` and
+- **VER-40** Reduced motion. Run the scripted suites again with `TARN_REDUCED_MOTION=1` and
   Rune's reduced-motion flag. Assert that every move lands in the same frame, a touchpad fling still runs (decision 0012),
   the fade-in is skipped, and timers keep their durations. Phase 6. Guards PAGE-84, PAGE-85,
   RD-27 and WR-217.
@@ -228,7 +228,7 @@ Two more fixture sets are needed.
 - **VER-44** Mode round trip (decision 0001). Switch between preview and source at many
   positions in `long.md` and assert the reading position is kept both ways, by top block and
   source line. Phase 7. Guards WR-107 to WR-114.
-- **VER-45** Baseline. Phase 1 records where Quire starts. Snap today's preview and source modes
+- **VER-45** Baseline. Phase 1 records where Tarn starts. Snap today's preview and source modes
   for every fixture, render omarky's references for every fixture, theme and size, and run the
   scroll bench on today's preview. Store them with the commit and the machine. These are the
   references for VER-29, VER-30 and VER-32.

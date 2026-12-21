@@ -1,4 +1,4 @@
-//! The "Field Notes" sample folder. Quire writes it on first launch and on "Restore".
+//! The "Field Notes" sample folder. Tarn writes it on first launch and on "Restore".
 
 use std::path::{Path, PathBuf};
 
@@ -34,9 +34,9 @@ pub fn files() -> Vec<(&'static str, String)> {
         (
             "Welcome.md",
             format!(
-                "# Welcome to Quire
+                "# Welcome to Tarn
 
-Quire edits a folder of plain Markdown files. Each note is a `.md` file on your disk, so any other app can open it, and it will still open in twenty years.
+Tarn edits a folder of plain Markdown files. Each note is a `.md` file on your disk, so any other app can open it, and it will still open in twenty years.
 
 ## The basics
 
@@ -177,7 +177,7 @@ See also [[About this folder]].
             "Docs/About this folder.md",
             "# About this folder
 
-Everything here is plain Markdown. Nothing depends on Quire.
+Everything here is plain Markdown. Nothing depends on Tarn.
 
 ## Layout
 
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn fresh_restore_path_never_collides_with_existing_folders() {
-        let dir = std::env::temp_dir().join(format!("quire-sample-restore-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tarn-sample-restore-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join(NAME)).unwrap();
 

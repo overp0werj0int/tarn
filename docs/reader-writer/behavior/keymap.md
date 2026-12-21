@@ -1,8 +1,8 @@
 # Keymap
 
-Every key Quire's desktop app answers goes through one unified keymap (decision 0003). The
+Every key Tarn's desktop app answers goes through one unified keymap (decision 0003). The
 keymap is a table from a context and a chord to a named action, with user overrides persisted
-in `~/.config/quire/keybindings.json` and edited in Settings, Shortcuts. This file lists every
+in `~/.config/tarn/keybindings.json` and edited in Settings, Shortcuts. This file lists every
 action with its default chords. The behaviour each action runs is in `reader.md`, `writer.md`,
 `edit-sheet.md`, `map.md` and `page-and-typography.md`.
 
@@ -14,7 +14,7 @@ Notes on reading this file:
 - An item's context in parentheses says where the chord acts. `(writer, sheet)` means the same
   action and chord in both contexts.
 - Status follows `README.md`, read for keys. `in` means omarky's chord. `adapted: 0003` (or
-  `0013`, `0014`) means Quire moved or unified the chord. `quire` means a Quire-only action.
+  `0013`, `0014`) means Tarn moved or unified the chord. `tarn` means a Tarn-only action.
   `deferred` items keep their chords reserved. `dropped` items are unbound.
 - A mouse-only action has a pointer gesture instead of a key. It is in the table so the help
   sheet and Settings can list it.
@@ -29,46 +29,46 @@ Notes on reading this file:
 - **KEY-04** [in] [verify: unit, script] A sequence such as `g g` waits up to 900 ms for its second key. The first `g` does nothing on its own. Any other key cancels the wait and then acts as itself (RD-23).
 - **KEY-05** [adapted: 0003] [verify: unit, state] Every key label is generated from the active keymap overrides. That covers the reader's, writer's, map's and board's help sheets (RD-90, WR-166, MAP-063, BRD-029), the sheet's key row (SHEET-030), button tooltips (RD-34), the shortcut column of the command palette, and Settings, Shortcuts. Rebinding an action updates all of them at once, without a restart.
 - **KEY-06** [in] [verify: script] Text fields keep Rune's caret, selection, clipboard and undo keys (arrows, Home, End, PageUp, PageDown, Backspace, Delete, Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V and Rune's undo and redo). The keymap binds none of them in the writer, sheet, find, palette, field or mapedit contexts, except the palette's Up and Down (KEY-81, KEY-82). Enter, Tab and Esc are not on this list, so the writer, the sheet and mapedit may take them. The editor's right-click menu shows Cut, Copy and Paste with these keys (WR-135, SHEET-032).
-- **KEY-07** [adapted: 0003] [verify: state] Settings, Shortcuts lists every context's actions and lets the user rebind, clear or reset any action, persisted in `~/.config/quire/keybindings.json`. Recording checks for intra-context, global-shadowing and reserved text-field conflicts before saving.
-- **KEY-95** [quire] [verify: -] The side panels' lists take their keys outside the keymap, as Rune's focus groups do. They are the file tree, the Open list, the search results, the tags, and the outline's headings and backlinks. Each list is one Tab stop: Tab enters it at its current row, and the next Tab leaves it. Up and Down move between rows and stop at the ends. Home and End go to the first and last row. In the tree, Right opens a closed folder or moves to its first row, Left closes an open folder or moves to the row's folder, and `F2` renames the focused note. In the Open shelf, Right and Left toggle the active tab's inline outline, Alt+Up and Alt+Down reorder tabs, and Delete or Backspace closes the focused tab. Enter or Space does what a click does. The Menu key or Shift+F10 opens the row's menu below the row. Esc gives the keyboard back to the note.
-- **KEY-98** [quire] [verify: -] One rule holds for every focus stop: a side list's row, the folder's name, the panel tabs, the new folder button, the search field and its clear button, New note, Settings, and the formatting toolbar's buttons. A focused stop owns the plain keys: its own keys act, then Esc, then F6. The key that shows or hides the stop's pane hides it. Every other plain key is dropped. A shortcut with Ctrl, Alt or the logo key acts as it would with the keyboard on the note. A text field keeps its own editing keys while window shortcuts still act.
+- **KEY-07** [adapted: 0003] [verify: state] Settings, Shortcuts lists every context's actions and lets the user rebind, clear or reset any action, persisted in `~/.config/tarn/keybindings.json`. Recording checks for intra-context, global-shadowing and reserved text-field conflicts before saving.
+- **KEY-95** [tarn] [verify: -] The side panels' lists take their keys outside the keymap, as Rune's focus groups do. They are the file tree, the Open list, the search results, the tags, and the outline's headings and backlinks. Each list is one Tab stop: Tab enters it at its current row, and the next Tab leaves it. Up and Down move between rows and stop at the ends. Home and End go to the first and last row. In the tree, Right opens a closed folder or moves to its first row, Left closes an open folder or moves to the row's folder, and `F2` renames the focused note. In the Open shelf, Right and Left toggle the active tab's inline outline, Alt+Up and Alt+Down reorder tabs, and Delete or Backspace closes the focused tab. Enter or Space does what a click does. The Menu key or Shift+F10 opens the row's menu below the row. Esc gives the keyboard back to the note.
+- **KEY-98** [tarn] [verify: -] One rule holds for every focus stop: a side list's row, the folder's name, the panel tabs, the new folder button, the search field and its clear button, New note, Settings, and the formatting toolbar's buttons. A focused stop owns the plain keys: its own keys act, then Esc, then F6. The key that shows or hides the stop's pane hides it. Every other plain key is dropped. A shortcut with Ctrl, Alt or the logo key acts as it would with the keyboard on the note. A text field keeps its own editing keys while window shortcuts still act.
 
 ## Global
 
-- **KEY-08** [adapted: 0003] [verify: unit, script] app.command-palette (global): `Ctrl+K`. Opens Quire's command palette on its commands list.
-- **KEY-09** [adapted: 0003] [verify: unit, script] app.quick-switcher (global): `Ctrl+Shift+O`. Opens Quire's quick switcher of notes, recent first (or the file picker in Note mode).
+- **KEY-08** [adapted: 0003] [verify: unit, script] app.command-palette (global): `Ctrl+K`. Opens Tarn's command palette on its commands list.
+- **KEY-09** [adapted: 0003] [verify: unit, script] app.quick-switcher (global): `Ctrl+Shift+O`. Opens Tarn's quick switcher of notes, recent first (or the file picker in Note mode).
 - **KEY-10** [adapted: 0003] [verify: unit, script] app.search-notes (global): `Ctrl+Shift+F`. Puts the keyboard in the sidebar's search field (SB-11).
 - **KEY-11** [adapted: 0003] [verify: unit, script] app.toggle-sidebar (global): `Ctrl+Shift+B`. Shows or hides the sidebar in every mode. Preview and Map also bind `b`, `B` and `Ctrl+B` (KEY-162, KEY-176).
-- **KEY-12** [adapted: 0003] [verify: unit, script] app.toggle-outline (global): `Ctrl+O`. Shows or hides Quire's outline panel on the right in every mode. Preview and Map also bind `o` and `O` (KEY-30, KEY-140).
+- **KEY-12** [adapted: 0003] [verify: unit, script] app.toggle-outline (global): `Ctrl+O`. Shows or hides Tarn's outline panel on the right in every mode. Preview and Map also bind `o` and `O` (KEY-30, KEY-140).
 - **KEY-13** [adapted: 0003] [verify: unit, script] app.mode-source (global): `Ctrl+E`. Switches to Source (edit) mode idempotently, keeping the reading place.
-- **KEY-261** [quire] [verify: -] app.mode-edit (global): `Ctrl+Shift+E`. Switches to Edit (Typora-style WYSIWYM live editing) mode idempotently, keeping the reading place.
+- **KEY-261** [tarn] [verify: -] app.mode-edit (global): `Ctrl+Shift+E`. Switches to Edit (Typora-style WYSIWYM live editing) mode idempotently, keeping the reading place.
 - **KEY-160** [adapted: 0003] [verify: unit, script] app.mode-preview (global): `Ctrl+P`. Switches to Preview (reader) mode idempotently, keeping the place. Preview and Map also bind `p` (KEY-163, KEY-177).
 - **KEY-102** [adapted: 0014] [verify: unit, script] app.mode-map (global): `Ctrl+M`. Switches to Map mode idempotently, keeping the place (overrides macOS Minimize). Preview and Map also bind `m` (KEY-164, KEY-178).
 - **KEY-195** [dropped] [verify: -] app.mode-board (global): unbound. Removed; use k (KEY-243, KEY-244, KEY-245) in Preview, Map or Board, or the title bar and command palette.
-- **KEY-14** [quire] [verify: -] app.settings (global): `Ctrl+,`. Opens or closes Settings.
-- **KEY-15** [quire] [verify: -] app.focus-mode (global): `Ctrl+.`. Enters or leaves Zen mode, which hides the panels (WR-223).
-- **KEY-16** [quire] [verify: -] app.new-note (global): `Ctrl+N`. Makes a note named "Untitled" and opens it in a tab.
-- **KEY-17** [quire] [verify: -] app.quit (global): `Ctrl+Q`. Quits on Linux and Windows. On macOS the app menu's Cmd+Q quits instead.
-- **KEY-18** [quire] [verify: -] app.insert-image (global): `Ctrl+Shift+I`. Picks an image and links it into the active note. The system chooser starts in the folder the last inserted image came from in this session, else in the active note's own folder (`quire: desktop/src/images.rs`, `pick_image`).
+- **KEY-14** [tarn] [verify: -] app.settings (global): `Ctrl+,`. Opens or closes Settings.
+- **KEY-15** [tarn] [verify: -] app.focus-mode (global): `Ctrl+.`. Enters or leaves Zen mode, which hides the panels (WR-223).
+- **KEY-16** [tarn] [verify: -] app.new-note (global): `Ctrl+N`. Makes a note named "Untitled" and opens it in a tab.
+- **KEY-17** [tarn] [verify: -] app.quit (global): `Ctrl+Q`. Quits on Linux and Windows. On macOS the app menu's Cmd+Q quits instead.
+- **KEY-18** [tarn] [verify: -] app.insert-image (global): `Ctrl+Shift+I`. Picks an image and links it into the active note. The system chooser starts in the folder the last inserted image came from in this session, else in the active note's own folder (`tarn: desktop/src/images.rs`, `pick_image`).
 - **KEY-19** [in] [verify: unit, script] app.save (global): `Ctrl+S`. Writes the active note now and toasts "Saved", in any mode (WR-64, WR-111).
 - **KEY-20** [in] [verify: unit, script] app.close-tab (global): `Ctrl+W`. Writes any unsaved text and closes the active tab. The window stays (RD-82, WR-68).
-- **KEY-161** [quire] [verify: -] app.reopen-tab (global): `Ctrl+Shift+T`. Reopens the most recently closed tab in the active folder.
+- **KEY-161** [tarn] [verify: -] app.reopen-tab (global): `Ctrl+Shift+T`. Reopens the most recently closed tab in the active folder.
 - **KEY-39** [adapted: 0003] [verify: unit, script] app.read-from-disk (global): `Ctrl+R`. Reads the note from disk now and keeps the place, in every mode (RD-18, MAP-068).
 - **KEY-21** [adapted: 0003] [verify: unit, script] app.zoom-in (global): `Ctrl+=` or `Ctrl++`. Steps text size up in Source and Preview, and zooms the canvas in on the Map (RD-82, WR-72, MAP-034).
 - **KEY-22** [adapted: 0003] [verify: unit, script] app.zoom-out (global): `Ctrl+-`. Steps text size down in Source and Preview, and zooms the canvas out on the Map (RD-82, WR-72, MAP-034).
 - **KEY-40** [adapted: 0003] [verify: unit, script] app.zoom-reset (global): `Ctrl+0`. Resets text size to 14 px in Source and Preview, and resets canvas zoom to 100% centred on the selected node in Map (PAGE-19, MAP-034).
 - **KEY-66** [adapted: 0003] [verify: unit, script] app.help (global): `Ctrl+/`, `Ctrl+?` or `F1`. Toggles the keyboard help sheet in any mode. Preview and Map also bind `?` (KEY-43, KEY-142).
-- **KEY-23** [quire] [verify: -] app.escape (global): `Esc`. Runs Quire's `App::escape`. An open layer takes Esc first and closes; otherwise dismisses notices, closes inline name fields, and leaves Zen mode.
-- **KEY-94** [quire] [verify: -] app.undo-delete (global): `Ctrl+Shift+R`. While a delete's toast offers Undo, puts the note or folder back (`folders::Deleted`).
-- **KEY-96** [quire] [verify: -] app.next-pane (global): `F6`. Moves the keyboard to the next visible pane, left to right (KEY-98).
-- **KEY-97** [quire] [verify: -] app.previous-pane (global): `Shift+F6`. Moves the keyboard to the previous visible pane.
-- **KEY-99** [quire] [verify: -] app.tab-1 to app.tab-9 (global): `Ctrl+1` to `Ctrl+9`. Switches to the first through ninth tab in the Open shelf.
-- **KEY-100** [quire] [verify: -] app.next-tab (global): `Ctrl+Tab` or `Ctrl+PageDown`. Switches to the next tab in the Open shelf, wrapping around (macOS also binds `Cmd+Shift+]`).
-- **KEY-101** [quire] [verify: -] app.previous-tab (global): `Ctrl+Shift+Tab` or `Ctrl+PageUp`. Switches to the previous tab in the Open shelf, wrapping around (macOS also binds `Cmd+Shift+[`).
-- **KEY-186** [quire] [verify: -] app.nav-back (reader, writer): `Alt+Left`. Navigates back to the previously visited note in history.
-- **KEY-187** [quire] [verify: -] app.nav-forward (reader, writer): `Alt+Right`. Navigates forward to the next note in history.
-- **KEY-188** [quire] [verify: -] note.lock (global): `Ctrl+Alt+L`. Locks a plain note with a password, or immediately re-locks an unlocked note.
-- **KEY-189** [quire] [verify: -] note.lock-all (global): `Ctrl+Alt+Shift+L`. Immediately re-locks every unlocked note in memory.
+- **KEY-23** [tarn] [verify: -] app.escape (global): `Esc`. Runs Tarn's `App::escape`. An open layer takes Esc first and closes; otherwise dismisses notices, closes inline name fields, and leaves Zen mode.
+- **KEY-94** [tarn] [verify: -] app.undo-delete (global): `Ctrl+Shift+R`. While a delete's toast offers Undo, puts the note or folder back (`folders::Deleted`).
+- **KEY-96** [tarn] [verify: -] app.next-pane (global): `F6`. Moves the keyboard to the next visible pane, left to right (KEY-98).
+- **KEY-97** [tarn] [verify: -] app.previous-pane (global): `Shift+F6`. Moves the keyboard to the previous visible pane.
+- **KEY-99** [tarn] [verify: -] app.tab-1 to app.tab-9 (global): `Ctrl+1` to `Ctrl+9`. Switches to the first through ninth tab in the Open shelf.
+- **KEY-100** [tarn] [verify: -] app.next-tab (global): `Ctrl+Tab` or `Ctrl+PageDown`. Switches to the next tab in the Open shelf, wrapping around (macOS also binds `Cmd+Shift+]`).
+- **KEY-101** [tarn] [verify: -] app.previous-tab (global): `Ctrl+Shift+Tab` or `Ctrl+PageUp`. Switches to the previous tab in the Open shelf, wrapping around (macOS also binds `Cmd+Shift+[`).
+- **KEY-186** [tarn] [verify: -] app.nav-back (reader, writer): `Alt+Left`. Navigates back to the previously visited note in history.
+- **KEY-187** [tarn] [verify: -] app.nav-forward (reader, writer): `Alt+Right`. Navigates forward to the next note in history.
+- **KEY-188** [tarn] [verify: -] note.lock (global): `Ctrl+Alt+L`. Locks a plain note with a password, or immediately re-locks an unlocked note.
+- **KEY-189** [tarn] [verify: -] note.lock-all (global): `Ctrl+Alt+Shift+L`. Immediately re-locks every unlocked note in memory.
 
 ## Reader
 
@@ -94,17 +94,17 @@ Notes on reading this file:
 - **KEY-34** [adapted: 0003] [verify: unit, script] reader.find-previous (reader): `N`, `Shift+F3` or `Ctrl+Shift+G`. Goes to the previous match; `N` acts only while a query exists (RD-58).
 - **KEY-35** [in] [verify: unit, script] reader.copy-selection (reader): `Ctrl+C`. Copies the selected page text and toasts "Copied" (RD-67).
 - **KEY-36** [in] [verify: unit, script] reader.copy-block-under-pointer (reader): `Ctrl+Shift+C`. Copies the Markdown source of the block under the pointer (RD-69, RD-100).
-- **KEY-257** [quire] [verify: -] reader.select-all (reader): `Ctrl+A`. Selects all rendered prose on the preview page so `Ctrl+C` copies it cleanly, keeping `Ctrl+Shift+A` for one-shot Copy All Markdown.
+- **KEY-257** [tarn] [verify: -] reader.select-all (reader): `Ctrl+A`. Selects all rendered prose on the preview page so `Ctrl+C` copies it cleanly, keeping `Ctrl+Shift+A` for one-shot Copy All Markdown.
 - **KEY-37** [in] [verify: unit, script] reader.copy-all (reader): `Ctrl+Shift+A`. Copies the whole note and toasts "Copied the whole note" (RD-70).
 - **KEY-38** [adapted: 0003] [verify: unit, script] reader.block-menu (reader): `Right-click` or `Shift+F10`. Opens the clicked block's menu; from the keyboard `Shift+F10` or the Menu key opens it while the note holds focus (RD-68, KEY-95).
 - **KEY-41** [in] [verify: unit, script] reader.edit-block (reader): `e`. Opens the edit sheet on one block (RD-78, SHEET-001, SHEET-002).
 - **KEY-42** [in] [verify: unit, script] reader.edit-section (reader): `E`. Opens the edit sheet on the block's section (RD-78, SHEET-001, SHEET-009).
-- **KEY-184** [quire] [verify: -] reader.undo (reader): `Ctrl+Z`. Undoes the last edit to the active note from Preview.
-- **KEY-185** [quire] [verify: -] reader.redo (reader): `Ctrl+Shift+Z` or `Ctrl+Y`. Redoes the last undone edit to the active note from Preview.
-- **KEY-194** [quire] [verify: -] reader.toggle-fold (reader): `Ctrl+Shift+[`. Folds or unfolds the hovered or current heading section in Preview (macOS binds `Cmd+Alt+[` to avoid colliding with `app.previous-tab`).
+- **KEY-184** [tarn] [verify: -] reader.undo (reader): `Ctrl+Z`. Undoes the last edit to the active note from Preview.
+- **KEY-185** [tarn] [verify: -] reader.redo (reader): `Ctrl+Shift+Z` or `Ctrl+Y`. Redoes the last undone edit to the active note from Preview.
+- **KEY-194** [tarn] [verify: -] reader.toggle-fold (reader): `Ctrl+Shift+[`. Folds or unfolds the hovered or current heading section in Preview (macOS binds `Cmd+Alt+[` to avoid colliding with `app.previous-tab`).
 - **KEY-43** [adapted: 0003] [verify: unit, script] reader.help (reader): `?`. Opens the help sheet (`Ctrl+/` and `F1` act globally via KEY-66).
 - **KEY-44** [dropped] [verify: -] reader.close-tab (reader): unbound. Removed to prevent accidental tab loss; use `Ctrl+W` (KEY-20).
-- **KEY-45** [adapted: 0003] [verify: unit, script] reader.escape (reader): `Esc`. Dismisses Quire's notice, else closes find, else clears the selection, else runs `app.escape`, staying in Preview (decision 0003).
+- **KEY-45** [adapted: 0003] [verify: unit, script] reader.escape (reader): `Esc`. Dismisses Tarn's notice, else closes find, else clears the selection, else runs `app.escape`, staying in Preview (decision 0003).
 - **KEY-46** [deferred] [verify: -] reader.versions (reader): `v` or `V`. Opens the version list in changes mode (RD-84).
 - **KEY-47** [deferred] [verify: -] reader.fold (reader): `f` or `F`. Folds unchanged text in changes mode (RD-84).
 - **KEY-48** [deferred] [verify: -] reader.next-change (reader): `n`. Steps to the next change in changes mode with no find query (RD-84).
@@ -121,34 +121,34 @@ The editing actions also act in the sheet, because the sheet's editor is the wri
 - **KEY-52** [adapted: 0003] [verify: unit, script] writer.inline-code (writer, sheet, mapedit): `Ctrl+Shift+C`. Toggles a backtick pair, or a fence across lines (WR-51, WR-56, MAP-016).
 - **KEY-53** [in] [verify: unit, script] writer.strikethrough (writer, sheet, mapedit): `Ctrl+Shift+X`. Toggles `~~` (WR-51, MAP-016).
 - **KEY-54** [adapted: 0003] [verify: unit, script] writer.link (writer, sheet, mapedit): `Ctrl+L`. Makes a link from the selection, ready for the URL or the text (WR-57, WR-58, MAP-016).
-- **KEY-170** [quire] [verify: -] writer.wiki-link (writer, sheet, mapedit): `Ctrl+Shift+L`. Toggles `[[...]]` around the selection or inserts a note link at the caret.
-- **KEY-171** [quire] [verify: -] writer.blockquote (writer, sheet): `Ctrl+Shift+Q`. Toggles `> ` blockquote prefixes on the selected lines.
-- **KEY-172** [quire] [verify: -] writer.toggle-checkbox (writer, sheet): `Ctrl+Shift+Enter`. Toggles `[ ]` / `[x]` on task lines in the selection, or converts a plain line to a task.
-- **KEY-173** [quire] [verify: -] writer.move-up (writer, sheet): `Alt+Up`. Moves the current line or selected lines up one line.
-- **KEY-174** [quire] [verify: -] writer.move-down (writer, sheet): `Alt+Down`. Moves the current line or selected lines down one line.
+- **KEY-170** [tarn] [verify: -] writer.wiki-link (writer, sheet, mapedit): `Ctrl+Shift+L`. Toggles `[[...]]` around the selection or inserts a note link at the caret.
+- **KEY-171** [tarn] [verify: -] writer.blockquote (writer, sheet): `Ctrl+Shift+Q`. Toggles `> ` blockquote prefixes on the selected lines.
+- **KEY-172** [tarn] [verify: -] writer.toggle-checkbox (writer, sheet): `Ctrl+Shift+Enter`. Toggles `[ ]` / `[x]` on task lines in the selection, or converts a plain line to a task.
+- **KEY-173** [tarn] [verify: -] writer.move-up (writer, sheet): `Alt+Up`. Moves the current line or selected lines up one line.
+- **KEY-174** [tarn] [verify: -] writer.move-down (writer, sheet): `Alt+Down`. Moves the current line or selected lines down one line.
 - **KEY-55** [adapted: 0003] [verify: unit, script] writer.heading-1 to writer.heading-6 (writer, sheet): `Ctrl+Alt+1` to `Ctrl+Alt+6`. Six actions that set the line's heading level, or clear it when already at that level (WR-59, WR-60, WR-61).
 - **KEY-56** [adapted: 0003] [verify: unit, script] writer.plain-paragraph (writer, sheet): `Ctrl+Alt+0`. Clears the line's heading (WR-60, WR-62).
-- **KEY-152** [quire] [verify: -] writer.numbered-list (writer, sheet): `Ctrl+Shift+7`. Toggles numbered list prefixes on the selected lines (WR-222).
-- **KEY-153** [quire] [verify: -] writer.bulleted-list (writer, sheet): `Ctrl+Shift+8`. Toggles bulleted list prefixes on the selected lines (WR-222).
-- **KEY-154** [quire] [verify: -] writer.task-list (writer, sheet): `Ctrl+Shift+9`. Toggles task list prefixes on the selected lines (WR-222).
+- **KEY-152** [tarn] [verify: -] writer.numbered-list (writer, sheet): `Ctrl+Shift+7`. Toggles numbered list prefixes on the selected lines (WR-222).
+- **KEY-153** [tarn] [verify: -] writer.bulleted-list (writer, sheet): `Ctrl+Shift+8`. Toggles bulleted list prefixes on the selected lines (WR-222).
+- **KEY-154** [tarn] [verify: -] writer.task-list (writer, sheet): `Ctrl+Shift+9`. Toggles task list prefixes on the selected lines (WR-222).
 - **KEY-57** [in] [verify: unit, script] writer.indent (writer, sheet): `Tab`. Indents a list item by its marker's step, else inserts 4 spaces (WR-47, WR-48, WR-49).
 - **KEY-58** [adapted: 0001] [verify: unit, script] writer.outdent (writer, sheet): `Shift+Tab`. Outdents a list item or indented prose/code line, else does nothing and is consumed (WR-50).
 - **KEY-59** [in] [verify: unit, script] writer.continue-block (writer, sheet): `Enter`. Continues or ends a list item or quote, else inserts a newline (WR-39 to WR-45).
-- **KEY-60** [quire] [verify: -] writer.follow-link (writer): `Ctrl+Enter`. Follows the note link at the caret (WR-46, WR-220).
-- **KEY-61** [quire] [verify: -] writer.follow-link-click (writer): `Ctrl+click`. Mouse-only. Follows the clicked note link (WR-220).
+- **KEY-60** [tarn] [verify: -] writer.follow-link (writer): `Ctrl+Enter`. Follows the note link at the caret (WR-46, WR-220).
+- **KEY-61** [tarn] [verify: -] writer.follow-link-click (writer): `Ctrl+click`. Mouse-only. Follows the clicked note link (WR-220).
 - **KEY-62** [in] [verify: unit, script] writer.find (writer): `Ctrl+F`. Opens the find bar, seeded with the selection (WR-70, WR-115).
-- **KEY-183** [quire] [verify: -] writer.replace (writer): `Ctrl+H`. Opens the find bar with the replace row expanded in Source mode.
+- **KEY-183** [tarn] [verify: -] writer.replace (writer): `Ctrl+H`. Opens the find bar with the replace row expanded in Source mode.
 - **KEY-63** [in] [verify: unit, script] writer.find-next (writer): `Ctrl+G` or `F3`. Goes to the next match, even with the bar hidden (WR-70, WR-120).
 - **KEY-64** [adapted: 0003] [verify: unit, script] writer.find-previous (writer): `Ctrl+Shift+G` or `Shift+F3`. Goes to the previous match (WR-70, WR-120).
 - **KEY-65** [dropped] [verify: -] writer.recent-notes (writer): unbound. Replaced by `app.quick-switcher` (`Ctrl+Shift+O`); `Ctrl+R` reloads from disk globally (KEY-39).
 - **KEY-67** [adapted: 0003] [verify: unit, script] writer.paragraph-focus (writer): `Ctrl+Shift+D`. Toggles the fade of every paragraph but the current one (WR-75, WR-79).
 - **KEY-68** [adapted: 0003] [verify: unit, script] writer.typewriter (writer): `F9`. Toggles typewriter scrolling (WR-75, WR-85).
 - **KEY-69** [in] [verify: unit, script] writer.next-font (writer): `Ctrl+Shift+M`. Steps the source font to the next iA Writer family (WR-75, WR-125).
-- **KEY-70** [in] [verify: unit, script] writer.escape (writer): `Esc`. Dismisses Quire's notice, else closes the find bar, else closes inline prompts, else exits Source mode to Preview while keeping zen mode active (WR-77, decision 0003).
+- **KEY-70** [in] [verify: unit, script] writer.escape (writer): `Esc`. Dismisses Tarn's notice, else closes the find bar, else closes inline prompts, else exits Source mode to Preview while keeping zen mode active (WR-77, decision 0003).
 - **KEY-71** [deferred] [verify: -] writer.spelling (writer): `F7`. Toggles spell checking (moved from `Ctrl+Shift+L` for KEY-170).
 - **KEY-72** [deferred] [verify: -] writer.rewrite (writer, sheet): `Ctrl+J`. Opens the rewrite line on the block or selection (WR-76, WR-167, SHEET-034).
 - **KEY-73** [deferred] [verify: -] writer.rewrite-section (writer, sheet): `Ctrl+Shift+J`. Opens the rewrite line on the section (WR-76, WR-167, SHEET-034).
-- **KEY-74** [dropped] [verify: -] writer.save-as (writer): unbound. Quire has no Save As (WR-65).
+- **KEY-74** [dropped] [verify: -] writer.save-as (writer): unbound. Tarn has no Save As (WR-65).
 
 ## Sheet
 
@@ -164,17 +164,17 @@ The editing actions also act in the sheet, because the sheet's editor is the wri
 
 ## Palette
 
-- **KEY-81** [quire] [verify: -] palette.next (palette): `Down`. Moves to the next row and scrolls it into view.
-- **KEY-82** [quire] [verify: -] palette.previous (palette): `Up`. Moves to the previous row.
-- **KEY-83** [quire] [verify: -] palette.run (palette): `Enter`. Opens the note or runs the command on the current row.
+- **KEY-81** [tarn] [verify: -] palette.next (palette): `Down`. Moves to the next row and scrolls it into view.
+- **KEY-82** [tarn] [verify: -] palette.previous (palette): `Up`. Moves to the previous row.
+- **KEY-83** [tarn] [verify: -] palette.run (palette): `Enter`. Opens the note or runs the command on the current row.
 - **KEY-84** [dropped] [verify: -] palette.back-to-notes (palette): unbound. Replaced by Left/Right arrows and the top mode selector inside the palette.
-- **KEY-85** [quire] [verify: -] palette.close (palette): `Esc`. Clears a non-empty filter query first, then closes the palette.
+- **KEY-85** [tarn] [verify: -] palette.close (palette): `Esc`. Clears a non-empty filter query first, then closes the palette.
 
 ## Field
 
-- **KEY-86** [quire] [verify: -] field.submit (field): `Enter`. Commits a rename or a new folder, and submits the lock, welcome and sync forms.
-- **KEY-87** [quire] [verify: -] field.cancel (field): `Esc`. Cancels a rename or a new folder, and closes the board's new-card composer (BRD-032).
-- **KEY-258** [quire] [verify: -] field.submit-open (field): `Shift+Enter`. In the board's new-card composer, adds the card and opens it in the card editor (BRD-032).
+- **KEY-86** [tarn] [verify: -] field.submit (field): `Enter`. Commits a rename or a new folder, and submits the lock, welcome and sync forms.
+- **KEY-87** [tarn] [verify: -] field.cancel (field): `Esc`. Cancels a rename or a new folder, and closes the board's new-card composer (BRD-032).
+- **KEY-258** [tarn] [verify: -] field.submit-open (field): `Shift+Enter`. In the board's new-card composer, adds the card and opens it in the card editor (BRD-032).
 
 ## Help
 
@@ -226,20 +226,20 @@ The editing actions also act in the sheet, because the sheet's editor is the wri
 - **KEY-126** [adapted: 0014] [verify: unit, script] map.outdent (map): `Shift+Tab`. Promotes or outdents the selected node to After its parent (MAP-031).
 - **KEY-127** [adapted: 0014] [verify: unit, script] map.move-right (map): `Alt+Right`. Moves the selected node right (indent or outdent according to side) (MAP-031).
 - **KEY-237** [adapted: 0014] [verify: unit, script] map.move-to-heading (map): `M`. Opens a quick-move heading picker popup (`1`..`9`) to move the selected node under another heading.
-- **KEY-159** [quire] [verify: -] map.layout (map): `L`. Opens the map layout picker (MAP-089).
+- **KEY-159** [tarn] [verify: -] map.layout (map): `L`. Opens the map layout picker (MAP-089).
 - **KEY-158** [adapted: 0014] [verify: unit, script] map.move-left (map): `Alt+Left`. Moves the selected node left (outdent or indent according to side) (MAP-031).
 - **KEY-128** [adapted: 0014] [verify: unit, script] map.heading-1 to map.heading-6 (map): `Ctrl+Alt+1` to `Ctrl+Alt+6`. Sets a selected heading to level 1 to 6 and shifts its subheadings by the delta, or converts a text node to that heading (MAP-031).
-- **KEY-190** [quire] [verify: -] map.paragraph (map): `Ctrl+Alt+0`. Converts the selected text node to a paragraph.
-- **KEY-191** [quire] [verify: -] map.task (map): `Ctrl+Shift+7`. Converts the selected text node to a task item.
-- **KEY-192** [quire] [verify: -] map.bulleted (map): `Ctrl+Shift+8`. Converts the selected text node to a bulleted list item.
-- **KEY-193** [quire] [verify: -] map.numbered (map): `Ctrl+Shift+9`. Converts the selected text node to a numbered list item.
+- **KEY-190** [tarn] [verify: -] map.paragraph (map): `Ctrl+Alt+0`. Converts the selected text node to a paragraph.
+- **KEY-191** [tarn] [verify: -] map.task (map): `Ctrl+Shift+7`. Converts the selected text node to a task item.
+- **KEY-192** [tarn] [verify: -] map.bulleted (map): `Ctrl+Shift+8`. Converts the selected text node to a bulleted list item.
+- **KEY-193** [tarn] [verify: -] map.numbered (map): `Ctrl+Shift+9`. Converts the selected text node to a numbered list item.
 - **KEY-129** [adapted: 0014] [verify: unit, script] map.follow-link (map): `Ctrl+Enter`. Activates the selected node's first link or tag, or opens the lightbox on an image card (MAP-054).
 - **KEY-130** [adapted: 0014] [verify: unit, script] map.find (map): `Ctrl+F` or `/`. Opens the find bar with focus in its field (MAP-066).
 - **KEY-131** [adapted: 0014] [verify: unit, script] map.find-next (map): `n`, `F3` or `Ctrl+G`. Steps to the next match; `n` acts only while a query exists (MAP-066).
 - **KEY-132** [adapted: 0014] [verify: unit, script] map.find-previous (map): `N`, `Shift+F3` or `Ctrl+Shift+G`. Steps to the previous match; `N` acts only while a query exists (MAP-066).
 - **KEY-133** [adapted: 0014] [verify: unit, script] map.undo (map): `Ctrl+Z`. Undoes one map gesture in the note's shared `TextEdit` history (MAP-014).
 - **KEY-134** [adapted: 0014] [verify: unit, script] map.redo (map): `Ctrl+Shift+Z` or `Ctrl+Y`. Redoes one map gesture in the note's shared `TextEdit` history (MAP-014).
-- **KEY-175** [quire] [verify: -] map.cut (map): `Ctrl+X`. Copies the selected branch's Markdown and deletes it as one undo step.
+- **KEY-175** [tarn] [verify: -] map.cut (map): `Ctrl+X`. Copies the selected branch's Markdown and deletes it as one undo step.
 - **KEY-135** [adapted: 0014] [verify: unit, script] map.copy-node (map): `Ctrl+C`. Copies the selected node's Markdown (`own_lines`) and toasts "Copied" (MAP-059).
 - **KEY-136** [adapted: 0014] [verify: unit, script] map.copy-subtree (map): `Ctrl+Shift+C`. Copies the selected node's whole subtree Markdown (`subtree_lines`) (MAP-059).
 - **KEY-137** [adapted: 0014] [verify: unit, script] map.copy-all (map): `Ctrl+Shift+A`. Copies the whole note and toasts "Copied the whole note" (MAP-059, RD-70).
@@ -256,7 +256,7 @@ The editing actions also act in the sheet, because the sheet's editor is the wri
 - **KEY-182** [adapted: 0003] [verify: unit, script] map.insert-image (map): `i`. Runs `app.insert-image`.
 - **KEY-141** [dropped] [verify: -] map.close-tab (map): unbound. Removed to prevent accidental tab loss; use `Ctrl+W` (KEY-20).
 - **KEY-142** [adapted: 0003] [verify: unit, script] map.help (map): `?`. Opens the Map help sheet (`Ctrl+/` and `F1` act globally via KEY-66).
-- **KEY-143** [adapted: 0003] [verify: unit, script] map.escape (map): `Esc`. Cancels an active drag, else dismisses Quire's notice, else closes Find, else runs `app.escape`, staying in Map (decision 0003).
+- **KEY-143** [adapted: 0003] [verify: unit, script] map.escape (map): `Esc`. Cancels an active drag, else dismisses Tarn's notice, else closes Find, else runs `app.escape`, staying in Map (decision 0003).
 - **KEY-144** [adapted: 0014] [verify: unit, script] map.node-menu (map): `Right-click`. Mouse-only. Opens the clicked node's context menu; from the keyboard the Menu key or Shift+F10 opens it (MAP-062).
 
 ## Map edit
@@ -270,9 +270,9 @@ Inline formatting actions (`KEY-50` to `KEY-54`, `KEY-170`) also act in `mapedit
 - **KEY-149** [adapted: 0014] [verify: unit, script] mapedit.commit-outdent (mapedit): `Shift+Tab`. Commits the inline edit and promotes or outdents the node via `MAP-031` (MAP-017).
 - **KEY-150** [adapted: 0014] [verify: unit, script] mapedit.paragraph (mapedit): `Ctrl+Alt+0`. Makes the new node being named a plain paragraph (MAP-087).
 - **KEY-151** [adapted: 0014] [verify: unit, script] mapedit.heading-1 to mapedit.heading-6 (mapedit): `Ctrl+Alt+1` to `Ctrl+Alt+6`. Makes the new node being named a heading of that level (MAP-087).
-- **KEY-155** [quire] [verify: -] mapedit.numbered (mapedit): `Ctrl+Shift+7`. Makes the new node being named a numbered item (MAP-087).
-- **KEY-156** [quire] [verify: -] mapedit.bulleted (mapedit): `Ctrl+Shift+8`. Makes the new node being named a bulleted item (MAP-087).
-- **KEY-157** [quire] [verify: -] mapedit.task (mapedit): `Ctrl+Shift+9`. Makes the new node being named a task (MAP-087).
+- **KEY-155** [tarn] [verify: -] mapedit.numbered (mapedit): `Ctrl+Shift+7`. Makes the new node being named a numbered item (MAP-087).
+- **KEY-156** [tarn] [verify: -] mapedit.bulleted (mapedit): `Ctrl+Shift+8`. Makes the new node being named a bulleted item (MAP-087).
+- **KEY-157** [tarn] [verify: -] mapedit.task (mapedit): `Ctrl+Shift+9`. Makes the new node being named a task (MAP-087).
 
 ## Board
 
@@ -285,7 +285,7 @@ Inline formatting actions (`KEY-50` to `KEY-54`, `KEY-170`) also act in `mapedit
 - **KEY-249** [adapted: 0016] [verify: unit, script] board.select-up (board): `Shift+Up`. Extends multi-selection up within the column (decision 0016).
 - **KEY-250** [adapted: 0016] [verify: unit, script] board.select-down (board): `Shift+Down`. Extends multi-selection down within the column (decision 0016).
 - **KEY-251** [adapted: 0016] [verify: unit, script] board.toggle-select (board): `Ctrl+Shift+Space`. Toggles the selected card or column in or out of multi-selection (decision 0016).
-- **KEY-260** [quire] [verify: -] board.select-column-down (board): `Ctrl+A`. In Column Kanban layout, selects all visible cards from the mouse-hovered card in the active column (moving keyboard focus to it) or from the currently selected item down to the end of the column.
+- **KEY-260** [tarn] [verify: -] board.select-column-down (board): `Ctrl+A`. In Column Kanban layout, selects all visible cards from the mouse-hovered card in the active column (moving keyboard focus to it) or from the currently selected item down to the end of the column.
 - **KEY-200** [adapted: 0015] [verify: unit, script] board.home (board): `Home`. Selects the first column's header (BRD-025).
 - **KEY-230** [adapted: 0015] [verify: unit, script] board.end (board): `End`. Selects the last column's header and glides the board to it (BRD-025).
 - **KEY-231** [adapted: 0015] [verify: unit, script] board.page-down (board): `PageDown`. Smoothly scrolls the active column down one page, or the board right when the column fits (BRD-025).
@@ -299,7 +299,7 @@ Inline formatting actions (`KEY-50` to `KEY-54`, `KEY-170`) also act in `mapedit
 - **KEY-218** [adapted: 0015] [verify: unit, script] board.open (board): `Space`. Opens the card or column mini window in Preview mode (BRD-027).
 - **KEY-235** [adapted: 0015] [verify: unit, script] board.new-task (board): `c`. Opens the new-card composer at the end of the active column (BRD-032); on a board with no columns it starts the first column (BRD-006).
 - **KEY-236** [adapted: 0015] [verify: unit, script] board.move-to-column (board): `M`. Opens a quick-move column picker popup for the selected card with `1`..`9` shortcuts (BRD-028).
-- **KEY-259** [quire] [verify: -] board.layout (board): `L`. Opens the board layout picker.
+- **KEY-259** [tarn] [verify: -] board.layout (board): `L`. Opens the board layout picker.
 - **KEY-246** [adapted: 0015] [verify: unit, script] board.tags (board): `t`. Opens the card tag input-multiselect picker split into board and all-notes tags (BRD-027).
 - **KEY-241** [adapted: 0015] [verify: unit, script] board.fold (board): `[`. Folds the selected open column to its rail in place or folds the selected card's subtasks (BRD-004, BRD-033).
 - **KEY-242** [adapted: 0015] [verify: unit, script] board.unfold (board): `]`. Unfolds the selected folded column in place or unfolds the selected card's subtasks (BRD-004, BRD-033).
@@ -326,8 +326,8 @@ Inline formatting actions (`KEY-50` to `KEY-54`, `KEY-170`) also act in `mapedit
 - **KEY-227** [adapted: 0015] [verify: unit, script] board.save (board): `s`. Runs `app.save`.
 - **KEY-228** [adapted: 0015] [verify: unit, script] board.insert-image (board): `i`. Runs `app.insert-image`.
 - **KEY-229** [adapted: 0015] [verify: unit, script] board.copy-all (board): `Ctrl+Shift+A`. Copies the whole note and toasts "Copied the whole note".
-- **KEY-262** [quire] [verify: -] map.branch-only (map): `Ctrl+;`. Isolates the selected branch in Map mode (Show Branch Only) or returns to the full map when invoked on the isolated branch root.
-- **KEY-263** [quire] [verify: -] reader.layout (reader): `L`. Opens the Preview layout picker (Default or Typeset).
+- **KEY-262** [tarn] [verify: -] map.branch-only (map): `Ctrl+;`. Isolates the selected branch in Map mode (Show Branch Only) or returns to the full map when invoked on the isolated branch root.
+- **KEY-263** [tarn] [verify: -] reader.layout (reader): `L`. Opens the Preview layout picker (Default or Typeset).
 
 ## Checks
 
