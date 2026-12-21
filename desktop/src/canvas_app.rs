@@ -5882,7 +5882,7 @@ impl App {
         };
         let top_chrome: f32 = if self.canvas.find_open { 52.0 } else { 0.0 };
         let bottom_chrome = if sh >= 360.0 {
-            crate::ui::tokens::space::PX_16 + crate::ui::components::TOOLBAR_H
+            crate::page::CANVAS_BOTTOM_CHROME
         } else {
             0.0
         };

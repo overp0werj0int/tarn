@@ -15,6 +15,8 @@ pub const FIND_ERR_H: f32 = 28.0;
 pub const FIND_NARROW_H: f32 = 36.0;
 pub const FIND_BACKING_PAD: f32 = 8.0;
 pub const TOOLBAR_TOP: f32 = 10.0;
+/// The band under a canvas that its bottom toolbar takes: a 16 px gap and the 40 px bar.
+pub const CANVAS_BOTTOM_CHROME: f32 = 56.0;
 /// Top/bottom scroll reveal cushion inside a Kanban column (`SCROLL_FADE_PANEL` 14 + `PX_6` 6).
 pub const BOARD_COL_REVEAL_PAD: f32 = 20.0;
 /// Width of a folded Kanban column's rail, which keeps the column's place in the row (BRD-033).
