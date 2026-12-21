@@ -96,9 +96,15 @@ Keep the desktop screenshots at 1280 x 800. If you use another size, keep the 16
 | `assets/settings-sync-2.png` | **Settings > Sync & backup**, lower part: the access keys, the endpoint, When to sync, Encrypt before upload, Test connection, Sync now and the status "Connected. Last synced 2m ago." Light theme. The "options" view of the sync section uses it. | A headless render of the desktop app at `--scale 2`, resized to 1280x800. |
 | `assets/welcome.png` | The welcome screen with the lockup, **Create a new folder** and **Open a folder**. Light theme. | A headless render of the desktop app at `--scale 2`, resized to 1280x800. |
 | `assets/og.png` | The social image, 1200 x 630. It shows the lockup, the tagline and `editor-light.png`, like the hero. | Made with Chromium and ImageMagick. See below. |
-| `assets/tarn.mp4` | The promo video, 38 seconds at 2560x1600 and 60 fps, with burnt-in captions. The "See it work" section and the root README use it. | Recorded with `tarn --script promo.json --video raw.mp4 --fps 60 --pointer --size 1280x800 --scale 2`, then captioned with `ffmpeg drawtext`. |
-| `assets/tarn.gif` | The same video at 960x600 and 12 fps, for the root README. | Made from `tarn.mp4` with `palettegen` and `paletteuse`. |
+| `assets/tarn.mp4` | The promo video, 38 seconds at 2560x1600 and 60 fps, with burnt-in captions. The "See it work" section uses it. | Recorded with `tarn --script promo.json --video raw.mp4 --fps 60 --pointer --size 1280x800 --scale 2`, then captioned with `ffmpeg drawtext`. |
 | `assets/tarn-poster.png` | The poster frame of the video: the new note in preview, with its image. | A frame of the raw recording at 15.8 seconds, resized to 1280x800. |
+| `assets/edit-light.png` | Edit mode (live WYSIWYM) in the light theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/typeset-light.png` | Typeset preview layout in the light theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/map-light.png` | Mind map mode in the light theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/board-columns-dark.png` | Board mode (Columns layout) in the dark theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/board-dither-light.png` | Board mode (radial Dither layout) in the light theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/board-amoeba-dark.png` | Board mode (radial Amoeba layout) in the dark theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
+| `assets/canvas-light.png` | Infinite canvas in the light theme, used in the root README. | Headless render of the `Field Notes` sample vault at `--scale 2`, resized to 1440x900. |
 
 Some figures zoom into one part of their screenshot, so the text stays readable. Each zoom is set in the `style` attribute of the image in `index.html`:
 

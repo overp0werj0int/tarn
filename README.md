@@ -41,20 +41,44 @@ Tarn is written in Rust on the Rune GPU UI framework. It opens a folder and work
 
 <table>
   <tr>
-    <td><img src="site/assets/editor-light.png" alt="Source mode in the light theme, with the file tree, the formatting toolbar, the note and the outline."></td>
-    <td><img src="site/assets/preview-dark.png" alt="Preview mode in the dark theme."></td>
+    <td><img src="site/assets/editor-light.png" alt="Source mode in the light theme, with the file tree, the formatting toolbar, syntax-highlighted Markdown and the outline."></td>
+    <td><img src="site/assets/edit-light.png" alt="Edit mode in the light theme, rendering surrounding blocks like preview while the active heading edits in place."></td>
   </tr>
   <tr>
     <td align="center">Source, light</td>
+    <td align="center">Edit, live WYSIWYM</td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/preview-dark.png" alt="Preview mode in the dark theme, showing a native Mermaid flowchart, the file tree, the outline and backlinks."></td>
+    <td><img src="site/assets/typeset-light.png" alt="Typeset preview layout in the light theme, set in Latin Modern Roman with right-margin sidenotes and a page canon figure."></td>
+  </tr>
+  <tr>
     <td align="center">Preview, dark</td>
+    <td align="center">Typeset preview</td>
   </tr>
   <tr>
-    <td><img src="site/assets/quick-switcher.png" alt="The quick switcher with a fuzzy query."></td>
-    <td><img src="site/assets/focus-mode.png" alt="Focus mode with the other paragraphs dimmed."></td>
+    <td><img src="site/assets/map-light.png" alt="Mind map mode in the light theme, showing balanced branches, an image card, a code card, a quote card and a folded section."></td>
+    <td><img src="site/assets/canvas-light.png" alt="Infinite canvas in the light theme, showing live Typeset preview, Mind map, Board, Edit and Preview cards linked with a Story Path."></td>
   </tr>
   <tr>
-    <td align="center">Quick switcher</td>
-    <td align="center">Focus mode</td>
+    <td align="center">Mind map</td>
+    <td align="center">Infinite canvas</td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/board-columns-dark.png" alt="Board mode in the dark theme, showing Kanban columns, tag badges, subtask progress dots and embedded images."></td>
+    <td><img src="site/assets/board-dither-light.png" alt="Board mode in the radial Dither layout in the light theme, with priority rings and tag sectors."></td>
+  </tr>
+  <tr>
+    <td align="center">Board, columns</td>
+    <td align="center">Board, radial Dither</td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/board-amoeba-dark.png" alt="Board mode in the radial Amoeba layout in the dark theme, with organic dotted contours and tag sectors."></td>
+    <td><img src="site/assets/focus-mode.png" alt="Zen mode with paragraph focus in the light theme, hiding all chrome and dimming inactive paragraphs."></td>
+  </tr>
+  <tr>
+    <td align="center">Board, radial Amoeba</td>
+    <td align="center">Zen and paragraph focus</td>
   </tr>
 </table>
 

@@ -1406,9 +1406,10 @@ fn seed_sample(p: &mut Persist) {
         p.vaults.push(VaultRef { name: crate::sample::NAME.into(), path: path.clone() });
     }
     let tabs: Vec<String> = crate::sample::TABS.iter().map(|s| s.to_string()).collect();
+    let expanded: Vec<String> = crate::sample::EXPANDED.iter().map(|s| s.to_string()).collect();
     p.sessions.insert(
         path.to_string_lossy().into_owned(),
-        Session { tabs: tabs.clone(), active: Some(tabs[0].clone()), recent: tabs, expanded: vec!["Drafts".into(), "Journal".into()], ..Default::default() },
+        Session { tabs: tabs.clone(), active: Some(tabs[0].clone()), recent: tabs, expanded, ..Default::default() },
     );
     p.last = Some(path);
     let _ = store::save(p);
@@ -3017,9 +3018,10 @@ impl App {
             }
         };
         let tabs: Vec<String> = crate::sample::TABS.iter().map(|s| s.to_string()).collect();
+        let expanded: Vec<String> = crate::sample::EXPANDED.iter().map(|s| s.to_string()).collect();
         self.persist.sessions.insert(
             path.to_string_lossy().into_owned(),
-            Session { tabs: tabs.clone(), active: Some(tabs[0].clone()), recent: tabs, expanded: vec!["Drafts".into(), "Journal".into()], ..Default::default() },
+            Session { tabs: tabs.clone(), active: Some(tabs[0].clone()), recent: tabs, expanded, ..Default::default() },
         );
         self.open_vault(path, tx);
         if let Some(e) = self.cur_edit_opt() {
