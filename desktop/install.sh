@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 cargo build --release
 install -Dm755 target/release/tarn "$HOME/.local/bin/tarn"
 install -Dm644 packaging/tarn.svg "$HOME/.local/share/icons/hicolor/scalable/apps/tarn.svg"
-# Below 24 px the icon drops its back sheet, so small sizes get their own drawing.
+# 16 px gets its own pixel-aligned drawing.
 install -Dm644 packaging/tarn-16.svg "$HOME/.local/share/icons/hicolor/16x16/apps/tarn.svg"
 for size in 32 48 64 128 256 512; do
   magick -background none -density 600 packaging/tarn.svg -resize ${size}x${size} "$HOME/.local/share/icons/hicolor/${size}x${size}/apps/tarn.png" 2>/dev/null \

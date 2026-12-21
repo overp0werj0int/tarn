@@ -14,9 +14,9 @@ macro_rules! svg {
     };
 }
 
-// The logo's mark: three sheets in a stack, the violet one in front (assets/brand).
-svg!(MARK, 100.0, r##"<rect x="38" y="10" width="46" height="60" rx="6" fill="#e1dbcf"/><rect x="27" y="20" width="46" height="60" rx="6" fill="#c9bfae"/><rect x="16" y="30" width="46" height="60" rx="6" fill="#7a4fba"/>"##);
-svg!(MARK_ON_INK, 100.0, r##"<rect x="38" y="10" width="46" height="60" rx="6" fill="#3a352e"/><rect x="27" y="20" width="46" height="60" rx="6" fill="#5f584e"/><rect x="16" y="30" width="46" height="60" rx="6" fill="#b597e8"/>"##);
+// The logo's mark: a folded paper skiff on an alpine tarn (assets/brand).
+svg!(MARK, 100.0, r##"<path fill="#F4A261" d="M33 47 L50 18 L50 47Z"/><path fill="#E07A3F" d="M50 18 L67 47 L50 47Z"/><path fill="#E8553D" d="M11 47 L50 47 L50 61.5 L23.5 61.5Z"/><path fill="#C63F2E" d="M50 47 L89 47 L76.5 61.5 L50 61.5Z"/><path fill="#2AA3A3" d="M6 67 L23.5 61.5 L34.5 74.5 L24 83.5Z"/><path fill="#1F8A8C" d="M24 83.5 L34.5 74.5 L50 74.5 L50 86.5Z"/><path fill="#1F8A8C" d="M76.5 61.5 L94 67 L76 83.5 L65.5 74.5Z"/><path fill="#176B74" d="M50 74.5 L65.5 74.5 L76 83.5 L50 86.5Z"/><path fill="#1F8A8C" d="M6 67 L23.5 61.5 L17 75Z"/><path fill="#176B74" d="M76.5 61.5 L94 67 L83 75Z"/><path fill="#176B74" d="M23.5 61.5 L50 61.5 L50 74.5 L34.5 74.5Z"/><path fill="#11535B" d="M50 61.5 L76.5 61.5 L65.5 74.5 L50 74.5Z"/>"##);
+svg!(MARK_ON_INK, 100.0, r##"<path fill="#FFB877" d="M33 47 L50 18 L50 47Z"/><path fill="#F08C4E" d="M50 18 L67 47 L50 47Z"/><path fill="#F56A50" d="M11 47 L50 47 L50 61.5 L23.5 61.5Z"/><path fill="#D84F3B" d="M50 47 L89 47 L76.5 61.5 L50 61.5Z"/><path fill="#43BEBE" d="M6 67 L23.5 61.5 L34.5 74.5 L24 83.5Z"/><path fill="#2BA3A3" d="M24 83.5 L34.5 74.5 L50 74.5 L50 86.5Z"/><path fill="#2BA3A3" d="M76.5 61.5 L94 67 L76 83.5 L65.5 74.5Z"/><path fill="#1C7F86" d="M50 74.5 L65.5 74.5 L76 83.5 L50 86.5Z"/><path fill="#2BA3A3" d="M6 67 L23.5 61.5 L17 75Z"/><path fill="#1C7F86" d="M76.5 61.5 L94 67 L83 75Z"/><path fill="#1C7F86" d="M23.5 61.5 L50 61.5 L50 74.5 L34.5 74.5Z"/><path fill="#145F66" d="M50 61.5 L76.5 61.5 L65.5 74.5 L50 74.5Z"/>"##);
 
 /// A one-line text. Monospaced text gets its exact CSS width (0.6 em a character), because
 /// Rune rounds text boxes up to device pixels and those fractions add up along a row.

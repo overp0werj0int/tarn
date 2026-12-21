@@ -70,10 +70,16 @@
   --win-shadow: 0 0 0 1px rgba(30, 20, 5, 0.1), 0 30px 70px -20px rgba(40, 28, 10, 0.4), 0 8px 20px -8px rgba(40, 28, 10, 0.18);
   --seg-shadow: 0 1px 2px rgba(40, 28, 10, 0.14), 0 0 0 1px rgba(40, 28, 10, 0.05);
   --scroll-thumb: rgba(120, 100, 70, 0.28);
-  /* The brand mark: three sheets, front to back. Dark values come from mark-on-ink.svg. */
-  --mark-front: #7a4fba;
-  --mark-mid: #c9bfae;
-  --mark-back: #e1dbcf;
+  /* The brand lockup, from lockup-light.svg. Dark values come from lockup-dark.svg. */
+  --brand-1: #f4a261;
+  --brand-2: #e07a3f;
+  --brand-3: #e8553d;
+  --brand-4: #c63f2e;
+  --brand-5: #2aa3a3;
+  --brand-6: #1f8a8c;
+  --brand-7: #176b74;
+  --brand-8: #11535b;
+  --brand-word: #2a2723;
   /* Focus mode screenshot: it melts into the paper in light mode. */
   --focus-radius: 0;
   --focus-shadow: none;
@@ -115,9 +121,15 @@
     --win-shadow: 0 0 0 1px rgba(255, 240, 210, 0.07), 0 30px 70px -20px rgba(0, 0, 0, 0.7), 0 8px 20px -8px rgba(0, 0, 0, 0.5);
     --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 240, 210, 0.05);
     --scroll-thumb: rgba(255, 240, 210, 0.16);
-    --mark-front: #b597e8;
-    --mark-mid: #5f584e;
-    --mark-back: #3a352e;
+    --brand-1: #ffb877;
+    --brand-2: #f08c4e;
+    --brand-3: #f56a50;
+    --brand-4: #d84f3b;
+    --brand-5: #43bebe;
+    --brand-6: #2ba3a3;
+    --brand-7: #1c7f86;
+    --brand-8: #145f66;
+    --brand-word: #e9e3d8;
     --focus-radius: 11px;
     --focus-shadow: var(--win-shadow);
     --focus-mask: none;
@@ -148,9 +160,15 @@
   --win-shadow: 0 0 0 1px rgba(255, 240, 210, 0.07), 0 30px 70px -20px rgba(0, 0, 0, 0.7), 0 8px 20px -8px rgba(0, 0, 0, 0.5);
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 240, 210, 0.05);
   --scroll-thumb: rgba(255, 240, 210, 0.16);
-  --mark-front: #b597e8;
-  --mark-mid: #5f584e;
-  --mark-back: #3a352e;
+  --brand-1: #ffb877;
+  --brand-2: #f08c4e;
+  --brand-3: #f56a50;
+  --brand-4: #d84f3b;
+  --brand-5: #43bebe;
+  --brand-6: #2ba3a3;
+  --brand-7: #1c7f86;
+  --brand-8: #145f66;
+  --brand-word: #e9e3d8;
   --focus-radius: 11px;
   --focus-shadow: var(--win-shadow);
   --focus-mask: none;
@@ -329,41 +347,50 @@ strong {
   padding-inline: var(--gutter);
 }
 
-/* Brand lockup: the mark, then "tarn" in Instrument Sans 600.
-   The mark box is 0.923 em, as in the brand file: a 48 px mark at 52 px type.
-   Centred on a line height of 1, the front sheet spans the x-height and the stack
-   reaches the cap height. The gap is a quarter of the mark. */
+/* Brand lockup: the mark and the outlined wordmark, as drawn in the brand file.
+   The 100-unit mark box is 0.923 em, so the 120-unit drawing is 1.108 em tall. */
 .lockup {
-  --mark: 0.923em;
   display: inline-flex;
-  align-items: center;
-  gap: calc(var(--mark) / 4);
   margin: 0;
-  /* The sheets start 16 units into the 100-unit box. Pull the lockup left by that
-     much, so the front sheet lines up with the text column. */
-  margin-left: calc(var(--mark) * -0.16);
-  font-family: var(--sans);
-  font-weight: 600;
+  /* The ink starts 10 units in. Pull the lockup left by that much, so the mark
+     lines up with the text column. */
+  margin-left: -0.092em;
   line-height: 1;
-  letter-spacing: -0.045em;
   color: var(--ink);
   text-decoration: none;
-  white-space: nowrap;
 }
 .lockup .mark {
   display: block;
   flex: none;
-  width: var(--mark);
-  height: var(--mark);
+  height: 1.108em;
+  width: auto;
 }
-.mark-front {
-  fill: var(--mark-front);
+.brand-1 {
+  fill: var(--brand-1);
 }
-.mark-mid {
-  fill: var(--mark-mid);
+.brand-2 {
+  fill: var(--brand-2);
 }
-.mark-back {
-  fill: var(--mark-back);
+.brand-3 {
+  fill: var(--brand-3);
+}
+.brand-4 {
+  fill: var(--brand-4);
+}
+.brand-5 {
+  fill: var(--brand-5);
+}
+.brand-6 {
+  fill: var(--brand-6);
+}
+.brand-7 {
+  fill: var(--brand-7);
+}
+.brand-8 {
+  fill: var(--brand-8);
+}
+.brand-word {
+  fill: var(--brand-word);
 }
 
 /* Small pieces of the app's vocabulary */

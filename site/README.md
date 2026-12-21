@@ -132,14 +132,14 @@ cat > "$T/og.html" <<EOF
   .desk { position: absolute; left: 0; right: 0; top: 380px; bottom: 0; background: #dcd6ca; }
   .lockup { position: absolute; left: 60px; top: 52px; display: flex; align-items: center; gap: calc(0.923em / 4);
     font: 600 112px/0.9 "Instrument Sans"; letter-spacing: -0.05em; color: #2a2723; }
-  .lockup svg { width: 0.923em; height: 0.923em; }
+  .lockup img { display: block; height: 1.108em; }
   .tagline { position: absolute; left: 66px; top: 186px; font: 24px "IBM Plex Mono"; color: #5b554d; }
   .shot { position: absolute; left: 64px; top: 252px; width: 1072px; border-radius: 10px; overflow: hidden;
     box-shadow: 0 0 0 1px rgba(30,20,5,.1), 0 30px 70px -20px rgba(40,28,10,.4), 0 8px 20px -8px rgba(40,28,10,.18); }
   .shot img { display: block; width: 100%; }
 </style>
 <div class="desk"></div>
-<div class="lockup"><svg viewBox="0 0 100 100"><rect x="38" y="10" width="46" height="60" rx="6" fill="#e1dbcf"/><rect x="27" y="20" width="46" height="60" rx="6" fill="#c9bfae"/><rect x="16" y="30" width="46" height="60" rx="6" fill="#7a4fba"/></svg>tarn</div>
+<div class="lockup"><img src="$R/assets/brand/lockup-light.svg" alt=""></div>
 <div class="tagline">A plain editor for folders of Markdown files.</div>
 <div class="shot"><img src="$R/site/assets/editor-light.png"></div>
 EOF
@@ -160,9 +160,9 @@ magick -background white -density 1728 assets/brand/icon-paper.svg -resize 180x1
 
 ## Brand
 
-The logo comes from `assets/brand/`. The page draws the mark as inline SVG in the header, the hero and the footer, so it follows the theme. The sheet colours are the `--mark-front`, `--mark-mid` and `--mark-back` tokens in `styles.css`. The dark values come from `mark-on-ink.svg`.
+The logo comes from `assets/brand/`. The page draws the lockup as inline SVG in the header, the hero and the footer, so it follows the theme. The colours are the `--brand-*` tokens in `styles.css`, taken from `lockup-light.svg` and `lockup-dark.svg`.
 
-The `.lockup` rule in `styles.css` sets the proportions. The mark box is `0.923em` of the wordmark size, and the gap is a quarter of the mark. To change the size of the mark, change `--mark` in that rule.
+The `.lockup` rule in `styles.css` sets the size from the font size of each place.
 
 ## Fonts
 
