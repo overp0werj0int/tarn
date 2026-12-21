@@ -105,7 +105,8 @@ pub fn parse_deep_link(raw: &str) -> Result<DeepLink, String> {
     let Some((action, query)) = rest.split_once('?') else {
         return Err("tarn:// URI must have the form tarn://open?doc=...".into());
     };
-    if action != "open" {
+    // GIO, which opens links from a launcher entry, rewrites `open?` as `open/?`.
+    if action.strip_suffix('/').unwrap_or(action) != "open" {
         return Err(format!("Unsupported tarn:// action '{action}'; only 'open' is allowed"));
     }
     if query.is_empty() {
@@ -1249,6 +1250,8 @@ mod tests {
         std::fs::create_dir_all(&v1).unwrap();
         std::fs::create_dir_all(&v2).unwrap();
 
+        assert_eq!(parse_deep_link("tarn://open/?doc=A.md"), parse_deep_link("tarn://open?doc=A.md"));
+        assert!(parse_deep_link("tarn://open//?doc=A.md").is_err());
         let link = parse_deep_link("tarn://open?doc=Plan.md&heading=Goals&vault=Personal").unwrap();
         let st = resolve_deep_link(&link, None, &[v1.clone(), v2.clone()], Some(&v1)).unwrap();
         assert_eq!(st, Start::Folder(v2.canonicalize().unwrap(), Some("Plan.md".into()), Some("Goals".into())));
