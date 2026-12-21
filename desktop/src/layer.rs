@@ -778,13 +778,6 @@ impl App {
     }
 
     /// Why the lock dialog refused the last password, while it is open.
-    #[cfg(test)]
-    pub fn lock_error(&self) -> Option<&str> {
-        self.open_layers().find_map(|l| match l {
-            Layer::Lock(LockDialog::Set(e) | LockDialog::Change(e)) => e.as_deref(),
-            _ => None,
-        })
-    }
 
     /// The lock dialog refuses a password, and says why.
     pub fn refuse_lock(&mut self, why: String) {

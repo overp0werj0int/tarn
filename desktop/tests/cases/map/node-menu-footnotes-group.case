@@ -1,7 +1,7 @@
 The footnotes group's menu only folds and copies.
 note: Foot.md
 events: key:m+cmd@0.3 rtap:map-node:footnotes@0.8
-expect: text:node-menu: 'Unfold ␣ Copy Markdown ⌃ C'
+expect: text:node-menu: 'Unfold F Preview ␣ Copy Markdown ⌃ C'
 --- before
 # Doc
 

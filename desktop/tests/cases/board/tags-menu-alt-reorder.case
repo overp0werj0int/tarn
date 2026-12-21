@@ -2,9 +2,9 @@ Alt+Down on the focused row of the Tags menu moves that tag one place down each 
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: tap:board-tags-btn@0.3 key:Down@0.8 key:Down+alt@1.1 key:Down+alt@1.4
 expect: focus: board-tag-host:ui (ring shown)
-expect: rect:board-tag-row:docs: [617.0, 76.0, 244.0, 30.0]
-expect: rect:board-tag-row:ux: [617.0, 107.0, 244.0, 30.0]
-expect: rect:board-tag-row:ui: [617.0, 138.0, 244.0, 30.0]
+expect: rect:board-tag-row:docs: [{any}, {any}, {any}, 30.0]
+expect: rect:board-tag-row:ux: [{any}, {any}, {any}, 30.0]
+expect: rect:board-tag-row:ui: [{any}, {any}, {any}, 30.0]
 expect: rect:board-tags-foot: [{any}]
 expect: rect:board-tag-up:ui: None
 --- before

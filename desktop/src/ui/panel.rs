@@ -70,25 +70,3 @@ pub fn ink(c: &Roles, depth: usize, current: bool) -> Color {
 pub fn row_font(depth: usize) -> TextStyle {
     if depth == 0 { nav(BODY, true) } else { nav(BODY_SMALL, false) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::theme::theme_pal;
-
-    /// RD-45 and RD-47: rows are the line plus 12 px, so 28 px at body size and 26 px at small
-    /// body, as omarky's are with JetBrains Mono.
-    #[test]
-    fn rd_45_row_heights() {
-        assert_eq!((row_h(BODY), row_h(BODY_SMALL)), (28.0, 26.0));
-    }
-
-    /// RD-46: the current row in the text colour, dim at the top, between dim and faint below.
-    #[test]
-    fn rd_46_row_colours() {
-        let c = Roles::new(theme_pal("paper", false));
-        assert_eq!(ink(&c, 3, true), c.text);
-        assert_eq!(ink(&c, 0, false), c.dim);
-        assert_eq!(ink(&c, 1, false), mix(c.dim, c.faint, 0.5));
-    }
-}

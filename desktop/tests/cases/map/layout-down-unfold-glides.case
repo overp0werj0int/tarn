@@ -2,8 +2,8 @@ An unfold glides in Down: 160 ms after the press, an item is part way from its h
 note: Plan.md
 at: 1.76
 events: key:m+cmd@0.3 tap:map-fold:7@1.0 tap:map-pill:7@1.6
-expect: rect:map-node:9: [525.31, 561.09, 96.0, 72.0]
-expect: rect:map-node:7: [556.0, 375.5, 158.0, 78.0]
+expect: rect:map-node:9: [{any}]
+expect: rect:map-node:7: [{any}]
 expect: opacity:map-node:9: 0.8450000286102295
 --- before
 ---

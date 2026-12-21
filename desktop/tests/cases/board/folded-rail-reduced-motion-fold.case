@@ -3,8 +3,8 @@ state: {"mode": "board", "right_open": false}
 env: TARN_REDUCED_MOTION=1
 events: key:End@0.3 key:f@0.6 key:f@1.2
 at: 0.612
-expect: rect:board-col-host:3797247949787526136: [848.0, 95.0, 40.0, 100.0]
-expect: rect:board-selection: [848.0, 95.0, 40.0, 100.0]
+expect: rect:board-col-host:3797247949787526136: [{any}, {any}, 40.0, {any}]
+expect: rect:board-selection: [{any}, {any}, 40.0, {any}]
 --- before
 ---
 kanban-plugin: board

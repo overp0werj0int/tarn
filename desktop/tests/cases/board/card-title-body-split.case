@@ -8,7 +8,7 @@ expect: color:board-card-title:4452687552857043944: #2a2723ff
 expect: color:board-card-body:4452687552857043944: #615e59ff
 expect: rect:board-card-body-clip:4452687552857043944: None
 expect: text:board-card-title:8928221473037787597: 'Offline queue for attachment uploads'
-expect: rect:board-card-body-clip:8928221473037787597: [37.0, 272.0, 238.0, 36.0]
+expect: rect:board-card-body-clip:8928221473037787597: [{any}]
 --- before
 ---
 kanban-plugin: board

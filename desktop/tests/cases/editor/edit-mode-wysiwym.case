@@ -1,0 +1,14 @@
+Switching to Edit mode (Ctrl+Shift+E) renders headings and prose live in place and saves edits back to disk.
+note: Draft.md
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: key:e+cmd+shift@0.3 tap:640,180@0.7 key:End@1.0 type:_updated@1.2 key:s+cmd@1.8
+expect: state:mode: "edit"
+expect: focus: editor (ring shown)
+--- before
+# Heading
+
+First paragraph.
+--- after
+# Heading
+
+First paragraph. updated

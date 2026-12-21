@@ -4,11 +4,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
-#[cfg(test)]
-mod arch_tests;
 mod attachments;
-#[cfg(test)]
-mod bench;
 pub(crate) use tarn_core::blocks;
 pub(crate) use tarn_core::board;
 pub(crate) use tarn_core::board_radial;
@@ -25,8 +21,6 @@ mod focus;
 mod folders;
 pub(crate) use tarn_core::format;
 pub(crate) use tarn_core::front_matter;
-#[cfg(test)]
-mod fuzz_tests;
 mod help;
 mod images;
 mod keymap;
@@ -63,8 +57,6 @@ mod sidebar;
 mod store;
 mod sync;
 mod theme;
-#[cfg(test)]
-mod throw_tests;
 mod ui;
 mod vault;
 mod watch;
@@ -184,8 +176,3 @@ fn main() {
         .on_key_up_capture(keys::on_key_up_capture)
         .run();
 }
-
-#[cfg(test)]
-mod gui_tests;
-#[cfg(test)]
-pub(crate) use gui_tests::scroll_tests;

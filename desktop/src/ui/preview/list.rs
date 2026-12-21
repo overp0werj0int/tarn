@@ -215,16 +215,3 @@ pub(super) fn task_hit(t: f32, lh: f32, item_gap: f32) -> (f32, f32) {
     let h = w.min((lh + item_gap).floor()).max(bx);
     (w, h)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn blk_32_task_hit_clamps_height_to_row_stride() {
-        assert_eq!(task_hit(14.0, line(14.0, 1.6), r(14.0 * 0.3)), (24.0, 24.0), "default body keeps 24x24");
-        assert_eq!(task_hit(10.0, line(10.0, 1.6), r(10.0 * 0.3)), (24.0, 19.0), "zoomed out clamps to 19 pt stride");
-        assert_eq!(task_hit(9.0, line(9.0, 1.6), r(9.0 * 0.3)), (24.0, 17.0), "minimum body clamps to 17 pt stride");
-        assert_eq!(task_hit(20.0, line(20.0, 1.6), r(20.0 * 0.3)), (28.0, 28.0), "zoomed in grows beyond 24");
-    }
-}

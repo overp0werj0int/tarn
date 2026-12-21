@@ -1,6 +1,6 @@
 Closing the second note takes the Open shelf away, and Shift+Tab from the search field goes from the tree row straight to the header (SB-80, SB-125).
 state: {"mode": "source", "left_open": true, "right_open": false}
-events: tap:file:Other.md@0.3 key:w+cmd@0.9 tap:search@1.4 key:Tab+shift@1.7 key:Tab+shift@1.9
+events: tap:file:Other.md@0.3 key:w+cmd@0.9 tap:side-search-btn@1.4 key:Tab+shift@1.7
 expect: focus: toggle-left (ring shown)
 expect: rect:shelf: None
 expect: rect:label-shelf: None

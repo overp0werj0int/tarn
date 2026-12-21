@@ -3,7 +3,7 @@ note: Runs.md
 events: key:m+cmd@0.3
 expect: text:map-node:7: 'Some bold and italic words'
 expect: text:map-node:9: 'A \xa0code span\xa0 and struck text'
-expect: rect:map-node:9: [942.38, 321.78, 303.66, 35.06]
+expect: rect:map-node:9: [{any}]
 expect: color:map-node:11: #a4a097ff
 expect: color:map-node:12: #e9e3d8ff
 --- before

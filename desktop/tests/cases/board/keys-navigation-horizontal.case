@@ -1,6 +1,6 @@
 l moves right to the next column and falls back to its last card when that column is shorter.
 state: {"mode": "board", "right_open": false}
-events: key:Down@0.2 key:Down@0.35 key:l@0.5
+events: key:Down@0.2 key:Down@0.35 key:Right@0.5
 expect: selected: board-card:10358574669306381026
 --- before
 ---

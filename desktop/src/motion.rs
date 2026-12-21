@@ -76,17 +76,3 @@ pub fn set(on: bool) {
 pub fn reduced() -> bool {
     ON.load(Ordering::Relaxed)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn page_84_sources_of_reduced_motion() {
-        assert!(env_says(Some("1")) && env_says(Some(" true")));
-        assert!(!env_says(Some("0")) && !env_says(None) && !env_says(Some("")));
-        assert!(hyprland_json_off(r#"{"option": "animations:enabled", "int": 0, "set": true}"#));
-        assert!(!hyprland_json_off(r#"{"option": "animations:enabled", "int": 1, "set": true}"#));
-        assert!(!hyprland_json_off("hyprctl: no instance"));
-    }
-}

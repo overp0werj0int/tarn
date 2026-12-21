@@ -1,6 +1,6 @@
 Down from a column header enters the first card, and j moves to the next card.
 state: {"mode": "board", "right_open": false}
-events: tap:board-head:10736194977767075865@0.2 key:Down@0.4 key:j@0.6
+events: tap:board-head:10736194977767075865@0.2 key:Down@0.4 key:Down@0.6
 expect: selected: board-card:7130518142698382953
 --- before
 ---

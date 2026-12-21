@@ -1,6 +1,6 @@
 Each tab keeps its own map: back on a tab, its folds, selection and zoom are as it left them.
 note: Plan.md
-events: key:m+cmd@0.3 key:l@0.8 type:_@1.1 key:j@1.3 key:=@1.5 key:l@1.7 key:Enter+cmd@1.9 tap:tabs-menu-btn@2.4 tap:tabs-item:tab:Plan.md@2.8
+events: key:m+cmd@0.3 key:Right@0.8 key:f@1.1 key:Down@1.3 key:=@1.5 key:Right@1.7 key:Enter+cmd@1.9 tap:tabs-menu-btn@2.4 tap:tabs-item:tab:Plan.md@2.8
 expect: selected: map-node:14
 expect: label:map-node:7: 'Budget, level 2, collapsed, 2 hidden'
 expect: scale:map-node:14: 2.5

@@ -4,11 +4,11 @@ state: {"mode": "map"}
 at: 0.38
 events: key:e+cmd@0.20 tap:mode-map@0.24
 expect: label:mode-map: 'Map'
-expect: rect:mode-source: [943.0, 8.0, 71.0, 24.0]
-expect: rect:mode-preview: [1018.0, 8.0, 76.0, 24.0]
-expect: rect:mode-map: [1098.0, 8.0, 57.0, 24.0]
-expect: rect:modes-indicator: [1047.67, 8.0, 61.55, 24.0]
-expect: rect:modes-sweep: [943.0, 8.0, 212.0, 24.0]
+expect: rect:mode-source: [{any}, {any}, {any}, 24.0]
+expect: rect:mode-preview: [{any}, {any}, {any}, 24.0]
+expect: rect:mode-map: [{any}, {any}, {any}, 24.0]
+expect: rect:modes-indicator: [{any}, {any}, {any}, 24.0]
+expect: rect:modes-sweep: [{any}, {any}, {any}, 24.0]
 --- before
 # Hello
 

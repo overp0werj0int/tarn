@@ -1,6 +1,6 @@
 Odd and extreme Markdown maps without a panic, and every key still works.
 note: Odd.md
-events: key:m+cmd@0.3 type:}@0.8 key:0@1.0 key:Right@1.2 key:Right@1.3 key:Right@1.4 key:Down@1.5 type:F@1.7 type:_@1.9 type:{@2.1 key:=@2.3
+events: key:m+cmd@0.3 type:}@0.8 key:0@1.0 key:Right@1.2 key:Right@1.3 key:Right@1.4 key:Down@1.5 type:F@1.7 key:f@1.9 type:{@2.1 key:=@2.3
 expect: selected: map-node:14
 --- before
 ---

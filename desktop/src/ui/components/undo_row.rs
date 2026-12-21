@@ -247,31 +247,3 @@ impl<'a> UndoRow<'a> {
         outer
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn drain_fraction_drains_linearly_and_respects_reduced_motion() {
-        assert_eq!(drain_fraction(0.0, 4.0, false), 1.0);
-        assert!((drain_fraction(1.0, 4.0, false) - 0.75).abs() < 1e-6);
-        assert!((drain_fraction(2.0, 4.0, false) - 0.5).abs() < 1e-6);
-        assert!((drain_fraction(3.5, 4.0, false) - 0.125).abs() < 1e-6);
-        assert_eq!(drain_fraction(4.0, 4.0, false), 0.0);
-        assert_eq!(drain_fraction(5.0, 4.0, false), 0.0);
-
-        // Under reduced motion, the hairline stays static until the 4 s timer elapses.
-        assert_eq!(drain_fraction(0.0, 4.0, true), 1.0);
-        assert_eq!(drain_fraction(2.5, 4.0, true), 1.0);
-        assert_eq!(drain_fraction(3.99, 4.0, true), 1.0);
-        assert_eq!(drain_fraction(4.0, 4.0, true), 0.0);
-    }
-
-    #[test]
-    fn undo_row_sizes_match_design_tokens() {
-        assert_eq!(UndoRowSize::Sm.height(), size::CONTROL_PANEL);
-        assert_eq!(UndoRowSize::Md.height(), 36.0);
-        assert_eq!(motion::INLINE_UNDO_SECS, 4.0);
-    }
-}

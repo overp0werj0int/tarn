@@ -1,6 +1,6 @@
 Filtering headings in Outline narrows matches live, Esc clears the filter while staying focused, and the 10 pt chevron collapses and preserves heading groups.
 state: {"mode": "preview", "right_open": true}
-events: tap:outline-toggle-0@0.3 tap:outline-filter@0.7 type:Storage@0.9 key:Escape@1.4
+events: tap:outline-toggle-0@0.3 tap:outline-filter-btn@0.7 type:Storage@0.9 key:Escape@1.4
 expect: focus: outline-filter (ring shown)
 expect: rect:outline-filter-box: [{any}, {any}, {any}, 28.0]
 expect: rect:outline-toggle-0: [{any}, {any}, 20.0, 20.0]

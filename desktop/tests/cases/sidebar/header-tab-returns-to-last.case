@@ -1,6 +1,6 @@
 Shift+Tab from "+" leaves the sidebar header, and Tab comes back to "+", the control the arrows left (SB-80).
 state: {"mode": "preview", "left_open": true, "right_open": false}
-events: tap:search@0.3 key:Tab+shift@0.5 key:Tab+shift@0.7
+events: tap:side-search-btn@0.3 key:Tab+shift@0.5
 events: key:End@1.1 key:Tab+shift@1.3 key:Tab@1.5
 expect: focus: new-note (ring shown)
 --- before

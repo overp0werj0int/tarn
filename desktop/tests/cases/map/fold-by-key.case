@@ -1,6 +1,6 @@
 Space folds the selected node, hiding its branch, with a count of what it hides.
 note: Trip.md
-events: key:m+cmd@0.3 key:l@0.8 type:_@1.1
+events: key:m+cmd@0.3 key:Right@0.8 key:f@1.1
 expect: nodes: 1 3 8 10
 expect: label:map-node:3: 'Budget, level 2, collapsed, 2 hidden'
 expect: text:map-pill:3: '+2'

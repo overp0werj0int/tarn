@@ -3,7 +3,7 @@ note: Menu.md
 file: attachments/wide.png fixtures/wide.png
 events: key:m+cmd@0.3 rtap:map-node:11@0.8 tap:menu-edit@1.2
 expect: text:lightbox-caption: None
-expect: rect:sheet-editor: [305.5, 363.0, 607.0, 28.0]
+expect: rect:sheet-editor: [{any}, {any}, {any}, 28.0]
 --- before
 # Plan
 

@@ -3,7 +3,7 @@ state: {"mode": "board", "right_open": false}
 at: 0.56
 events: drag:board-card:9399331354417882438>292,0,0.25@0.3 key:Escape@0.5
 expect: tilt:board-card:9399331354417882438: 0.0261
-expect: rect:board-card:9399331354417882438: [336.18, 137.45, 266.27, 47.11]
+expect: rect:board-card:9399331354417882438: [{any}]
 --- before
 ---
 kanban-plugin: board

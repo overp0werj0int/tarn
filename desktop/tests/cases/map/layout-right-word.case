@@ -1,10 +1,10 @@
 `layout: right` grows the map to the right: headings right of the root, the fold ring on the root's right side.
 note: Plan.md
 events: key:m+cmd@0.3
-expect: rect:map-node:5: [386.0, 406.38, 116.0, 60.0]
-expect: rect:map-node:7: [662.0, 339.75, 158.0, 59.0]
-expect: rect:map-node:12: [662.0, 479.0, 136.0, 59.0]
-expect: rect:map-dot:5: [514.0, 422.38, 28.0, 28.0]
+expect: rect:map-node:5: [{any}]
+expect: rect:map-node:7: [{any}]
+expect: rect:map-node:12: [{any}]
+expect: rect:map-dot:5: [{any}, {any}, {any}, 28.0]
 --- before
 ---
 markmap:

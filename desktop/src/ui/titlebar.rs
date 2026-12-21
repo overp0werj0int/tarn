@@ -570,32 +570,3 @@ fn focus_bar(v: V) -> El {
         .child(hint)
         .child(inner)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::topbar_sep_color;
-    use crate::roles::Roles;
-    use crate::theme::theme_pal;
-    use crate::ui::editor::topbar_border;
-
-    #[test]
-    fn dark_topbar_border_is_quieter_than_frame_and_sep_is_inset() {
-        let luma = |c: rune::Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-        for id in ["ink", "nord", "gruvbox-dark", "catppuccin-mocha", "tokyo-night", "rose-pine", "solarized-dark"] {
-            let p = theme_pal(id, true);
-            let frame = Roles::panel(p).hairline;
-            let bar = topbar_border(p);
-            let sep = topbar_sep_color(p);
-            assert!(luma(p.bg) < luma(bar) && luma(bar) < luma(frame), "{id}: topbar border sits between bg and frame hairline");
-            assert!(luma(sep) < luma(p.bg), "{id}: dark topbar separator must be darker than p.bg so it looks inset");
-        }
-        let oled = theme_pal("black", true);
-        assert!(luma(topbar_sep_color(oled)) > luma(oled.bg), "pure black theme keeps separator visible");
-
-        for id in ["paper", "white"] {
-            let p = theme_pal(id, false);
-            assert_eq!(topbar_border(p), p.line, "{id}: light topbar border unchanged");
-            assert_eq!(topbar_sep_color(p), p.line, "{id}: light topbar separator unchanged");
-        }
-    }
-}

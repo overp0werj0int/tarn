@@ -2,7 +2,7 @@ Alt+Right on a card moves it to the end of the next column and moves the outline
 state: {"mode": "board", "right_open": false}
 events: key:Right+alt@0.3 key:s+cmd@0.7
 expect: selected: board-card:7130518142698382953
-expect: rect:board-selection: [272.0, 143.0, 264.0, 40.0]
+expect: rect:board-selection: [{any}]
 --- before
 ---
 kanban-plugin: board

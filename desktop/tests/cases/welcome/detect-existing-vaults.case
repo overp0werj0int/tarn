@@ -1,13 +1,13 @@
 Welcome screen auto-detects existing Obsidian and Logseq vaults read-only as quiet choice_card rows and opens them in place without modifying plain Markdown (P-SIDE-04).
 scene: welcome
-events: tap:detected-0@0.3 tap:file:Idea.md@0.8 tap:vault-switcher@1.2 tap:menu-switch@1.5
+events: tap:detected-0@0.3 tap:file:Idea.md@0.8 tap:vault-switcher@1.2 tap:menu-more@1.5
 expect: text:detected-vaults: 'DETECTED VAULTS LogseqGraph Logseq → ~/LogseqGraph Open in place — keeps plain Markdown untouched'
 expect: role:detected-0: radio
 expect: label:detected-0: 'LogseqGraph (Logseq) — Open in place — keeps plain Markdown untouched'
 expect: text:detected-src-0: 'Logseq'
 expect: rect:detected-1: None
 expect: contrast:detected-vaults: 6 texts at 4.5:1 or more, 0 marks at 3:1 or more
-expect: text:recent-2: 'ObsidianVault ~/ObsidianVault 1 note'
+expect: text:recent-0: 'ObsidianVault ~/ObsidianVault 1 note'
 expect: state:vaults: {any}"name": "ObsidianVault"{any}
 --- before
 # Initial

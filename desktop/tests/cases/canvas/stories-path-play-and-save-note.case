@@ -4,7 +4,7 @@ state: {"left_open": true}
 at: 3.6
 events: tap:canvas:Canvases|Storyboard.canvas@0.2 tap:toggle-right@0.8 key:p+cmd+shift@1.1 key:Right@1.45 key:Escape@1.8 tap:canvas-path-save-note@2.2
 expect: text:crumb-file: 'Storyboard draft'
-expect: file:Storyboard draft.md: Storyboard draft.md (66 bytes)
+expect: file:Storyboard draft.md: Storyboard draft.md (65 bytes)
 --- before
 # Note
 --- file Brief.md

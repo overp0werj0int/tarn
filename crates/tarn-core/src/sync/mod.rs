@@ -215,17 +215,6 @@ pub struct Outcome {
     pub base: Option<(PathBuf, Vec<u8>)>,
 }
 
-impl Outcome {
-    /// Saves the base record now, for tests that applied the outcome themselves.
-    #[cfg(test)]
-    pub fn save_base(&self) -> Result<(), String> {
-        match &self.base {
-            Some((p, b)) => crate::vault::write_atomic(p, b).map_err(|e| e.to_string()),
-            None => Ok(()),
-        }
-    }
-}
-
 fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
 }
@@ -680,6 +669,3 @@ fn run_with(store: &dyn Store, r: &Remote, root: &Path, device: &str, bp: &Optio
     out.base = bp.map(|p| (p, serde_json::to_vec(&Base { files: new_base, folders: new_dirs, stamps }).unwrap_or_default()));
     Ok(out)
 }
-
-#[cfg(test)]
-mod tests;

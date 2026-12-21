@@ -189,38 +189,3 @@ pub fn watch_theme(waker: rune::Waker) -> Arc<AtomicBool> {
     });
     flag
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn reports_outside_edits_and_removals() {
-        let dir = std::env::temp_dir().join(format!("tarn-watch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("Sub")).unwrap();
-        std::fs::write(dir.join("A.md"), "one").unwrap();
-        std::fs::write(dir.join("Sub/B.md"), "two").unwrap();
-        let w = super::start(dir.clone(), None, None, super::EVERY);
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        std::fs::write(dir.join("A.md"), "one, edited elsewhere").unwrap();
-        std::fs::remove_file(dir.join("Sub/B.md")).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(2200));
-        let c = std::mem::take(&mut *w.inbox.lock().unwrap());
-        assert_eq!(c.changed, vec![("A.md".to_string(), "one, edited elsewhere".to_string())]);
-        assert_eq!(c.removed, vec!["Sub/B.md".to_string()]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_lone_note_is_watched_alone() {
-        let dir = std::env::temp_dir().join(format!("tarn-watch-lone-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sub")).unwrap();
-        for f in ["a.md", "b.md", "sub/c.md"] {
-            std::fs::write(dir.join(f), "x").unwrap();
-        }
-        let all = super::snapshot(&dir, None);
-        assert_eq!(all.keys().cloned().collect::<Vec<_>>(), ["a.md", "b.md", "sub/c.md"]);
-        let one = super::snapshot(&dir, Some(&["a.md".to_string()]));
-        assert_eq!(one.keys().cloned().collect::<Vec<_>>(), ["a.md"]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}

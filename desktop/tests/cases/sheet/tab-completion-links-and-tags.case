@@ -1,7 +1,7 @@
 Card mini-editor shares inline Tab completion for [[wikilink#heading]], #tag, and [label](https://...) URLs, Esc dismisses the popup without closing the sheet, and Tab cycles through completion slots.
 note: Sprint.md
 state: {"mode": "board", "left_open": false, "right_open": false}
-events: key:Down@0.3 key:Enter@0.5 type:_[[Re@0.8 key:Tab@1.3 type:_#des@1.6 key:Escape@2.1 type:ign_#shi@2.4 key:Tab@3.1 type:_[Docs](https://qu@3.4 key:Tab@4.4 key:Tab@4.8 type:Refs#A@5.2 key:Tab@5.8 key:Enter+cmd@6.2
+events: key:Down@0.3 key:Enter@0.5 type:_[[Re@0.8 key:Tab@1.3 type:_#des@1.6 key:Escape@2.1 type:ign_#shi@2.4 key:Tab@3.1 type:_[Docs](https://ta@3.4 key:Tab@4.4 key:Tab@4.8 type:Refs#A@5.2 key:Tab@5.8 key:Enter+cmd@6.2
 expect: focus: note-keys (no ring)
 --- before
 ---

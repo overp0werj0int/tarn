@@ -2,7 +2,7 @@ In mini edit cards, the Modified state appears in the right corner of the footer
 state: {"mode": "board", "right_open": false}
 events: key:Down@0.2 key:e@0.5 type:X@0.8
 expect: text:card-sheet-header: 'Todo Open Tag'
-expect: text:sheet-footer: '⎋ cancels ⌃ ⏎ saves Modified'
+expect: text:sheet-footer: '⎋ Cancels ⌃ ⏎ Saves Modified'
 expect: text:sheet-dirty: 'Modified'
 --- before
 ---

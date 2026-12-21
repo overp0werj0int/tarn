@@ -1,7 +1,7 @@
 A footnote's menu only edits and copies.
 note: Foot.md
-events: key:m+cmd@0.3 key:l@0.6 key:j@0.8 type:_@1.0 rtap:map-node:9@1.4
-expect: text:node-menu: 'Edit F2 Copy Markdown ⌃ C'
+events: key:m+cmd@0.3 key:Right@0.6 key:Down@0.8 key:f@1.0 rtap:map-node:9@1.4
+expect: text:node-menu: 'Preview ␣ Edit F2 Copy Markdown ⌃ C'
 --- before
 ---
 markmap:

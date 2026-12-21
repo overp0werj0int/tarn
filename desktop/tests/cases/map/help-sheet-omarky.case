@@ -1,9 +1,9 @@
 ? on the map opens the help sheet with Navigate, Edit and Naming a node on the left and Canvas, Find & views, File and App on the right, showing the unified keymap chords.
 note: Trip.md
 events: key:m+cmd@0.3 key:?@0.8
-expect: text:help-Navigate: "NAVIGATE ← h → l Select left / right ↑ k ↓ j Select up / down ↖ g g Root ⇟ ⇞ Page down / up ␣ f Fold or unfold ⇧ ␣ F Fold or unfold the branch ] [ Unfold everything / fold to a level ⌃ ⏎ Follow the node's link"
-expect: text:help-Canvas: 'CANVAS 0 1 ⇧ 1 Fit the map L Choose the layout + = ⌃ = ⌃ + - ⌃ - Zoom in / out ⌃ 0 Zoom 100% c Centre the node'
-expect: text:help-Edit: 'EDIT F2 e E Edit the node / its branch ⇧ F10 or right-click Node menu ⇥ ⏎ ⇧ ⏎ Add a child / sibling / sibling before ⌦ ⌫ Delete the branch x Tick the task ⌥ ↑ ⌥ ↓ ⌥ ← ⌥ → Move the node ⇧ ⇥ Outdent ⌃ ⌥ 1 – ⌃ ⌥ 6 Heading 1 to 6 ⌃ ⌥ 0 ⌃ ⇧ 7 ⌃ ⇧ 8 ⌃ ⇧ 9 Convert to paragraph / task / bullet / number ⌃ Z ⌃ ⇧ Z ⌃ Y Undo / redo ⌃ X ⌃ C ⌃ ⇧ C Cut / copy node / branch ⌃ ⇧ A Copy the whole note ⌃ V Paste as child / sibling'
-expect: text:help-Find & views: 'FIND & VIEWS ⌃ F / Find n F3 ⌃ G N ⇧ F3 ⌃ ⇧ G Next / previous match ⎋ Close find or cancel drag b B ⌃ B Sidebar o O ⌃ O Outline ⌃ E p ⌃ P m ⌃ M ⌃ ⇧ K Source / preview / map / board z . , i Zen / settings / image ? ⌃ / F1 This sheet'
+expect: text:help-Navigate: "NAVIGATE ← / → Select left / right ↑ / ↓ Select up / down ⇧ ← / ⇧ → / ⇧ ↑ / ⇧ ↓ / ⌃ ⇧ ␣ Multi-select ↖ Root ⇟ / ⇞ Page down / up ␣ Preview the node [ / ] Fold / unfold F Fold or unfold ⇧ F Fold or unfold sub-branches ⌃ ; Show branch only } / { Unfold everything / fold to a level ⌃ ⏎ Follow the node's link"
+expect: text:help-Canvas: 'CANVAS 0 Fit the map ⇧ L Choose the layout + / - Zoom in / out ⌃ 0 Zoom 100% C Centre the node'
+expect: text:help-Edit: 'EDIT F2 / ⇧ E Edit the node / its branch ⇧ F10 Node menu ⇥ / ⏎ / ⇧ ⏎ Add a child / sibling / sibling before ⌦ Delete the branch X Tick the task ⌥ ↑ / ⌥ ↓ / ⌥ ← / ⌥ → Move the node ⇧ M Move node to heading ⇧ ⇥ Outdent ⌃ ⌥ 1 – ⌃ ⌥ 6 Heading 1 to 6 ⌃ ⌥ 0 / ⌃ ⇧ 7 / ⌃ ⇧ 8 / ⌃ ⇧ 9 Convert to paragraph / task / bullet / number ⌃ Z / ⌃ ⇧ Z Undo / redo ⌃ X / ⌃ C / ⌃ ⇧ C Cut / copy node / branch ⌃ ⇧ A Copy the whole note ⌃ V Paste as child / sibling'
+expect: text:help-Find & views: 'FIND & VIEWS ⌃ F Find N / ⇧ N Next / previous match ⎋ Close find or cancel drag B Sidebar O Outline ⌃ E / ⌃ ⇧ E / P / M / K Source / edit / preview / map / board Z / , / I Zen / settings / image ? This sheet'
 --- before
 # Trip

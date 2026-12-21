@@ -1,6 +1,6 @@
 Unfolding the footnotes group shows each footnote.
 note: Trip.md
-events: key:m+cmd@0.3 key:l@0.8 key:j@1.0 type:_@1.3
+events: key:m+cmd@0.3 key:Right@0.8 key:Down@1.0 key:f@1.3
 expect: nodes: 5 7 footnotes 9 10
 expect: label:map-node:9: '1. First., level 3'
 --- before

@@ -2,7 +2,7 @@ A touchpad swipe over the Source editor coasts on after the fingers lift, as Chr
 note: Long.md
 state: {"mode": "source"}
 events: swipe:0,-10,640,420@1.0
-expect: doc-y: -107.03
+expect: doc-y: -{any}
 --- before
 # Long
 

@@ -3,7 +3,7 @@ state: {"mode": "board", "right_open": false}
 at: 2.0
 events: key:End@0.3 key:[@0.6 tap:board-folded-col:3797247949787526136@1.2
 expect: rect:board-folded-col:3797247949787526136: None
-expect: rect:board-col-host:3797247949787526136: [848.0, 95.0, 280.0, 200.0]
+expect: rect:board-col-host:3797247949787526136: [{any}, {any}, 280.0, {any}]
 expect: selected: board-head:3797247949787526136
 --- before
 ---

@@ -2317,13 +2317,6 @@ pub fn find_all_with(doc: &Doc, matcher: &md::FindMatcher) -> Vec<Match> {
 }
 
 /// Every case-insensitive, non-overlapping match of `q`, in document order (RD-55).
-#[cfg(test)]
-pub fn find_all(doc: &Doc, q: &str) -> Vec<Match> {
-    let Ok(m) = md::FindMatcher::compile(q, md::FindOpts::default()) else {
-        return Vec::new();
-    };
-    find_all_with(doc, &m)
-}
 
 /// Byte range and replacement character to tick (`done`) or clear the task box on 0-based `line`.
 pub fn toggle_task_splice(src: &str, line: usize, done: bool) -> Option<(std::ops::Range<usize>, &'static str)> {
@@ -2762,6 +2755,3 @@ pub fn front_matter_summary(title: &str, fields: &[Field]) -> FrontMatterSummary
     let title_hidden = usize::from(!title.trim().is_empty());
     FrontMatterSummary { tags, status, date, more: hidden_fields + title_hidden }
 }
-
-#[cfg(test)]
-mod tests;

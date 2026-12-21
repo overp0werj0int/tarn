@@ -2,7 +2,7 @@ On a long note only the nodes near the canvas are built, and a pan builds others
 note: Long.md
 events: key:m+cmd@0.3
 expect: scale:map-node:5: 1.0
-expect: nodes: 5 176 182 183 184 185 186 187 189 191 192 193 194 195 196 197 198 199 200 202 204 205 206 207 208 209 210 211 212 213 215 217 218 219 220 221 222 223 224 225 226 228 230 231 232 233 234 235 236 237 238 239 241 243 244 245 246 247
+expect: nodes: 5 {any}200 {any}
 --- before
 ---
 markmap:

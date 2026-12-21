@@ -1,0 +1,26 @@
+Typeset preview renders Tufte right-margin sidenotes and toggles between Typeset and Default layout via the L picker.
+note: Essay.md
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:100,100@0.3 key:L@0.6 key:1@1.0 key:s+cmd@1.5
+expect: rect:layouts: None
+--- before
+---
+title: Essay
+preview-layout: typeset
+---
+
+# Essay
+
+Opening prose with a note.[^1]
+
+[^1]: Margin commentary.
+--- after
+---
+title: Essay
+---
+
+# Essay
+
+Opening prose with a note.[^1]
+
+[^1]: Margin commentary.

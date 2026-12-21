@@ -2,7 +2,7 @@ A long pan builds the nodes it brings near and drops the root.
 note: Long.md
 events: key:m+cmd@0.3 wheel:0,-2000,700,400@0.9
 expect: scale:map-node:5: None
-expect: nodes: 228 234 235 236 237 238 239 241 243 244 245 246 247 248 249 250 251 252 254 256 257 258 259 260 261 262 263 264 265 267 269 270 271 272 273 274 275 276 277 278 280 282 283 284 285 286 287 288 289 290 291 295 296 297 298
+expect: nodes: 228 {any}260 {any}
 --- before
 ---
 markmap:

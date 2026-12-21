@@ -1,6 +1,6 @@
 h moves selection left into the previous column.
 state: {"mode": "board", "right_open": false}
-events: key:Right@0.2 key:h@0.4
+events: key:Right@0.2 key:Left@0.4
 expect: selected: board-card:9399331354417882438
 --- before
 ---

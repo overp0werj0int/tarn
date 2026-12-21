@@ -1,6 +1,6 @@
 Clicking a #tag inside a Kanban card filters the board for that tag instead of opening sidebar search.
 state: {"mode": "board", "right_open": false}
-events: tap:tag:ui@0.2
+events: tap:board-card-tag:10173445015552079248:0@0.2
 expect: text:board-count:10736194977767075865: '2/3'
 expect: focus: note-keys (no ring)
 --- before

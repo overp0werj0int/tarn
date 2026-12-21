@@ -1,6 +1,6 @@
 Tab leaves the Kanban columns stop for the next stop and skips the #tag chips on the cards.
 state: {"mode": "board", "left_open": false, "right_open": false}
-events: key:Tab@0.3 key:Tab@0.5 key:Tab@0.7 key:Tab@0.9 key:Tab@1.1
+events: key:Tab@0.2 key:Tab@0.4 key:Tab@0.6 key:Tab@0.8 key:Tab@1.0 key:Tab@1.2
 expect: focus: toggle-left (ring shown)
 --- before
 ---

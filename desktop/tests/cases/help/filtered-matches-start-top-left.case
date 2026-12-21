@@ -3,6 +3,6 @@ note: L.md
 events: tap:editor@0.2 key:F1@0.5 type:tab@0.8
 expect: rect:help-col-1: [660.0, 140.0, 510.0, 0.0]
 expect: text:help-col-0: 'WRITE ⇥ / ⇧ ⇥ Indent / outdent FILE ⌃ ⇥ / ⌃ ⇧ ⇥ Next / previous tab ⌃ 1 – ⌃ 9 Switch tab 1 to 9 ⌃ W / ⌃ ⇧ T Close / reopen tab SIDEBAR & TABS F2 Rename selected note or folder ⌦ Move selected note or tab to trash ⌥ ↑ / ⌥ ↓ Reorder open tab up / down ← / → Fold / unfold folder in tree ⇧ F10 Row context menu'
-expect: text:help-search-row: 'tab ↑ ↓ select'
+expect: text:help-search-row: 'tab ↑ ↓ Select'
 --- before
 one

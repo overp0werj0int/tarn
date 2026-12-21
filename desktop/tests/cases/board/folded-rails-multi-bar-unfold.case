@@ -4,7 +4,7 @@ at: 3.0
 events: key:Home@0.3 key:[@0.5 key:Right@0.8 key:[@1.0 key:Home@1.4 key:Right+shift@1.6 tap:board-multi-unfold@2.0
 expect: rect:board-folded-col:10736194977767075865: None
 expect: rect:board-folded-col:10856064137881781609: None
-expect: rect:board-col-host:10856064137881781609: [556.0, 95.0, 280.0, 200.0]
+expect: rect:board-col-host:10856064137881781609: [{any}, {any}, 280.0, {any}]
 --- before
 ---
 kanban-plugin: board

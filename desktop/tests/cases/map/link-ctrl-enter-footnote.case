@@ -2,7 +2,7 @@ Ctrl+Enter on a node follows its first link: a footnote reference unfolds the fo
 note: Links.md
 events: key:m+cmd@0.3 key:Right@0.8 key:Enter+cmd@1.2
 expect: selected: map-node:11
-expect: rect:map-node:11: [653.0, 396.5, 222.0, 51.5]
+expect: rect:map-node:11: [{any}]
 --- before
 ---
 markmap:

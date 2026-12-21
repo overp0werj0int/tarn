@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The loop for work on the desktop app. Edit, `./dev check`, repeat; test what you touched;
-# build the app once at the end.
+# The loop for work on the desktop app. Edit, `./dev check`, repeat; build once with `./dev build`,
+# and drive the external test suite with `./dev test [filter]`.
 #
 #   ./dev check            types and borrows only, no code: 1 to 3 seconds after an edit
 #   ./dev clippy           the same, with lints
-#   ./dev test [filter]    the tests, built unoptimized with Cranelift: seconds to build
 #   ./dev build            a runnable binary at target/fast/tarn, to try a change at once
+#   ./dev test [filter]    external test suite (lint, specs, CLI/MCP, FSM, behavior cases) on one binary
 #   ./dev run -- ARGS      build that binary and run it
 #   ./dev app              the app itself: plain `cargo build`, target/debug/tarn
 #
@@ -15,13 +15,9 @@
 # binary runs the app's own code unoptimized: right for behaviour, wrong for timing. Measure
 # frame times, and make screenshots others will judge, on `./dev app` or a release build.
 #
-# Every command runs at the lowest CPU and disk priority and under a memory cap, so a compile
+# Every build runs at the lowest CPU and disk priority and under a memory cap, so a compile
 # cannot take the desktop down or make it stutter. TARN_DEV_MEM (default 2400M) and
 # CARGO_BUILD_JOBS (default 2) change the limits.
-#
-# `./dev test` runs through `tests/run-bounded.py` with a stall timeout
-# (TARN_TEST_STALL_SECS, default 120s), a wall-clock cap (TARN_TEST_MAX_SECS, default 900s),
-# and RUST_TEST_THREADS defaulted to 1 (TARN_TEST_THREADS) to prevent ENV-lock stalls.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,31 +25,39 @@ toolchain="${TARN_DEV_TOOLCHAIN:-nightly-2026-11-17}"
 cmd="${1:-check}"
 [ $# -gt 0 ] && shift
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+
+run_bounded() {
+    if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true 2>/dev/null; then
+        systemd-run --user --scope --quiet \
+            -p MemoryMax="${TARN_DEV_MEM:-2400M}" -p MemorySwapMax=0 -p CPUWeight=20 -p IOWeight=20 \
+            "$@"
+    else
+        "$@"
+    fi
+}
+
 case "$cmd" in
-    check | clippy | test | build | run)
+    check | clippy | build | run)
         if ! rustup run "$toolchain" rustc -V >/dev/null 2>&1; then
             echo "dev: toolchain $toolchain is not installed. Install it with:" >&2
             echo "  rustup toolchain install $toolchain --profile minimal -c rustc-codegen-cranelift-preview -c clippy" >&2
             exit 1
         fi
-        run=(nice -n 19 cargo "+$toolchain" --config .cargo/fast.toml "$cmd" --profile fast "$@")
-        if [ "$cmd" = "test" ]; then
-            export RUST_TEST_THREADS="${TARN_TEST_THREADS:-1}"
-            run=(python3 tests/run-bounded.py "${run[@]}")
+        run_bounded nice -n 19 cargo "+$toolchain" --config .cargo/fast.toml "$cmd" --profile fast "$@"
+        ;;
+    test)
+        # Single-binary external test suite: build target/fast/tarn if missing, then drive it externally.
+        if [ ! -x target/fast/tarn ]; then
+            ./dev build
         fi
+        exec python3 tests/run.py --fast "$@"
         ;;
     app)
         # The pinned stable toolchain and the dev profile, as plain `cargo build`.
-        run=(nice -n 19 cargo build "$@")
+        run_bounded nice -n 19 cargo build "$@"
         ;;
     *)
         sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
-if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true 2>/dev/null; then
-    exec systemd-run --user --scope --quiet \
-        -p MemoryMax="${TARN_DEV_MEM:-2400M}" -p MemorySwapMax=0 -p CPUWeight=20 -p IOWeight=20 \
-        "${run[@]}"
-fi
-exec "${run[@]}"

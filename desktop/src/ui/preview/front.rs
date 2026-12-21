@@ -483,14 +483,3 @@ pub(super) fn card(cx: &Cx, title: &str, fields: &[Field]) -> El {
     body = body.child(rows);
     el().w_full().padding(pad).radius(6.0).fill(c.card).child(body)
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::blocks::is_front_matter_date;
-
-    #[test]
-    fn blk_95_dates() {
-        assert!(is_front_matter_date("2026-09-30") && is_front_matter_date("2026-09-30 12:00") && is_front_matter_date("2026-09-30T12:00"));
-        assert!(!is_front_matter_date("2026-9-30") && !is_front_matter_date("Sep 30") && !is_front_matter_date("2026-09-301"));
-    }
-}

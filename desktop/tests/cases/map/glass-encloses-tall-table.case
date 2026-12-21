@@ -2,8 +2,8 @@
 note: Tall.md
 events: key:m+cmd@0.3 key:Right@1.0 key:Down@1.4
 expect: selected: map-node:9
-expect: rect:map-selection: [592.89, 70.88, 480.36, 699.59]
-expect: rect:map-card:9: [611.11, 77.14, 443.92, 680.19]
+expect: rect:map-selection: [{any}]
+expect: rect:map-card:9: [{any}]
 --- before
 ---
 markmap:

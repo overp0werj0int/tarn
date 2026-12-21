@@ -211,29 +211,3 @@ pub fn selection_bar_pos(
     let y = raw_below.clamp(top_limit, (bottom_limit - bar_h).max(top_limit));
     Some(SelectionBarPlacement { x, y, flipped_below: true })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn selection_bar_places_6pt_above_and_flips_below_near_top_edge() {
-        let bounds = [0.0, 40.0, 1280.0, 760.0];
-        let w = mini_bar_w(4);
-
-        let mid = selection_bar_pos([300.0, 200.0, 120.0, 24.0], [300.0, 200.0, 120.0, 24.0], w, bounds).unwrap();
-        assert!(!mid.flipped_below);
-        assert_eq!(mid.x, 300.0);
-        assert!((200.0 - (mid.y + MINI_BAR_H) - SEL_BAR_GAP).abs() < 1e-4);
-
-        let near_top = selection_bar_pos([300.0, 52.0, 120.0, 24.0], [300.0, 52.0, 120.0, 24.0], w, bounds).unwrap();
-        assert!(near_top.flipped_below);
-        assert!((near_top.y - (52.0 + 24.0 + SEL_BAR_GAP)).abs() < 1e-4);
-
-        let right_edge = selection_bar_pos([1240.0, 200.0, 30.0, 24.0], [1240.0, 200.0, 30.0, 24.0], w, bounds).unwrap();
-        assert!(right_edge.x + w <= 1280.0 - 8.0 + 1e-4);
-
-        assert!(selection_bar_pos([300.0, 10.0, 120.0, 20.0], [300.0, 10.0, 120.0, 20.0], w, bounds).is_none());
-        assert!(selection_bar_pos([300.0, 820.0, 120.0, 20.0], [300.0, 820.0, 120.0, 20.0], w, bounds).is_none());
-    }
-}

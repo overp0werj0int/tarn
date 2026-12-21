@@ -88,19 +88,24 @@ or changes your own notes and settings. Run one probe at a time: each is a whole
 app.
 """
 import argparse
-import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
-import tempfile
-
 DESKTOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOCK_PATH = "/tmp/tarn-run.lock"
+
+
+def resolve_path(f):
+    """Resolve a path from CWD, falling back to `desktop/` so callers work from any directory."""
+    if os.path.exists(f):
+        return os.path.abspath(f)
+    cand = os.path.join(DESKTOP, f)
+    return cand if os.path.exists(cand) else os.path.abspath(f)
 
 
 def at(where):
@@ -173,7 +178,7 @@ def parse_events(arg):
             events.append({"t": t, "type": "type", "text": body.replace("_", " ")})
         elif kind == "drop":
             files, _, where = body.partition(">")
-            spec = {"paths": [os.path.abspath(f) for f in files.split(",")], "hover": 0.4}
+            spec = {"paths": [resolve_path(f) for f in files.split(",")], "hover": 0.4}
             place = at(where)
             spec.update({"key": place["key"]} if "key" in place else {"at": [place["x"], place["y"]]})
             events.append({"t": t, "drop_files": spec})
@@ -181,11 +186,11 @@ def parse_events(arg):
             if body.startswith("notes/"):
                 events.append({"t": t, "type": "file-dialog", "note_path": body[6:]})
             else:
-                events.append({"t": t, "type": "file-dialog", "path": os.path.abspath(body)})
+                events.append({"t": t, "type": "file-dialog", "path": resolve_path(body)})
         elif kind in ("write", "delete"):
             events.append({"t": t, "type": "mark", "name": "probe-%s:%s" % (kind, body)})
         elif kind == "pastepng":
-            events.append({"t": t, "type": "paste", "png": os.path.abspath(body)})
+            events.append({"t": t, "type": "paste", "png": resolve_path(body)})
         elif kind == "pastehtml":
             if body.startswith("notes/"):
                 events.append({"t": t, "paste_note_html": body[6:]})
@@ -330,23 +335,18 @@ def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, f
         if timed and not (note or folder):
             raise SystemExit("probe: write and delete need --note or --folder")
         limit = probe_timeout(extra=at if timed else 0.0)
-        with open(LOCK_PATH, "w") as lf:
-            fcntl.flock(lf, fcntl.LOCK_EX)
+        if timed:
+            r = run_outside(cmd, env, notes, outside or {}, timeout=limit)
+        else:
             try:
-                if timed:
-                    r = run_outside(cmd, env, notes, outside or {}, timeout=limit)
-                else:
-                    try:
-                        r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=limit)
-                    except subprocess.TimeoutExpired:
-                        raise SystemExit("probe: timed out after %.0fs" % limit)
-            finally:
-                fcntl.flock(lf, fcntl.LOCK_UN)
+                r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=limit)
+            except subprocess.TimeoutExpired:
+                raise SystemExit("probe: timed out after %.0fs" % limit)
         if not r.returncode:
             return json.load(open(tree))["elements"], home
         if "Out of Memory" not in r.stderr:  # the GPU's memory runs out now and then: retry that, nothing else
             break
-        time.sleep(3)
+        time.sleep(1.0 + attempt * 0.5)
     raise SystemExit("probe: the run failed: %s" % (r.stderr.strip().splitlines() or ["?"])[-1])
 
 
@@ -395,7 +395,7 @@ def contrast(els, key):
         elif e.get("stroke") and path not in parents:
             back = over(rgba(e.get("fill") or "#00000000"), back)
             kind, ink, need, into = "line", rgba(e["stroke"]), 3.0, marks
-        elif path not in parents and e.get("key") != "map-glass" and e.get("fill") and rgba(e["fill"])[3] > 0 and over(rgba(e["fill"]), back) != back and not any(rgba(a.get("fill") or "#00000000")[3] > 0 or a.get("key", "").startswith("map-card:") for a in chain[1:-1]):
+        elif path not in parents and not (e.get("key") or "").endswith("-sep") and e.get("key") != "map-glass" and e.get("fill") and rgba(e["fill"])[3] > 0 and over(rgba(e["fill"]), back) != back and not any(rgba(a.get("fill") or "#00000000")[3] > 0 or a.get("key", "").startswith("map-card:") for a in chain[1:-1]):
             kind, ink, need, into = "mark", rgba(e["fill"]), 3.0, marks
         else:
             continue

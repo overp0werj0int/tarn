@@ -116,31 +116,3 @@ pub fn azure_shared_key(key: &[u8], account: &str, method: &str, content_length:
     let sig = base64::engine::general_purpose::STANDARD.encode(hmac(key, to_sign.as_bytes()));
     format!("SharedKey {account}:{sig}")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The "GET Object" example in AWS's Signature Version 4 documentation.
-    #[test]
-    fn sigv4_matches_the_aws_example() {
-        let s = SigV4 { access: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "us-east-1", service: "s3" };
-        let empty = sha256_hex(b"");
-        let headers = [
-            ("host", "examplebucket.s3.amazonaws.com".to_string()),
-            ("range", "bytes=0-9".to_string()),
-            ("x-amz-content-sha256", empty.clone()),
-            ("x-amz-date", "20130524T000000Z".to_string()),
-        ];
-        let auth = s.authorization("GET", "/test.txt", "", &headers, &empty, "20130524T000000Z", "20130524");
-        assert!(auth.ends_with("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"), "{auth}");
-    }
-
-    #[test]
-    fn dates_and_encoding() {
-        assert_eq!(amz_dates(1_369_353_600), ("20130524T000000Z".to_string(), "20130524".to_string()));
-        assert_eq!(rfc1123(1_369_353_600), "Fri, 24 May 2013 00:00:00 GMT");
-        assert_eq!(uri_encode("Drafts/On slow software.md", true), "Drafts/On%20slow%20software.md");
-        assert_eq!(uri_encode("a/b", false), "a%2Fb");
-    }
-}

@@ -1,9 +1,9 @@
 The Menu key opens the selected node's menu with every item a heading has, its first item marked.
 note: Menu.md
 file: attachments/wide.png fixtures/wide.png
-events: key:m+cmd@0.3 key:l@0.6 key:ContextMenu@0.9
+events: key:m+cmd@0.3 key:Right@0.6 key:ContextMenu@0.9
 expect: focus: menu-add-child (ring shown)
-expect: text:node-menu: 'Add child ⇥ Add sibling ⏎ Edit F2 Edit branch in sheet E Fold ␣ Convert to paragraph ⌃ ⌥ 0 Convert to task ⌃ ⇧ 7 Convert to bulleted list ⌃ ⇧ 8 Convert to numbered list ⌃ ⇧ 9 Cut ⌃ X Copy Markdown ⌃ C Copy branch ⌃ ⇧ C Paste ⌃ V Delete ⌦'
+expect: text:node-menu: 'Add child ⇥ Add sibling ⏎ Preview ␣ Edit F2 Edit branch in sheet ⇧ E Fold F Show branch only ⌃ ; Convert to paragraph ⌃ ⌥ 0 Convert to task ⌃ ⇧ 7 Convert to bulleted list ⌃ ⇧ 8 Convert to numbered list ⌃ ⇧ 9 Cut ⌃ X Copy Markdown ⌃ C Copy branch ⌃ ⇧ C Paste ⌃ V Delete ⌦'
 --- before
 # Plan
 

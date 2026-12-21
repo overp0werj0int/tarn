@@ -47,12 +47,14 @@ by the clock (a pasted image).
 Each case is a whole copy of the app, run one at a time. --keep leaves each run's folder.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import difflib
 import glob
 import os
 import shutil
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
@@ -198,23 +200,49 @@ def main():
     ap.add_argument("--bin", default=os.environ.get("TARN_BIN"))
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("-j", "--jobs", type=int, default=int(os.environ.get("TARN_TEST_JOBS", min(4, os.cpu_count() or 4))))
+    ap.add_argument("-q", "--quiet", action="store_true", help="print only failing cases and the summary")
     a = ap.parse_args()
     binary = a.bin or os.path.join(probe.DESKTOP, "target", "fast" if a.fast else "debug", "tarn")
     if not os.path.exists(binary):
         raise SystemExit("cases: no binary at %s" % binary)
     paths = sorted(glob.glob(os.path.join(HERE, "cases", "**", "*.case"), recursive=True))
     cases = [Case(p) for p in paths if not a.filters or any(w in p for w in a.filters)]
-    failed = 0
-    for case in cases:
+    # Schedule slower --realtime (write:/delete:) cases first so workers stay balanced.
+    order = sorted(
+        cases,
+        key=lambda c: (0 if any(("write:" in e or "delete:" in e) for e in c.events) else 1, c.name),
+    )
+
+    def exec_case(case):
         try:
-            problems = run(case, binary, a.keep)
+            return case, run(case, binary, a.keep)
         except SystemExit as e:
-            problems = [str(e)]
-        print("%s  %s  (%s)" % ("FAIL" if problems else "ok  ", case.name, case.says))
-        for p in problems:
-            print("    " + p.replace("\n", "\n    "))
-        failed += bool(problems)
-    print("%d cases, %d failed" % (len(cases), failed))
+            return case, [str(e)]
+
+    t0 = time.monotonic()
+    failed = 0
+    jobs = max(1, min(a.jobs, len(order) or 1))
+    if jobs == 1:
+        results = [exec_case(c) for c in order]
+        for case, problems in results:
+            if problems or not a.quiet:
+                print("%s  %s  (%s)" % ("FAIL" if problems else "ok  ", case.name, case.says))
+                for p in problems:
+                    print("    " + p.replace("\n", "\n    "))
+            failed += bool(problems)
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as ex:
+            futs = [ex.submit(exec_case, c) for c in order]
+            for fut in as_completed(futs):
+                case, problems = fut.result()
+                if problems or not a.quiet:
+                    print("%s  %s  (%s)" % ("FAIL" if problems else "ok  ", case.name, case.says), flush=True)
+                    for p in problems:
+                        print("    " + p.replace("\n", "\n    "), flush=True)
+                failed += bool(problems)
+    dt = time.monotonic() - t0
+    print("%d cases, %d failed (%.1fs, jobs=%d)" % (len(cases), failed, dt, jobs))
     sys.exit(1 if failed else 0)
 
 

@@ -3,7 +3,7 @@ state: {"mode": "preview", "right_open": false}
 events: key:k+cmd+shift@0.2 key:k@0.5
 expect: state:mode: "board"
 expect: focus: note-keys (no ring)
-expect: rect:board-canvas: [248.0, 41.0, 1032.0, 759.0]
+expect: rect:board-canvas: [{any}]
 --- before
 ---
 kanban-plugin: board

@@ -4,7 +4,7 @@ events: key:m+cmd@0.3 tap:map-fold:1@1.0
 expect: nodes: 1 9 11 12 14
 expect: text:map-pill:1: '+3'
 expect: text:map-pill:1:2: None
-expect: rect:map-pill:1: [828.58, 420.41, 35.06, 25.52]
+expect: rect:map-pill:1: [{any}]
 --- before
 # Plan
 

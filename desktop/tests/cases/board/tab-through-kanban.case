@@ -1,8 +1,8 @@
 Tab in Kanban steps from topbar into Kanban header (Right unfolds preamble), then into the columns stop, which holds open columns and folded rails alike (BRD-033).
 state: {"mode": "board", "left_open": false, "right_open": false}
-events: key:Up@0.15 type:_@0.3 key:Tab@0.5 key:Right@0.65 key:Tab@0.8 key:End@0.95
+events: tap:note-keys@0.1 key:Tab@0.2 key:Tab@0.3 key:Tab@0.4 key:Tab@0.5 key:Tab@0.6 key:Right@0.75 key:Tab@0.9 key:End@1.05
 expect: focus: board-columns (ring shown)
-expect: rect:board-title-body: [16.0, 83.0, 864.0, 34.0]
+expect: rect:board-title-body: [{any}]
 --- before
 ---
 kanban-plugin: board

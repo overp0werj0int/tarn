@@ -12,13 +12,16 @@ Run from `desktop/`:
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
-import subprocess
 import sys
 import tempfile
+import time
 
 DESKTOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROBE = os.path.join(DESKTOP, "tests", "probe.py")
+sys.path.insert(0, os.path.join(DESKTOP, "tests"))
+sys.dont_write_bytecode = True
+import probe  # noqa: E402
 
 # Explicit registry mapping every module in `desktop/src/ui/components/*.rs` to the external FSM
 # test(s) below that exercise and verify its live state transitions.
@@ -87,24 +90,61 @@ DIFF_NOTE = """# Release Diff
 
 
 def run_probe(events, prints, extra_args=None, fast=True, bin_path=None):
-    cmd = [sys.executable, PROBE, events, "--print", ",".join(prints)]
-    if bin_path:
-        cmd += ["--bin", bin_path]
-    elif fast:
-        cmd += ["--fast"]
-    if extra_args:
-        cmd += extra_args
-    res = subprocess.run(cmd, cwd=DESKTOP, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise AssertionError(f"probe failed ({res.returncode}):\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}")
+    binary = bin_path or os.path.join(DESKTOP, "target", "fast" if fast else "debug", "tarn")
+    at, size, scale, theme, note, folder, open_note, state, scene = None, "1280x800", "1", None, None, None, None, None, None
+    args = list(extra_args or [])
+    i = 0
+    while i < len(args):
+        flag = args[i]
+        val = args[i + 1]
+        if flag == "--at":
+            at = float(val)
+        elif flag == "--size":
+            size = val
+        elif flag == "--scale":
+            scale = val
+        elif flag == "--theme":
+            theme = val
+        elif flag == "--note":
+            note = val
+        elif flag == "--folder":
+            folder = val
+        elif flag == "--open":
+            open_note = val
+        elif flag == "--state":
+            state = val
+        elif flag == "--scene":
+            scene = val
+        else:
+            raise AssertionError(f"unsupported extra_arg in component_fsm: {flag}")
+        i += 2
+    with tempfile.TemporaryDirectory(prefix="tarn-fsm-probe-") as work:
+        try:
+            els, home = probe.replay(
+                binary,
+                probe.parse_events(events),
+                at,
+                size,
+                scale,
+                theme,
+                work,
+                note=note,
+                folder=folder,
+                open_note=open_note,
+                state=state,
+                scene=scene,
+            )
+        except SystemExit as e:
+            raise AssertionError(f"probe failed: {e}")
+        lines = [probe.answer(w, els, home) for w in prints]
     out = {}
-    for line in res.stdout.splitlines():
+    for line in lines:
         for p in prints:
             prefix = p + ": "
             if line.startswith(prefix):
                 out[p] = line[len(prefix):].strip()
                 break
-    return out, res.stdout
+    return out, "\n".join(lines)
 
 
 def parse_rect(val):
@@ -137,11 +177,11 @@ def write_temp_note(tmp, name, content):
 def fsm_buttons_inputs_and_toast(tmp, fast, bin_path):
     """Verify Button (Sm 24 / Md 32), InputSize (Panel 28 / Dialog 32), and Toast/Undo FSM."""
     note = write_temp_note(tmp, "alpha.md", "# Alpha\n\nHello world.\n")
-    # 1. Sidebar search input (InputSize::Panel = 28 pt) + Copy action in Preview -> Toast pill (30 pt)
+    # 1. Sidebar search input (InputSize::Panel = 28 pt, expanded via side-search-btn) + Copy action in Preview -> Toast pill (30 pt)
     r, _ = run_probe(
-        "tap:mode-preview@0.2 tap:copy-all@0.4",
+        "tap:side-search-btn@0.15 tap:mode-preview@0.35 tap:copy-all@0.55",
         ["rect:search-box", "rect:toast", "text:toast"],
-        ["--note", note, "--at", "0.8"],
+        ["--note", note, "--at", "0.95"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -233,11 +273,11 @@ def fsm_icon_buttons_and_find_toggles(tmp, fast, bin_path):
 def fsm_search_fields_and_empty_states(tmp, fast, bin_path):
     """Verify SearchField (Framed Panel/Dialog + Header) and EmptyState (Sm/Md) + Kbd FSMs."""
     note = write_temp_note(tmp, "search.md", "# Searchable\n\nSome content.\n")
-    # 1. Sidebar SearchField::Framed(Panel): Empty -> NoMatch (EmptyState::Md + clear) -> Clear -> Empty
+    # 1. Sidebar SearchField::Framed(Panel): Closed -> Open via side-search-btn -> NoMatch (EmptyState::Md + clear) -> Clear -> Empty
     r1, _ = run_probe(
-        "tap:search@0.2 type:zzznomatch@0.4",
+        "tap:side-search-btn@0.2 type:zzznomatch@0.45",
         ["rect:search-clear", "rect:empty-search", "rect:empty-clear-search"],
-        ["--note", note, "--at", "1.2"],
+        ["--note", note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -247,9 +287,9 @@ def fsm_search_fields_and_empty_states(tmp, fast, bin_path):
     check(clr_cta is not None and approx(clr_cta[3], 24.0), f"empty-clear-search ButtonSize::Sm expected 24 pt, got {clr_cta}")
 
     r2, _ = run_probe(
-        "tap:search@0.2 type:zzznomatch@0.4 tap:search-clear@1.1",
+        "tap:side-search-btn@0.2 type:zzznomatch@0.45 tap:search-clear@1.2",
         ["rect:search-clear", "rect:empty-search", "focus"],
-        ["--note", note, "--at", "1.6"],
+        ["--note", note, "--at", "1.7"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -728,6 +768,7 @@ def main():
     ap.add_argument("--fast", action="store_true", help="Use target/fast/tarn binary (./dev build)")
     ap.add_argument("--bin", dest="bin_path", help="Explicit Tarn binary path")
     ap.add_argument("--filter", default="", help="Run only FSM functions containing this substring")
+    ap.add_argument("-j", "--jobs", type=int, default=int(os.environ.get("TARN_TEST_JOBS", min(4, os.cpu_count() or 4))))
     args = ap.parse_args()
 
     # Self-check: every module in desktop/src/ui/components/*.rs is registered in VERIFIED_COMPONENTS.
@@ -748,21 +789,33 @@ def main():
         print(f"FAIL: VERIFIED_COMPONENTS points to unknown test(s): {bad_map}", file=sys.stderr)
         sys.exit(1)
 
-    passed = 0
-    failed = []
-    with tempfile.TemporaryDirectory(prefix="tarn-fsm-") as tmp:
-        for fn in TESTS:
-            if args.filter and args.filter not in fn.__name__:
-                continue
+    selected = [fn for fn in TESTS if not args.filter or args.filter in fn.__name__]
+
+    def run_one(fn):
+        with tempfile.TemporaryDirectory(prefix=f"tarn-fsm-{fn.__name__}-") as tmp:
             try:
                 fn(tmp, fast=args.fast, bin_path=args.bin_path)
-                print(f"PASS  {fn.__name__}")
-                passed += 1
+                return fn.__name__, None
             except Exception as e:
-                print(f"FAIL  {fn.__name__}: {e}", file=sys.stderr)
-                failed.append((fn.__name__, str(e)))
+                return fn.__name__, str(e)
 
-    print(f"\nFSM summary: {passed} passed, {len(failed)} failed ({len(actual)} component modules registered)")
+    t0 = time.monotonic()
+    passed = 0
+    failed = []
+    jobs = max(1, min(args.jobs, len(selected) or 1))
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        futs = [ex.submit(run_one, fn) for fn in selected]
+        for fut in as_completed(futs):
+            name, err = fut.result()
+            if err is None:
+                print(f"PASS  {name}", flush=True)
+                passed += 1
+            else:
+                print(f"FAIL  {name}: {err}", file=sys.stderr, flush=True)
+                failed.append((name, err))
+
+    dt = time.monotonic() - t0
+    print(f"\nFSM summary: {passed} passed, {len(failed)} failed ({len(actual)} component modules registered, {dt:.1f}s, jobs={jobs})")
     if failed:
         sys.exit(1)
 

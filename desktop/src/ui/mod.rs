@@ -311,16 +311,8 @@ pub fn baseline_shift(big: TextStyle, small: TextStyle) -> f32 {
     (baseline(big) - baseline(small)).max(0.0)
 }
 
-#[cfg(test)]
-thread_local! {
-    /// How many times the view has run on this thread: a test's proof that something moved
-    /// with no view run (VER-32).
-    pub static VIEWS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
-    #[cfg(test)]
-    VIEWS.with(|n| n.set(n.get() + 1));
     theme::set_scale(cx.env().scale);
     let reduced = cx.system_reduced_motion() || crate::motion::forced();
     cx.reduced_motion(reduced);
@@ -630,69 +622,4 @@ fn map_page(s: &App, outline_shown: bool) {
     let keys = || (0..doc.blocks.len()).map(|i| s.row_key(&doc, i)).collect();
     let gaps = || crate::page::gaps(b, &doc.blocks);
     map.set_rows(note, b, keys, gaps, crate::page::row_estimate_with_lead(b, lead));
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::theme::{THEMES, contrast, theme_pal};
-
-    /// Unified Fey/Linear accent keyboard focus ring reads on every theme against both page and
-    /// sidebar (`>= 3.0:1` WCAG 2.4.13 graphic contrast) and aligns flush inside element bounds.
-    #[test]
-    fn focus_ring_meets_contrast_and_geometry_across_themes() {
-        for t in THEMES {
-            let p = theme_pal(t.id, t.dark);
-            let (w, gap, c) = super::focus_ring(p);
-            for fill in [p.bg, p.side] {
-                assert!(contrast(c, fill) >= 3.0, "{}: focus ring {:.2}:1", t.id, contrast(c, fill));
-            }
-            assert!(w >= 1.5 && (gap + w).abs() < f32::EPSILON, "{}: focus ring {w} wide, {gap} offset", t.id);
-        }
-    }
-
-    #[test]
-    fn shell_frame_geometry_across_sidebar_and_zen_states() {
-        use super::ShellFrame;
-        let top = super::tokens::size::MAIN_TOP;
-        let r = super::tokens::radius::FIELD;
-        let bar_h = super::titlebar::BAR_H;
-
-        let both = ShellFrame::compute(true, false, true, true);
-        assert!(both.framed);
-        assert_eq!(both.top, top);
-        assert_eq!(both.corners, [r, r, 0.0, 0.0]);
-        assert_eq!(both.borders, [1.0, 1.0, 0.0, 1.0]);
-        assert_eq!(both.bar_top(), top + 1.0);
-        assert_eq!(both.bar_bottom(), top + 1.0 + bar_h);
-
-        let left_only = ShellFrame::compute(true, false, true, false);
-        assert!(left_only.framed);
-        assert_eq!(left_only.top, top);
-        assert_eq!(left_only.corners, [r, 0.0, 0.0, 0.0]);
-        assert_eq!(left_only.borders, [1.0, 0.0, 0.0, 1.0]);
-        assert_eq!(left_only.bar_top(), top + 1.0);
-        assert_eq!(left_only.bar_bottom(), top + 1.0 + bar_h);
-
-        let right_only = ShellFrame::compute(true, false, false, true);
-        assert!(right_only.framed);
-        assert_eq!(right_only.top, top);
-        assert_eq!(right_only.corners, [0.0, r, 0.0, 0.0]);
-        assert_eq!(right_only.borders, [1.0, 1.0, 0.0, 0.0]);
-        assert_eq!(right_only.bar_top(), top + 1.0);
-        assert_eq!(right_only.bar_bottom(), top + 1.0 + bar_h);
-
-        let neither = ShellFrame::compute(true, false, false, false);
-        assert!(!neither.framed);
-        assert_eq!(neither.top, 0.0);
-        assert_eq!(neither.corners, [0.0; 4]);
-        assert_eq!(neither.borders, [0.0; 4]);
-        assert_eq!(neither.bar_top(), 0.0);
-        assert_eq!(neither.bar_bottom(), bar_h);
-
-        let zen = ShellFrame::compute(true, true, true, true);
-        assert_eq!(zen, neither);
-
-        let welcome = ShellFrame::compute(false, false, true, true);
-        assert_eq!(welcome, neither);
-    }
 }

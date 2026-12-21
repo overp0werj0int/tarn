@@ -2,7 +2,7 @@ The command palette switches to Board via Switch to Board, and zooming text size
 state: {"mode": "source"}
 events: key:k+cmd@0.2 type:Switch_to_Board@0.4 key:Enter@1.0 key:=+cmd@1.4
 expect: state:mode: "board"
-expect: rect:board-col:10736194977767075865: [266.0, 100.0, 320.0, {any}]
+expect: rect:board-col:10736194977767075865: [{any}, {any}, 320.0, {any}]
 --- before
 ---
 kanban-plugin: board

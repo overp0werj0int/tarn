@@ -144,39 +144,3 @@ pub fn dots(p: &Pal) -> El {
         .child(dot("win-min", "Minimize", |_, tx| tx.minimize()))
         .child(dot("win-max", "Maximize", |_, tx| tx.toggle_maximized()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{TIP_W, name_tip};
-
-    /// C7: a cut name's tooltip is the name, not the file path, in three lines at most.
-    #[test]
-    fn a_cut_names_tooltip_is_three_lines_at_most() {
-        let style = crate::ui::styles::tooltip();
-        let line = rune::text::measure("A", &[], style, None).1;
-        let lines = |t: &str| (rune::text::measure(t, &[], style, Some(TIP_W)).1 / line).round();
-        let deep = "Projects/Archive/2025/Quarterly reviews and retrospectives for the platform team/Q3";
-        let tip = name_tip(&format!("{deep}/Plan.md"));
-        let (name, folder) = tip.split_once('\n').expect("the folder on its own line");
-        assert_eq!(name, "Plan");
-        assert!(folder.starts_with('…') && folder.ends_with("/Q3"), "{folder}");
-        let grow = |n: f32| {
-            let mut t = "A moderately long but perfectly normal note title".to_string();
-            while lines(&format!("{t} again")) <= n {
-                t.push_str(" again");
-            }
-            t
-        };
-        let long = grow(2.0);
-        assert_eq!(lines(&long), 2.0, "{long}");
-        assert_eq!(name_tip(&format!("Drafts/{long}.md")), format!("{long}\nin Drafts"), "a two-line name keeps its folder");
-        let long = grow(3.0);
-        assert_eq!(lines(&long), 3.0, "{long}");
-        assert_eq!(name_tip(&format!("Drafts/{long}.md")), long, "a three-line name shows whole");
-        let longer = format!("{long}, and once more with feeling, because some people name their notes with the whole first paragraph");
-        let tip = name_tip(&format!("Drafts/{longer}.md"));
-        assert!(!tip.contains('\n') && !tip.contains("Drafts") && tip.ends_with('…'), "{tip}");
-        assert_eq!(lines(&tip), 3.0, "{tip}");
-        assert_eq!(name_tip("Plan.md"), "Plan");
-    }
-}

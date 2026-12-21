@@ -1,7 +1,7 @@
 The root's menu has no Add sibling and no Delete.
 note: Menu.md
 events: key:m+cmd@0.3 rtap:map-node:1@0.8
-expect: text:node-menu: 'Add child ⇥ Edit F2 Edit branch in sheet E Fold ␣ Copy Markdown ⌃ C Copy branch ⌃ ⇧ C Paste ⌃ V'
+expect: text:node-menu: 'Add child ⇥ Preview ␣ Edit F2 Edit branch in sheet ⇧ E Fold F Copy Markdown ⌃ C Copy branch ⌃ ⇧ C Paste ⌃ V'
 --- before
 # Plan
 

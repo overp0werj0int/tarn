@@ -97,7 +97,7 @@ pub(in crate::ui) fn layouts(v: V, source: motion::InputSource) -> Card {
     let mut grid = col()
         .key("layout-tiles")
         .gap(GAP)
-        .role("radiogroup")
+        .role("group")
         .label("Layout")
         .focus_group();
     let mut tile_iter = tiles.into_iter().enumerate();
@@ -282,7 +282,7 @@ fn canvas_layouts(v: V, card_id: &str, source: motion::InputSource) -> Card {
     let mut grid = col()
         .key("layout-tiles")
         .gap(GAP)
-        .role("radiogroup")
+        .role("group")
         .label("Layout")
         .focus_group();
     if count > 0 {
@@ -468,6 +468,7 @@ fn tile(v: V, c: &Roles, item: LayoutTile, idx: usize) -> El {
     }
     let pick = item.pick;
     choice_card(v.p, item.key, item.name, item.current, None, move |s: &mut App, tx| pick(s, tx))
+        .role("button")
         .size(TILE_W, TILE_H)
         .padding(TILE_PAD)
         .gap(6.0)

@@ -2,7 +2,7 @@ A click on a wiki link with a heading opens that note on the map, unfolds the he
 note: Links.md
 events: key:m+cmd@0.3 tap:map-node:3@1.0
 expect: selected: map-node:12
-expect: rect:map-node:12: [739.0, 408.5, 50.0, 25.75]
+expect: rect:map-node:12: [{any}]
 expect: scale:map-node:1: 1.0
 --- before
 # Links

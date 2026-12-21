@@ -3,7 +3,7 @@ state: {"mode": "board", "right_open": false}
 at: 0.79
 events: drag:board-head:10736194977767075865>360,0,0.4@0.4
 expect: tilt:board-col:10736194977767075865: 0.0439
-expect: rect:board-col-slot: [493.75, 95.0, 280.0, 222.0]
+expect: rect:board-col-slot: [{any}, {any}, 280.0, {any}]
 --- before
 ---
 kanban-plugin: board

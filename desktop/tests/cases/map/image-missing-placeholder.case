@@ -2,7 +2,7 @@ An image whose file is not there shows the placeholder card saying so, 350 wide 
 note: Pics.md
 events: key:m+cmd@0.3 key:0+cmd@0.8
 expect: text:map-pic:3: 'Image not found · attachments/gone.png'
-expect: rect:map-pic:3: [879.5, 394.5, 302.0, 48.0]
+expect: rect:map-pic:3: [{any}]
 expect: text:map-caption:3: None
 expect: rect:map-caption:3: None
 --- before

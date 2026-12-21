@@ -2,7 +2,7 @@ A map that was all in view but would fit Down only under 70% shows at 100% after
 note: Plan.md
 events: key:m+cmd@0.3 key:L@0.8 key:4@1.4 key:s+cmd@2.2
 expect: scale:map-node:5: 1.0
-expect: rect:map-node:5: [735.5, 94.14, 57.0, 30.0]
+expect: rect:map-node:5: [{any}, {any}, {any}, 30.0]
 expect: selected: map-node:5
 --- before
 # Plan

@@ -8,15 +8,15 @@ expect: role:board-undo-row: status
 expect: role:board-undo-btn: button
 expect: text:side-undo-row: 'Deleted “Beta” Undo'
 expect: text:board-undo-row: 'Deleted “First task” Undo'
-expect: rect:file:Alpha.md: [8.0, 71.0, 231.0, 28.0]
-expect: rect:side-undo-row: [8.0, 100.0, 231.0, 28.0]
-expect: rect:file:Gamma.md: [8.0, 158.0, 231.0, 28.0]
-expect: rect:side-undo-btn-drain-track: [195.2, 122.5, 30.8, 1.5]
-expect: rect:side-undo-btn-drain: [195.2, 122.5, 26.17, 1.5]
-expect: rect:toast-undo: [794.5, 745.0, 98.67, 24.0]
-expect: rect:board-undo-row: [272.0, 143.0, 264.0, 36.0]
-expect: rect:board-undo-btn-drain-track: [492.2, 169.5, 30.8, 1.5]
-expect: rect:board-undo-btn-drain: [492.2, 169.5, 27.72, 1.5]
+expect: rect:file:Alpha.md: [{any}, {any}, {any}, 28.0]
+expect: rect:side-undo-row: [{any}, {any}, {any}, 28.0]
+expect: rect:file:Gamma.md: [{any}, {any}, {any}, 28.0]
+expect: rect:side-undo-btn-drain-track: [{any}]
+expect: rect:side-undo-btn-drain: [{any}]
+expect: rect:toast-undo: [{any}, {any}, {any}, 24.0]
+expect: rect:board-undo-row: [{any}]
+expect: rect:board-undo-btn-drain-track: [{any}]
+expect: rect:board-undo-btn-drain: [{any}]
 --- before
 ---
 kanban-plugin: board

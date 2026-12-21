@@ -1,7 +1,6 @@
 Tab from the folder switcher leaves the sidebar header for the tree, not for "+"; with one note open there is no Open shelf (SB-80, SB-125).
 state: {"mode": "source", "left_open": true, "right_open": false}
-events: tap:search@0.3 key:Tab+shift@0.5 key:Tab+shift@0.7
-events: key:Right@1.1 key:Tab@1.3
+events: key:F6@0.3 key:Tab+shift@0.6 key:Right@0.9 key:Tab@1.2
 expect: focus: file:Note.md (ring shown)
 --- before
 # Note

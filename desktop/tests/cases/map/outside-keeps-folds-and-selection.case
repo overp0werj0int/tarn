@@ -1,6 +1,6 @@
 Another app's change to the note keeps the map's folds, selection and zoom on the nodes that survive it.
 note: Plan.md
-events: key:m+cmd@0.3 key:l@0.8 type:_@1.1 key:j@1.3 key:=@1.5 write:Plan.md@1.9
+events: key:m+cmd@0.3 key:Right@0.8 key:f@1.1 key:Down@1.3 key:=@1.5 write:Plan.md@1.9
 at: 4.6
 expect: selected: map-node:15
 expect: nodes: 5 7 9 15 17

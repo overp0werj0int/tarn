@@ -1,6 +1,6 @@
 The map reads as a tree to a screen reader: each node a tree item whose label holds its text, level, fold and task state.
 note: T.md
-events: key:m+cmd@0.3 key:l@0.6 key:j@0.8 type:_@1.0
+events: key:m+cmd@0.3 key:Right@0.6 key:Down@0.8 key:f@1.0
 expect: role:map-canvas: tree
 expect: label:map-canvas: 'Map'
 expect: role:map-node:9: treeitem

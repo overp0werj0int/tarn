@@ -14,7 +14,7 @@ Tarn is a native desktop app that edits a folder of plain `.md` files.
 | Folder | What it holds |
 | --- | --- |
 | `Cargo.toml`, `.cargo/config.toml` | Cargo workspace (`crates/tarn-core` + `desktop`), shared profiles (`dev`, `fast`, `release`, `dist`), Rune `[patch.crates-io]`, and `target-dir = "desktop/target"` so `./dev`, `tests/probe.py`, `tests/cases.py`, `tests/component_fsm.py`, `tools/agent-eval/check.py`, and release packaging all share `desktop/target/`. |
-| `crates/tarn-core/` | UI-free core Rust library (`front_matter`, `md`, `blocks`, `format`, `writer`, `map`, `map_geom`, `map_fold`, `board`, `board_radial`, `lock`, `disk_sync`, pure `vault` helpers, and pure `sync` engine/store/sign/crypto) with zero `rune`/`winit`/`wgpu` dependencies, enabling fast `cargo test -p tarn-core`, CLI/fuzz reuse, and future UniFFI bindings (`P-ENG-08`). |
+| `crates/tarn-core/` | UI-free core Rust library (`front_matter`, `md`, `blocks`, `format`, `writer`, `map`, `map_geom`, `map_fold`, `board`, `board_radial`, `lock`, `disk_sync`, pure `vault` helpers, and pure `sync` engine/store/sign/crypto) with zero `rune`/`winit`/`wgpu` dependencies, enabling CLI reuse and future UniFFI bindings (`P-ENG-08`). |
 | `desktop/` | The desktop app, in Rust, on the [Rune](https://github.com/anomalyco/rune) GPU UI framework, re-exporting `tarn-core` modules and adding Rune adapters, `App` controllers, and `ui/`. |
 | `design/` | `design/system/` is the desktop design-system reference (tokens, components, issues); `Tarn.dc.html` is the historical browser prototype the app was first ported from. |
 | `site/` | The website, static files for GitHub Pages. |
@@ -783,24 +783,14 @@ deleted. Otherwise the next sync would upload the old text over the newer remote
 
 ## Tests and tools
 
-- `cargo test -p tarn-core` runs the UI-free core unit and sync tests without compiling Rune or GPU crates. `./dev test` runs the desktop unit and GUI tests. `./dev check` is the step to repeat while editing. `desktop/README.md` has the loop.
-- Tests that run the UI use `rune::Runtime` without a window, organized under `src/gui_tests/`
-  (`scroll_tests`, `misc_tests`, `writer_chrome_tests`, `escape_tests`, `layer_matrix_tests`, `tab_through_tests`).
-  They set `HOME` and the XDG folders to a temporary folder, and hold the
-  `scroll_tests::ENV` lock while they do. `src/arch_tests.rs` enforces lower-triangular module
-  boundaries (`tarn-core` strictly free of `rune`/UI dependencies, Layer 0 acyclicity, controller-to-UI isolation, Map free of Board, spatial views
-  free of `writer_app`, and keymap-to-`layer::toggles` parity). `src/fuzz_tests.rs` runs a
-  seeded `xorshift64*` deterministic editing fuzzer over `writer.rs`, `format.rs`, `map.rs`,
-  `map_fold.rs`, and `board.rs` (asserting UTF-8 boundary safety, span monotonicity, parse
-  stability, `map::follow` and fold/subtask invariants, card preservation across moves, and
-  byte-exact `TextEdit` undo/redo round-trips). `src/throw_tests.rs` drives the
-  reader with timestamped touchpad frames to check Rune's fling against Chrome's numbers (RD-27).
-- `src/bench.rs` holds the budgets as ignored tests: the reader scroll (VER-32), typing
-  latency (WR-224), and the map's pan, zoom and inline edit on the 2,000-node `map_2000`
-  (MAP-045), which also checks that a pan or zoom frame runs the view only when the mount
-  changes and never lays the map out again. Run them on a release build with
-  `cargo test --release bench -- --ignored --nocapture --test-threads 1`; add
-  `--features profile` for Rune's view, commit, layout, text and paint split.
+- All tests live outside Rust and drive a single compiled `tarn` binary (`desktop/target/fast/tarn` or `desktop/target/debug/tarn`) through its public CLI, MCP, and headless `--script`/`--tree` interfaces. No Rust `#[test]` or `#[cfg(test)]` blocks exist in the workspace.
+- `cd desktop && ./dev test` runs `desktop/tests/run.py --fast`, which executes five independent external suites:
+  1. `desktop/tests/lint.py` — static architecture and design-system guardrails (`no_rust_unit_tests`, `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`).
+  2. `docs/reader-writer/tools/check-specs.py` — spec consistency check.
+  3. `tools/agent-eval/check.py` — end-to-end CLI (`ls`, `outline`, `read`, `search`, `edit`, `move`, locked notes, `tarn://`) and MCP JSON-RPC stdio checks.
+  4. `desktop/tests/component_fsm.py` — parallel external finite-state-machine checks across every canonical component module in `desktop/src/ui/components/`.
+  5. `desktop/tests/cases.py` — parallel headless behavior cases (`desktop/tests/cases/**/*.case`) replaying real user input through `desktop/tests/probe.py` in isolated temporary homes and vaults (`-j` / `TARN_TEST_JOBS`, default 4).
+- `./dev check` is the step to repeat while editing, `./dev build` builds the single fast binary once, and `./dev test <filter>` runs matching behavior cases against it. `desktop/README.md` has the full loop.
 - `cargo run -- --snap shot.png` renders one frame without a window. `--scene` picks a scene
   from `main.rs`, and `--script events.json` plays input first.
 - `desktop/ref/*.rects.txt` are element boxes from Chromium renders of the design prototype.

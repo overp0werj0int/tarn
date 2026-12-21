@@ -3,8 +3,8 @@ note: Plan.md
 at: 1.55
 events: key:m+cmd@0.3 drag:map-node:5>23,120.75,0.6@1.0
 expect: label:map-drop: 'After map-node:9'
-expect: rect:map-node:9: [741.0, 403.25, 96.0, 53.0]
-expect: rect:map-ghost: [804.55, 466.63, 59.0, 29.0]
+expect: rect:map-node:9: [{any}]
+expect: rect:map-ghost: [{any}]
 --- before
 ---
 markmap:

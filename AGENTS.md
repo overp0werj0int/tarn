@@ -6,7 +6,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
 - [`SYNC.md`](SYNC.md) is the wire contract: the sync format, the locked-note format and the
   test values.
 - [`desktop/README.md`](desktop/README.md) has the build, test and run commands.
-- Desktop: work with `cd desktop && ./dev check` after each edit, and `./dev test <filter>` for what you changed. Run the full `./dev test` and `./dev app` only for the last pass. Do not use `cargo build` or `cargo test` between edits: they take minutes where `./dev check` takes seconds. See "Develop" in `desktop/README.md`.
+- Desktop: work with `cd desktop && ./dev check` after each edit, build once with `./dev build`, and run `./dev test <filter>` for what you changed. Run the full `./dev test` and `./dev app` for the last pass. All tests live outside Rust and drive the single compiled `tarn` binary in parallel (no Rust unit tests / `cargo test`). See "Develop" in `desktop/README.md`.
 - Rune fork: always check and test `/home/p0werj0int/Projects/rune-quire` through `tools/rune-test.py` (never raw parallel `cargo test -p rune --tests`). It enforces `-j 1`, `--test-threads=1`, low priority, and a memory cap, and runs tests sequentially one file/module per process with peak RSS reporting (`tools/rune-test.py check`, `file`, `integration`, `unit`).
 - Desktop: to see what the app does, use `desktop/tests/probe.py`. It replays clicks and keys
   in a headless Tarn and prints where focus is, where an element sits, how far the page has
@@ -21,11 +21,12 @@ the desktop app and how a keystroke becomes a saved and synced file.
   The first prints one reading. The second samples the same replay over time and prints how
   far the page moved between samples, which is how to see a jump, a glide or a bounce.
   `--print keys` lists the element keys you can name. `--fast` uses the `./dev build` binary.
-  `tests/probe.py --help` has the rest. Run one probe at a time: each is a whole copy of the
-  app. It needs a built binary and nothing else, and never touches your own notes or settings.
-- Desktop behaviour cases: `desktop/tests/cases.py` runs `tests/cases/**/*.case`. Each case is
-  a note, a probe replay and the note expected on disk after it (plus optional probe readings).
-  Prefer a case to a unit test for anything a user can do: it checks what the user gets.
+  `tests/probe.py --help` has the rest. Each probe runs in its own isolated temporary folder and
+  can execute in parallel. It needs a built binary and nothing else, and never touches your own notes or settings.
+- External test suite: `desktop/tests/run.py` (invoked by `cd desktop && ./dev test`) runs
+  `tests/lint.py`, `docs/reader-writer/tools/check-specs.py`, `tools/agent-eval/check.py`,
+  `tests/component_fsm.py`, and `tests/cases.py` (`tests/cases/**/*.case`) in parallel against one
+  compiled binary. Do not add Rust `#[test]` or `#[cfg(test)]` blocks (`tests/lint.py` enforces this).
 - [`docs/reader-writer/`](docs/reader-writer/README.md) is the plan for bringing omarky's
   reader and writer to the desktop app. Its `behavior/` files say what the preview and the
   editor must do. Read the matching file before you change either, and run
@@ -60,10 +61,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
        `python3 design/system/build.py`.
     4. Add external finite-state-machine verification in `desktop/tests/component_fsm.py` and run
        it against a built Tarn binary.
-  - Keep ALL structural guardrails in `desktop/src/ui/tokens.rs` (`components_lock_to_at_most_two_sizes`,
-    `no_hand_rolled_components_outside_components_dir`,
-    `every_component_registered_in_design_system_docs_and_fsm`, `no_raw_drop_shadows_outside_tokens`,
-    `dialogs_use_shared_dialog_frame`, `chrome_highlights_use_unified_highlight_codepath`,
-    `directional_transitions_use_motion_helpers`) and `desktop/src/ui/styles.rs` passing.
+  - Keep ALL structural guardrails in `desktop/tests/lint.py` (`no_rust_unit_tests`,
+    `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`) passing.
 - The "Rules for changes" section at the end of `ARCHITECTURE.md` applies to every change.
 - When a change makes `ARCHITECTURE.md` wrong, update it in the same change.

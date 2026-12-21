@@ -115,9 +115,9 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 ```sh
 ./dev check            # types and borrows only: 1 to 3 seconds after an edit. Repeat this while you edit.
 ./dev clippy           # the same, with lints
-./dev test wr_118      # the tests whose names match, built in seconds
-./dev test             # every test: about 10 seconds to build, 3.5 minutes to run
 ./dev build            # an unoptimized binary at target/fast/tarn, to try a change at once
+./dev test canvas      # parallel behavior cases matching the filter, driving target/fast/tarn
+./dev test             # full external suite (lint, specs, CLI/MCP, FSM, behavior cases) on one binary
 ./dev app              # the app itself: plain `cargo build`, target/debug/tarn. Once, at the end.
 ```
 
@@ -131,14 +131,14 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
   rustup toolchain install nightly-2026-11-17 --profile minimal -c rustc-codegen-cranelift-preview -c clippy
   ```
 
-- Plain `cargo build`, `cargo test` and release builds still use the pinned stable toolchain. They work as before and need no nightly.
-- The fast binary runs this crate's code unoptimized, so its timings are not the app's: on a 1,753-line note a mode switch took 81 to 92 ms in it when the app build took 55 to 73 ms (7 to 16 ms in the app build since Rune 98955867). Use it for behaviour. Measure timing on `./dev app` or a release build.
-- Every `./dev` command runs at the lowest CPU and disk priority, under a 2.4 GB memory cap, with two build jobs. `TARN_DEV_MEM` and `CARGO_BUILD_JOBS` change the limits.
-- `./dev test` runs through `tests/run-bounded.py` with `RUST_TEST_THREADS=1` by default (`TARN_TEST_THREADS` overrides), a 120 s stall timeout (`TARN_TEST_STALL_SECS`, ignoring libtest's 60 s wait lines) and a 900 s wall-clock cap (`TARN_TEST_MAX_SECS`), aborting with exit code `124` and naming any hung test instead of stalling. `tests/probe.py` (and `tests/cases.py`) enforce a 45 s per-run timeout (`TARN_PROBE_TIMEOUT`).
-- After a change that touches most of the crate, measured on a 4-core laptop: `./dev check` 1.4 s, `./dev test` builds in 9 s, `./dev build` 7 s, `./dev app` 40 s.
+- Plain `cargo build` and release builds still use the pinned stable toolchain. They work as before and need no nightly.
+- All tests live outside Rust and drive the single compiled `tarn` binary through its public CLI, MCP, and headless `--script`/`--tree` interfaces (`tests/run.py`, `tests/lint.py`, `tests/component_fsm.py`, `tests/cases.py`, `../tools/agent-eval/check.py`). Each run uses an isolated temporary home and vault directory and executes in parallel (`-j` / `TARN_TEST_JOBS`, default 4). `tests/probe.py` enforces a 45 s per-run timeout (`TARN_PROBE_TIMEOUT`).
+- The fast binary runs this crate's code unoptimized, so its timings are not the app's. Use it for behaviour. Measure timing on `./dev app` or a release build.
+- Every `./dev` build command runs at the lowest CPU and disk priority, under a 2.4 GB memory cap, with two build jobs. `TARN_DEV_MEM` and `CARGO_BUILD_JOBS` change the limits.
 
 ```sh
-cargo test                                               # unit tests, optimized: slower to build, 90 seconds to run
+python3 tests/run.py --fast                              # full external suite on target/fast/tarn
+python3 tests/cases.py --fast -j 4 canvas                # run matching behavior cases in parallel
 cargo run -- --snap shot.png --size 1280x800 --scale 2   # render a frame headless
 cargo run -- --snap shot.png --scene dark                # scenes: welcome, preview, dark, focus, settings, board, note (Note mode)
 cargo run -- --script events.json --snap shot.png --at mark:end   # play input events, then render

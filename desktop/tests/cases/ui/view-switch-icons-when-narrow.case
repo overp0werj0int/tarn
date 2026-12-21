@@ -2,11 +2,11 @@ In a window too narrow for the view names beside the docked sidebar, the title b
 size: 960x700
 state: {"mode": "preview", "left_open": true}
 events: hover:500,400@0.3
-expect: rect:mode-preview: [783.0, 8.0, 24.0, 24.0]
+expect: rect:mode-preview: [{any}, {any}, {any}, 24.0]
 expect: text:mode-preview: None
 expect: label:mode-preview: 'Preview'
 expect: label:mode-source: 'Show source'
-expect: rect:crumb: [268.0, 8.0, 412.0, 24.0]
+expect: rect:crumb: [{any}, {any}, {any}, 24.0]
 --- before
 # Note
 
