@@ -72,10 +72,39 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
     if vault && s.is_attachments_tab() && stop.is_none() && !field && s.attachments_key(ev, tx) {
         return true;
     }
+    // `Ctrl+B` toggles the sidebar from anywhere on a canvas tab (including sidebar/toolbar stops)
+    // whenever not stepped into a note card, Peek, or text input.
+    if vault
+        && s.is_canvas_tab()
+        && !field
+        && s.canvas.stepped_in.is_none()
+        && s.canvas.peek.is_none()
+        && (ev.mods.ctrl || ev.mods.cmd)
+        && !ev.mods.shift
+        && !ev.mods.alt
+        && !ev.mods.logo
+        && (matches!(&ev.key, rune::Key::Command('b'))
+            || matches!(&ev.key, rune::Key::Text(t) if t.eq_ignore_ascii_case("b")))
+    {
+        s.toggle_left(tx);
+        return true;
+    }
     if vault && s.is_canvas_tab() && stop.is_none() {
+        let is_zoom_chord = s
+            .keymap
+            .lookup(Ctx::Global, ev)
+            .iter()
+            .any(|a| matches!(a.id, "app.zoom-in" | "app.zoom-out" | "app.zoom-reset"));
         // Modal Peek (`Space`) takes top priority over canvas shortcuts and routes keys to its
         // mounted real view (`ViewId::Peek`).
         if let Some(scope) = s.canvas_peek_scope() {
+            if is_zoom_chord {
+                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                s.flush_pending_view_nav(tx);
+                if consumed {
+                    return true;
+                }
+            }
             if !field
                 && matches!(&ev.key, rune::Key::Text(t) if t == " ")
                 && ev.mods == rune::Mods::default()
@@ -91,19 +120,8 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
                 return true;
             }
             if matches!(ev.key, rune::Key::Escape) && ev.mods == rune::Mods::default() {
-                let consumed = if matches!(
-                    scope,
-                    crate::note_view::ViewScope::Mounted {
-                        mode: crate::app::Mode::Board | crate::app::Mode::Map | crate::app::Mode::Preview,
-                        ..
-                    }
-                ) {
-                    let c = s.in_view(&scope, |s| on_key(s, ev, tx));
-                    s.flush_pending_view_nav(tx);
-                    c
-                } else {
-                    false
-                };
+                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                s.flush_pending_view_nav(tx);
                 if consumed {
                     return true;
                 }
@@ -132,19 +150,18 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
         if tx.focused().is_some_and(|k| k.starts_with("beside:"))
             && let Some(scope) = s.canvas_beside_scope()
         {
+            if is_zoom_chord {
+                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                s.flush_pending_view_nav(tx);
+                if consumed {
+                    return true;
+                }
+            }
             if matches!(ev.key, rune::Key::Escape) && ev.mods == rune::Mods::default() {
-                if matches!(
-                    scope,
-                    crate::note_view::ViewScope::Mounted {
-                        mode: crate::app::Mode::Board | crate::app::Mode::Map | crate::app::Mode::Preview,
-                        ..
-                    }
-                ) {
-                    let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
-                    s.flush_pending_view_nav(tx);
-                    if consumed {
-                        return true;
-                    }
+                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                s.flush_pending_view_nav(tx);
+                if consumed {
+                    return true;
                 }
                 s.canvas_close_beside(tx);
                 return true;
@@ -173,35 +190,51 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
         // first (so Board/Map/Preview/Edit/Source behave identically to the main window).
         if let Some(nid) = s.canvas.stepped_in.clone()
             && let Some(scope) = s.canvas_node_view_scope(&nid)
-            && matches!(
-                scope,
-                crate::note_view::ViewScope::Mounted {
-                    mode: crate::app::Mode::Board | crate::app::Mode::Map | crate::app::Mode::Preview,
-                    ..
-                }
-            )
         {
+            if is_zoom_chord {
+                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                s.flush_pending_view_nav(tx);
+                if consumed {
+                    return true;
+                }
+            }
             if matches!(ev.key, rune::Key::Escape) && ev.mods == rune::Mods::default() {
                 let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
                 s.flush_pending_view_nav(tx);
                 if consumed {
                     return true;
                 }
-                if s.canvas_esc(tx) {
-                    return true;
-                }
-            } else if !field {
-                let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
-                s.flush_pending_view_nav(tx);
-                if consumed {
-                    return true;
-                }
-            }
-            if matches!(ev.key, rune::Key::Delete | rune::Key::Backspace) && !crate::focus::chord(ev) {
+                s.canvas_esc(tx);
                 return true;
             }
+            if matches!(
+                scope,
+                crate::note_view::ViewScope::Mounted {
+                    mode: crate::app::Mode::Board | crate::app::Mode::Map | crate::app::Mode::Preview,
+                    ..
+                }
+            ) {
+                if !field
+                    && ev.mods == rune::Mods::default()
+                    && matches!(&ev.key, rune::Key::Text(t) if t == "p")
+                    && s.canvas_pull_active_from_card(&nid, tx)
+                {
+                    return true;
+                }
+                if !field {
+                    let consumed = s.in_view(&scope, |s| on_key(s, ev, tx));
+                    s.flush_pending_view_nav(tx);
+                    if consumed {
+                        return true;
+                    }
+                }
+                if matches!(ev.key, rune::Key::Delete | rune::Key::Backspace) && !crate::focus::chord(ev) {
+                    return true;
+                }
+            }
         }
-        if matches!(ev.key, rune::Key::Escape) && ev.mods == rune::Mods::default() && s.canvas_esc(tx) {
+        if matches!(ev.key, rune::Key::Escape) && ev.mods == rune::Mods::default() {
+            s.canvas_esc(tx);
             return true;
         }
         // S4: Ctrl+F on a canvas (outside a stepped-in card) opens/focuses canvas-wide find even
@@ -640,7 +673,7 @@ fn layer_stack(kind: Kind) -> (&'static [Ctx], &'static [Ctx]) {
 
 /// The contexts a key goes through with no layer open, top first (KEY-02).
 pub(crate) fn page_stack(s: &App) -> &'static [Ctx] {
-    if s.screen != Screen::Vault || s.is_attachments_tab() {
+    if s.screen != Screen::Vault || s.is_attachments_tab() || s.is_canvas_tab() {
         &[Ctx::Global]
     } else if s.mode == crate::app::Mode::Preview {
         &[Ctx::Reader, Ctx::Global]
@@ -692,7 +725,9 @@ pub fn handler(id: &str) -> Option<Run> {
         "app.reopen-tab" => |s, tx| s.reopen_tab(tx),
         "app.read-from-disk" | "reader.read-from-disk" | "map.read-from-disk" | "board.read-from-disk" => |s, _| s.read_from_disk(),
         "app.zoom-in" => |s, tx| {
-            if s.mode == Mode::Map {
+            if s.is_canvas_tab() && s.active_view == crate::note_view::ViewId::Primary {
+                s.canvas_zoom_step(1.2, tx);
+            } else if s.mode == Mode::Map {
                 s.map_zoom_step(1.25, tx);
             } else if s.mode == Mode::Board && s.board_is_radial() {
                 s.board_radial_zoom_step(1.25, tx);
@@ -701,7 +736,9 @@ pub fn handler(id: &str) -> Option<Run> {
             }
         },
         "app.zoom-out" => |s, tx| {
-            if s.mode == Mode::Map {
+            if s.is_canvas_tab() && s.active_view == crate::note_view::ViewId::Primary {
+                s.canvas_zoom_step(1.0 / 1.2, tx);
+            } else if s.mode == Mode::Map {
                 s.map_zoom_step(0.8, tx);
             } else if s.mode == Mode::Board && s.board_is_radial() {
                 s.board_radial_zoom_step(0.8, tx);
@@ -710,7 +747,9 @@ pub fn handler(id: &str) -> Option<Run> {
             }
         },
         "app.zoom-reset" => |s, tx| {
-            if s.mode == Mode::Map {
+            if s.is_canvas_tab() && s.active_view == crate::note_view::ViewId::Primary {
+                s.canvas_zoom_reset(tx);
+            } else if s.mode == Mode::Map {
                 s.map_zoom_reset(tx);
             } else if s.mode == Mode::Board && s.board_is_radial() {
                 s.board_radial_zoom_reset(tx);

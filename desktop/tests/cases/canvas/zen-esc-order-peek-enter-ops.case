@@ -1,0 +1,25 @@
+In Zen mode on a canvas, Esc closes Peek, steps out of Enter-ed cards, closes format popovers, clears selection, and never throws the user out of Zen mode.
+note: Start.md
+state: {"left_open": true}
+at: 5.0
+events: tap:canvas:Canvases|C.canvas@0.2 tap:focus@0.6 tap:canvas-card:p@0.9 type:_@1.2 key:Escape@1.5 key:Enter@1.8 key:Escape@2.1 tap:canvas-fmt-sub-color@2.4 key:Escape@2.7 key:Escape@3.0 key:Escape@3.3 key:Escape@3.6
+expect: rect:canvas-peek: None
+expect: rect:canvas-fmt-sub: None
+expect: rect:zen-actions: [1087.0, 4.0, 177.0, 32.0]
+expect: focus: canvas-stage (no ring)
+--- before
+# Start
+--- file N.md
+# Title
+
+Body text.
+--- file Canvases/C.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"p","type":"file","file":"N.md","x":40,"y":40,"width":320,"height":240,"props":{"view":"preview"}}
+ ],
+ "edges": []
+}
+--- after
+# Start

@@ -1238,6 +1238,7 @@ fn block(v: V, line: usize) -> Vec<Entry> {
                 0,
                 entry(Item {
                     key: Some("canvas-block-lift"),
+                    keys: Some("P".into()),
                     ..item(
                         &icons::EXTERNAL,
                         if has_sel { "Lift selection onto canvas" } else { "Lift onto canvas" },
@@ -1577,6 +1578,7 @@ fn node(v: V, id: crate::map::NodeId) -> Vec<Entry> {
                     let line = n.own.start;
                     entries.push(entry(Item {
                         key: Some("canvas-map-lift-branch"),
+                        keys: Some("P".into()),
                         ..item(&icons::MAP, "Pull branch onto canvas as map", Box::new(move |s, tx| {
                             let _ = s.canvas_lift_map_branch(&cid_pull, line, None, tx);
                         }))
@@ -1753,6 +1755,7 @@ fn board_card(v: V, id: crate::map::NodeId) -> Vec<Entry> {
             let lines: Vec<usize> = targets.iter().map(|&ti| t.nodes[ti].own.start).collect();
             entries.push(entry(Item {
                 key: Some("canvas-board-lift"),
+                keys: Some("P".into()),
                 ..item(&icons::EXTERNAL, "Pull onto canvas", Box::new(move |s, tx| {
                     let _ = s.canvas_lift_lines_at(&cid_pull, &lines, None, tx);
                 }))

@@ -10,7 +10,7 @@ expect: text:canvas-att-open:au: 'Open'
 expect: filehas:Canvases/T.canvas="folder":"Shots": true
 expect: rect:canvas-card:au: [947.0, 313.5, 325.0, 110.0]
 expect: rect:canvas-peek: None
-expect: text:help-Cards & notes: 'CARDS & NOTES ⏎ Step into note / edit card ␣ Peek note (hold + drag to pan) ⌃ ⏎ Open note beside canvas ⌃ ⇧ ⏎ Open note in tab 1 / 5 Switch view (Source … Board) L Choose view & layout - / + Heading depth (less / more) ⇧ L Lift block or section ⌦ / ⌫ Remove selected'
+expect: text:help-Cards & notes: 'CARDS & NOTES ⏎ Step into note / edit card ␣ Peek note (hold + drag to pan) ⌃ ⏎ Open note beside canvas ⌃ ⇧ ⏎ Open note in tab 1 / 5 Switch view (Source … Board) L Choose view & layout - / + Heading depth (less / more) P / ⇧ L Pull / lift onto canvas ⌦ / ⌫ Remove selected'
 --- before
 # Start
 

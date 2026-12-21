@@ -397,6 +397,12 @@ pub static PLAY: Icon = Icon {
     view: 256.0,
     body: r#"<path d="M76,48 L208,128 L76,208 Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/>"#,
 };
+// Canvas minimap / overview toggle (viewport frame with bottom-left minimap card)
+pub static MINIMAP: Icon = Icon {
+    name: "MINIMAP",
+    view: 256.0,
+    body: r#"<rect x="28" y="44" width="200" height="168" rx="16" fill="none" stroke="currentColor" stroke-width="16"/><rect x="56" y="132" width="68" height="52" rx="8" fill="currentColor"/>"#,
+};
 
 // Excalidraw-style vertical formatting & layer icons (256x256 geometric strokes)
 pub static STROKE_THIN: Icon = Icon {
@@ -454,6 +460,130 @@ pub static LAYER_FRONT: Icon = Icon {
     view: 256.0,
     body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M56,40 H200"/><path d="M128,216 V80"/><path d="M76,128 L128,80 L180,128"/></g>"#,
 };
+// Excalidraw Fill style icons (Hachure, Cross-hatch, Solid)
+pub static FILL_HACHURE: Icon = Icon {
+    name: "FILL_HACHURE",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><rect x="40" y="40" width="176" height="176" rx="20"/><path d="M48,112 L112,48 M48,176 L176,48 M80,208 L208,80 M144,208 L208,144"/></g>"#,
+};
+pub static FILL_CROSSHATCH: Icon = Icon {
+    name: "FILL_CROSSHATCH",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><rect x="40" y="40" width="176" height="176" rx="20"/><path d="M48,120 L120,48 M48,200 L200,48 M136,208 L208,136 M136,48 L208,120 M56,48 L208,200 M48,136 L120,208"/></g>"#,
+};
+pub static FILL_SOLID: Icon = Icon {
+    name: "FILL_SOLID",
+    view: 256.0,
+    body: r#"<rect x="40" y="40" width="176" height="176" rx="24" fill="currentColor"/>"#,
+};
+// Excalidraw Stroke style icons (Dashed, Dotted; Solid reuses STROKE_THIN)
+pub static STROKE_DASHED: Icon = Icon {
+    name: "STROKE_DASHED",
+    view: 256.0,
+    body: r#"<path d="M36,128 H84 M104,128 H152 M172,128 H220" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round"/>"#,
+};
+pub static STROKE_DOTTED: Icon = Icon {
+    name: "STROKE_DOTTED",
+    view: 256.0,
+    body: r#"<g fill="currentColor"><circle cx="48" cy="128" r="14"/><circle cx="101" cy="128" r="14"/><circle cx="155" cy="128" r="14"/><circle cx="208" cy="128" r="14"/></g>"#,
+};
+// Excalidraw Sloppiness icons (Architect, Artist, Cartoonist)
+pub static ROUGH_ARCHITECT: Icon = Icon {
+    name: "ROUGH_ARCHITECT",
+    view: 256.0,
+    body: r#"<path d="M40,168 L108,88 L156,164 L216,88" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+pub static ROUGH_ARTIST: Icon = Icon {
+    name: "ROUGH_ARTIST",
+    view: 256.0,
+    body: r#"<path d="M36,152 C72,72 112,72 128,128 C144,184 184,184 220,104" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+pub static ROUGH_CARTOONIST: Icon = Icon {
+    name: "ROUGH_CARTOONIST",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"><path d="M36,156 C64,68 112,68 128,128 C144,188 188,184 220,96"/><path d="M40,174 C76,92 120,88 134,142 C152,196 196,178 222,116"/></g>"#,
+};
+// Excalidraw Edges icons (Sharp, Round)
+pub static EDGE_SHARP: Icon = Icon {
+    name: "EDGE_SHARP",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M48,144 V48 H144"/><path d="M180,48 H208 V208 H48 V180" stroke-dasharray="16 24"/></g>"#,
+};
+pub static EDGE_ROUND: Icon = Icon {
+    name: "EDGE_ROUND",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M48,144 V96 A48,48 0 0,1 96,48 H144"/><path d="M180,48 H192 A16,16 0 0,1 208,64 V192 A16,16 0 0,1 192,208 H64 A16,16 0 0,1 48,192 V180" stroke-dasharray="16 24"/></g>"#,
+};
+// Excalidraw Text align icons (Left, Center, Right)
+pub static ALIGN_LEFT: Icon = Icon {
+    name: "ALIGN_LEFT",
+    view: 256.0,
+    body: r#"<path d="M40,64 H216 M40,112 H164 M40,160 H200 M40,208 H140" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+pub static ALIGN_CENTER: Icon = Icon {
+    name: "ALIGN_CENTER",
+    view: 256.0,
+    body: r#"<path d="M40,64 H216 M68,112 H188 M48,160 H208 M80,208 H176" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+pub static ALIGN_RIGHT: Icon = Icon {
+    name: "ALIGN_RIGHT",
+    view: 256.0,
+    body: r#"<path d="M40,64 H216 M92,112 H216 M56,160 H216 M116,208 H216" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+// Excalidraw Arrow type & Arrowhead icons
+pub static ARROW_SHARP: Icon = Icon {
+    name: "ARROW_SHARP",
+    view: 256.0,
+    body: r#"<path d="M44,188 L208,68 M152,64 L208,68 L194,122" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+pub static ARROW_CURVED: Icon = Icon {
+    name: "ARROW_CURVED",
+    view: 256.0,
+    body: r#"<path d="M44,188 C68,84 136,76 208,76 M162,46 L208,76 L166,112" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+pub static ARROW_ELBOW: Icon = Icon {
+    name: "ARROW_ELBOW",
+    view: 256.0,
+    body: r#"<path d="M44,184 H128 V76 H208 M168,44 L208,76 L168,108" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+pub static HEAD_NONE: Icon = Icon {
+    name: "HEAD_NONE",
+    view: 256.0,
+    body: r#"<path d="M44,128 H212" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+pub static HEAD_ARROW: Icon = Icon {
+    name: "HEAD_ARROW",
+    view: 256.0,
+    body: r#"<path d="M44,128 H208 M152,80 L208,128 L152,176" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+pub static HEAD_DOT: Icon = Icon {
+    name: "HEAD_DOT",
+    view: 256.0,
+    body: r#"<path d="M44,128 H172" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/><circle cx="192" cy="128" r="24" fill="currentColor"/>"#,
+};
+pub static HEAD_BAR: Icon = Icon {
+    name: "HEAD_BAR",
+    view: 256.0,
+    body: r#"<path d="M44,128 H196 M196,72 V184" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round"/>"#,
+};
+// sliders-horizontal (regular — Excalidraw compact style properties icon)
+pub static SLIDERS: Icon = Icon {
+    name: "SLIDERS",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"><path d="M40,72 H120 M168,72 H216"/><circle cx="144" cy="72" r="20"/><path d="M40,128 H76 M124,128 H216"/><circle cx="100" cy="128" r="20"/><path d="M40,184 H152 M200,184 H216"/><circle cx="176" cy="184" r="20"/></g>"#,
+};
+// polyline / multi-point line tool (Excalidraw Line / Multiline)
+pub static POLYLINE: Icon = Icon {
+    name: "POLYLINE",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M52,188 L108,84 L164,152 L208,68"/><circle cx="52" cy="188" r="14" fill="currentColor"/><circle cx="108" cy="84" r="14" fill="currentColor"/><circle cx="164" cy="152" r="14" fill="currentColor"/><circle cx="208" cy="68" r="14" fill="currentColor"/></g>"#,
+};
+// draw-to-shape (Excalidraw autoshape: geometric shape with 4-point sparkle)
+pub static DRAW_TO_SHAPE: Icon = Icon {
+    name: "DRAW_TO_SHAPE",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M44,120 V196 A16,16 0 0,0 60,212 H152 A16,16 0 0,0 168,196 V140"/><path d="M44,120 A16,16 0 0,1 60,104 H104"/><path d="M180,36 L190,68 L222,78 L190,88 L180,120 L170,88 L138,78 L170,68 Z" fill="currentColor" stroke-width="10"/></g>"#,
+};
 
 /// The icon for a preview layout, shown in the title bar's Layout button.
 pub fn preview_icon_of(layout: crate::front_matter::PreviewLayout) -> &'static Icon {
@@ -473,7 +603,8 @@ mod tests {
         let all: &[&Icon] = &[
             &LAYOUT_RIGHT, &LAYOUT_LEFT, &LAYOUT_BOTH, &LAYOUT_DOWN, &LAYOUT_UP, &LAYOUT_COLUMNS, &LAYOUT_DITHER, &LAYOUT_AMOEBA, &LAYOUT_PREVIEW_DEFAULT, &LAYOUT_PREVIEW_TYPESET, &SIDEBAR_LEFT, &SIDEBAR_RIGHT, &SEARCH, &PLUS, &MINUS, &CLOSE, &X_CIRCLE, &CHEVRON_DOWN, &CHEVRON_UP, &CHEVRON_RIGHT, &CHEVRON_LEFT, &EXTERNAL, &FOLDER, &FOLDER_OPEN, &TAG, &GEAR, &EYE, &CODE, &MAP, &KANBAN, &ROWS, &CIRCLE_DASHED, &GRIP, &FOCUS, &WIDEN, &NARROW, &HELP, &FIT, &RESET, &COPY, &PARAGRAPH, &TYPEWRITER, &FONT, &BOLD, &ITALIC, &STRIKE, &HEADING, &LINK, &WIKI, &BULLETS, &NUMBERS, &TASK, &QUOTE, &IMAGE, &LOCK, &INFO, &LIGHT_BULB, &IMPORTANT, &WARNING, &CAUTION, &CALENDAR, &CHECK, &PENCIL, &EXPAND, &TRASH, &FILE_TEXT, &SCISSORS, &CLIPBOARD, &REDO, &SELECTION_ALL, &FILE_PLUS, &FOLDER_PLUS, &ARROW_RIGHT, &LOCK_OPEN, &KEY, &PIN, &SORT, &FUNNEL, &CLOCK, &HIGHLIGHTER, &WRAP, &TABLE, &DIAGRAM,
             &KEY_CTRL, &KEY_CMD, &KEY_ALT, &KEY_SHIFT, &KEY_ENTER, &KEY_TAB, &KEY_BACKSPACE, &KEY_DELETE, &KEY_UP, &KEY_DOWN, &KEY_LEFT, &KEY_RIGHT, &KEY_HOME, &KEY_END, &KEY_PGUP, &KEY_PGDN, &KEY_ESC, &KEY_SPACE,
-            &STROKE_THIN, &STROKE_BOLD, &STROKE_EXTRA, &FONT_SERIF, &FRAME_OFF, &FRAME_ON, &LAYERS, &LAYER_BACK, &LAYER_BACKWARD, &LAYER_FORWARD, &LAYER_FRONT,
+            &STROKE_THIN, &STROKE_BOLD, &STROKE_EXTRA, &FONT_SERIF, &FRAME_OFF, &FRAME_ON, &LAYERS, &LAYER_BACK, &LAYER_BACKWARD, &LAYER_FORWARD, &LAYER_FRONT, &MINIMAP,
+            &FILL_HACHURE, &FILL_CROSSHATCH, &FILL_SOLID, &STROKE_DASHED, &STROKE_DOTTED, &ROUGH_ARCHITECT, &ROUGH_ARTIST, &ROUGH_CARTOONIST, &EDGE_SHARP, &EDGE_ROUND, &ALIGN_LEFT, &ALIGN_CENTER, &ALIGN_RIGHT, &ARROW_SHARP, &ARROW_CURVED, &ARROW_ELBOW, &HEAD_NONE, &HEAD_ARROW, &HEAD_DOT, &HEAD_BAR, &SLIDERS, &POLYLINE, &DRAW_TO_SHAPE,
         ];
         for ic in all {
             let cov = rune::text::icon_coverage(ic, 16);

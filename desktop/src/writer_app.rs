@@ -802,12 +802,16 @@ impl App {
     /// folder, create), then Preview (staying in zen mode if active), and only with no open note
     /// does it leave zen mode. Help and every other layer take Esc first (`keys::on_key`).
     pub fn writer_escape(&mut self, tx: &mut Tx) -> bool {
-        if self.dismiss_notice() {
+        let primary = self.active_view == crate::note_view::ViewId::Primary;
+        if primary && self.dismiss_notice() {
             return true;
         }
         if self.reader.find.open {
             self.close_find(tx);
             return true;
+        }
+        if !primary {
+            return false;
         }
         if self.escape_prompts(tx) {
             return true;
@@ -820,9 +824,6 @@ impl App {
         }
         if self.wake_quiet_typing(true) {
             return true;
-        }
-        if self.active_view != crate::note_view::ViewId::Primary {
-            return false;
         }
         if self.active.is_some() {
             self.show_mode(crate::app::Mode::Preview, tx);

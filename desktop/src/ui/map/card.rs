@@ -18,45 +18,6 @@ use crate::ui::preview::{Cx, LOADING, Pic, Tone};
 use crate::ui::styles;
 use crate::ui::components::{MINI_BAR_H, overflow_dots_badge};
 
-/// A card's stand-in below `map_app::LITE_ZOOM` (MAP-045): its box, `w` × `h`, with a crisp
-/// outline and a centred kind label so zoomed-out cards remain scannable.
-pub(super) fn lite(cx: &Cx, bl: &Block, w: f32, h: f32, tail: &str) -> El {
-    let c = &cx.look.c;
-    let kind_label = match &bl.kind {
-        Kind::Code { lang, .. } if mermaid::is_mermaid(lang) => "DIAGRAM",
-        Kind::Code { .. } => "CODE",
-        Kind::Diff { .. } => "DIFF",
-        Kind::Table(_) => "TABLE",
-        Kind::Quote { .. } => "QUOTE",
-        Kind::Alert { .. } => "ALERT",
-        Kind::Details { .. } => "DETAILS",
-        Kind::Html { .. } => "HTML",
-        Kind::Image { .. } => "IMAGE",
-        Kind::Gallery { .. } => "GALLERY",
-        _ => "CARD",
-    };
-    let max_h_sz = (h - 4.0).max(11.0);
-    let base = (h * 0.48).clamp(14.0, 32.0).min(max_h_sz);
-    let mut sz = base;
-    let mut st = styles::ui(sz, styles::weight::SEMIBOLD, line(sz, 1.2)).tracking(1.0);
-    let avail = (w - 8.0).max(8.0);
-    let adv = rune::text::advance(kind_label, st);
-    if adv > avail && adv > 0.0 {
-        sz = (sz * (avail / adv)).clamp(10.0, base);
-        st = styles::ui(sz, styles::weight::SEMIBOLD, line(sz, 1.2)).tracking(0.5);
-    }
-    let edge = Roles::readable_on(c.on_page(c.hairline), c.bg, 3.0);
-    let ink = Roles::readable_on(c.dim, c.on_page(c.panel), 4.8);
-    el().key(cx.v.key(&format!("map-lite:{tail}")))
-        .size(w, h)
-        .radius(4.0)
-        .fill(c.panel)
-        .border(1.5, edge)
-        .center()
-        .clip_rounded(4.0)
-        .child(text(kind_label).font(st).color(ink))
-}
-
 /// Block `bl` of node `i` as a card, and its size, or None for a block that is not one yet.
 /// `tail` names the node in the card's keys.
 pub(super) fn card(cx: &Cx, bl: &Block, i: usize, tail: &str, _chip_compact: Option<f32>) -> Option<(El, [f32; 2])> {

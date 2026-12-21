@@ -455,7 +455,41 @@ impl App {
             && !self.is_note_locked_file(note);
         let before_note_text = capture_undo.then(|| self.note_text_for(note).to_string());
 
+        let before_card_cam: Option<([f32; 2], f32)> = match id {
+            ViewId::Card(_) if *mode == Mode::Map => self
+                .map
+                .glide
+                .as_ref()
+                .map(|g| g.to)
+                .or_else(|| self.map.views.get(note).filter(|v| v.user_zoomed).map(|v| (v.pan, v.zoom))),
+            ViewId::Card(_) if *mode == Mode::Board => self
+                .board
+                .radial_cam
+                .get(note)
+                .map(|c| (c.pan, c.zoom)),
+            _ => None,
+        };
+
         let out = f(self);
+
+        let after_card_cam: Option<(Option<([f32; 2], f32)>, bool)> = match id {
+            ViewId::Card(_) if *mode == Mode::Map => {
+                let zoomed = self.map.views.get(note).is_some_and(|v| v.user_zoomed);
+                let cam = zoomed.then(|| {
+                    self.map
+                        .glide
+                        .as_ref()
+                        .map(|g| g.to)
+                        .or_else(|| self.map.views.get(note).map(|v| (v.pan, v.zoom)))
+                }).flatten();
+                Some((cam, zoomed))
+            }
+            ViewId::Card(_) if *mode == Mode::Board => {
+                let cam = self.board.radial_cam.get(note).map(|c| (c.pan, c.zoom));
+                Some((cam, cam.is_some()))
+            }
+            _ => None,
+        };
 
         let navigated_to = match &self.active {
             Some(cur) if cur != note => Some(cur.clone()),
@@ -489,6 +523,17 @@ impl App {
         }
         if !matches!(id, ViewId::Card(cid) if cid.starts_with("__lift_write:")) {
             self.view_slots.insert(id.clone(), slot);
+        }
+
+        if let ViewId::Card(cid) = id
+            && !cid.starts_with("__lift_write:")
+            && let Some((after_cam, _)) = after_card_cam
+            && after_cam != before_card_cam
+        {
+            match after_cam {
+                Some((pan, z)) => self.canvas_save_card_view_zoom(cid, Some(z), Some(pan)),
+                None => self.canvas_save_card_view_zoom(cid, None, None),
+            }
         }
 
         self.refresh_layers_context_from(prev_layers_len);
@@ -572,17 +617,46 @@ impl App {
         }
     }
 
-    /// Ensures every note card on the active canvas has its own dedicated `ViewSlot` in `self.view_slots`.
+    /// Ensures every note card on the active canvas has its own dedicated `ViewSlot` in `self.view_slots`,
+    /// hydrating persisted per-element zoom/pan from `node.props` on first creation.
     pub fn canvas_ensure_view_slots(&mut self) {
         let Some(doc) = self.active_canvas_doc() else { return };
-        let ids: Vec<ViewId> = doc
+        let specs: Vec<(ViewId, String, Mode, Option<ViewLayout>, Option<f32>, Option<[f32; 2]>)> = doc
             .nodes
             .iter()
             .filter(|n| n.kind == "file")
-            .map(|n| ViewId::Card(n.id.clone()))
+            .map(|n| {
+                let (m, l) = crate::canvas_app::node_view_and_layout(n);
+                let z = n.prop_f64("viewZoom").filter(|v| v.is_finite() && *v > 0.0).map(|v| v as f32);
+                let pan = n
+                    .props
+                    .get("viewPan")
+                    .and_then(|v| v.as_array())
+                    .filter(|a| a.len() == 2)
+                    .and_then(|a| Some([a[0].as_f64()? as f32, a[1].as_f64()? as f32]))
+                    .filter(|p| p[0].is_finite() && p[1].is_finite());
+                (ViewId::Card(n.id.clone()), n.file.clone().unwrap_or_default(), m, l, z, pan)
+            })
             .collect();
-        for id in ids {
-            self.view_slots.entry(id).or_default();
+        for (id, rel, mode, layout, saved_z, saved_pan) in specs {
+            let slot = self.view_slots.entry(id).or_default();
+            if let Some(z) = saved_z {
+                let is_radial_board = mode == Mode::Board
+                    && matches!(layout, Some(ViewLayout::Board(board::Layout::Dither | board::Layout::Amoeba)));
+                if is_radial_board {
+                    if !rel.is_empty() && !slot.board.radial_cam.contains_key(&rel) {
+                        let cam = crate::board_app::RadialCamera {
+                            pan: saved_pan.unwrap_or([0.0, 0.0]),
+                            zoom: z.clamp(0.4, 2.5),
+                        };
+                        slot.board.radial_live_pan.set(cam.pan);
+                        slot.board.radial_live_zoom.set(cam.zoom);
+                        slot.board.radial_cam.insert(rel, cam);
+                    }
+                } else if mode != Mode::Map && slot.reader.text_zoom.is_none() {
+                    slot.reader.text_zoom = Some(z.clamp(0.5, 2.5));
+                }
+            }
         }
     }
 

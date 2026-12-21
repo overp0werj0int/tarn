@@ -453,7 +453,7 @@ fn actions(v: V, mut r: El) -> El {
         r = r.child(bar_button(p, "help", &HELP, &help, act(|s, tx| s.toggle_help(tx))));
     }
     if spec.supports_zen {
-        let help = tip(crate::commands::zen_name(s), if zen { "app.escape" } else { "app.focus-mode" });
+        let help = tip(crate::commands::zen_name(s), if zen && !s.is_canvas_tab() { "app.escape" } else { "app.focus-mode" });
         r = r.child(bar_toggle(p, "focus", &FOCUS, &help, zen, act(|s, tx| s.toggle_focus(tx))));
     }
     if !zen {
@@ -485,10 +485,22 @@ fn focus_bar(v: V) -> El {
     let pill = PILL_ROOM + if labels_fit(v) { labels_w() } else { 0.0 };
     let right = pill + 10.0 + 8.0 + v.trailing + 16.0;
     let left = 14.0 + super::components::DOTS_W + 16.0;
-    let full = if show_words {
-        format!("{count} · Esc to leave zen mode")
+    let leave = if v.s.is_canvas_tab() {
+        let key = v
+            .s
+            .keymap
+            .chords("app.focus-mode")
+            .first()
+            .map(|c| crate::keymap::label_of(c))
+            .unwrap_or_else(|| crate::keymap::label_of("Ctrl+."));
+        format!("{key} to leave zen mode")
     } else {
         "Esc to leave zen mode".to_string()
+    };
+    let full = if show_words {
+        format!("{count} · {leave}")
+    } else {
+        leave
     };
     let fallback = if show_words { count } else { String::new() };
     let w = rune::text::measure(&full, &[], sans(12.0, 400.0), None).0;

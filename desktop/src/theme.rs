@@ -6,6 +6,7 @@ use rune::{Color, Family};
 
 pub const SANS: Family = Family::Named("Inter Variable");
 pub const SERIF: Family = Family::Named("Newsreader");
+pub const EXCALIFONT: Family = Family::Named("Excalifont");
 pub const LATIN_MODERN: Family = Family::Named("Latin Modern Roman");
 pub const LATIN_MODERN_CAPS: Family = Family::Named("Latin Modern Roman Caps");
 pub const LATIN_MODERN_MONO: Family = Family::Named("Latin Modern Mono");
@@ -54,6 +55,7 @@ const FONT_FILES: &[&[u8]] = &[
     include_bytes!("../../assets/fonts/LatinModernRomanCaps-Regular.otf"),
     include_bytes!("../../assets/fonts/LatinModernRomanCaps-Oblique.otf"),
     include_bytes!("../../assets/fonts/LatinModernMono-Regular.otf"),
+    include_bytes!("../../assets/fonts/Excalifont-Regular.ttf"),
 ];
 
 /// The fonts to register. iA Writer Quattro S Bold and Bold Italic declare weight 400 in
@@ -403,6 +405,7 @@ pub fn metrics(family: Family) -> (f32, f32) {
         f if f == SANS => (0.9688, 0.2412),
         Family::Named("Instrument Sans") => (0.97, 0.25),
         f if f == SERIF => (0.735, 0.265),
+        f if f == EXCALIFONT => (0.8860, 0.3740),
         f if f == LATIN_MODERN => (1.127, 0.290),
         f if f == LATIN_MODERN_CAPS => (1.100, 0.290),
         f if f == LATIN_MODERN_MONO => (1.016, 0.316),

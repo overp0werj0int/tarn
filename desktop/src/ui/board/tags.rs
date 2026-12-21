@@ -48,7 +48,8 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
     let filters = s.board_filters_of(v.view);
     let reduced = crate::motion::reduced();
     let glide = glide_spring(reduced);
-    let outer_pad = page::r(s.settings().size as f32 * 16.0 / 14.0);
+    let base_px = v.view.and_then(|sp| sp.size_override).unwrap_or(s.settings().size as f32);
+    let outer_pad = page::r(base_px * 16.0 / 14.0);
     let menu_w: f32 = 252.0;
 
     // Kept inside the board's view (or window for non-Primary canvas/peek/beside views).

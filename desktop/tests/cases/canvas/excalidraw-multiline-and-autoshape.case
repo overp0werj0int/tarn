@@ -1,0 +1,16 @@
+Excalidraw Line/Multiline tool draws drag-straight lines and multi-point polylines, and Draw-to-Shape converts freehand sketches into geometric shapes on disk.
+note: Start.md
+state: {"left_open": true}
+events: tap:canvas:Canvases|Tools.canvas@0.2 tap:canvas-tool-line@0.5 drag:canvas-stage>260,80,0.2@0.8 key:s+cmd@1.2 tap:canvas-tool-autoshape@1.5 drag:canvas-stage>180,0,0.2@1.8 key:s+cmd@2.2
+expect: filehas:Canvases/Tools.canvas="shape":"line": true
+expect: filehas:Canvases/Tools.canvas="points": true
+--- before
+# Start
+--- file Canvases/Tools.canvas
+{
+ "version": 1,
+ "nodes": [],
+ "edges": []
+}
+--- after
+# Start

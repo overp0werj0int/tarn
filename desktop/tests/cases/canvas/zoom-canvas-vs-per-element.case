@@ -1,0 +1,23 @@
+Ctrl+=/Ctrl+-/Ctrl+0 zoom the canvas when outside an element, zoom only the stepped-in card when inside it, and persist per-element viewZoom in .canvas after stepping back out.
+note: Start.md
+state: {"left_open": true}
+at: 3.6
+events: tap:canvas:Canvases|Z.canvas@0.2 key:=+cmd@0.5 key:0+cmd@0.8 tap:canvas-card:p1@1.1 key:Enter@1.4 key:=+cmd@1.7 key:=+cmd@2.0 key:Escape@2.3 key:-+cmd@2.6 key:s+cmd@3.0
+expect: filehas:Canvases/Z.canvas="viewZoom": true
+--- before
+# Start
+--- file N.md
+# Title
+
+Body text.
+--- file Canvases/Z.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"p1","type":"file","file":"N.md","x":40,"y":40,"width":300,"height":240,"props":{"view":"preview"}},
+  {"id":"p2","type":"file","file":"N.md","x":380,"y":40,"width":300,"height":240,"props":{"view":"preview"}}
+ ],
+ "edges": []
+}
+--- after
+# Start

@@ -9,11 +9,11 @@ default-members = ["desktop"]
 # Rune builds these crates with its own changes. Cargo ignores a dependency's [patch]
 # section, so the workspace repeats it here at the same Rune revision.
 [patch.crates-io]
-naga = { git = "https://github.com/overp0werj0int/rune", rev = "e4399b3d2a803f19ab3ea96cfd35de0b87a002cb" }
-wgpu-hal = { git = "https://github.com/overp0werj0int/rune", rev = "e4399b3d2a803f19ab3ea96cfd35de0b87a002cb" }
-winit = { git = "https://github.com/overp0werj0int/rune", rev = "e4399b3d2a803f19ab3ea96cfd35de0b87a002cb" }
-sctk-adwaita = { git = "https://github.com/overp0werj0int/rune", rev = "e4399b3d2a803f19ab3ea96cfd35de0b87a002cb" }
-parley_engine = { git = "https://github.com/overp0werj0int/rune", rev = "e4399b3d2a803f19ab3ea96cfd35de0b87a002cb" }
+naga = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
+wgpu-hal = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
+winit = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
+sctk-adwaita = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
+parley_engine = { git = "https://github.com/overp0werj0int/rune", rev = "15bb891630dd8d893bdb6d1ecf8666a4df0ea810" }
 
 [profile.dev]
 opt-level = 1

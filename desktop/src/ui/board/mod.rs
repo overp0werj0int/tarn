@@ -190,7 +190,7 @@ impl RenderCtx<'_> {
 pub(super) fn board(v: V) -> El {
     let s = v.s;
     let board = v.board();
-    let b = s.settings().size as f32;
+    let b = v.view.and_then(|sp| sp.size_override).unwrap_or(s.settings().size as f32);
     let col_w = page::r(b * 20.0);
     let col_gap = page::r(b * 12.0 / 14.0);
     let outer_pad = page::r(b * 16.0 / 14.0);

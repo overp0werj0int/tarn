@@ -31,12 +31,6 @@ pub const OVERSCAN: f32 = 160.0;
 const REACH: f32 = 640.0;
 /// A mount outlives a zoom in by at most this factor, past which it holds too many nodes.
 const MOUNT_ZOOM: f32 = 1.5;
-/// Below this zoom a card draws as its bare box (MAP-045).
-pub const LITE_ZOOM: f32 = 0.35;
-/// Below this zoom node hover animations are skipped (rows are < 6 px tall).
-pub const NO_HOVER_ZOOM: f32 = 0.25;
-/// Below this zoom labels render as flat plain text and static links batch into one shape.
-pub const PLAIN_LABEL_ZOOM: f32 = 0.20;
 /// Below this zoom card hover chips switch from labelled pills to compact square icon buttons.
 pub const COMPACT_CHIP_ZOOM: f32 = 0.65;
 /// The least zoom a map is fitted at when it opens or its layout changes; below it the map
@@ -83,6 +77,9 @@ pub struct MapView {
     pub branch_only_cam: Option<([f32; 2], f32)>,
     /// The camera has been placed once (MAP-065).
     pub placed: bool,
+    /// True after the user explicitly zoomed this map view (keys, mouse wheel, pinch, or HUD),
+    /// preventing canvas card layout passes from resetting it back to fit-all.
+    pub user_zoomed: bool,
     /// The world rectangle `[x0, y0, x1, y1]` the view mounts nodes in, and the zoom it was
     /// made at (`App::map_region`).
     mount: std::cell::Cell<Option<([f32; 4], f32)>>,
@@ -125,7 +122,7 @@ impl MapView {
 
 pub(crate) struct Glide {
     from: ([f32; 2], f32),
-    to: ([f32; 2], f32),
+    pub(crate) to: ([f32; 2], f32),
     start: f64,
 }
 
@@ -498,7 +495,15 @@ impl App {
         let a = self.active.clone()?;
         if !self.map.views.contains_key(&a) {
             let t = self.map_tree();
-            let v = MapView { pan: [0.0, 0.0], zoom: 1.0, live_pan: Live::new([0.0, 0.0]), live_zoom: Live::new(1.0), folds: t.initial_folds().into_iter().collect(), fold_ver: 0, selected: t.root().id, multi_sel: Default::default(), multi_anchor: None, branch_only: None, branch_only_cam: None, placed: false, mount: Default::default() };
+            let saved = match &self.active_view {
+                crate::note_view::ViewId::Card(cid) => self.canvas_card_saved_view_camera(cid),
+                _ => None,
+            };
+            let (pan, zoom, placed, user_zoomed) = match saved {
+                Some((z, p)) => (p.unwrap_or([0.0, 0.0]), z.clamp(ZOOM_MIN, ZOOM_MAX), true, true),
+                None => ([0.0, 0.0], 1.0, false, false),
+            };
+            let v = MapView { pan, zoom, live_pan: Live::new(pan), live_zoom: Live::new(zoom), folds: t.initial_folds().into_iter().collect(), fold_ver: 0, selected: t.root().id, multi_sel: Default::default(), multi_anchor: None, branch_only: None, branch_only_cam: None, placed, user_zoomed, mount: Default::default() };
             self.map.views.insert(a.clone(), v);
         }
         self.map.views.get_mut(&a)
@@ -755,12 +760,8 @@ impl App {
         }
     }
 
-    /// The zoom level used for detail switches (`LITE_ZOOM`, `hit_bucket`, compact card chips).
-    /// During a zoom-out glide (`to < from`), pin detail to `min(from, to)` so cards simplify
-    /// immediately without mid-glide thrashing. During a zoom-in glide (`to > from`, e.g. `F2`
-    /// from `10%` to `100%`), stay at `from` while zoomed far out (`cur < 0.50`) and upgrade once
-    /// to `to` once `cur >= 0.50` (when only ~12–20 nodes sit in view) so visible cards upgrade
-    /// smoothly mid-glide instead of popping in after motion stops.
+    /// The zoom level used for detail switches (`hit_bucket`, compact card chips).
+    /// During a zoom glide, pins hit-bucket and compact-chip switches so they don't thrash mid-glide.
     pub fn map_detail_zoom(&self) -> f32 {
         self.map_detail_zoom_of(None)
     }
@@ -770,9 +771,6 @@ impl App {
         let dz = self.map_detail_zoom();
         self.map_region().map(f32::to_bits).hash(&mut h);
         hit_bucket(dz).hash(&mut h);
-        (dz < LITE_ZOOM).hash(&mut h);
-        (dz < NO_HOVER_ZOOM).hash(&mut h);
-        (dz < PLAIN_LABEL_ZOOM).hash(&mut h);
         chip_compact_side(dz).map(f32::to_bits).hash(&mut h);
         h.finish()
     }
@@ -901,6 +899,9 @@ impl App {
         let ([px, py], z) = self.map_camera();
         let nz = (z * f).clamp(ZOOM_MIN, ZOOM_MAX);
         let (wx, wy) = ((x - px) / z, (y - py) / z);
+        if let Some(v) = self.map_view_mut() {
+            v.user_zoomed = true;
+        }
         self.map_move([x - wx * nz, y - wy * nz], nz, tx);
     }
 
@@ -931,6 +932,9 @@ impl App {
         } else {
             self.centred_on(sel, nz)
         };
+        if let Some(v) = self.map_view_mut() {
+            v.user_zoomed = true;
+        }
         self.map.drawer_return_pan = None;
         if let Some(e) = &mut self.map.inline {
             e.edit_return_cam = None;
@@ -1139,6 +1143,9 @@ impl App {
     pub fn map_zoom_reset(&mut self, tx: &mut Tx) {
         if self.active.is_none() || self.active_locked() {
             return;
+        }
+        if let Some(v) = self.map_view_mut() {
+            v.user_zoomed = true;
         }
         self.map.drawer_return_pan = None;
         let cam = self.centred_on(self.map_selected(), 1.0);
@@ -1965,7 +1972,8 @@ impl App {
                         crate::note_view::ViewId::Card(id) => Some(id.as_str()),
                         _ => None,
                     };
-                if !stepped && self.canvas_find_query().is_none() {
+                let user_zoomed = self.map_view().is_some_and(|v| v.user_zoomed);
+                if !stepped && !user_zoomed && self.canvas_find_query().is_none() {
                     let cam = if self.map_tree().nodes.len() == 1 {
                         self.opening_camera(self.map_selected())
                     } else {
@@ -2199,7 +2207,7 @@ impl App {
         if self.map_clear_multi() {
             return true;
         }
-        if self.dismiss_notice() {
+        if self.active_view == crate::note_view::ViewId::Primary && self.dismiss_notice() {
             return true;
         }
         if self.reader.find.open {

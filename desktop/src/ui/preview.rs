@@ -699,7 +699,7 @@ pub(super) fn look_at(v: V, width: f32) -> Look {
 pub(super) fn look_ui_at(v: V, width: f32) -> Look {
     let set = v.s.settings();
     let mono = super::styles::ui_mono_family();
-    let b = set.size as f32;
+    let b = v.view.and_then(|sp| sp.size_override).unwrap_or(set.size as f32);
     let (asc, desc) = theme::metrics(theme::SANS);
     let (mono_asc, mono_desc) = theme::metrics(mono);
     Look {
@@ -732,6 +732,7 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
     if let Some(sp) = v.view {
         if let Some(f) = sp.font_override {
             family = match f {
+                crate::canvas_app::CanvasFont::Hand => theme::EXCALIFONT,
                 crate::canvas_app::CanvasFont::Sans => theme::SANS,
                 crate::canvas_app::CanvasFont::Serif => theme::SERIF,
                 crate::canvas_app::CanvasFont::Mono => super::styles::ui_mono_family(),
@@ -801,6 +802,7 @@ pub(super) fn render_markdown_styled(
     let doc = crate::blocks::build(src);
     let mut look = look_for(v, width.max(80.0), crate::front_matter::PreviewLayout::Default);
     look.family = match font {
+        crate::canvas_app::CanvasFont::Hand => theme::EXCALIFONT,
         crate::canvas_app::CanvasFont::Sans => theme::SANS,
         crate::canvas_app::CanvasFont::Serif => theme::SERIF,
         crate::canvas_app::CanvasFont::Mono => super::styles::ui_mono_family(),
@@ -810,6 +812,9 @@ pub(super) fn render_markdown_styled(
     look.desc = desc;
     look.xh = page::x_height(look.family);
     look.b = font_size;
+    if font == crate::canvas_app::CanvasFont::Hand {
+        look.lead = 1.25;
+    }
     if let Some(ink) = ink_override {
         look.c.text = ink;
         look.c.strong = ink;

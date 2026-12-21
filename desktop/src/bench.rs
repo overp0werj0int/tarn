@@ -656,7 +656,7 @@ fn bench_map_45_pan_zoom() {
             let cam = s.map_camera();
             let mounted = s.map_mounted();
             let mut h = std::collections::hash_map::DefaultHasher::new();
-            (&mounted, crate::map_app::hit_bucket(cam.1), cam.1 < crate::map_app::LITE_ZOOM).hash(&mut h);
+            (&mounted, crate::map_app::hit_bucket(cam.1)).hash(&mut h);
             out = (h.finish(), Some(s.map_laid()), cam, mounted.0.len());
             false
         });

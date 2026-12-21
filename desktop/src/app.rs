@@ -4257,7 +4257,14 @@ impl App {
 
 
     /// The zoom keys: a step up or down omarky's ladder, or `None` back to 14 px.
+    /// Inside a mounted canvas view (stepped-in card, Peek, Beside), adjusts only that
+    /// element's per-view zoom instead of mutating the global app text size.
     pub fn zoom(&mut self, up: Option<bool>, tx: &mut Tx) {
+        if self.active_view != crate::note_view::ViewId::Primary {
+            let factor = up.map(|inc| if inc { 1.15 } else { 1.0 / 1.15 });
+            self.canvas_zoom_mounted_text(factor, tx);
+            return;
+        }
         let size = self.settings().size;
         self.set_text_size(up.map_or(crate::store::SIZE_DEFAULT, |up| crate::store::zoom_step(size, up)), tx);
     }
@@ -5197,8 +5204,13 @@ impl App {
 
     /// Esc on the page, with no layer open (an open layer takes Esc first, `keys::on_key`):
     /// the notice goes, then new folder, rename and the create prompt close, then zen mode ends.
+    /// Mounted canvas views (`active_view != Primary`) never run window-level escape, and a
+    /// canvas tab never exits zen mode on Esc (`Ctrl+.` / Zen button leaves zen mode instead).
     /// The keyboard stays where it was.
     pub fn escape(&mut self, tx: &mut Tx) -> bool {
+        if self.active_view != crate::note_view::ViewId::Primary {
+            return false;
+        }
         if self.mode == Mode::Board && self.board_escape_hold(tx) {
             return true;
         }
@@ -5210,6 +5222,9 @@ impl App {
         }
         if self.dismiss_zen_edge(tx) {
             return true;
+        }
+        if self.is_canvas_tab() {
+            return false;
         }
         if self.focus {
             self.focus = false;

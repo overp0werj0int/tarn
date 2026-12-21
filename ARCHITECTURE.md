@@ -95,12 +95,10 @@ leave from, `Place::ring`, with its `−` on hover; a `+N` badge in its place wh
 tab's mount (`App::map_mounted`, `App::map_region`): a world rectangle kept while it still holds
 the canvas and 160 points around it, and made again 640 points past the canvas when a pan leaves
 it (only the 160 points after a zoom, so a zoom out never mounts hundreds of nodes). A pan or
-zoom sets the live values, and runs the view only when that mount, a detail threshold (`LITE_ZOOM` `0.35`,
-`NO_HOVER_ZOOM` `0.25`, `PLAIN_LABEL_ZOOM` `0.20`), or the zoom's power of two changes
+zoom sets the live values, and runs the view only when that mount, the compact card-chip threshold (`COMPACT_CHIP_ZOOM` `0.65`), or the zoom's power of two changes
 (`App::map_move`, `Tx::live_only`). Each node's inner body is a translation-invariant
 `rune::memo`, so a view that does run builds again only the nodes whose label, fold or
-selection changed; below `0.20×` zoom opaque links batch into one memoized canvas
-(`map-links-batch`) and text nodes mount as flat plain labels. The tree, node sizes and layout
+selection changed. The tree, node sizes and layout
 are cached per text, folds and fonts. The selected node is framed by Quire's unified Fey/Linear accent selection (`Highlight::spatial`
 with `SelectionStyle::spatial`, `DEFAULT_GLASS = None`: no fill, so nothing behind the node is tinted;
 a crisp `1.5 pt` zoom-compensated accent border + optional inner accent edge
@@ -124,7 +122,9 @@ the caps on lines and rows with a fade and a "+N more" label, and no scrolling i
 lays anything out, since it also runs from handlers between frames, so each card is measured
 by the code that builds it (`ui::MapSizer`). Sizes are cached by `Node::src`, a hash of what
 the node draws, with its tier, the body size and the wrap width, and for an image or a
-gallery the images epoch, so a card takes its picture's size once it loads. A picture comes through `Cx::pic`, which says whether it is ready, loading or missing. Below zoom 0.35 (`map_app::LITE_ZOOM`) non-image cards draw as labelled placeholders (`card::lite`), at the size the layout gave them, while standalone images and galleries stay visual; crossing that zoom is one of the camera moves that runs the view.
+gallery the images epoch, so a card takes its picture's size once it loads. A picture comes through `Cx::pic`, which says whether it is ready, loading or missing. Cards and rich labels stay visual at every zoom level (no placeholder/LOD swap).
+
+**Zoom-out LOD note (revisit if performance bottlenecks emerge):** Visual zoom-out LOD placeholder swaps were intentionally removed across **all modes** — Canvas (previously `LOD_ZOOM = 0.35` replacing file/image/text cards with title-only boxes in `ui/canvas.rs`) and Map (previously `LITE_ZOOM = 0.35` `card::lite` boxes, `NO_HOVER_ZOOM = 0.25`, and `PLAIN_LABEL_ZOOM = 0.20` flat labels + `links_batch` in `ui/map.rs`). Viewport culling (`canvas.cull_bounds` and `App::map_mounted` / `OVERSCAN`) and per-node `rune::memo` remain active. If very large canvases (dozens of simultaneous live note cards visible at low zoom) or 2,000+ node zoomed-out maps ever regress frame times (`bench_map_45_pan_zoom` in `desktop/src/bench.rs`), re-evaluate selective LOD only on heavy live subtrees (or high visible card count) rather than replacing images/text with solid placeholder boxes. On Canvas, stepping into an illegible card (`base_px * zoom < STEP_IN_LEGIBLE_PX`, `10.5 pt`) automatically glides in to normal readable text size and restores the previous camera on exit (`CanvasState::step_in_return_cam`), matching Map's `EDIT_ZOOM_MIN` / `edit_return_cam`.
 
 The map writes the note the way the edit sheet does. Each gesture is a function in `map.rs`
 from the note's text, its tree and the gesture to a `Splice`: some whole lines replaced by

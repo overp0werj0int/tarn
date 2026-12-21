@@ -103,13 +103,32 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
         });
     // S6: Dropping an image file onto a stepped-in card, Peek, or Open-beside inserts it directly
     // into that note through `App::insert_images`, identically to a normal note tab.
+    // Mouse Ctrl+wheel and pinch inside an interactive text-based view zoom only that element
+    // (Map and Radial Board consume wheel/magnify inside their own canvas before bubbling here).
     if spec.interactive {
+        let sc_whl = spec.scope();
+        let sc_mag = spec.scope();
         root = root
             .accepts_extensions(&crate::md::IMAGE_EXT)
             .on_drop_files(move |s: &mut App, files, tx| {
                 s.in_view(&sc_drop, |s| {
                     s.insert_images(files, tx);
                 });
+            })
+            .on_wheel(move |s: &mut App, ev: rune::WheelEvent, tx: &mut rune::Tx| {
+                if !(ev.mods.ctrl || ev.mods.cmd) {
+                    return false;
+                }
+                s.touch_activity();
+                let factor = (1.0 + ev.dy * 0.008).clamp(0.75, 1.33);
+                s.in_view(&sc_whl, |s| s.canvas_zoom_mounted_text(Some(factor), tx));
+                true
+            })
+            .on_magnify(move |s: &mut App, ev: rune::MagnifyEvent, tx: &mut rune::Tx| {
+                s.touch_activity();
+                let factor = (1.0 + ev.delta).clamp(0.75, 1.33);
+                s.in_view(&sc_mag, |s| s.canvas_zoom_mounted_text(Some(factor), tx));
+                true
             });
     }
     root
@@ -134,6 +153,23 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
                 && matches!(sc_key, crate::note_view::ViewScope::Mounted { mode: Mode::Preview, .. })
             {
                 s.canvas_lift_selected_or_picker(cid, tx);
+                return true;
+            }
+            // `p` inside a stepped-in Board, Map, or Preview card pulls the active element onto the canvas.
+            if let crate::note_view::ViewId::Card(ref cid) = vid_key
+                && s.layer().is_none()
+                && !tx.focused().is_some_and(crate::focus::field)
+                && ev.mods == rune::Mods::default()
+                && matches!(&ev.key, rune::Key::Text(t) if t == "p")
+                && matches!(
+                    sc_key,
+                    crate::note_view::ViewScope::Mounted {
+                        mode: Mode::Board | Mode::Map | Mode::Preview,
+                        ..
+                    }
+                )
+                && s.canvas_pull_active_from_card(cid, tx)
+            {
                 return true;
             }
             let consumed = s.in_view(&sc_key, |s| crate::keys::on_key(s, ev, tx));

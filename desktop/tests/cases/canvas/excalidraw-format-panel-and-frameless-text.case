@@ -1,14 +1,19 @@
-Selecting a text card, shape, or note opens the floating Quire formatting mini_bar (with sub-minibars for color, background, stroke, font, size, and frame, plus top-row layer/action icons; text blocks are frameless by default).
+Selecting a text card, shape, or note opens the Excalidraw-style right-edge vertical formatting rail with left-opening popout panels (Color, Background & Fill, Typography, Style & Opacity, and More).
 note: Brief.md
 state: {"left_open": true}
-events: tap:canvas:Canvases|Format.canvas@0.2 tap:canvas-card:t1@0.5 tap:canvas-fmt-sub-font@0.75 tap:canvas-fmt-font-serif@0.95 tap:canvas-fmt-sub-size@1.15 tap:canvas-fmt-size-lg@1.35 tap:canvas-fmt-sub-color@1.55 tap:canvas-fmt-ink-blue@1.75 tap:canvas-fmt-sub-fill@1.95 tap:canvas-fmt-fill-sand@2.15 tap:canvas-fmt-sub-frame@2.35 tap:canvas-fmt-frame-on@2.55 tap:canvas-card:sh1@2.8 tap:canvas-fmt-sub-stroke@3.0 tap:canvas-fmt-stroke-bold@3.2 tap:canvas-fmt-sub-fill@3.4 tap:canvas-fmt-fill-transparent@3.6 tap:canvas-fmt-sub-color@3.8 tap:canvas-fmt-ink-purple@4.0 tap:canvas-card:n1@4.25 tap:canvas-fmt-sub-font@4.45 tap:canvas-fmt-font-mono@4.65 tap:canvas-fmt-sub-frame@4.85 tap:canvas-fmt-frame-off@5.05 key:s+cmd@5.3
+events: tap:canvas:Canvases|Format.canvas@0.2 tap:canvas-card:t1@0.5 tap:canvas-fmt-sub-font@0.75 tap:canvas-fmt-font-serif@0.95 tap:canvas-fmt-size-lg@1.15 tap:canvas-fmt-align-center@1.35 tap:canvas-fmt-sub-color@1.55 tap:canvas-fmt-ink-blue@1.75 tap:canvas-fmt-sub-fill@1.95 tap:canvas-fmt-fill-sand@2.15 tap:canvas-fmt-sub-style@2.35 tap:canvas-fmt-frame-on@2.55 tap:canvas-fmt-edges-sharp@2.75 tap:canvas-card:sh1@3.0 tap:canvas-fmt-sub-style@3.2 tap:canvas-fmt-stroke-bold@3.4 tap:canvas-fmt-strokestyle-dashed@3.6 tap:canvas-fmt-rough-cartoonist@3.8 tap:canvas-fmt-sub-fill@4.0 tap:canvas-fmt-fill-transparent@4.2 tap:canvas-fmt-fillstyle-cross@4.4 tap:canvas-fmt-sub-color@4.6 tap:canvas-fmt-ink-purple@4.8 tap:canvas-card:n1@5.05 tap:canvas-fmt-sub-font@5.25 tap:canvas-fmt-font-mono@5.45 tap:canvas-fmt-sub-style@5.65 tap:canvas-fmt-frame-off@5.85 key:s+cmd@6.1
 expect: filehas:Canvases/Format.canvas="font":"serif": true
 expect: filehas:Canvases/Format.canvas="fontSize":"lg": true
+expect: filehas:Canvases/Format.canvas="textAlign":"center": true
 expect: filehas:Canvases/Format.canvas="textColor":"blue": true
 expect: filehas:Canvases/Format.canvas="color":"sand": true
 expect: filehas:Canvases/Format.canvas="frame":true: true
+expect: filehas:Canvases/Format.canvas="edges":"sharp": true
 expect: filehas:Canvases/Format.canvas="strokeWidth":"bold": true
+expect: filehas:Canvases/Format.canvas="strokeStyle":"dashed": true
+expect: filehas:Canvases/Format.canvas="roughness":"cartoonist": true
 expect: filehas:Canvases/Format.canvas="color":"transparent": true
+expect: filehas:Canvases/Format.canvas="fillStyle":"cross-hatch": true
 expect: filehas:Canvases/Format.canvas="textColor":"purple": true
 expect: filehas:Canvases/Format.canvas="font":"mono": true
 expect: filehas:Canvases/Format.canvas="frame":false: true

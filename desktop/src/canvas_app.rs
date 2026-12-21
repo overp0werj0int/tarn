@@ -19,8 +19,9 @@ use crate::vault::Op;
 /// World half-extent matching Map and Board radial worlds so negative world coordinates sit
 /// comfortably inside a positive Rune container.
 pub const WORLD_HALF: f32 = 16_384.0;
-/// Zoom below which note cards switch to screen-compensated readable title LOD (`SPEC.md`).
-pub const LOD_ZOOM: f32 = 0.35;
+/// Effective on-screen text size below which stepping into a canvas card auto-zooms in so text
+/// reaches normal readable size, restoring the prior camera on exit.
+const STEP_IN_LEGIBLE_PX: f32 = 10.5;
 pub const MIN_ZOOM: f32 = 0.12;
 pub const MAX_ZOOM: f32 = 3.0;
 const SNAP_THRESH: f32 = 7.0;
@@ -35,6 +36,479 @@ pub enum CanvasTool {
     Connect,
     Pen,
     Shape(&'static str),
+    /// Excalidraw multi-point Line / Polygon tool (`L` / `6`): drag for a 2-point straight line,
+    /// or click sequentially to place vertices; click start vertex to close into a polygon, or
+    /// double-click / Enter / Esc to finish.
+    Line,
+    /// Excalidraw Draw-to-Shape (`autoshape`, `Alt+V` / `Shift+X`): freehand sketch automatically
+    /// recognized into Rectangle, Ellipse, Diamond, Triangle/Polygon, Straight Line, Arrow, or
+    /// Polyline (falling back to freehand ink for arbitrary doodles).
+    AutoShape,
+}
+
+/// Active multi-point line / polygon being placed with `CanvasTool::Line`.
+#[derive(Clone, Debug)]
+pub struct CanvasLineDraft {
+    pub points: Vec<[f32; 2]>,
+    pub cursor: [f32; 2],
+    pub snap_close: bool,
+    pub last_click_world: [f32; 2],
+    pub last_click_at: f64,
+}
+
+/// Active Excalidraw-style Line Editor (`Ctrl+Enter` or double-click on a line/polygon):
+/// exposes vertex handles and midpoint insertion handles.
+#[derive(Clone, Debug)]
+pub struct LineEditSession {
+    pub node_id: String,
+    pub active_point: Option<usize>,
+    pub before: CanvasDoc,
+}
+
+/// Geometric classification produced by `recognize_drawn_shape` for `CanvasTool::AutoShape`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RecognizedShape {
+    Rect { x: f32, y: f32, w: f32, h: f32 },
+    Ellipse { x: f32, y: f32, w: f32, h: f32 },
+    Diamond { x: f32, y: f32, w: f32, h: f32 },
+    Line { points: Vec<[f32; 2]>, closed: bool, arrow: bool },
+    Ink,
+}
+
+/// Snaps `raw` relative to `anchor` to the nearest 45° increment when `shift` is held.
+pub fn snapped_line_point(anchor: [f32; 2], raw: [f32; 2], shift: bool) -> [f32; 2] {
+    if !shift {
+        return raw;
+    }
+    let dx = raw[0] - anchor[0];
+    let dy = raw[1] - anchor[1];
+    let len = dx.hypot(dy);
+    if len < 1e-3 {
+        return raw;
+    }
+    let step = std::f32::consts::FRAC_PI_4;
+    let angle = (dy.atan2(dx) / step).round() * step;
+    [anchor[0] + len * angle.cos(), anchor[1] + len * angle.sin()]
+}
+
+/// Extracts local points `[x, y]` of a `"line"` shape node, synthesizing the legacy 2-point
+/// endpoints when `props["points"]` is absent.
+pub fn line_node_points(node: &CanvasNode) -> Vec<[f32; 2]> {
+    if let Some(arr) = node.props.get("points").and_then(|v| v.as_array()) {
+        let pts: Vec<[f32; 2]> = arr
+            .iter()
+            .filter_map(|item| {
+                let pair = item.as_array()?;
+                Some([pair.first()?.as_f64()? as f32, pair.get(1)?.as_f64()? as f32])
+            })
+            .collect();
+        if pts.len() >= 2 {
+            return pts;
+        }
+    }
+    let nw = (node.width as f32).max(24.0);
+    let nh = (node.height as f32).max(24.0);
+    let pad = 6.0f32.min(nw * 0.2).min(nh * 0.2);
+    let x0 = pad;
+    let y0 = pad;
+    let x1 = nw - pad;
+    let y1 = nh - pad;
+    let cy = nh * 0.5;
+    if node.prop_bool("flip") == Some(true) {
+        vec![[x0, y1], [x1, y0]]
+    } else if (y1 - y0).abs() <= 44.0 {
+        vec![[x0, cy], [x1, cy]]
+    } else {
+        vec![[x0, y0], [x1, y1]]
+    }
+}
+
+fn pt_dist(a: [f32; 2], b: [f32; 2]) -> f32 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+fn pt_to_seg_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let len2 = dx * dx + dy * dy;
+    if len2 < 1e-6 {
+        return pt_dist(p, a);
+    }
+    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0);
+    pt_dist(p, [a[0] + t * dx, a[1] + t * dy])
+}
+
+fn path_length(pts: &[[f32; 2]]) -> f32 {
+    pts.windows(2).map(|w| pt_dist(w[0], w[1])).sum()
+}
+
+fn resample_polyline(pts: &[[f32; 2]], n: usize) -> Vec<[f32; 2]> {
+    if pts.len() < 2 || n < 2 {
+        return pts.to_vec();
+    }
+    let total = path_length(pts);
+    if total < 1e-4 {
+        return vec![pts[0]; n];
+    }
+    let step = total / (n - 1) as f32;
+    let mut out = Vec::with_capacity(n);
+    out.push(pts[0]);
+    let mut acc = 0.0f32;
+    let mut prev = pts[0];
+    let mut i = 1usize;
+    while i < pts.len() && out.len() < n {
+        let cur = pts[i];
+        let d = pt_dist(prev, cur);
+        if acc + d >= step && d > 1e-5 {
+            let t = (step - acc) / d;
+            let q = [prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])];
+            out.push(q);
+            prev = q;
+            acc = 0.0;
+        } else {
+            acc += d;
+            prev = cur;
+            i += 1;
+        }
+    }
+    while out.len() < n {
+        out.push(*pts.last().unwrap());
+    }
+    out
+}
+
+fn rdp_simplify(pts: &[[f32; 2]], eps: f32) -> Vec<[f32; 2]> {
+    if pts.len() <= 2 {
+        return pts.to_vec();
+    }
+    let a = pts[0];
+    let b = *pts.last().unwrap();
+    let mut best_d = 0.0f32;
+    let mut best_i = 0usize;
+    for (i, &p) in pts.iter().enumerate().take(pts.len() - 1).skip(1) {
+        let d = pt_to_seg_dist(p, a, b);
+        if d > best_d {
+            best_d = d;
+            best_i = i;
+        }
+    }
+    if best_d > eps {
+        let mut left = rdp_simplify(&pts[..=best_i], eps);
+        let right = rdp_simplify(&pts[best_i..], eps);
+        left.pop();
+        left.extend(right);
+        left
+    } else {
+        vec![a, b]
+    }
+}
+
+fn polygon_area_abs(pts: &[[f32; 2]]) -> f32 {
+    if pts.len() < 3 {
+        return 0.0;
+    }
+    let mut sum = 0.0f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        sum += a[0] * b[1] - b[0] * a[1];
+    }
+    (sum * 0.5).abs()
+}
+
+fn mean_dist_to_poly_edges(pts: &[[f32; 2]], poly: &[[f32; 2]], closed: bool) -> f32 {
+    if pts.is_empty() || poly.len() < 2 {
+        return f32::INFINITY;
+    }
+    let seg_count = if closed { poly.len() } else { poly.len() - 1 };
+    let mut sum = 0.0f32;
+    for &p in pts {
+        let mut best = f32::INFINITY;
+        for i in 0..seg_count {
+            let a = poly[i];
+            let b = poly[(i + 1) % poly.len()];
+            best = best.min(pt_to_seg_dist(p, a, b));
+        }
+        sum += best;
+    }
+    sum / pts.len() as f32
+}
+
+/// Deterministic geometric recognizer for Excalidraw's Draw-to-Shape (`autoshape`) tool.
+/// Classifies a single freehand stroke into Rectangle/Square, Ellipse/Circle, Diamond,
+/// Triangle/Polygon, Straight Line, Arrow, Open Polyline, or falls back to freehand `Ink`.
+pub fn recognize_drawn_shape(raw: &[[f32; 2]]) -> RecognizedShape {
+    if raw.len() < 2 {
+        return RecognizedShape::Ink;
+    }
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for p in raw {
+        min_x = min_x.min(p[0]);
+        min_y = min_y.min(p[1]);
+        max_x = max_x.max(p[0]);
+        max_y = max_y.max(p[1]);
+    }
+    let w = max_x - min_x;
+    let h = max_y - min_y;
+    let diag = w.hypot(h);
+    let total_len = path_length(raw);
+    if diag < 18.0 || total_len < 16.0 {
+        return RecognizedShape::Ink;
+    }
+
+    let first = raw[0];
+    let last = *raw.last().unwrap();
+    let chord = pt_dist(first, last);
+
+    // 1. Single-stroke Arrow detection: straight shaft followed by a sharp turnaround hook near the tip.
+    if raw.len() >= 6 && chord >= 24.0 {
+        let sample = resample_polyline(raw, 48);
+        // Find the sharpest turnaround in the final 42% of the stroke.
+        let search_start = (sample.len() * 58) / 100;
+        let mut best_tip: Option<(usize, f32)> = None;
+        for i in search_start.max(4)..sample.len().saturating_sub(2) {
+            let v1 = [sample[i][0] - sample[i - 3][0], sample[i][1] - sample[i - 3][1]];
+            let v2 = [sample[i + 2][0] - sample[i][0], sample[i + 2][1] - sample[i][1]];
+            let l1 = v1[0].hypot(v1[1]);
+            let l2 = v2[0].hypot(v2[1]);
+            if l1 > 4.0 && l2 > 4.0 {
+                let cos_a = ((v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)).clamp(-1.0, 1.0);
+                // Reversing direction (angle > ~115° -> cos < -0.42).
+                if cos_a < -0.42 && best_tip.is_none_or(|(_, best_cos)| cos_a < best_cos) {
+                    best_tip = Some((i, cos_a));
+                }
+            }
+        }
+        if let Some((tip_i, _)) = best_tip {
+            let shaft = &sample[..=tip_i];
+            let tail = &sample[tip_i..];
+            let tip = sample[tip_i];
+            let shaft_chord = pt_dist(first, tip);
+            let shaft_len = path_length(shaft);
+            let tail_len = path_length(tail);
+            if shaft_chord >= 28.0
+                && shaft_len / shaft_chord <= 1.24
+                && tail_len >= shaft_chord * 0.08
+                && tail_len <= shaft_chord * 0.55
+            {
+                let max_dev = shaft
+                    .iter()
+                    .map(|&p| pt_to_seg_dist(p, first, tip))
+                    .fold(0.0f32, f32::max);
+                if max_dev <= (shaft_chord * 0.11).max(7.0) {
+                    return RecognizedShape::Line {
+                        points: vec![first, tip],
+                        closed: false,
+                        arrow: true,
+                    };
+                }
+            }
+        }
+    }
+
+    // 2. Straight Line detection.
+    if chord >= 20.0 && total_len / chord <= 1.18 {
+        let max_dev = raw
+            .iter()
+            .map(|&p| pt_to_seg_dist(p, first, last))
+            .fold(0.0f32, f32::max);
+        if max_dev <= (chord * 0.085).max(6.0) {
+            return RecognizedShape::Line {
+                points: vec![first, last],
+                closed: false,
+                arrow: false,
+            };
+        }
+    }
+
+    // 3. Closed shape detection (handles slight overshoot past start vertex).
+    let resampled = resample_polyline(raw, 64);
+    let n = resampled.len();
+    let mut close_i = 0usize;
+    let mut close_j = n - 1;
+    let mut min_gap = pt_dist(resampled[0], resampled[n - 1]);
+    let head_lim = (n / 5).max(2);
+    let tail_start = n.saturating_sub((n / 5).max(2));
+    for i in 0..head_lim {
+        for j in tail_start..n {
+            if j > i + n / 2 {
+                let g = pt_dist(resampled[i], resampled[j]);
+                if g < min_gap {
+                    min_gap = g;
+                    close_i = i;
+                    close_j = j;
+                }
+            }
+        }
+    }
+    let is_closed = min_gap <= (diag * 0.30).max(20.0) && total_len >= diag * 1.70 && w >= 18.0 && h >= 18.0;
+    if is_closed {
+        let loop_pts = &resampled[close_i..=close_j];
+        if loop_pts.len() >= 8 && polygon_area_abs(loop_pts) / (w * h) >= 0.18 {
+            let mut lx0 = f32::INFINITY;
+            let mut ly0 = f32::INFINITY;
+            let mut lx1 = f32::NEG_INFINITY;
+            let mut ly1 = f32::NEG_INFINITY;
+            for p in loop_pts {
+                lx0 = lx0.min(p[0]);
+                ly0 = ly0.min(p[1]);
+                lx1 = lx1.max(p[0]);
+                ly1 = ly1.max(p[1]);
+            }
+            let lw = (lx1 - lx0).max(18.0);
+            let lh = (ly1 - ly0).max(18.0);
+            let ldiag = lw.hypot(lh);
+            let cx = (lx0 + lx1) * 0.5;
+            let cy = (ly0 + ly1) * 0.5;
+            let rx = lw * 0.5;
+            let ry = lh * 0.5;
+            let fill_ratio = polygon_area_abs(loop_pts) / (lw * lh);
+
+            // Normalized perimeter fit errors (0 = exact match).
+            let rect_poly = [[lx0, ly0], [lx1, ly0], [lx1, ly1], [lx0, ly1]];
+            let diam_poly = [[cx, ly0], [lx1, cy], [cx, ly1], [lx0, cy]];
+            let err_rect = mean_dist_to_poly_edges(loop_pts, &rect_poly, true) / ldiag;
+            let err_diam = mean_dist_to_poly_edges(loop_pts, &diam_poly, true) / ldiag;
+            let err_ellipse = {
+                let mut sum = 0.0f32;
+                for &p in loop_pts {
+                    let nx = (p[0] - cx) / rx.max(1.0);
+                    let ny = (p[1] - cy) / ry.max(1.0);
+                    let r = nx.hypot(ny);
+                    let d = if r > 1e-4 {
+                        let ex = cx + (p[0] - cx) / r;
+                        let ey = cy + (p[1] - cy) / r;
+                        pt_dist(p, [ex, ey])
+                    } else {
+                        rx.min(ry)
+                    };
+                    sum += d;
+                }
+                (sum / loop_pts.len() as f32) / ldiag
+            };
+
+            // RDP simplify the closed loop for triangle / custom polygon detection.
+            let mut closed_loop = loop_pts.to_vec();
+            closed_loop.push(loop_pts[0]);
+            let mut rdp = rdp_simplify(&closed_loop, ldiag * 0.068);
+            if rdp.len() >= 2 && pt_dist(rdp[0], *rdp.last().unwrap()) < ldiag * 0.14 {
+                rdp.pop();
+            }
+            // Collapse nearly-collinear vertices (exterior angle < 22°).
+            let mut changed = true;
+            while changed && rdp.len() > 3 {
+                changed = false;
+                for i in 0..rdp.len() {
+                    let prev = rdp[(i + rdp.len() - 1) % rdp.len()];
+                    let cur = rdp[i];
+                    let next = rdp[(i + 1) % rdp.len()];
+                    let v1 = [cur[0] - prev[0], cur[1] - prev[1]];
+                    let v2 = [next[0] - cur[0], next[1] - cur[1]];
+                    let l1 = v1[0].hypot(v1[1]);
+                    let l2 = v2[0].hypot(v2[1]);
+                    if l1 < ldiag * 0.08 || l2 < ldiag * 0.08 {
+                        rdp.remove(i);
+                        changed = true;
+                        break;
+                    }
+                    let cos_a = ((v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)).clamp(-1.0, 1.0);
+                    if cos_a > 0.927 {
+                        rdp.remove(i);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            // Triangle check: 3 sharp vertices with low edge error and triangle-like area ratio.
+            if rdp.len() == 3 {
+                let err_tri = mean_dist_to_poly_edges(loop_pts, &rdp, true) / ldiag;
+                if err_tri < 0.065 && err_tri <= err_ellipse * 0.92 && (0.25..=0.68).contains(&fill_ratio) {
+                    return RecognizedShape::Line {
+                        points: rdp,
+                        closed: true,
+                        arrow: false,
+                    };
+                }
+            }
+
+            // Compare Diamond, Rectangle/Square, and Ellipse/Circle.
+            let best_prim = err_diam.min(err_rect).min(err_ellipse);
+            if best_prim < 0.088 {
+                if err_diam <= err_rect * 0.96 && err_diam <= err_ellipse * 0.96 && fill_ratio < 0.68 {
+                    return RecognizedShape::Diamond { x: lx0, y: ly0, w: lw, h: lh };
+                }
+                let aspect = lw / lh;
+                if err_rect <= err_ellipse * 1.02 && fill_ratio >= 0.78 {
+                    let (rw, rh) = if (0.86..=1.16).contains(&aspect) {
+                        let s = (lw + lh) * 0.5;
+                        (s, s)
+                    } else {
+                        (lw, lh)
+                    };
+                    return RecognizedShape::Rect {
+                        x: cx - rw * 0.5,
+                        y: cy - rh * 0.5,
+                        w: rw,
+                        h: rh,
+                    };
+                }
+                if err_ellipse < 0.088 {
+                    let (ew, eh) = if (0.86..=1.16).contains(&aspect) {
+                        let s = (lw + lh) * 0.5;
+                        (s, s)
+                    } else {
+                        (lw, lh)
+                    };
+                    return RecognizedShape::Ellipse {
+                        x: cx - ew * 0.5,
+                        y: cy - eh * 0.5,
+                        w: ew,
+                        h: eh,
+                    };
+                }
+            }
+
+            // Custom closed polygon (pentagon, hexagon, star/L-shape, etc. 3..=8 vertices).
+            if (3..=8).contains(&rdp.len()) {
+                let err_poly = mean_dist_to_poly_edges(loop_pts, &rdp, true) / ldiag;
+                if err_poly < 0.052 {
+                    return RecognizedShape::Line {
+                        points: rdp,
+                        closed: true,
+                        arrow: false,
+                    };
+                }
+            }
+        }
+    }
+
+    // 4. Open multi-segment polyline (crisp angular corners, 3..=7 vertices).
+    let rdp_open = rdp_simplify(&resampled, diag * 0.055);
+    if (3..=7).contains(&rdp_open.len()) {
+        let all_long = rdp_open.windows(2).all(|seg| pt_dist(seg[0], seg[1]) >= 18.0);
+        let err_open = mean_dist_to_poly_edges(&resampled, &rdp_open, false) / diag;
+        // Require at least one distinct corner (< 145°) so smooth curves fall back to ink.
+        let has_corner = rdp_open.windows(3).any(|tri| {
+            let v1 = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1]];
+            let v2 = [tri[2][0] - tri[1][0], tri[2][1] - tri[1][1]];
+            let l1 = v1[0].hypot(v1[1]);
+            let l2 = v2[0].hypot(v2[1]);
+            l1 > 1.0 && l2 > 1.0 && ((v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)) < 0.82
+        });
+        if all_long && has_corner && err_open < 0.036 {
+            return RecognizedShape::Line {
+                points: rdp_open,
+                closed: false,
+                arrow: false,
+            };
+        }
+    }
+
+    RecognizedShape::Ink
 }
 
 /// Active smooth camera glide (`S8`: Play, Find, Fit, nested canvas enter/leave; instant under
@@ -101,22 +575,33 @@ impl Default for CanvasCamera {
 /// Excalidraw-style font family option stored in `props["font"]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CanvasFont {
+    Hand,
     Sans,
     Serif,
     Mono,
 }
 
 impl CanvasFont {
-    pub fn from_id(id: Option<&str>) -> Self {
-        match id {
+    pub fn default_for_node(node: &CanvasNode) -> Self {
+        match node.kind.as_str() {
+            "text" | "shape" => Self::Hand,
+            _ => Self::Sans,
+        }
+    }
+
+    pub fn from_node(node: &CanvasNode) -> Self {
+        match node.prop_str("font") {
+            Some("hand") | Some("excalifont") => Self::Hand,
+            Some("sans") => Self::Sans,
             Some("serif") => Self::Serif,
             Some("mono") => Self::Mono,
-            _ => Self::Sans,
+            _ => Self::default_for_node(node),
         }
     }
 
     pub fn id(self) -> &'static str {
         match self {
+            Self::Hand => "hand",
             Self::Sans => "sans",
             Self::Serif => "serif",
             Self::Mono => "mono",
@@ -125,6 +610,7 @@ impl CanvasFont {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Hand => "Excalifont",
             Self::Sans => "Sans",
             Self::Serif => "Serif",
             Self::Mono => "Mono",
@@ -133,6 +619,7 @@ impl CanvasFont {
 
     pub fn fmt_key(self) -> &'static str {
         match self {
+            Self::Hand => "canvas-fmt-font-hand",
             Self::Sans => "canvas-fmt-font-sans",
             Self::Serif => "canvas-fmt-font-serif",
             Self::Mono => "canvas-fmt-font-mono",
@@ -141,6 +628,7 @@ impl CanvasFont {
 }
 
 /// Excalidraw-style font size step stored in `props["fontSize"]`.
+/// Matches Excalidraw's official font size ladder (`S=16, M=20, L=28, XL=36`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CanvasFontSize {
     Sm,
@@ -158,6 +646,18 @@ impl CanvasFontSize {
             Some("lg") => Self::Lg,
             Some("xl") => Self::Xl,
             _ => Self::Md,
+        }
+    }
+
+    pub fn nearest(px: f32) -> Self {
+        if px < 18.0 {
+            Self::Sm
+        } else if px < 24.0 {
+            Self::Md
+        } else if px < 32.0 {
+            Self::Lg
+        } else {
+            Self::Xl
         }
     }
 
@@ -181,10 +681,10 @@ impl CanvasFontSize {
 
     pub fn px(self) -> f32 {
         match self {
-            Self::Sm => 12.0,
-            Self::Md => 14.0,
-            Self::Lg => 18.0,
-            Self::Xl => 24.0,
+            Self::Sm => 16.0,
+            Self::Md => 20.0,
+            Self::Lg => 28.0,
+            Self::Xl => 36.0,
         }
     }
 
@@ -390,42 +890,416 @@ impl CanvasStrokeWidth {
     }
 }
 
-/// Resolved formatting properties for any canvas node (text, sticky, note/lifted, shape, ink).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Excalidraw-style shape fill pattern stored in `props["fillStyle"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasFillStyle {
+    Hachure,
+    CrossHatch,
+    Solid,
+}
+
+impl CanvasFillStyle {
+    pub fn from_id(id: Option<&str>, default_hachure: bool) -> Self {
+        match id {
+            Some("hachure") => Self::Hachure,
+            Some("cross-hatch") => Self::CrossHatch,
+            Some("solid") => Self::Solid,
+            _ => if default_hachure { Self::Hachure } else { Self::Solid },
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Hachure => "hachure",
+            Self::CrossHatch => "cross-hatch",
+            Self::Solid => "solid",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hachure => "Hachure",
+            Self::CrossHatch => "Cross-hatch",
+            Self::Solid => "Solid",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Hachure => "canvas-fmt-fillstyle-hachure",
+            Self::CrossHatch => "canvas-fmt-fillstyle-cross",
+            Self::Solid => "canvas-fmt-fillstyle-solid",
+        }
+    }
+}
+
+/// Excalidraw-style stroke dash pattern stored in `props["strokeStyle"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasStrokeStyle {
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+impl CanvasStrokeStyle {
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("dashed") => Self::Dashed,
+            Some("dotted") => Self::Dotted,
+            _ => Self::Solid,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Dashed => "dashed",
+            Self::Dotted => "dotted",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Solid => "Solid",
+            Self::Dashed => "Dashed",
+            Self::Dotted => "Dotted",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Solid => "canvas-fmt-strokestyle-solid",
+            Self::Dashed => "canvas-fmt-strokestyle-dashed",
+            Self::Dotted => "canvas-fmt-strokestyle-dotted",
+        }
+    }
+}
+
+/// Excalidraw-style sloppiness / hand-drawn roughness stored in `props["roughness"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasRoughness {
+    Architect,
+    Artist,
+    Cartoonist,
+}
+
+impl CanvasRoughness {
+    pub fn from_id(id: Option<&str>, default_sketchy: bool) -> Self {
+        match id {
+            Some("architect") | Some("0") => Self::Architect,
+            Some("artist") | Some("1") => Self::Artist,
+            Some("cartoonist") | Some("2") => Self::Cartoonist,
+            _ => if default_sketchy { Self::Artist } else { Self::Architect },
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Architect => "architect",
+            Self::Artist => "artist",
+            Self::Cartoonist => "cartoonist",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Architect => "Architect",
+            Self::Artist => "Artist",
+            Self::Cartoonist => "Cartoonist",
+        }
+    }
+
+    pub fn factor(self) -> f32 {
+        match self {
+            Self::Architect => 0.0,
+            Self::Artist => 1.0,
+            Self::Cartoonist => 2.1,
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Architect => "canvas-fmt-rough-architect",
+            Self::Artist => "canvas-fmt-rough-artist",
+            Self::Cartoonist => "canvas-fmt-rough-cartoonist",
+        }
+    }
+}
+
+/// Excalidraw-style corner edges stored in `props["edges"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasEdges {
+    Sharp,
+    Round,
+}
+
+impl CanvasEdges {
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("sharp") => Self::Sharp,
+            _ => Self::Round,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Sharp => "sharp",
+            Self::Round => "round",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sharp => "Sharp",
+            Self::Round => "Round",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Sharp => "canvas-fmt-edges-sharp",
+            Self::Round => "canvas-fmt-edges-round",
+        }
+    }
+}
+
+/// Excalidraw-style horizontal text alignment stored in `props["textAlign"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasTextAlign {
+    Left,
+    Center,
+    Right,
+}
+
+impl CanvasTextAlign {
+    pub fn from_node(node: &CanvasNode) -> Self {
+        match node.prop_str("textAlign") {
+            Some("left") => Self::Left,
+            Some("center") => Self::Center,
+            Some("right") => Self::Right,
+            _ => if node.kind == "shape" { Self::Center } else { Self::Left },
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Left => "Left",
+            Self::Center => "Center",
+            Self::Right => "Right",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Left => "canvas-fmt-align-left",
+            Self::Center => "canvas-fmt-align-center",
+            Self::Right => "canvas-fmt-align-right",
+        }
+    }
+}
+
+/// Excalidraw-style connector routing type stored in `edge.props["arrowType"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasArrowType {
+    Sharp,
+    Curved,
+    Elbow,
+}
+
+impl CanvasArrowType {
+    pub fn from_id(id: Option<&str>) -> Self {
+        match id {
+            Some("sharp") => Self::Sharp,
+            Some("elbow") => Self::Elbow,
+            _ => Self::Curved,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Sharp => "sharp",
+            Self::Curved => "curved",
+            Self::Elbow => "elbow",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sharp => "Sharp arrow",
+            Self::Curved => "Curved arrow",
+            Self::Elbow => "Elbow arrow",
+        }
+    }
+
+    pub fn fmt_key(self) -> &'static str {
+        match self {
+            Self::Sharp => "canvas-fmt-arrow-sharp",
+            Self::Curved => "canvas-fmt-arrow-curved",
+            Self::Elbow => "canvas-fmt-arrow-elbow",
+        }
+    }
+}
+
+/// Excalidraw-style arrowhead shape stored in `edge.props["startHead"]` / `edge.props["endHead"]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CanvasArrowhead {
+    None,
+    Arrow,
+    Dot,
+    Bar,
+}
+
+impl CanvasArrowhead {
+    pub fn from_id(id: Option<&str>, default_arrow: bool) -> Self {
+        match id {
+            Some("none") => Self::None,
+            Some("arrow") => Self::Arrow,
+            Some("dot") => Self::Dot,
+            Some("bar") => Self::Bar,
+            _ => if default_arrow { Self::Arrow } else { Self::None },
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Arrow => "arrow",
+            Self::Dot => "dot",
+            Self::Bar => "bar",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Arrow => "Arrow",
+            Self::Dot => "Dot",
+            Self::Bar => "Bar",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::None => Self::Arrow,
+            Self::Arrow => Self::Dot,
+            Self::Dot => Self::Bar,
+            Self::Bar => Self::None,
+        }
+    }
+}
+
+/// Resolved formatting properties for a canvas edge / connector arrow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CanvasEdgeStyle {
+    pub color: CanvasInkColor,
+    pub stroke_width: CanvasStrokeWidth,
+    pub stroke_style: CanvasStrokeStyle,
+    pub roughness: CanvasRoughness,
+    pub arrow_type: CanvasArrowType,
+    pub start_head: CanvasArrowhead,
+    pub end_head: CanvasArrowhead,
+    pub opacity: u8,
+}
+
+impl CanvasEdgeStyle {
+    pub fn from_edge(edge: &CanvasEdge, default_sketchy: bool) -> Self {
+        let opacity = edge
+            .props
+            .get("opacity")
+            .and_then(|v| v.as_u64())
+            .map(|v| v.min(100) as u8)
+            .unwrap_or(100);
+        Self {
+            color: CanvasInkColor::from_id(edge.props.get("color").and_then(|v| v.as_str())),
+            stroke_width: CanvasStrokeWidth::from_id(edge.props.get("strokeWidth").and_then(|v| v.as_str())),
+            stroke_style: CanvasStrokeStyle::from_id(edge.props.get("strokeStyle").and_then(|v| v.as_str())),
+            roughness: CanvasRoughness::from_id(edge.props.get("roughness").and_then(|v| v.as_str()), default_sketchy),
+            arrow_type: CanvasArrowType::from_id(edge.props.get("arrowType").and_then(|v| v.as_str())),
+            start_head: CanvasArrowhead::from_id(edge.props.get("startHead").and_then(|v| v.as_str()), false),
+            end_head: CanvasArrowhead::from_id(edge.props.get("endHead").and_then(|v| v.as_str()), true),
+            opacity,
+        }
+    }
+}
+
+/// Resolved formatting properties for any canvas node (text, sticky, note/lifted, shape, ink, group).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanvasNodeStyle {
     pub font: CanvasFont,
     pub font_explicit: bool,
     pub font_size: CanvasFontSize,
+    pub font_size_px: f32,
     pub size_explicit: bool,
     pub text_color: CanvasInkColor,
     pub fill_color: CanvasFillColor,
+    pub fill_style: CanvasFillStyle,
     pub stroke_width: CanvasStrokeWidth,
+    pub stroke_style: CanvasStrokeStyle,
+    pub roughness: CanvasRoughness,
+    pub roughness_explicit: bool,
+    pub edges: CanvasEdges,
+    pub text_align: CanvasTextAlign,
+    pub opacity: u8,
     pub framed: bool,
 }
 
 impl CanvasNodeStyle {
     pub fn from_node(node: &CanvasNode) -> Self {
+        Self::from_node_with_sketchy(node, true)
+    }
+
+    pub fn from_node_with_sketchy(node: &CanvasNode, default_sketchy: bool) -> Self {
         let is_sticky = node.kind == "text" && node.prop_bool("sticky") == Some(true);
         let framed = match node.kind.as_str() {
             "shape" | "ink" => false,
             "text" if !is_sticky => node.prop_bool("frame") == Some(true),
             _ => node.prop_bool("frame") != Some(false),
         };
+        let custom_px = node
+            .prop_f64("fontSizePx")
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| (v as f32).clamp(8.0, 144.0));
+        let preset_size = CanvasFontSize::from_id(node.prop_str("fontSize"));
+        let font_size_px = custom_px.unwrap_or_else(|| preset_size.px());
+        let font_size = custom_px.map(CanvasFontSize::nearest).unwrap_or(preset_size);
+        let opacity = node
+            .props
+            .get("opacity")
+            .and_then(|v| v.as_u64())
+            .map(|v| v.min(100) as u8)
+            .unwrap_or(100);
+        let default_hachure = node.kind == "shape" && default_sketchy;
         Self {
-            font: CanvasFont::from_id(node.prop_str("font")),
+            font: CanvasFont::from_node(node),
             font_explicit: node.prop_str("font").is_some(),
-            font_size: CanvasFontSize::from_id(node.prop_str("fontSize")),
-            size_explicit: node.prop_str("fontSize").is_some(),
+            font_size,
+            font_size_px,
+            size_explicit: node.prop_str("fontSize").is_some() || custom_px.is_some(),
             text_color: CanvasInkColor::from_id(node.prop_str("textColor")),
             fill_color: CanvasFillColor::from_node(node),
+            fill_style: CanvasFillStyle::from_id(node.prop_str("fillStyle"), default_hachure),
             stroke_width: CanvasStrokeWidth::from_id(node.prop_str("strokeWidth")),
+            stroke_style: CanvasStrokeStyle::from_id(node.prop_str("strokeStyle")),
+            roughness: CanvasRoughness::from_id(node.prop_str("roughness"), default_sketchy),
+            roughness_explicit: node.prop_str("roughness").is_some(),
+            edges: CanvasEdges::from_id(node.prop_str("edges")),
+            text_align: CanvasTextAlign::from_node(node),
+            opacity,
             framed,
         }
     }
 
-    /// True when `node` supports formatting controls in the Excalidraw-style side toolbar.
+    /// True when `node` supports formatting controls in the Excalidraw-style right sidebar.
     pub fn is_formattable(node: &CanvasNode) -> bool {
-        matches!(node.kind.as_str(), "text" | "file" | "shape" | "ink" | "scene" | "link")
+        matches!(node.kind.as_str(), "text" | "file" | "shape" | "ink" | "scene" | "link" | "group")
     }
 }
 
@@ -473,6 +1347,8 @@ pub enum CanvasDrag {
         handle: ResizeHandle,
         start_world: [f32; 2],
         orig: [f32; 4],
+        orig_font_px: Option<f32>,
+        orig_points: Option<Vec<[f32; 2]>>,
         before: CanvasDoc,
         moved: bool,
     },
@@ -485,10 +1361,27 @@ pub enum CanvasDrag {
     Pen {
         points: Vec<[f32; 2]>,
     },
+    AutoShape {
+        points: Vec<[f32; 2]>,
+    },
     Shape {
         kind: &'static str,
         start_world: [f32; 2],
         cur_world: [f32; 2],
+    },
+    /// Press-vs-drag detector for `CanvasTool::Line`: dragging > 6 pt creates a 2-point line,
+    /// while clicking without dragging starts multi-point polyline placement (`line_draft`).
+    LineDrag {
+        start_world: [f32; 2],
+        cur_world: [f32; 2],
+        dragging: bool,
+    },
+    /// Dragging a vertex handle inside `editing_line` (Excalidraw Line Editor).
+    LinePoint {
+        node_id: String,
+        index: usize,
+        before: CanvasDoc,
+        moved: bool,
     },
 }
 
@@ -536,10 +1429,9 @@ pub struct LiftedEditSession {
 pub enum CanvasFormatSub {
     Color,
     Fill,
-    Stroke,
     Font,
-    Size,
-    Frame,
+    Style,
+    More,
 }
 
 /// Link extracted from a note block, map node, or board card for `"Open on canvas"`.
@@ -657,6 +1549,10 @@ pub struct CanvasState {
     pub tool: CanvasTool,
     /// Right-panel `Show` layer toggles.
     pub show: CanvasShow,
+    /// When enabled, arrow/Tab navigation automatically fits and centers the focused object(s).
+    pub autofit: bool,
+    /// Whether the bottom-left Canvas Overview minimap is visible.
+    pub show_minimap: bool,
     /// Selected node IDs (in selection order; last is primary).
     pub selected: Vec<String>,
     /// Selected drawn edge ID (when clicking a line label/midpoint).
@@ -685,6 +1581,10 @@ pub struct CanvasState {
     pub editing_edge: Option<(String, TextEdit, CanvasDoc)>,
     /// Active inline group title editor `(group_id, edit, before_doc)`.
     pub editing_group: Option<(String, TextEdit, CanvasDoc)>,
+    /// Active multi-point line / polygon being placed with `CanvasTool::Line`.
+    pub line_draft: Option<CanvasLineDraft>,
+    /// Active Excalidraw-style Line Editor (`Ctrl+Enter` or double-click on a line/polygon).
+    pub editing_line: Option<LineEditSession>,
     /// Active WYSIWYM editing session for a lifted block/section card (`M8`, `N2`, `N3`).
     pub lifted_edit_session: Option<LiftedEditSession>,
     /// Card id added via Shift+mouse-down during `canvas_card_drag` so the matching `on_press`
@@ -722,6 +1622,8 @@ pub struct CanvasState {
 
     /// S8: Smooth camera glide state (stepped in `App::poll`).
     pub glide: Option<CanvasGlide>,
+    /// Camera saved when auto-zooming in to step into an illegible card, restored on exit.
+    pub step_in_return_cam: Option<CanvasCamera>,
 
     /// S12: Internal canvas clipboard for copying/pasting cards and groups as a unit (`Ctrl+C`/`V`).
     pub clipboard: Option<(Vec<CanvasNode>, Vec<CanvasEdge>)>,
@@ -768,6 +1670,8 @@ impl Default for CanvasState {
             stage_rect: Cell::new([0.0, 48.0, 1024.0, 720.0]),
             tool: CanvasTool::Select,
             show: CanvasShow::default(),
+            autofit: false,
+            show_minimap: true,
             selected: Vec::new(),
             selected_edge: None,
             connect_from: None,
@@ -782,6 +1686,8 @@ impl Default for CanvasState {
             editing_text: None,
             editing_edge: None,
             editing_group: None,
+            line_draft: None,
+            editing_line: None,
             lifted_edit_session: None,
             shift_added_on_down: None,
             drag: None,
@@ -799,6 +1705,7 @@ impl Default for CanvasState {
             find_hits: Vec::new(),
             find_cur: 0,
             glide: None,
+            step_in_return_cam: None,
             clipboard: None,
             format_sub: None,
             space_held: false,
@@ -837,6 +1744,8 @@ impl CanvasState {
         self.editing_text = None;
         self.editing_edge = None;
         self.editing_group = None;
+        self.line_draft = None;
+        self.editing_line = None;
         self.lifted_edit_session = None;
         self.drag = None;
         self.snap_guides.clear();
@@ -847,6 +1756,7 @@ impl CanvasState {
         self.find_hits.clear();
         self.find_cur = 0;
         self.glide = None;
+        self.step_in_return_cam = None;
         self.space_held = false;
         self.space_opened_peek = false;
         self.ov_xform.set(None);
@@ -1375,6 +2285,7 @@ impl App {
             };
         }
         self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
         // m3: hydrate remembered last view/layout from persisted state.
         if let Some(ref v_str) = self.persist.canvas_last_view {
             let m = match v_str.to_ascii_lowercase().as_str() {
@@ -1568,6 +2479,7 @@ impl App {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
         self.canvas_commit_group_edit();
+        self.canvas_commit_line_edit();
         self.canvas_commit_lifted_edit();
         let Some(rel) = self.active_canvas().map(str::to_string) else { return false };
         let Some(step) = self.canvas.history.get_mut(&rel).and_then(|h| {
@@ -1587,6 +2499,7 @@ impl App {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
         self.canvas_commit_group_edit();
+        self.canvas_commit_line_edit();
         self.canvas_commit_lifted_edit();
         let Some(rel) = self.active_canvas().map(str::to_string) else { return false };
         let Some(step) = self.canvas.history.get_mut(&rel).and_then(|h| {
@@ -1708,6 +2621,10 @@ impl App {
     /// - In a stepped-in `Card`: runs the `canvas_esc` priority order (committing Edit / lifted
     ///   session and stepping out to `"canvas-stage"`).
     pub(crate) fn canvas_escape_from_mounted_editor(&mut self, tx: &mut Tx) {
+        if self.reader.find.open {
+            self.close_find(tx);
+            return;
+        }
         if self.mode == Mode::Edit {
             self.wysiwym_commit_active();
             self.wysiwym.active = None;
@@ -1718,12 +2635,8 @@ impl App {
             }
             ViewId::Card(_) => {
                 // Inside `in_view`, `self.active` is temporarily the note path rather than the
-                // canvas path, so run the `canvas_esc` ladder directly and focus `"canvas-stage"`.
-                if self.canvas.play.is_some() {
-                    self.canvas_play_stop(tx);
-                } else if self.canvas.find_open {
-                    self.canvas_close_find(tx);
-                } else if self.canvas.peek.is_some() {
+                // canvas path, so step out of the card directly and focus `"canvas-stage"`.
+                if self.canvas.peek.is_some() {
                     self.canvas_close_peek(tx);
                 } else if self.canvas.lifted_edit_session.is_some() {
                     self.canvas_commit_lifted_edit();
@@ -1874,6 +2787,7 @@ impl App {
 
     pub fn canvas_zoom_about_local(&mut self, lx: f32, ly: f32, factor: f32, tx: &mut Tx) {
         self.canvas.glide = None;
+        self.canvas.step_in_return_cam = None;
         let mut cam = self.canvas_camera();
         let old_z = cam.zoom;
         let new_z = (old_z * factor).clamp(MIN_ZOOM, MAX_ZOOM);
@@ -1882,7 +2796,6 @@ impl App {
         cam.pan[1] = ly - (ly - cam.pan[1]) * k;
         cam.zoom = new_z;
         cam.fitted = true;
-        let crossed_lod = (old_z < LOD_ZOOM) != (new_z < LOD_ZOOM);
         self.set_canvas_camera(cam);
         // Stage 8: zooming far into a nested canvas enters it; zooming far out leaves back to parent.
         if factor > 1.0 && new_z >= 2.2 {
@@ -1909,11 +2822,6 @@ impl App {
             }
         } else if factor < 1.0 && new_z <= 0.32 && !self.canvas.canvas_stack.is_empty() {
             self.canvas_leave_nested(None, tx);
-            return;
-        }
-        if !crossed_lod && (new_z - old_z).abs() < 0.08 {
-            // Keep smooth GPU scale; let periodic rebuilds update LOD & dots cleanly.
-            let _ = tx;
         }
     }
 
@@ -1926,6 +2834,85 @@ impl App {
         let sr = self.canvas.stage_rect.get();
         let cam = self.canvas_camera();
         self.canvas_zoom_about_local(sr[2] * 0.5, sr[3] * 0.5, 1.0 / cam.zoom, tx);
+    }
+
+    /// Reads any persisted per-element `(viewZoom, viewPan)` stored on `card_id` in the active canvas.
+    pub(crate) fn canvas_card_saved_view_camera(&self, card_id: &str) -> Option<(f32, Option<[f32; 2]>)> {
+        let doc = self.canvas.doc.as_ref()?;
+        let node = doc.nodes.iter().find(|n| n.id == card_id)?;
+        let z = node.prop_f64("viewZoom").filter(|v| v.is_finite() && *v > 0.0)? as f32;
+        let pan = node
+            .props
+            .get("viewPan")
+            .and_then(|v| v.as_array())
+            .filter(|a| a.len() == 2)
+            .and_then(|a| Some([a[0].as_f64()? as f32, a[1].as_f64()? as f32]))
+            .filter(|p| p[0].is_finite() && p[1].is_finite());
+        Some((z, pan))
+    }
+
+    /// Persists or clears per-element `viewZoom` / `viewPan` on `card_id` in `.canvas` without
+    /// polluting the canvas undo stack.
+    pub(crate) fn canvas_save_card_view_zoom(&mut self, card_id: &str, zoom: Option<f32>, pan: Option<[f32; 2]>) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(doc) = &mut self.canvas.doc else { return };
+        let Some(node) = doc.nodes.iter_mut().find(|n| n.id == card_id) else { return };
+        let round2 = |v: f32| ((v as f64) * 100.0).round() / 100.0;
+        let next_z = zoom.filter(|v| v.is_finite() && *v > 0.0).map(round2);
+        let next_p = pan
+            .filter(|p| p[0].is_finite() && p[1].is_finite())
+            .map(|p| [round2(p[0]), round2(p[1])]);
+        let prev_z = node.prop_f64("viewZoom");
+        let prev_p = node
+            .props
+            .get("viewPan")
+            .and_then(|v| v.as_array())
+            .filter(|a| a.len() == 2)
+            .and_then(|a| Some([a[0].as_f64()?, a[1].as_f64()?]));
+        if prev_z == next_z && prev_p == next_p {
+            return;
+        }
+        match next_z {
+            Some(z) => {
+                node.props.insert("viewZoom".into(), serde_json::json!(z));
+            }
+            None => {
+                node.props.remove("viewZoom");
+            }
+        }
+        match next_p {
+            Some(p) if next_z.is_some() => {
+                node.props.insert("viewPan".into(), serde_json::json!([p[0], p[1]]));
+            }
+            _ => {
+                node.props.remove("viewPan");
+            }
+        }
+        self.save_active_canvas();
+    }
+
+    /// Zooms the currently mounted text-based view (`Preview`, `Source`, `Edit`, `Board` columns)
+    /// independently of global app text size and persists the level onto its canvas card.
+    pub(crate) fn canvas_zoom_mounted_text(&mut self, factor: Option<f32>, _tx: &mut Tx) {
+        let next = match factor {
+            None => None,
+            Some(f) if f.is_finite() && f > 0.0 => {
+                let cur = self.reader.text_zoom.unwrap_or(1.0);
+                let z = (cur * f).clamp(0.5, 2.5);
+                if (z - 1.0).abs() < 0.02 {
+                    None
+                } else {
+                    Some((z * 100.0).round() / 100.0)
+                }
+            }
+            Some(_) => return,
+        };
+        self.reader.text_zoom = next;
+        if let ViewId::Card(cid) = self.active_view.clone() {
+            self.canvas_save_card_view_zoom(&cid, next, None);
+        }
     }
 
     /// Fits either the selected cards (if `prefer_selection` and non-empty) or every node on the canvas.
@@ -2028,21 +3015,68 @@ impl App {
         let wp = d.window_point();
         match d.phase {
             Phase::Down => {
+                let was_in_element = self.canvas.stepped_in.is_some()
+                    || self.canvas.editing_text.is_some()
+                    || self.canvas.lifted_edit_session.is_some();
                 self.canvas_commit_text_edit();
                 self.canvas_commit_edge_edit();
                 self.canvas_commit_group_edit();
+                self.canvas_commit_line_edit();
+                self.canvas_commit_lifted_edit();
                 self.canvas.selected_edge = None;
                 self.canvas.format_sub = None;
                 self.canvas.connect_from = None;
                 self.canvas.stepped_in = None;
                 let pan_mode = middle || self.canvas.space_held || self.canvas.tool == CanvasTool::Hand;
                 if pan_mode {
+                    self.canvas.step_in_return_cam = None;
                     self.canvas.drag = Some(CanvasDrag::Pan { last: wp });
                 } else if self.canvas.tool == CanvasTool::Pen {
+                    self.canvas.step_in_return_cam = None;
                     let world = self.canvas_win_to_world(wp);
                     self.canvas.selected.clear();
                     self.canvas.drag = Some(CanvasDrag::Pen { points: vec![world] });
+                } else if self.canvas.tool == CanvasTool::AutoShape {
+                    self.canvas.step_in_return_cam = None;
+                    let world = self.canvas_win_to_world(wp);
+                    self.canvas.selected.clear();
+                    self.canvas.drag = Some(CanvasDrag::AutoShape { points: vec![world] });
+                } else if self.canvas.tool == CanvasTool::Line {
+                    self.canvas.step_in_return_cam = None;
+                    let world = self.canvas_win_to_world(wp);
+                    let zoom = self.canvas_camera().zoom.max(0.1);
+                    let now = crate::app::now_ns() as f64 / 1e9;
+                    if let Some(mut draft) = self.canvas.line_draft.take() {
+                        let last_pt = *draft.points.last().unwrap_or(&world);
+                        let close_dist_px = pt_dist(world, draft.points[0]) * zoom;
+                        let double_dist_px = pt_dist(world, draft.last_click_world) * zoom;
+                        let same_last_px = pt_dist(world, last_pt) * zoom;
+                        if draft.points.len() >= 3 && close_dist_px <= 14.0 {
+                            self.canvas_finish_polyline(draft.points, true, false, true, tx);
+                        } else if draft.points.len() >= 2
+                            && (((now - draft.last_click_at) <= 0.42 && double_dist_px <= 14.0)
+                                || same_last_px <= 6.0)
+                        {
+                            self.canvas_finish_polyline(draft.points, false, false, true, tx);
+                        } else {
+                            let pt = snapped_line_point(last_pt, world, tx.mods().shift);
+                            draft.points.push(pt);
+                            draft.cursor = pt;
+                            draft.snap_close = false;
+                            draft.last_click_world = pt;
+                            draft.last_click_at = now;
+                            self.canvas.line_draft = Some(draft);
+                        }
+                    } else {
+                        self.canvas.selected.clear();
+                        self.canvas.drag = Some(CanvasDrag::LineDrag {
+                            start_world: world,
+                            cur_world: world,
+                            dragging: false,
+                        });
+                    }
                 } else if let CanvasTool::Shape(kind) = self.canvas.tool {
+                    self.canvas.step_in_return_cam = None;
                     let world = self.canvas_win_to_world(wp);
                     self.canvas.selected.clear();
                     self.canvas.drag = Some(CanvasDrag::Shape {
@@ -2050,6 +3084,8 @@ impl App {
                         start_world: world,
                         cur_world: world,
                     });
+                } else if was_in_element {
+                    self.canvas_restore_step_in_camera(tx);
                 } else {
                     let additive = tx.mods().shift;
                     let base = if additive { self.canvas.selected.clone() } else { Vec::new() };
@@ -2107,6 +3143,33 @@ impl App {
                     }
                     self.canvas.drag = Some(CanvasDrag::Pen { points });
                 }
+                Some(CanvasDrag::AutoShape { mut points }) => {
+                    let world = self.canvas_win_to_world(wp);
+                    let far = points.last().is_none_or(|p| {
+                        let dx = world[0] - p[0];
+                        let dy = world[1] - p[1];
+                        dx * dx + dy * dy >= 9.0
+                    });
+                    if far {
+                        points.push(world);
+                    }
+                    self.canvas.drag = Some(CanvasDrag::AutoShape { points });
+                }
+                Some(CanvasDrag::LineDrag { start_world, mut cur_world, mut dragging }) => {
+                    let world = self.canvas_win_to_world(wp);
+                    let zoom = self.canvas_camera().zoom.max(0.1);
+                    if !dragging && pt_dist(start_world, world) * zoom >= 6.0 {
+                        dragging = true;
+                    }
+                    if dragging {
+                        cur_world = snapped_line_point(start_world, world, tx.mods().shift);
+                    }
+                    self.canvas.drag = Some(CanvasDrag::LineDrag {
+                        start_world,
+                        cur_world,
+                        dragging,
+                    });
+                }
                 Some(CanvasDrag::Shape { kind, start_world, .. }) => {
                     let world = self.canvas_win_to_world(wp);
                     self.canvas.drag = Some(CanvasDrag::Shape {
@@ -2122,6 +3185,25 @@ impl App {
                     Some(CanvasDrag::Pen { points }) => {
                         if points.len() >= 2 {
                             self.canvas_finish_ink_stroke(points, tx);
+                        }
+                    }
+                    Some(CanvasDrag::AutoShape { points }) => {
+                        if points.len() >= 2 {
+                            self.canvas_finish_autoshape(points, tx);
+                        }
+                    }
+                    Some(CanvasDrag::LineDrag { start_world, cur_world, dragging }) => {
+                        if dragging && pt_dist(start_world, cur_world) >= 4.0 {
+                            self.canvas_finish_polyline(vec![start_world, cur_world], false, false, true, tx);
+                        } else {
+                            let now = crate::app::now_ns() as f64 / 1e9;
+                            self.canvas.line_draft = Some(CanvasLineDraft {
+                                points: vec![start_world],
+                                cursor: start_world,
+                                snap_close: false,
+                                last_click_world: start_world,
+                                last_click_at: now,
+                            });
                         }
                     }
                     Some(CanvasDrag::Shape { kind, start_world, cur_world }) => {
@@ -2149,7 +3231,16 @@ impl App {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
         self.canvas_commit_group_edit();
+        if self.canvas.editing_line.as_ref().is_some_and(|e| e.node_id != id) {
+            self.canvas_commit_line_edit();
+        }
         self.canvas_commit_lifted_edit();
+        if matches!(
+            self.canvas.tool,
+            CanvasTool::Pen | CanvasTool::Shape(_) | CanvasTool::Line | CanvasTool::AutoShape
+        ) {
+            return;
+        }
         self.canvas.selected_edge = None;
         self.canvas.format_sub = None;
         let effective = self
@@ -2174,6 +3265,7 @@ impl App {
         }
         if self.canvas.stepped_in.as_deref() != Some(effective.as_str()) {
             self.canvas.stepped_in = None;
+            self.canvas.step_in_return_cam = None;
         }
         if shift {
             if self.canvas.shift_added_on_down.take().as_deref() == Some(effective.as_str()) {
@@ -2209,7 +3301,10 @@ impl App {
             self.canvas_stage_drag(d, true, tx);
             return;
         }
-        if matches!(self.canvas.tool, CanvasTool::Pen | CanvasTool::Shape(_)) {
+        if matches!(
+            self.canvas.tool,
+            CanvasTool::Pen | CanvasTool::Shape(_) | CanvasTool::Line | CanvasTool::AutoShape
+        ) {
             self.canvas_stage_drag(d, false, tx);
             return;
         }
@@ -2233,6 +3328,7 @@ impl App {
                 self.canvas.selected_edge = None;
                 if self.canvas.stepped_in.as_deref() != Some(id) {
                     self.canvas.stepped_in = None;
+                    self.canvas.step_in_return_cam = None;
                 }
                 self.canvas.shift_added_on_down = None;
                 if !self.canvas.is_selected(id) {
@@ -2401,18 +3497,50 @@ impl App {
             Phase::Down => {
                 let Some(doc) = self.canvas.doc.clone() else { return };
                 let Some(n) = doc.nodes.iter().find(|n| n.id == id) else { return };
+                let orig_font_px = matches!(n.kind.as_str(), "text" | "shape")
+                    .then(|| CanvasNodeStyle::from_node(n).font_size_px);
+                let orig_points = (n.kind == "ink"
+                    || (n.kind == "shape" && n.prop_str("shape") == Some("line")))
+                    .then(|| {
+                        if n.kind == "shape" {
+                            line_node_points(n)
+                        } else {
+                            n.props
+                                .get("points")
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|p| {
+                                            let pair = p.as_array()?;
+                                            Some([pair.first()?.as_f64()? as f32, pair.get(1)?.as_f64()? as f32])
+                                        })
+                                        .collect::<Vec<[f32; 2]>>()
+                                })
+                                .unwrap_or_default()
+                        }
+                    });
                 self.canvas.drag = Some(CanvasDrag::Resize {
                     id: id.to_string(),
                     handle,
                     start_world: world,
                     orig: [n.x as f32, n.y as f32, n.width as f32, n.height as f32],
+                    orig_font_px,
+                    orig_points,
                     before: doc,
                     moved: false,
                 });
             }
             Phase::Move => {
-                let Some(CanvasDrag::Resize { id, handle, start_world, orig, before, mut moved }) =
-                    self.canvas.drag.clone()
+                let Some(CanvasDrag::Resize {
+                    id,
+                    handle,
+                    start_world,
+                    orig,
+                    orig_font_px,
+                    orig_points,
+                    before,
+                    mut moved,
+                }) = self.canvas.drag.clone()
                 else {
                     return;
                 };
@@ -2422,7 +3550,17 @@ impl App {
                     return;
                 }
                 moved = true;
-                let (min_w, min_h) = (160.0f32, 72.0f32);
+                let (min_w, min_h) = self
+                    .canvas
+                    .doc
+                    .as_ref()
+                    .and_then(|doc| doc.nodes.iter().find(|n| n.id == id))
+                    .map(|n| match n.kind.as_str() {
+                        "shape" if n.prop_str("shape") == Some("line") => (40.0f32, 24.0f32),
+                        "text" | "shape" | "ink" => (64.0f32, 36.0f32),
+                        _ => (160.0f32, 72.0f32),
+                    })
+                    .unwrap_or((160.0f32, 72.0f32));
                 let mut x = orig[0];
                 let mut y = orig[1];
                 let mut w = orig[2];
@@ -2484,17 +3622,56 @@ impl App {
                         }
                     }
                 }
+                let is_corner = matches!(
+                    handle,
+                    ResizeHandle::Nw | ResizeHandle::Ne | ResizeHandle::Se | ResizeHandle::Sw
+                );
+                let sx = w / orig[2].max(1.0);
+                let sy = h / orig[3].max(1.0);
                 if let Some(doc) = &mut self.canvas.doc {
                     if let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id) {
                         n.x = x.round() as f64;
                         n.y = y.round() as f64;
                         n.width = w.round() as f64;
                         n.height = h.round() as f64;
+                        // Excalidraw-style proportional zoom on corner resize for textboxes,
+                        // sticky notes, and shapes: font scales smoothly with box size.
+                        if is_corner
+                            && let Some(base_px) = orig_font_px
+                        {
+                            let scale = (sx * sy).sqrt();
+                            let scaled = (base_px * scale).clamp(10.0, 144.0);
+                            let rounded = ((scaled as f64) * 10.0).round() / 10.0;
+                            n.props.insert("fontSizePx".into(), serde_json::json!(rounded));
+                        }
+                        // Freehand ink strokes scale their point coordinates with the resized box.
+                        if let Some(ref pts) = orig_points
+                            && !pts.is_empty()
+                        {
+                            let scaled_pts: Vec<serde_json::Value> = pts
+                                .iter()
+                                .map(|p| {
+                                    let px = (((p[0] * sx) as f64) * 10.0).round() / 10.0;
+                                    let py = (((p[1] * sy) as f64) * 10.0).round() / 10.0;
+                                    serde_json::json!([px, py])
+                                })
+                                .collect();
+                            n.props.insert("points".into(), serde_json::Value::Array(scaled_pts));
+                        }
                     }
                     refit_groups(doc);
                 }
                 self.canvas.snap_guides = guides;
-                self.canvas.drag = Some(CanvasDrag::Resize { id, handle, start_world, orig, before, moved });
+                self.canvas.drag = Some(CanvasDrag::Resize {
+                    id,
+                    handle,
+                    start_world,
+                    orig,
+                    orig_font_px,
+                    orig_points,
+                    before,
+                    moved,
+                });
             }
             Phase::Up => {
                 if let Some(CanvasDrag::Resize { before, moved, .. }) = self.canvas.drag.take()
@@ -2833,6 +4010,7 @@ impl App {
         let mut ed = TextEdit::new(txt);
         ed.set_selection(txt.len(), txt.len());
         self.canvas.editing_text = Some((id.to_string(), ed, before));
+        self.canvas_auto_zoom_for_step_in(id, tx);
         tx.focus(format!("canvas-text-edit:{id}"), false);
     }
 
@@ -3083,6 +4261,8 @@ impl App {
                 return false;
             }
             set_node_view_and_layout(&mut doc.nodes[idx], mode, layout);
+            doc.nodes[idx].props.remove("viewZoom");
+            doc.nodes[idx].props.remove("viewPan");
             let [tw, th] = default_card_size(mode);
             let mut grew = false;
             if doc.nodes[idx].width < tw as f64 {
@@ -3104,6 +4284,11 @@ impl App {
         self.persist.canvas_last_layout = layout.map(|l| l.id().to_string());
         self.persist_later();
         if changed {
+            if let Some(slot) = self.view_slots.get_mut(&ViewId::Card(id.to_string())) {
+                slot.reader.text_zoom = None;
+                slot.map.views.clear();
+                slot.board.radial_cam.clear();
+            }
             self.push_canvas_undo(before);
             self.save_active_canvas();
         }
@@ -3155,6 +4340,7 @@ impl App {
         }
         let Some(sv) = self.selected_note_side_view() else { return };
         self.canvas.stepped_in = None;
+        self.canvas.format_sub = None;
         self.canvas.peek = Some(sv);
         if let Some(sc) = self.canvas_peek_scope() {
             self.focus_mounted_scope(&sc, true, tx);
@@ -3186,6 +4372,7 @@ impl App {
         }
         let Some(sv) = sel else { return };
         self.canvas.peek = None;
+        self.canvas.format_sub = None;
         self.canvas.beside = Some(sv);
         if let Some(sc) = self.canvas_beside_scope() {
             self.focus_mounted_scope(&sc, true, tx);
@@ -3344,12 +4531,16 @@ impl App {
         let Some(node) = self.canvas.doc.as_ref().and_then(|d| d.nodes.iter().find(|n| n.id == id)) else {
             return;
         };
+        self.canvas.format_sub = None;
         match node.kind.as_str() {
             "group" => {
                 if !self.canvas.group_scope.iter().any(|g| g == &id) {
                     self.canvas.group_scope.push(id.clone());
                 }
                 self.canvas.selected.clear();
+            }
+            "shape" if node.prop_str("shape") == Some("line") => {
+                self.canvas_start_line_edit(&id, tx);
             }
             "text" | "shape" | "scene" | "link" => self.canvas_start_text_edit(&id, tx),
             "canvas" => {
@@ -3378,6 +4569,7 @@ impl App {
                     }
                     self.canvas.stepped_in = Some(id.clone());
                     let (mode, _) = node_view_and_layout(node);
+                    self.canvas_auto_zoom_for_step_in(&id, tx);
                     if mode == Mode::Map
                         && let Some(bid) = branch_id
                     {
@@ -3516,10 +4708,10 @@ impl App {
             tx.live_only();
             return;
         };
-        let Some(node) = doc.nodes.iter().find(|n| n.id == card_id) else {
+        if !doc.nodes.iter().any(|n| n.id == card_id) {
             tx.live_only();
             return;
-        };
+        }
         let mut map = self.canvas.card_block_rects.borrow_mut();
         let entry = map.entry(card_id.to_string()).or_default();
         let same = entry.get(&line).is_some_and(|p| {
@@ -3528,27 +4720,10 @@ impl App {
                 && (p[2] - layout_rect[2]).abs() < 0.75
                 && (p[3] - layout_rect[3]).abs() < 0.75
         });
-        if same {
-            tx.live_only();
-            return;
+        if !same {
+            entry.insert(line, layout_rect);
         }
-        entry.insert(line, layout_rect);
-        drop(map);
-        // Only request a redraw if an edge, wikilink, or lifted trail anchors on this card.
-        let has_anchor = doc.edges.iter().any(|e| {
-            (e.from == card_id && e.from_block().is_some())
-                || (e.to == card_id && e.to_block().is_some())
-        }) || doc.nodes.iter().any(|n| {
-            n.id != card_id
-                && n.blocks().is_some()
-                && n.file.as_deref() == node.file.as_deref()
-        }) || self
-            .canvas_wikilinks_with_lines()
-            .iter()
-            .any(|(f, _, _)| f == card_id);
-        if !has_anchor {
-            tx.live_only();
-        }
+        tx.live_only();
     }
 
     /// S18: Cached indexed blocks for `rel`, invalidated by `(vault_id, vault_writes, rel)` so
@@ -4665,9 +5840,177 @@ impl App {
         self.save_active_canvas();
     }
 
-    /// `Arrows` (and `Alt+arrows`): selects the nearest visible canvas object in direction
-    /// `(dx, dy)` and glides it into view if near or outside the viewport.
-    pub fn canvas_select_nearest(&mut self, dx: f32, dy: f32, tx: &mut Tx) {
+    /// Toggles Autofit mode: when enabled, navigating with arrows or Tab automatically fits and
+    /// centers the focused object (or active multi-selection) in the canvas viewport.
+    pub fn canvas_toggle_autofit(&mut self, tx: &mut Tx) {
+        self.canvas.autofit = !self.canvas.autofit;
+        if self.canvas.autofit {
+            self.canvas_fit_selection_centered(tx);
+        }
+    }
+
+    /// Toggles visibility of the bottom-left Canvas Overview minimap.
+    pub fn canvas_toggle_minimap(&mut self) {
+        self.canvas.show_minimap = !self.canvas.show_minimap;
+        if !self.canvas.show_minimap {
+            self.canvas.ov_xform.set(None);
+        }
+    }
+
+    /// Unobstructed safe viewport `[x0, y0, x1, y1]` inside `"canvas-stage"` (stage-local coords),
+    /// excluding any overlay sidebar/outline drawer, top canvas find bar, and the floating 40 pt
+    /// bottom toolbar so fitted or stepped-in cards never sit behind window chrome.
+    pub(crate) fn canvas_safe_viewport(&self) -> [f32; 4] {
+        let sr = self.canvas.stage_rect.get();
+        let sw = sr[2].max(320.0);
+        let sh = sr[3].max(240.0);
+        let left_drawer = if self.drawer() == Some(crate::app::Drawer::Sidebar)
+            && !self.focus
+            && self.view_w.get() < crate::app::SIDEBAR_DOCK_W
+        {
+            crate::page::SIDEBAR_W
+        } else {
+            0.0
+        };
+        let right_drawer = if self.drawer() == Some(crate::app::Drawer::Outline)
+            && !self.focus
+            && self.view_w.get() < crate::app::OUTLINE_DOCK_W
+        {
+            crate::page::OUTLINE_W
+        } else {
+            0.0
+        };
+        let top_chrome: f32 = if self.canvas.find_open { 52.0 } else { 0.0 };
+        let bottom_chrome = if sh >= 360.0 {
+            crate::ui::tokens::space::PX_16 + crate::ui::components::TOOLBAR_H
+        } else {
+            0.0
+        };
+        let x0 = left_drawer.min(sw * 0.5);
+        let y0 = top_chrome.min(sh * 0.4);
+        let x1 = (sw - right_drawer).max(x0 + 160.0);
+        let y1 = (sh - bottom_chrome).max(y0 + 120.0);
+        [x0, y0, x1, y1]
+    }
+
+    /// When stepping into a card whose rendered text would be illegible (`< STEP_IN_LEGIBLE_PX`),
+    /// saves the current canvas camera and glides in to fit the card inside the unobstructed
+    /// viewport (accounting for open sidebar, top bar, right panel, and bottom toolbar) at normal
+    /// readable text size.
+    fn canvas_auto_zoom_for_step_in(&mut self, id: &str, tx: &mut Tx) {
+        let Some(node) = self
+            .canvas
+            .doc
+            .as_ref()
+            .and_then(|d| d.nodes.iter().find(|n| n.id == id))
+            .cloned()
+        else {
+            return;
+        };
+        let (base_px, normal_zoom) = if node.kind == "file" {
+            let vz = node
+                .prop_f64("viewZoom")
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .unwrap_or(1.0) as f32;
+            (14.0 * vz, (1.0 / vz).clamp(0.75, MAX_ZOOM))
+        } else {
+            let fpx = CanvasNodeStyle::from_node(&node).font_size_px.max(8.0);
+            (fpx, (16.0 / fpx).max(1.0).clamp(0.75, MAX_ZOOM))
+        };
+        let cam = self
+            .canvas
+            .glide
+            .as_ref()
+            .map_or_else(|| self.canvas_camera(), |g| g.to);
+        if base_px * cam.zoom >= STEP_IN_LEGIBLE_PX {
+            return;
+        }
+        let [sx0, sy0, sx1, sy1] = self.canvas_safe_viewport();
+        let usable_w = (sx1 - sx0).max(160.0);
+        let usable_h = (sy1 - sy0).max(120.0);
+        let pad_x = (usable_w * 0.06).clamp(20.0, 48.0);
+        let pad_y = (usable_h * 0.06).clamp(20.0, 48.0);
+        let fit_w = (usable_w - 2.0 * pad_x).max(80.0);
+        let fit_h = (usable_h - 2.0 * pad_y).max(80.0);
+        let bw = (node.width as f32).max(40.0);
+        let bh = (node.height as f32).max(32.0);
+        let fit_zoom = ((fit_w / bw).min(fit_h / bh)).clamp(MIN_ZOOM, MAX_ZOOM);
+        let target_zoom = normal_zoom.min(fit_zoom).clamp(MIN_ZOOM, MAX_ZOOM);
+        if target_zoom <= cam.zoom + 0.02 {
+            return;
+        }
+        self.canvas.step_in_return_cam.get_or_insert(cam);
+        let cx = node.x as f32 + bw * 0.5;
+        let cy = node.y as f32 + bh * 0.5;
+        let view_cx = (sx0 + sx1) * 0.5;
+        let view_cy = (sy0 + sy1) * 0.5;
+        let target = CanvasCamera {
+            pan: [view_cx - cx * target_zoom, view_cy - cy * target_zoom],
+            zoom: target_zoom,
+            fitted: true,
+        };
+        self.canvas_glide_to(target, Some(tx));
+    }
+
+    /// Smoothly restores the canvas camera saved before stepping into an illegible card.
+    pub fn canvas_restore_step_in_camera(&mut self, tx: &mut Tx) {
+        if let Some(saved) = self.canvas.step_in_return_cam.take() {
+            self.canvas_glide_to(saved, Some(tx));
+        }
+    }
+
+    /// Smoothly glides and zooms the canvas so `rect` (`[x, y, w, h]` in world coords) is fit
+    /// with breathing room and centered inside the unobstructed canvas viewport.
+    fn canvas_fit_rect_centered(&mut self, rect: [f64; 4], tx: &mut Tx) {
+        let [sx0, sy0, sx1, sy1] = self.canvas_safe_viewport();
+        let usable_w = (sx1 - sx0).max(160.0);
+        let usable_h = (sy1 - sy0).max(120.0);
+        let pad_x = (usable_w * 0.12).clamp(32.0, 120.0);
+        let pad_y = (usable_h * 0.12).clamp(32.0, 96.0);
+        let bw = (rect[2] as f32).max(40.0);
+        let bh = (rect[3] as f32).max(32.0);
+        let zoom = (((usable_w - 2.0 * pad_x) / bw).min((usable_h - 2.0 * pad_y) / bh))
+            .clamp(0.45, 1.85);
+        let cx = rect[0] as f32 + bw * 0.5;
+        let cy = rect[1] as f32 + bh * 0.5;
+        let view_cx = (sx0 + sx1) * 0.5;
+        let view_cy = (sy0 + sy1) * 0.5;
+        let cam = CanvasCamera {
+            pan: [view_cx - cx * zoom, view_cy - cy * zoom],
+            zoom,
+            fitted: true,
+        };
+        self.canvas_glide_to(cam, Some(tx));
+    }
+
+    /// Fits and centers the bounding box of all currently selected canvas objects.
+    fn canvas_fit_selection_centered(&mut self, tx: &mut Tx) {
+        let bounds = self.canvas.doc.as_ref().and_then(|doc| {
+            let mut x0 = f64::INFINITY;
+            let mut y0 = f64::INFINITY;
+            let mut x1 = f64::NEG_INFINITY;
+            let mut y1 = f64::NEG_INFINITY;
+            let mut any = false;
+            for n in &doc.nodes {
+                if self.canvas.is_selected(&n.id) {
+                    x0 = x0.min(n.x);
+                    y0 = y0.min(n.y);
+                    x1 = x1.max(n.x + n.width);
+                    y1 = y1.max(n.y + n.height);
+                    any = true;
+                }
+            }
+            any.then_some([x0, y0, (x1 - x0).max(40.0), (y1 - y0).max(32.0)])
+        });
+        if let Some(rect) = bounds {
+            self.canvas_fit_rect_centered(rect, tx);
+        }
+    }
+
+    /// `Arrows` (`extend = false`) navigates to the nearest visible canvas object in direction
+    /// `(dx, dy)` and glides it into view; `Shift+Arrows` (`extend = true`) extends selection in
+    /// order (or steps back one item when moving to the previous selected card) for Group / Path.
+    pub fn canvas_select_nearest(&mut self, dx: f32, dy: f32, extend: bool, tx: &mut Tx) {
         let Some(doc) = &self.canvas.doc else { return };
         if doc.nodes.is_empty() {
             return;
@@ -4730,30 +6073,74 @@ impl App {
                 .map(|n| (n.id.clone(), [n.x, n.y, n.width, n.height]))
         };
         if let Some((id, rect)) = next_rect {
-            self.canvas.selected = vec![id];
+            if extend {
+                if self.canvas.selected.len() >= 2
+                    && self.canvas.selected[self.canvas.selected.len() - 2] == id
+                {
+                    self.canvas.selected.pop();
+                } else {
+                    self.canvas.selected.retain(|s| s != &id);
+                    self.canvas.selected.push(id);
+                }
+            } else {
+                self.canvas.selected = vec![id];
+            }
             self.canvas.selected_edge = None;
             self.canvas.format_sub = None;
-            self.canvas_glide_rect_into_view(rect, tx);
+            if self.canvas.autofit {
+                if extend && self.canvas.selected.len() > 1 {
+                    self.canvas_fit_selection_centered(tx);
+                } else {
+                    self.canvas_fit_rect_centered(rect, tx);
+                }
+            } else {
+                self.canvas_glide_rect_into_view(rect, tx);
+            }
         }
     }
 
-    /// `Esc` on a canvas: steps out one level at a time (editor -> stepped-in card ->
-    /// non-Select tool -> entered group -> selection).
+    /// `Esc` on a canvas: steps out one level at a time, innermost to outermost:
+    /// modal peek -> active drag -> inline editor -> stepped-in card -> notice/prompt/zen-edge ->
+    /// open format sub-minibar -> canvas find -> path play -> non-Select tool -> entered group ->
+    /// selection -> docked beside -> nested canvas. Never exits zen mode.
     pub fn canvas_esc(&mut self, tx: &mut Tx) -> bool {
-        if self.canvas.play.is_some() {
-            self.canvas_play_stop(tx);
-            return true;
-        }
-        if self.canvas.find_open {
-            self.canvas_close_find(tx);
-            return true;
-        }
         if self.canvas.peek.is_some() {
             self.canvas_close_peek(tx);
             return true;
         }
+        if let Some(drag) = self.canvas.drag.take() {
+            match drag {
+                CanvasDrag::Move { before, .. }
+                | CanvasDrag::Resize { before, .. }
+                | CanvasDrag::LinePoint { before, .. } => {
+                    self.canvas.doc = Some(before);
+                    self.canvas.doc_gen = self.canvas.doc_gen.wrapping_add(1);
+                }
+                CanvasDrag::Marquee { base, .. } => {
+                    self.canvas.selected = base;
+                }
+                CanvasDrag::Pan { .. }
+                | CanvasDrag::Connect { .. }
+                | CanvasDrag::Pen { .. }
+                | CanvasDrag::AutoShape { .. }
+                | CanvasDrag::Shape { .. }
+                | CanvasDrag::LineDrag { .. } => {}
+            }
+            self.canvas.snap_guides.clear();
+            return true;
+        }
+        if self.canvas.line_draft.is_some() {
+            self.canvas_commit_line_draft(false, tx);
+            return true;
+        }
+        if self.canvas.editing_line.is_some() {
+            self.canvas_commit_line_edit();
+            self.keys_to_note(tx);
+            return true;
+        }
         if self.canvas.editing_text.is_some() {
             self.canvas_commit_text_edit();
+            self.canvas_restore_step_in_camera(tx);
             self.keys_to_note(tx);
             return true;
         }
@@ -4770,6 +6157,7 @@ impl App {
         if self.canvas.lifted_edit_session.is_some() {
             self.canvas_commit_lifted_edit();
             self.canvas.stepped_in = None;
+            self.canvas_restore_step_in_camera(tx);
             self.keys_to_note(tx);
             return true;
         }
@@ -4782,30 +6170,51 @@ impl App {
                     s.wysiwym.active = None;
                 });
             }
+            self.canvas_restore_step_in_camera(tx);
             self.keys_to_note(tx);
             return true;
         }
-        if self.canvas.stepped_in.is_none() && self.canvas.beside.is_some() {
-            self.canvas_close_beside(tx);
+        if self.dismiss_notice() {
             return true;
         }
-        if self.canvas.tool != CanvasTool::Select {
+        if self.escape_prompts(tx) {
+            return true;
+        }
+        if self.dismiss_zen_edge(tx) {
+            return true;
+        }
+        if self.canvas.format_sub.take().is_some() {
+            return true;
+        }
+        if self.canvas.find_open {
+            self.canvas_close_find(tx);
+            return true;
+        }
+        if self.canvas.play.is_some() {
+            self.canvas_play_stop(tx);
+            return true;
+        }
+        if self.canvas.tool != CanvasTool::Select || self.canvas.connect_from.is_some() {
             self.canvas.tool = CanvasTool::Select;
             self.canvas.connect_from = None;
             return true;
         }
         if let Some(gid) = self.canvas.group_scope.pop() {
             self.canvas.selected = vec![gid];
-            return true;
-        }
-        if self.canvas.format_sub.take().is_some() {
+            self.canvas.format_sub = None;
             return true;
         }
         if self.canvas.selected_edge.take().is_some() {
+            self.canvas.format_sub = None;
             return true;
         }
         if !self.canvas.selected.is_empty() {
             self.canvas.selected.clear();
+            self.canvas.format_sub = None;
+            return true;
+        }
+        if self.canvas.beside.is_some() {
+            self.canvas_close_beside(tx);
             return true;
         }
         if !self.canvas.canvas_stack.is_empty() {
@@ -4839,6 +6248,12 @@ impl App {
 
         // Undo / Redo (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`), Find (`Ctrl+F`), Copy/Paste (`Ctrl+C`/`V`).
         if ctrl && !m.alt && !m.logo {
+            let is_b = matches!(&ev.key, Key::Command('b'))
+                || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("b"));
+            if is_b && !m.shift && self.canvas.stepped_in.is_none() && self.canvas.peek.is_none() {
+                self.toggle_left(tx);
+                return true;
+            }
             let is_f = matches!(&ev.key, Key::Command('f'))
                 || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("f"));
             if is_f && !m.shift && self.canvas.stepped_in.is_none() {
@@ -4912,6 +6327,18 @@ impl App {
                 return true;
             }
             if matches!(&ev.key, Key::Enter) {
+                if !m.shift
+                    && self.canvas.selected.len() == 1
+                    && let Some(id) = self.canvas.selected.first().cloned()
+                    && self.canvas.doc.as_ref().is_some_and(|d| {
+                        d.nodes
+                            .iter()
+                            .any(|n| n.id == id && n.kind == "shape" && n.prop_str("shape") == Some("line"))
+                    })
+                {
+                    self.canvas_start_line_edit(&id, tx);
+                    return true;
+                }
                 if m.shift {
                     self.canvas_open_in_tab(tx);
                 } else {
@@ -4919,17 +6346,25 @@ impl App {
                 }
                 return true;
             }
-            if matches!(&ev.key, Key::Text(t) if t == "=" || t == "+") {
-                self.canvas_zoom_step(1.2, tx);
-                return true;
-            }
-            if matches!(&ev.key, Key::Text(t) if t == "-") {
-                self.canvas_zoom_step(1.0 / 1.2, tx);
-                return true;
-            }
-            if matches!(&ev.key, Key::Text(t) if t == "0") {
-                self.canvas_zoom_reset(tx);
-                return true;
+            if self.canvas.stepped_in.is_none() && self.canvas.peek.is_none() {
+                let is_plus = matches!(&ev.key, Key::Command('=' | '+'))
+                    || matches!(&ev.key, Key::Text(t) if t == "=" || t == "+");
+                let is_minus = matches!(&ev.key, Key::Command('-'))
+                    || matches!(&ev.key, Key::Text(t) if t == "-");
+                let is_zero = matches!(&ev.key, Key::Command('0'))
+                    || matches!(&ev.key, Key::Text(t) if t == "0");
+                if is_plus {
+                    self.canvas_zoom_step(1.2, tx);
+                    return true;
+                }
+                if is_minus {
+                    self.canvas_zoom_step(1.0 / 1.2, tx);
+                    return true;
+                }
+                if is_zero {
+                    self.canvas_zoom_reset(tx);
+                    return true;
+                }
             }
         }
 
@@ -4938,19 +6373,30 @@ impl App {
             return false;
         }
 
-        // Regular arrows (and Alt+arrows): navigate between canvas objects like Map mode.
-        if !ctrl && !m.shift && !m.logo {
+        // Regular arrows: navigate between canvas objects.
+        if !ctrl && !m.shift && !m.alt && !m.logo {
             match ev.key {
-                Key::Left => { self.canvas_select_nearest(-1.0, 0.0, tx); return true; }
-                Key::Right => { self.canvas_select_nearest(1.0, 0.0, tx); return true; }
-                Key::Up => { self.canvas_select_nearest(0.0, -1.0, tx); return true; }
-                Key::Down => { self.canvas_select_nearest(0.0, 1.0, tx); return true; }
+                Key::Left => { self.canvas_select_nearest(-1.0, 0.0, false, tx); return true; }
+                Key::Right => { self.canvas_select_nearest(1.0, 0.0, false, tx); return true; }
+                Key::Up => { self.canvas_select_nearest(0.0, -1.0, false, tx); return true; }
+                Key::Down => { self.canvas_select_nearest(0.0, 1.0, false, tx); return true; }
                 _ => {}
             }
         }
 
-        // Shift+Arrows: move/nudge selected cards by 24 pt.
-        if m.shift && !ctrl && !m.alt && !m.logo && !self.canvas.selected.is_empty() {
+        // Shift+Arrows: extend selection across canvas objects (in order for Group / Make path).
+        if m.shift && !ctrl && !m.alt && !m.logo {
+            match ev.key {
+                Key::Left => { self.canvas_select_nearest(-1.0, 0.0, true, tx); return true; }
+                Key::Right => { self.canvas_select_nearest(1.0, 0.0, true, tx); return true; }
+                Key::Up => { self.canvas_select_nearest(0.0, -1.0, true, tx); return true; }
+                Key::Down => { self.canvas_select_nearest(0.0, 1.0, true, tx); return true; }
+                _ => {}
+            }
+        }
+
+        // Alt+Arrows: move/nudge selected objects by 24 pt.
+        if m.alt && !ctrl && !m.shift && !m.logo && !self.canvas.selected.is_empty() {
             let step = 24.0;
             match ev.key {
                 Key::Left => { self.canvas_nudge(-step, 0.0); return true; }
@@ -4964,12 +6410,30 @@ impl App {
         if m == Mods::default() || (m.shift && !ctrl && !m.alt && !m.logo && matches!(ev.key, Key::Tab)) {
             if matches!(ev.key, Key::Tab) {
                 self.canvas_tab_next(m.shift);
+                if self.canvas.autofit {
+                    self.canvas_fit_selection_centered(tx);
+                }
                 return true;
             }
+        }
+        // Plain `b` / `B` toggles the sidebar on canvas, matching Reader/Map/Board.
+        if !ctrl && !m.alt && !m.logo && matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("b")) {
+            self.toggle_left(tx);
+            return true;
         }
         // `?`: open Canvas keyboard help sheet (`S9`).
         if !ctrl && !m.alt && !m.logo && matches!(&ev.key, Key::Text(t) if t == "?") {
             self.toggle_help(tx);
+            return true;
+        }
+        // Alt+V (Excalidraw's Draw-to-Shape shortcut) or Shift+X activates AutoShape.
+        if (m.alt && !ctrl && !m.shift && !m.logo && matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("v")))
+            || (m.shift && !ctrl && !m.alt && !m.logo && matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("x")))
+        {
+            self.canvas_commit_line_edit();
+            self.canvas.line_draft = None;
+            self.canvas.tool = CanvasTool::AutoShape;
+            self.canvas.connect_from = None;
             return true;
         }
         // Shift+L: open Lift block or section picker for the selected note card (Stage 6).
@@ -4984,6 +6448,10 @@ impl App {
         if m == Mods::default() {
             match &ev.key {
                 Key::Enter => {
+                    if self.canvas.line_draft.is_some() {
+                        self.canvas_commit_line_draft(false, tx);
+                        return true;
+                    }
                     if let Some(eid) = self.canvas.selected_edge.clone() {
                         self.canvas_start_edge_edit(&eid, tx);
                         return true;
@@ -4994,6 +6462,10 @@ impl App {
                     }
                 }
                 Key::Delete | Key::Backspace => {
+                    if self.canvas.editing_line.is_some() {
+                        self.canvas_line_delete_active_point(tx);
+                        return true;
+                    }
                     if let Some(eid) = self.canvas.selected_edge.clone() {
                         self.canvas_delete_edge(&eid, tx);
                         return true;
@@ -5056,10 +6528,27 @@ impl App {
                     "i" => { self.canvas_open_insert(tx); return true; }
                     "f" => { self.canvas_fit_glide(true, tx); return true; }
                     "l" => {
-                        if let Some(id) = self.canvas.selected.last().cloned() {
+                        let is_file = self.canvas.selected.last().is_some_and(|id| {
+                            self.canvas.doc.as_ref().is_some_and(|d| {
+                                d.nodes.iter().any(|n| &n.id == id && n.kind == "file")
+                            })
+                        });
+                        if is_file && let Some(id) = self.canvas.selected.last().cloned() {
                             self.canvas_open_layout_picker(&id, tx);
                             return true;
                         }
+                        self.canvas_commit_line_edit();
+                        self.canvas.line_draft = None;
+                        self.canvas.tool = CanvasTool::Line;
+                        self.canvas.connect_from = None;
+                        return true;
+                    }
+                    "6" => {
+                        self.canvas_commit_line_edit();
+                        self.canvas.line_draft = None;
+                        self.canvas.tool = CanvasTool::Line;
+                        self.canvas.connect_from = None;
+                        return true;
                     }
                     "1" | "2" | "3" | "4" | "5" => {
                         if let Some(id) = self.canvas.selected.last().cloned() {
@@ -5083,6 +6572,18 @@ impl App {
                         if self.canvas_adjust_heading_depth(1, tx) {
                             return true;
                         }
+                    }
+                    "z" | "." => {
+                        self.toggle_focus(tx);
+                        return true;
+                    }
+                    "," => {
+                        self.toggle_settings(tx);
+                        return true;
+                    }
+                    "/" => {
+                        self.canvas_open_find(tx);
+                        return true;
                     }
                     _ => {}
                 },
@@ -5150,6 +6651,7 @@ impl App {
         }
         if self.active_canvas() == Some(rel) {
             self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
         }
     }
 
@@ -5190,6 +6692,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
     }
 
     /// Updates folder/file references inside every valid `.canvas` file when a folder is renamed.
@@ -5228,6 +6731,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
     }
 
     // -------------------------------------------------------------------------
@@ -5546,6 +7050,7 @@ impl App {
         self.canvas.selected = vec![id.clone()];
         self.save_active_canvas();
         self.canvas_glide_rect_into_view([x, y, w, h], tx);
+        self.keys_to_note(tx);
         Some(id)
     }
 
@@ -5763,6 +7268,82 @@ impl App {
         self.canvas_open_lift_picker(src_card_id, tx);
     }
 
+    /// `p` inside a stepped-in canvas card (`Board`, `Map`, `Preview`): pulls the currently
+    /// selected Board card(s), Map branch, or Preview selection onto the canvas (falling back to
+    /// the lift picker when nothing specific is selected in Preview or on a Map virtual root).
+    pub fn canvas_pull_active_from_card(&mut self, src_card_id: &str, tx: &mut Tx) -> bool {
+        let Some(scope) = self.canvas_node_view_scope(src_card_id) else {
+            return false;
+        };
+        let crate::note_view::ViewScope::Mounted { ref note, mode, .. } = scope else {
+            return false;
+        };
+        if self.is_note_locked_file(note) {
+            return false;
+        }
+        match mode {
+            Mode::Preview => {
+                self.canvas_lift_selected_or_picker(src_card_id, tx);
+                true
+            }
+            Mode::Board => {
+                let (busy, lines): (bool, Vec<usize>) = self.in_view(&scope, |s| {
+                    if s.board.hold.active()
+                        || s.board.new_column.is_some()
+                        || s.board_composer_col().is_some()
+                    {
+                        return (true, Vec::new());
+                    }
+                    let (t, model) = s.board_model();
+                    let sel_cards = s.board_selected_cards(&t, &model);
+                    if !sel_cards.is_empty() {
+                        return (false, sel_cards.into_iter().map(|ti| t.nodes[ti].own.start).collect());
+                    }
+                    let fallback = s
+                        .board_selected()
+                        .and_then(|id| t.find(id))
+                        .map(|ti| vec![t.nodes[ti].own.start])
+                        .unwrap_or_default();
+                    (false, fallback)
+                });
+                if busy {
+                    return false;
+                }
+                if !lines.is_empty() {
+                    let _ = self.canvas_lift_lines_at(src_card_id, &lines, None, tx);
+                } else {
+                    self.canvas_open_lift_picker(src_card_id, tx);
+                }
+                true
+            }
+            Mode::Map => {
+                let (busy, line): (bool, Option<usize>) = self.in_view(&scope, |s| {
+                    if s.map.inline.is_some() {
+                        return (true, None);
+                    }
+                    let t = s.map_tree();
+                    let cur = s.map_selected();
+                    let n = &t.nodes[cur];
+                    if n.kind == crate::map::NodeKind::Root {
+                        (false, None)
+                    } else {
+                        (false, Some(n.own.start))
+                    }
+                });
+                if busy {
+                    return false;
+                }
+                if let Some(line) = line {
+                    let _ = self.canvas_lift_map_branch(src_card_id, line, None, tx);
+                } else {
+                    self.canvas_open_lift_picker(src_card_id, tx);
+                }
+                true
+            }
+            Mode::Source | Mode::Edit => false,
+        }
+    }
+
     /// Lifts the block covering 0-based `line` from note card `src_card_id` (or all blocks inside
     /// an active selection covering `line` as a single entity).
     pub fn canvas_lift_line(&mut self, src_card_id: &str, line: usize, tx: &mut Tx) -> Option<String> {
@@ -5859,6 +7440,7 @@ impl App {
             .unwrap_or_else(|| lift_range.clone());
 
         self.canvas.stepped_in = Some(id.to_string());
+        self.canvas_auto_zoom_for_step_in(id, tx);
         self.canvas.lifted_edit_session = Some(LiftedEditSession {
             card_id: id.to_string(),
             before_canvas,
@@ -6259,6 +7841,384 @@ impl App {
         Some(id)
     }
 
+    /// Updates live rubber-band preview & start-vertex close-snapping while hovering between clicks
+    /// in `CanvasTool::Line`.
+    pub fn canvas_stage_pointer_move(&mut self, wx: f32, wy: f32, pressing: bool, tx: &mut Tx) {
+        if pressing || self.canvas.line_draft.is_none() {
+            return;
+        }
+        let world = self.canvas_win_to_world([wx, wy]);
+        let zoom = self.canvas_camera().zoom.max(0.1);
+        let shift = tx.mods().shift;
+        let Some(draft) = self.canvas.line_draft.as_mut() else {
+            return;
+        };
+        if draft.points.len() >= 3 && pt_dist(world, draft.points[0]) * zoom <= 14.0 {
+            draft.snap_close = true;
+            draft.cursor = draft.points[0];
+        } else {
+            draft.snap_close = false;
+            let anchor = *draft.points.last().unwrap_or(&world);
+            draft.cursor = snapped_line_point(anchor, world, shift);
+        }
+    }
+
+    /// Writes world-space vertex points into a `"line"` shape node, refitting its bounding box
+    /// with uniform padding so strokes, roughness, and arrowheads never clip.
+    fn write_world_points_to_line_node(node: &mut CanvasNode, world_pts: &[[f32; 2]]) {
+        let mut min_x = f32::INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for p in world_pts {
+            min_x = min_x.min(p[0]);
+            min_y = min_y.min(p[1]);
+            max_x = max_x.max(p[0]);
+            max_y = max_y.max(p[1]);
+        }
+        let pad = 12.0f32;
+        let ox = (min_x - pad).round();
+        let oy = (min_y - pad).round();
+        let w = (max_x - min_x + pad * 2.0).max(28.0).round();
+        let h = (max_y - min_y + pad * 2.0).max(28.0).round();
+        let rel_pts: Vec<serde_json::Value> = world_pts
+            .iter()
+            .map(|p| {
+                serde_json::json!([
+                    ((p[0] - ox) * 10.0).round() / 10.0,
+                    ((p[1] - oy) * 10.0).round() / 10.0
+                ])
+            })
+            .collect();
+        node.x = ox as f64;
+        node.y = oy as f64;
+        node.width = w as f64;
+        node.height = h as f64;
+        node.props.remove("flip");
+        node.props.insert("points".into(), serde_json::Value::Array(rel_pts));
+    }
+
+    /// Commits a multi-point line, closed polygon, or standalone arrow as a `"shape"` (`shape: "line"`).
+    pub fn canvas_finish_polyline(
+        &mut self,
+        points: Vec<[f32; 2]>,
+        closed: bool,
+        arrow: bool,
+        return_to_select: bool,
+        _tx: &mut Tx,
+    ) -> Option<String> {
+        if self.canvas.parse_error.is_some() || points.len() < 2 {
+            return None;
+        }
+        let before = self.canvas.doc.clone()?;
+        let id = next_node_id(&before, "sh");
+        let mut props = BTreeMap::new();
+        props.insert("shape".into(), serde_json::Value::String("line".into()));
+        props.insert("text".into(), serde_json::Value::String(String::new()));
+        if closed {
+            props.insert("closed".into(), serde_json::Value::Bool(true));
+        } else {
+            props.insert("color".into(), serde_json::Value::String("transparent".into()));
+        }
+        if arrow {
+            props.insert("endHead".into(), serde_json::Value::String("arrow".into()));
+        }
+        let mut node = CanvasNode {
+            id: id.clone(),
+            kind: "shape".into(),
+            file: None,
+            x: 0.0,
+            y: 0.0,
+            width: 40.0,
+            height: 40.0,
+            props,
+            extra: BTreeMap::new(),
+        };
+        Self::write_world_points_to_line_node(&mut node, &points);
+        self.push_canvas_undo(before);
+        if let Some(doc) = &mut self.canvas.doc {
+            doc.nodes.push(node);
+        }
+        self.canvas.selected = vec![id.clone()];
+        if return_to_select {
+            self.canvas.tool = CanvasTool::Select;
+        }
+        self.save_active_canvas();
+        Some(id)
+    }
+
+    /// Commits (if `>= 2` points) or cancels the in-progress `line_draft` and returns to `Select`.
+    pub fn canvas_commit_line_draft(&mut self, closed: bool, tx: &mut Tx) {
+        if let Some(draft) = self.canvas.line_draft.take()
+            && draft.points.len() >= 2
+        {
+            let can_close = closed && draft.points.len() >= 3;
+            self.canvas_finish_polyline(draft.points, can_close, false, true, tx);
+        } else {
+            self.canvas.tool = CanvasTool::Select;
+        }
+    }
+
+    /// Finds the topmost non-group canvas node containing world point `pt`.
+    fn canvas_node_at_world(&self, pt: [f32; 2]) -> Option<String> {
+        let doc = self.canvas.doc.as_ref()?;
+        doc.nodes.iter().rev().find_map(|n| {
+            if n.kind == "group" {
+                return None;
+            }
+            let x0 = n.x as f32;
+            let y0 = n.y as f32;
+            let x1 = x0 + n.width as f32;
+            let y1 = y0 + n.height as f32;
+            (pt[0] >= x0 && pt[0] <= x1 && pt[1] >= y0 && pt[1] <= y1).then(|| n.id.clone())
+        })
+    }
+
+    /// Commits a Draw-to-Shape (`CanvasTool::AutoShape`) stroke, snapping recognized geometries
+    /// into native Excalidraw shapes while keeping `AutoShape` active for rapid sketching.
+    pub fn canvas_finish_autoshape(&mut self, points: Vec<[f32; 2]>, tx: &mut Tx) -> Option<String> {
+        if self.canvas.parse_error.is_some() || points.len() < 2 {
+            return None;
+        }
+        match recognize_drawn_shape(&points) {
+            RecognizedShape::Rect { x, y, w, h } => {
+                let id = self.canvas_new_shape_rect("rect", x as f64, y as f64, w.max(32.0) as f64, h.max(24.0) as f64, false, tx);
+                self.canvas.tool = CanvasTool::AutoShape;
+                id
+            }
+            RecognizedShape::Ellipse { x, y, w, h } => {
+                let id = self.canvas_new_shape_rect("ellipse", x as f64, y as f64, w.max(32.0) as f64, h.max(24.0) as f64, false, tx);
+                self.canvas.tool = CanvasTool::AutoShape;
+                id
+            }
+            RecognizedShape::Diamond { x, y, w, h } => {
+                let id = self.canvas_new_shape_rect("diamond", x as f64, y as f64, w.max(32.0) as f64, h.max(24.0) as f64, false, tx);
+                self.canvas.tool = CanvasTool::AutoShape;
+                id
+            }
+            RecognizedShape::Line { points: lpts, closed, arrow } => {
+                if arrow && lpts.len() == 2 {
+                    if let (Some(from_id), Some(to_id)) = (
+                        self.canvas_node_at_world(lpts[0]),
+                        self.canvas_node_at_world(lpts[1]),
+                    ) && from_id != to_id
+                    {
+                        self.canvas_add_edge(&from_id, &to_id, "", false, tx);
+                        self.canvas.tool = CanvasTool::AutoShape;
+                        return None;
+                    }
+                }
+                self.canvas_finish_polyline(lpts, closed, arrow, false, tx)
+            }
+            RecognizedShape::Ink => self.canvas_finish_ink_stroke(points, tx),
+        }
+    }
+
+    /// Opens Excalidraw's Line Editor (`Ctrl+Enter` or double-click on a line/polygon).
+    pub fn canvas_start_line_edit(&mut self, id: &str, tx: &mut Tx) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return };
+        if let Some(doc) = &mut self.canvas.doc
+            && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == id && n.kind == "shape" && n.prop_str("shape") == Some("line"))
+        {
+            // Materialize explicit `points` if this is a legacy 2-point line.
+            if node.props.get("points").is_none() {
+                let local = line_node_points(node);
+                let world: Vec<[f32; 2]> = local.iter().map(|p| [node.x as f32 + p[0], node.y as f32 + p[1]]).collect();
+                Self::write_world_points_to_line_node(node, &world);
+            }
+            self.canvas.selected = vec![id.to_string()];
+            self.canvas.editing_line = Some(LineEditSession {
+                node_id: id.to_string(),
+                active_point: Some(0),
+                before,
+            });
+            self.keys_to_note(tx);
+        }
+    }
+
+    /// Exits Line Editor, pushing one undo step if vertices were modified.
+    pub fn canvas_commit_line_edit(&mut self) {
+        let Some(sess) = self.canvas.editing_line.take() else { return };
+        let changed = self
+            .canvas
+            .doc
+            .as_ref()
+            .is_some_and(|cur| canvas::serialize(cur) != canvas::serialize(&sess.before));
+        if changed {
+            self.push_canvas_undo(sess.before);
+            self.save_active_canvas();
+        }
+    }
+
+    /// Drags vertex `index` of a line/polygon inside Line Editor.
+    pub fn canvas_line_point_drag(&mut self, id: &str, index: usize, d: &Drag, tx: &mut Tx) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let world = self.canvas_win_to_world(d.window_point());
+        match d.phase {
+            Phase::Down => {
+                let Some(before) = self.canvas.doc.clone() else { return };
+                if let Some(ed) = self.canvas.editing_line.as_mut()
+                    && ed.node_id == id
+                {
+                    ed.active_point = Some(index);
+                }
+                self.canvas.drag = Some(CanvasDrag::LinePoint {
+                    node_id: id.to_string(),
+                    index,
+                    before,
+                    moved: false,
+                });
+            }
+            Phase::Move => {
+                let Some(CanvasDrag::LinePoint { node_id, index, before, .. }) = self.canvas.drag.clone() else {
+                    return;
+                };
+                if let Some(doc) = &mut self.canvas.doc
+                    && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == node_id)
+                {
+                    let mut wpts: Vec<[f32; 2]> = line_node_points(node)
+                        .into_iter()
+                        .map(|p| [node.x as f32 + p[0], node.y as f32 + p[1]])
+                        .collect();
+                    if index < wpts.len() {
+                        let anchor = if index > 0 {
+                            wpts[index - 1]
+                        } else if wpts.len() > 1 {
+                            wpts[1]
+                        } else {
+                            world
+                        };
+                        wpts[index] = snapped_line_point(anchor, world, tx.mods().shift);
+                        Self::write_world_points_to_line_node(node, &wpts);
+                    }
+                    refit_groups(doc);
+                }
+                self.canvas.drag = Some(CanvasDrag::LinePoint {
+                    node_id,
+                    index,
+                    before,
+                    moved: true,
+                });
+            }
+            Phase::Up => {
+                if let Some(CanvasDrag::LinePoint { before, moved, .. }) = self.canvas.drag.take()
+                    && moved
+                {
+                    self.push_canvas_undo(before);
+                    self.save_active_canvas();
+                    if let Some(ed) = self.canvas.editing_line.as_mut()
+                        && let Some(cur) = self.canvas.doc.clone()
+                    {
+                        ed.before = cur;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Splits segment `seg_index` in Line Editor by inserting a new vertex at its midpoint.
+    pub fn canvas_line_insert_midpoint(&mut self, id: &str, seg_index: usize, _tx: &mut Tx) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return };
+        let mut inserted_at = None;
+        if let Some(doc) = &mut self.canvas.doc
+            && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == id)
+        {
+            let mut wpts: Vec<[f32; 2]> = line_node_points(node)
+                .into_iter()
+                .map(|p| [node.x as f32 + p[0], node.y as f32 + p[1]])
+                .collect();
+            if wpts.len() >= 2 && seg_index < wpts.len() {
+                let a = wpts[seg_index];
+                let b = wpts[(seg_index + 1) % wpts.len()];
+                let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+                let pos = seg_index + 1;
+                wpts.insert(pos, mid);
+                Self::write_world_points_to_line_node(node, &wpts);
+                inserted_at = Some(pos);
+            }
+            refit_groups(doc);
+        }
+        if let Some(pos) = inserted_at {
+            self.push_canvas_undo(before);
+            self.save_active_canvas();
+            if let Some(ed) = self.canvas.editing_line.as_mut()
+                && ed.node_id == id
+            {
+                ed.active_point = Some(pos);
+                if let Some(cur) = self.canvas.doc.clone() {
+                    ed.before = cur;
+                }
+            }
+        }
+    }
+
+    /// Deletes the active vertex in Line Editor (`Backspace` / `Delete`) if above minimum point count.
+    pub fn canvas_line_delete_active_point(&mut self, _tx: &mut Tx) -> bool {
+        let Some((id, idx)) = self.canvas.editing_line.as_ref().and_then(|e| Some((e.node_id.clone(), e.active_point?))) else {
+            return false;
+        };
+        let Some(before) = self.canvas.doc.clone() else { return false };
+        let mut deleted = false;
+        let mut next_idx = None;
+        if let Some(doc) = &mut self.canvas.doc
+            && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == id)
+        {
+            let closed = node.prop_bool("closed") == Some(true);
+            let min_pts = if closed { 3 } else { 2 };
+            let mut wpts: Vec<[f32; 2]> = line_node_points(node)
+                .into_iter()
+                .map(|p| [node.x as f32 + p[0], node.y as f32 + p[1]])
+                .collect();
+            if wpts.len() > min_pts && idx < wpts.len() {
+                wpts.remove(idx);
+                Self::write_world_points_to_line_node(node, &wpts);
+                deleted = true;
+                next_idx = Some(idx.min(wpts.len() - 1));
+            }
+            refit_groups(doc);
+        }
+        if deleted {
+            self.push_canvas_undo(before);
+            self.save_active_canvas();
+            if let Some(ed) = self.canvas.editing_line.as_mut() {
+                ed.active_point = next_idx;
+                if let Some(cur) = self.canvas.doc.clone() {
+                    ed.before = cur;
+                }
+            }
+        }
+        deleted
+    }
+
+    /// Excalidraw's `"Break polygon"`: reopens a closed polygon back into an open multiline.
+    pub fn canvas_break_polygon(&mut self, id: &str) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(before) = self.canvas.doc.clone() else { return };
+        let mut changed = false;
+        if let Some(doc) = &mut self.canvas.doc
+            && let Some(node) = doc.nodes.iter_mut().find(|n| n.id == id && n.kind == "shape" && n.prop_str("shape") == Some("line"))
+            && node.prop_bool("closed") == Some(true)
+        {
+            node.props.remove("closed");
+            node.props.insert("color".into(), serde_json::Value::String("transparent".into()));
+            changed = true;
+        }
+        if changed {
+            self.push_canvas_undo(before);
+            self.save_active_canvas();
+        }
+    }
+
     /// Creates a storyboard `type: "scene"` card (picture frame + caption).
     pub fn canvas_new_scene(&mut self, world_pt: [f32; 2], caption: &str, image: Option<&str>, tx: &mut Tx) -> Option<String> {
         if self.canvas.parse_error.is_some() {
@@ -6328,6 +8288,7 @@ impl App {
         Some(id)
     }
 
+
     /// Updates a sticky note or shape's tint (`sand`, `sage`, `sky`, `blush`, `lavender`).
     pub fn canvas_set_node_color(&mut self, id: &str, color: &str) {
         let Some(before) = self.canvas.doc.clone() else { return };
@@ -6366,7 +8327,7 @@ impl App {
             if n.kind == "ink" {
                 return false;
             }
-            let next = if font == CanvasFont::Sans {
+            let next = if font == CanvasFont::default_for_node(n) {
                 None
             } else {
                 Some(serde_json::Value::String(font.id().into()))
@@ -6391,12 +8352,13 @@ impl App {
             if n.kind == "ink" {
                 return false;
             }
+            let had_custom = n.props.remove("fontSizePx").is_some();
             let next = if sz == CanvasFontSize::Md {
                 None
             } else {
                 Some(serde_json::Value::String(sz.id().into()))
             };
-            if n.props.get("fontSize") == next.as_ref() {
+            if n.props.get("fontSize") == next.as_ref() && !had_custom {
                 return false;
             }
             match next {
@@ -6512,6 +8474,324 @@ impl App {
                 }
                 None => {
                     n.props.remove("frame");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_fill_style(&mut self, fill_style: CanvasFillStyle) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind != "shape" {
+                return false;
+            }
+            let next = Some(serde_json::Value::String(fill_style.id().into()));
+            if n.props.get("fillStyle") == next.as_ref() {
+                return false;
+            }
+            n.props.insert("fillStyle".into(), next.unwrap());
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_stroke_style(&mut self, stroke_style: CanvasStrokeStyle) {
+        self.canvas_mutate_selected_style(|n| {
+            if !matches!(n.kind.as_str(), "shape" | "ink") {
+                return false;
+            }
+            let next = if stroke_style == CanvasStrokeStyle::Solid {
+                None
+            } else {
+                Some(serde_json::Value::String(stroke_style.id().into()))
+            };
+            if n.props.get("strokeStyle") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("strokeStyle".into(), v);
+                }
+                None => {
+                    n.props.remove("strokeStyle");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_roughness(&mut self, roughness: CanvasRoughness) {
+        self.canvas_mutate_selected_style(|n| {
+            let is_sticky = n.kind == "text" && n.prop_bool("sticky") == Some(true);
+            if !(n.kind == "shape" || is_sticky) {
+                return false;
+            }
+            let next = Some(serde_json::Value::String(roughness.id().into()));
+            if n.props.get("roughness") == next.as_ref() {
+                return false;
+            }
+            n.props.insert("roughness".into(), next.unwrap());
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_edges(&mut self, edges: CanvasEdges) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind == "ink" {
+                return false;
+            }
+            let next = if edges == CanvasEdges::Round {
+                None
+            } else {
+                Some(serde_json::Value::String(edges.id().into()))
+            };
+            if n.props.get("edges") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("edges".into(), v);
+                }
+                None => {
+                    n.props.remove("edges");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_text_align(&mut self, align: CanvasTextAlign) {
+        self.canvas_mutate_selected_style(|n| {
+            if n.kind == "ink" {
+                return false;
+            }
+            let default_align = if n.kind == "shape" {
+                CanvasTextAlign::Center
+            } else {
+                CanvasTextAlign::Left
+            };
+            let next = if align == default_align {
+                None
+            } else {
+                Some(serde_json::Value::String(align.id().into()))
+            };
+            if n.props.get("textAlign") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("textAlign".into(), v);
+                }
+                None => {
+                    n.props.remove("textAlign");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_selected_opacity(&mut self, opacity: u8) {
+        let clamped = opacity.min(100);
+        self.canvas_mutate_selected_style(|n| {
+            let next = if clamped == 100 {
+                None
+            } else {
+                Some(serde_json::Value::Number((clamped as u64).into()))
+            };
+            if n.props.get("opacity") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    n.props.insert("opacity".into(), v);
+                }
+                None => {
+                    n.props.remove("opacity");
+                }
+            }
+            true
+        });
+    }
+
+    fn canvas_mutate_selected_edge(&mut self, mut mutate: impl FnMut(&mut CanvasEdge) -> bool) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let Some(eid) = self.canvas.selected_edge.clone() else {
+            return;
+        };
+        let Some(before) = self.canvas.doc.clone() else { return };
+        let mut changed = false;
+        if let Some(doc) = &mut self.canvas.doc
+            && let Some(edge) = doc.edges.iter_mut().find(|e| e.id == eid)
+        {
+            changed = mutate(edge);
+        }
+        if changed {
+            self.push_canvas_undo(before);
+            self.save_active_canvas();
+        }
+    }
+
+    pub fn canvas_format_edge_color(&mut self, color: CanvasInkColor) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if color == CanvasInkColor::Default {
+                None
+            } else {
+                Some(serde_json::Value::String(color.id().into()))
+            };
+            if e.props.get("color") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("color".into(), v);
+                }
+                None => {
+                    e.props.remove("color");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_stroke_width(&mut self, width: CanvasStrokeWidth) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if width == CanvasStrokeWidth::Thin {
+                None
+            } else {
+                Some(serde_json::Value::String(width.id().into()))
+            };
+            if e.props.get("strokeWidth") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("strokeWidth".into(), v);
+                }
+                None => {
+                    e.props.remove("strokeWidth");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_stroke_style(&mut self, style: CanvasStrokeStyle) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if style == CanvasStrokeStyle::Solid {
+                None
+            } else {
+                Some(serde_json::Value::String(style.id().into()))
+            };
+            if e.props.get("strokeStyle") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("strokeStyle".into(), v);
+                }
+                None => {
+                    e.props.remove("strokeStyle");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_roughness(&mut self, roughness: CanvasRoughness) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = Some(serde_json::Value::String(roughness.id().into()));
+            if e.props.get("roughness") == next.as_ref() {
+                return false;
+            }
+            e.props.insert("roughness".into(), next.unwrap());
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_arrow_type(&mut self, arrow_type: CanvasArrowType) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if arrow_type == CanvasArrowType::Curved {
+                None
+            } else {
+                Some(serde_json::Value::String(arrow_type.id().into()))
+            };
+            if e.props.get("arrowType") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("arrowType".into(), v);
+                }
+                None => {
+                    e.props.remove("arrowType");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_start_head(&mut self, head: CanvasArrowhead) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if head == CanvasArrowhead::None {
+                None
+            } else {
+                Some(serde_json::Value::String(head.id().into()))
+            };
+            if e.props.get("startHead") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("startHead".into(), v);
+                }
+                None => {
+                    e.props.remove("startHead");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_end_head(&mut self, head: CanvasArrowhead) {
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if head == CanvasArrowhead::Arrow {
+                None
+            } else {
+                Some(serde_json::Value::String(head.id().into()))
+            };
+            if e.props.get("endHead") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("endHead".into(), v);
+                }
+                None => {
+                    e.props.remove("endHead");
+                }
+            }
+            true
+        });
+    }
+
+    pub fn canvas_format_edge_opacity(&mut self, opacity: u8) {
+        let clamped = opacity.min(100);
+        self.canvas_mutate_selected_edge(|e| {
+            let next = if clamped == 100 {
+                None
+            } else {
+                Some(serde_json::Value::Number((clamped as u64).into()))
+            };
+            if e.props.get("opacity") == next.as_ref() {
+                return false;
+            }
+            match next {
+                Some(v) => {
+                    e.props.insert("opacity".into(), v);
+                }
+                None => {
+                    e.props.remove("opacity");
                 }
             }
             true
@@ -6982,6 +9262,7 @@ impl App {
         Some(id)
     }
 
+
     /// Enters nested canvas `target_rel`, pushing the current canvas + camera onto `canvas_stack`.
     pub fn canvas_enter_nested(&mut self, target_rel: &str, tx: &mut Tx) {
         if self.canvas_is_cycle(target_rel) || !self.canvases().contains_key(target_rel) {
@@ -6996,6 +9277,7 @@ impl App {
         self.active = Some(target_rel.to_string());
         self.canvas.clear();
         self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
         // S8: start slightly zoomed out and glide smoothly into the nested canvas's fitted camera.
         self.canvas_fit_all(false);
         let target_cam = self.canvas_camera();
@@ -7038,6 +9320,7 @@ impl App {
         self.active = Some(parent_rel.clone());
         self.canvas.clear();
         self.sync_active_canvas_parse();
+        self.canvas_ensure_view_slots();
         if !crate::motion::reduced() {
             let sr = self.canvas.stage_rect.get();
             let start_z = (parent_cam.zoom * 1.35).min(MAX_ZOOM);
@@ -7131,6 +9414,7 @@ impl App {
         self.save_active_canvas();
         Some(id)
     }
+
 
     pub fn pile_label(&self, node: &CanvasNode) -> String {
         if let Some(tag) = node.prop_str("tag") {
@@ -7715,15 +9999,15 @@ mod tests {
         let mut rt = test_runtime_with_canvas(doc);
         rt.state.canvas.selected = vec!["a".into()];
         rt.update(|s, tx| {
-            s.canvas_select_nearest(1.0, 0.0, tx);
+            s.canvas_select_nearest(1.0, 0.0, false, tx);
         });
         assert_eq!(rt.state.canvas.selected, vec!["b"]);
         rt.update(|s, tx| {
-            s.canvas_select_nearest(0.0, 1.0, tx);
+            s.canvas_select_nearest(0.0, 1.0, false, tx);
         });
         assert_eq!(rt.state.canvas.selected, vec!["c"]);
         rt.update(|s, tx| {
-            s.canvas_select_nearest(-1.0, 0.0, tx);
+            s.canvas_select_nearest(-1.0, 0.0, false, tx);
         });
         assert_eq!(rt.state.canvas.selected, vec!["a"]);
 
@@ -7748,5 +10032,123 @@ mod tests {
         // Card completely off-screen hides the minibar instead of clamping to an edge.
         let cam_off = CanvasCamera { pan: [-600.0, 100.0], zoom: 1.0, fitted: true };
         assert!(App::canvas_fmt_bar_place([0.0, 0.0, 200.0, 100.0], 220.0, 28.0, cam_off, 1000.0, 700.0).is_none());
+    }
+
+    #[test]
+    fn autoshape_recognizes_rect_ellipse_diamond_triangle_line_arrow_and_polyline() {
+        // 1. Hand-drawn rectangle with slight jitter.
+        let mut rect = Vec::new();
+        for i in 0..=16 {
+            let t = i as f32 / 16.0;
+            rect.push([100.0 + t * 180.0, 80.0 + (i % 2) as f32 * 2.0]);
+        }
+        for i in 1..=12 {
+            let t = i as f32 / 12.0;
+            rect.push([280.0 - (i % 2) as f32 * 2.0, 80.0 + t * 110.0]);
+        }
+        for i in 1..=16 {
+            let t = i as f32 / 16.0;
+            rect.push([280.0 - t * 180.0, 190.0 + (i % 2) as f32 * 2.0]);
+        }
+        for i in 1..=12 {
+            let t = i as f32 / 12.0;
+            rect.push([100.0 + (i % 2) as f32 * 2.0, 190.0 - t * 110.0]);
+        }
+        assert!(
+            matches!(recognize_drawn_shape(&rect), RecognizedShape::Rect { .. }),
+            "expected Rect, got {:?}",
+            recognize_drawn_shape(&rect)
+        );
+
+        // 2. Hand-drawn circle/ellipse.
+        let circle: Vec<[f32; 2]> = (0..=48)
+            .map(|i| {
+                let a = (i as f32 / 48.0) * std::f32::consts::TAU;
+                let r = 70.0 + (a * 3.0).sin() * 2.5;
+                [200.0 + r * a.cos(), 200.0 + r * a.sin()]
+            })
+            .collect();
+        assert!(
+            matches!(recognize_drawn_shape(&circle), RecognizedShape::Ellipse { .. }),
+            "expected Ellipse, got {:?}",
+            recognize_drawn_shape(&circle)
+        );
+
+        // 3. Hand-drawn diamond.
+        let corners = [[200.0, 60.0], [310.0, 140.0], [200.0, 220.0], [90.0, 140.0], [200.0, 60.0]];
+        let mut diamond = Vec::new();
+        for seg in corners.windows(2) {
+            for k in 0..10 {
+                let t = k as f32 / 10.0;
+                diamond.push([
+                    seg[0][0] + t * (seg[1][0] - seg[0][0]),
+                    seg[0][1] + t * (seg[1][1] - seg[0][1]),
+                ]);
+            }
+        }
+        diamond.push(corners[0]);
+        assert!(
+            matches!(recognize_drawn_shape(&diamond), RecognizedShape::Diamond { .. }),
+            "expected Diamond, got {:?}",
+            recognize_drawn_shape(&diamond)
+        );
+
+        // 4. Hand-drawn triangle -> closed 3-vertex polygon.
+        let tri_c = [[150.0, 40.0], [260.0, 210.0], [40.0, 210.0], [150.0, 40.0]];
+        let mut tri = Vec::new();
+        for seg in tri_c.windows(2) {
+            for k in 0..12 {
+                let t = k as f32 / 12.0;
+                tri.push([
+                    seg[0][0] + t * (seg[1][0] - seg[0][0]),
+                    seg[0][1] + t * (seg[1][1] - seg[0][1]),
+                ]);
+            }
+        }
+        tri.push(tri_c[0]);
+        assert!(
+            matches!(recognize_drawn_shape(&tri), RecognizedShape::Line { ref points, closed: true, arrow: false } if points.len() == 3),
+            "expected 3-pt closed triangle, got {:?}",
+            recognize_drawn_shape(&tri)
+        );
+
+        // 5. Straight line.
+        let line: Vec<[f32; 2]> = (0..=20).map(|i| [40.0 + i as f32 * 10.0, 100.0 + (i % 2) as f32 * 1.5]).collect();
+        assert!(
+            matches!(recognize_drawn_shape(&line), RecognizedShape::Line { ref points, closed: false, arrow: false } if points.len() == 2),
+            "expected straight 2-pt line, got {:?}",
+            recognize_drawn_shape(&line)
+        );
+
+        // 6. Arrow (shaft + backward barb hook).
+        let mut arrow: Vec<[f32; 2]> = (0..=24).map(|i| [40.0 + i as f32 * 8.0, 120.0]).collect();
+        for i in 1..=8 {
+            let t = i as f32 / 8.0;
+            arrow.push([232.0 - t * 28.0, 120.0 - t * 20.0]);
+        }
+        assert!(
+            matches!(recognize_drawn_shape(&arrow), RecognizedShape::Line { ref points, closed: false, arrow: true } if points.len() == 2),
+            "expected 2-pt arrow, got {:?}",
+            recognize_drawn_shape(&arrow)
+        );
+
+        // 7. Open multi-segment polyline (Z-like zigzag).
+        let zig_c = [[20.0, 40.0], [160.0, 40.0], [60.0, 160.0], [200.0, 160.0]];
+        let mut zig = Vec::new();
+        for seg in zig_c.windows(2) {
+            for k in 0..10 {
+                let t = k as f32 / 10.0;
+                zig.push([
+                    seg[0][0] + t * (seg[1][0] - seg[0][0]),
+                    seg[0][1] + t * (seg[1][1] - seg[0][1]),
+                ]);
+            }
+        }
+        zig.push(*zig_c.last().unwrap());
+        assert!(
+            matches!(recognize_drawn_shape(&zig), RecognizedShape::Line { ref points, closed: false, arrow: false } if points.len() == 4),
+            "expected 4-pt open polyline, got {:?}",
+            recognize_drawn_shape(&zig)
+        );
     }
 }

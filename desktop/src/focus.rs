@@ -299,8 +299,25 @@ impl App {
         }
         Some(match ev.key {
             Key::Escape => {
+                if self.active_view != crate::note_view::ViewId::Primary {
+                    if !self.dismiss_bloom(tx) {
+                        self.keys_to_note(tx);
+                    }
+                    return Some(true);
+                }
                 if tx.focused().is_some_and(|k| k == "search-clear" || k == "empty-clear-search") && self.search_escape(tx) {
                     return Some(true);
+                }
+                if self.is_canvas_tab() {
+                    if self.canvas.peek.is_some() {
+                        self.canvas_close_peek(tx);
+                        return Some(true);
+                    }
+                    if tx.focused().is_some_and(|k| k.starts_with("canvas-fmt-")) {
+                        self.canvas_esc(tx);
+                        self.keys_to_note(tx);
+                        return Some(true);
+                    }
                 }
                 if !self.esc_takes_notice() && !self.dismiss_bloom(tx) {
                     self.dismiss_zen_edge(tx);

@@ -534,7 +534,7 @@ impl App {
         if !self.board_editable() || !self.board_is_radial() {
             return;
         }
-        if e.mods.cmd {
+        if e.mods.cmd || e.mods.ctrl {
             self.board_radial_zoom_about(e.x, e.y, 1.0 - e.dy / 200.0, tx);
             return;
         }
@@ -3882,7 +3882,7 @@ impl App {
         if self.board_clear_multi() {
             return true;
         }
-        if self.dismiss_notice() {
+        if self.active_view == crate::note_view::ViewId::Primary && self.dismiss_notice() {
             return true;
         }
         if self.reader.find.open {

@@ -377,6 +377,8 @@ struct BloomCacheKey {
 pub struct Reader {
     /// The W toggle, for this session only; None follows the width setting (RD-51).
     pub wide: Option<bool>,
+    /// Per-mounted-view text zoom multiplier (canvas cards, Peek, Beside; `None` = 1.0).
+    pub text_zoom: Option<f32>,
     /// The find bar. Kept while closed, because its field's edit hook needs somewhere to write.
     pub find: Find,
     pub toast: Option<(String, f64)>,
@@ -495,6 +497,7 @@ impl Default for Reader {
     fn default() -> Self {
         Reader {
             wide: None,
+            text_zoom: None,
             find: Find {
                 open: false,
                 q: TextEdit::new(""),
@@ -2591,7 +2594,8 @@ impl App {
     /// on its link), else close find, else dismiss any open Zen edge panel, else clear the
     /// selection (and dismiss any selection mini-bar), else Quire's Esc.
     pub fn reader_escape(&mut self, tx: &mut Tx) -> bool {
-        if self.dismiss_notice() {
+        let primary = self.active_view == crate::note_view::ViewId::Primary;
+        if primary && self.dismiss_notice() {
             return true;
         }
         if self.dismiss_bloom(tx) {
@@ -2601,7 +2605,7 @@ impl App {
             self.close_find(tx);
             return true;
         }
-        if self.dismiss_zen_edge(tx) {
+        if primary && self.dismiss_zen_edge(tx) {
             return true;
         }
         if tx.text_selection().is_some() {

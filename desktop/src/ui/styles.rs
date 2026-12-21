@@ -236,9 +236,12 @@ pub fn sans(size: f32, weight: f32) -> TextStyle {
     ui(size, weight, normal_lh(SANS, size))
 }
 
-/// Canvas node text style for Excalidraw-style font selection (`Sans`, `Serif`, `Mono`).
+/// Canvas node text style for Excalidraw-style font selection (`Hand` / Excalifont, `Sans`, `Serif`, `Mono`).
 pub fn canvas_text(font: crate::canvas_app::CanvasFont, size: f32, wt: f32) -> TextStyle {
     match font {
+        crate::canvas_app::CanvasFont::Hand => {
+            TextStyle::new(size, wt).family(crate::theme::EXCALIFONT).lh((size * 1.25).round())
+        }
         crate::canvas_app::CanvasFont::Sans => sans(size, wt),
         crate::canvas_app::CanvasFont::Serif => {
             TextStyle::new(size, wt).family(crate::theme::SERIF).lh(normal_lh(crate::theme::SERIF, size))

@@ -1,0 +1,19 @@
+Resizing a sticky note or textbox scales its font size proportionally (Excalidraw-style zoom on resize) and Excalifont is selectable in the format bar.
+note: Start.md
+state: {"left_open": true}
+at: 3.0
+events: tap:canvas:Canvases|Scale.canvas@0.2 tap:canvas-card:st1@0.6 drag:canvas-resize-st1-se>160,120,0.25@0.9 tap:canvas-card:tx1@1.4 tap:canvas-fmt-sub-font@1.65 tap:canvas-fmt-font-hand@1.9 key:s+cmd@2.3
+expect: filehas:Canvases/Scale.canvas="fontSizePx": true
+--- before
+# Start
+--- file Canvases/Scale.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"st1","type":"text","x":40,"y":40,"width":210,"height":156,"props":{"sticky":true,"color":"sand","text":"Big sticky"}},
+  {"id":"tx1","type":"text","x":400,"y":40,"width":260,"height":140,"props":{"text":"Floating text","font":"sans"}}
+ ],
+ "edges": []
+}
+--- after
+# Start

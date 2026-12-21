@@ -835,12 +835,14 @@ fn toolbar(v: V) -> El {
             .toggle(ToggleKind::AccentSwitch(on))
             .on_press(move |s: &mut App, tx| s.format(f, tx))
     };
-    let sep = |key: &str| super::components::bar_sep(p, key, 16.0).mx(5.0);
+    let sep = |key: &str| super::components::toolbar_sep(p, key);
     // At rest the toolbar has no background and no border, as the text around it. The
     // background, its shadow and the find bar's corner and hairline come in while the note
     // scrolls under the toolbar, so the two bars on one row look alike (RAD).
     let back = super::components::toolbar_surface(
-        el().key("toolbar-back").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(super::tokens::radius::CONTROL),
+        el().key("toolbar-back")
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .radius(super::components::TOOLBAR_RADIUS),
         p,
         1.0,
     )
@@ -871,27 +873,21 @@ fn toolbar(v: V) -> El {
             .stuck_reveal(8.0)
     });
     super::quiet_chrome(
-        super::focus::stop(row())
-            .key("toolbar")
+        super::focus::stop(super::components::toolbar_row("toolbar"))
             .self_start()
             .h(tb_h)
             .mb(if compact_toolbar(v) { 12.0 } else { 64.0 - TOOLBAR_TOP - TOOLBAR_H })
             // The first icon lines up with the text: 4 points of padding, then the 6 points from
             // a button's edge to its icon (or with `FIND_NARROW_X` while stacked above narrow Find).
             .ml(tb_ml)
-            .px(4.0)
-            .gap(2.0)
-            .center_y()
             .sticky_top(tb_top)
             // A press between the buttons stays on the toolbar. The column under it would move
             // the caret to the end of the note.
             .on_press(|_: &mut App| {})
-            .role("toolbar")
             .label("Formatting")
             // One Tab stop, Left and Right inside it (FOCUS). A click on a button leaves the
             // keyboard in the note, so the format applies where the caret is. Tab goes on into the
             // note with the caret where it was.
-            .focus_group()
             .on_key(|s: &mut App, ev: &KeyEvent, tx| s.tab_into_note(crate::focus::Pane::Note, ev, tx))
             .keeps_text_selection()
             .children(band)
@@ -1182,7 +1178,7 @@ fn cut_head(t: &str, w: f32, fits: &dyn Fn(&str, f32) -> bool) -> String {
 /// natural 1.3 em (`WR-07`: 155 percent at Default); a heading's span keeps that ratio at its own size.
 pub fn ed_style(v: V) -> TextStyle {
     let set = v.s.settings();
-    let size = set.size as f32;
+    let size = v.view.and_then(|sp| sp.size_override).unwrap_or(set.size as f32);
     note(theme::resolve_editor_font(&set.font).family, size, line_h_for(size, set.line_height)).features("'liga' 0, 'clig' 0, 'calt' 0")
 }
 
