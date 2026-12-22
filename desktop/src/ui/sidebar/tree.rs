@@ -56,6 +56,7 @@ pub(super) fn tree(v: V) -> El {
             s.attachments.scan_gen,
             v.p as *const crate::theme::Pal as usize,
             &s.settings().panel_font,
+            s.settings().icon_color,
         )
             .hash(&mut h);
         vault.canvas_paths().hash(&mut h);
@@ -338,7 +339,7 @@ fn folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(glyph, ICON).key(icon_key).color(if open { c.dim } else { c.faint }))
+        .child(icon(glyph, ICON).key(icon_key).color(super::super::icons::themed_icon_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
     let path = f.path.clone();
     r.child(head).child(count_or_add(
@@ -371,7 +372,7 @@ fn canvases_folder_row(v: V, f: &Folder, depth: usize, open: bool, count: usize)
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(&CANVAS, ICON).key("folder-canvases").color(if open { c.dim } else { c.faint }))
+        .child(icon(&CANVAS, ICON).key("folder-canvases").color(super::super::icons::themed_icon_ink(p, p.side, &CANVAS, if open { c.dim } else { c.faint }, open)))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
     r.child(head).child(count_or_add(
         v,
@@ -452,7 +453,7 @@ fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool, att_count: u
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(&IMAGE, ICON).key("folder-attachments").color(if on { c.text } else { c.dim }))
+        .child(icon(&IMAGE, ICON).key("folder-attachments").color(super::super::icons::themed_icon_ink(v.p, v.p.side, &IMAGE, if on { c.text } else { c.dim }, on)))
         .child(name(f.name(), &f.path, if on { nav(ROW_TEXT, true) } else { medium(ROW_TEXT) }, c.text).ml(ICON_GAP));
     let count_lbl = if att_count > 0 { att_count.to_string() } else { String::new() };
     let count = text(count_lbl)
@@ -609,7 +610,7 @@ fn inline_folder_row(
     shade(v, row_key)
         .pl(lead(depth) - ICON_IN - INSET)
         .gap(ICON_GAP - FIELD_PAD)
-        .child(icon(glyph, ICON).color(c.dim))
+        .child(icon(glyph, ICON).color(super::super::icons::themed_icon_ink(p, p.side, glyph, c.dim, false)))
         .child(
             input_focus_ring(
                 el().key(box_key).grow(1.0).min_w(0.0).px(FIELD_PAD).py(1.0).radius(INNER_RADIUS).fill(c.hover),

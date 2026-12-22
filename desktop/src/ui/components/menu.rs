@@ -326,7 +326,12 @@ fn render_menu_surface(
                         .justify_start()
                         .child(el().size(3.0, 12.0).radius(1.5).fill(col))
                 } else {
-                    icon(it.icon, MENU_ICON).color(ic_ink)
+                    let themed = if it.destructive || is_checked {
+                        ic_ink
+                    } else {
+                        crate::ui::icons::themed_icon_ink(p, p.bg, it.icon, ic_ink, false)
+                    };
+                    icon(it.icon, MENU_ICON).color(themed)
                 };
 
                 let mut r = row()

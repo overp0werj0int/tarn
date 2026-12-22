@@ -306,14 +306,15 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
         } else {
             p.ink
         };
+        let glyph = cmd_icon(it.icon);
         let ic_ink = if it.destructive {
             err_ink
         } else if it.done {
             p.mute
         } else {
-            icon_rest
+            super::icons::themed_icon_ink(p, p.bg, glyph, icon_rest, false)
         };
-        let lead_icon = icon(cmd_icon(it.icon), MENU_ICON).color(ic_ink);
+        let lead_icon = icon(glyph, MENU_ICON).color(ic_ink);
         let lock_badge = (it.locked || it.unlocked).then(|| {
             let (col, tip) = if it.locked { (p.mute, "Locked note") } else { (p.acc, "Unlocked in this session") };
             icon(&LOCK, 12.0).color(col).label(tip).help(tip)

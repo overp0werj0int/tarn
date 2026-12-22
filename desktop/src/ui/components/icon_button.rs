@@ -315,7 +315,11 @@ impl<'a> IconButton<'a> {
                 Zone::Panel => c.text,
                 Zone::Chrome | Zone::Page => p.ink,
             };
-            (self.zone.icon_rest(p), hot)
+            let rest = self.zone.icon_rest(p);
+            match &self.glyph {
+                GlyphContent::Icon(ic) => crate::ui::icons::themed_tint(p, self.zone.bg(p), ic, rest, hot),
+                GlyphContent::Text(_) => (rest, hot),
+            }
         });
 
         let key = self.key.clone();
@@ -377,10 +381,10 @@ impl<'a> IconButton<'a> {
                 e = e.role("button");
                 if on {
                     e = Highlight::apply_active_control(e, p, k);
-                    (self.render_glyph(c.text, None), c.text, sel_bg)
+                    (self.render_glyph(hot_ink, None), c.text, sel_bg)
                 } else {
                     e = e.hover_group();
-                    (self.render_glyph(rest_ink, Some(c.text)), c.faint, hover_bg)
+                    (self.render_glyph(rest_ink, Some(hot_ink)), c.faint, hover_bg)
                 }
             }
             ToggleKind::AccentSwitch(on) => {

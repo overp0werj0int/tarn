@@ -35,6 +35,7 @@ pub(super) fn results(v: V, r: &Results) -> El {
         s.search_pending(),
         v.p as *const _ as usize,
         &s.settings().panel_font,
+        s.settings().icon_color,
     );
     rune::memo("results", version, || list(v, r))
 }

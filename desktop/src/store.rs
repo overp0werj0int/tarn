@@ -72,6 +72,28 @@ impl IconStyle {
     }
 }
 
+/// Icon tinting mode for UI chrome (`Settings -> Appearance`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IconColor {
+    #[default]
+    Neutral,
+    Accent,
+    Theme,
+}
+
+impl IconColor {
+    pub const ALL: [IconColor; 3] = [IconColor::Neutral, IconColor::Accent, IconColor::Theme];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            IconColor::Neutral => "Neutral",
+            IconColor::Accent => "Accent",
+            IconColor::Theme => "Theme",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -107,6 +129,8 @@ pub struct Settings {
     pub canvas_sketchy: bool,
     /// Phosphor icon weight/style used across UI chrome (`regular`, `bold`, `fill`, `duotone`).
     pub icon_style: IconStyle,
+    /// Icon tinting mode (`neutral`, `accent`, or `theme` semantic palette).
+    pub icon_color: IconColor,
     /// The caret line stays at the middle of the view (WR-85).
     pub typewriter_scroll: bool,
     /// The formatting toolbar above the note, in source mode.
@@ -144,6 +168,7 @@ impl Default for Settings {
             outline_blur: false,
             canvas_sketchy: false,
             icon_style: IconStyle::Regular,
+            icon_color: IconColor::Neutral,
             typewriter_scroll: false,
             toolbar: true,
             update_links: true,

@@ -170,7 +170,7 @@ impl<'a> SearchField<'a> {
                 }
                 let lead = self
                     .leading
-                    .unwrap_or_else(|| icon(&SEARCH, 13.0).color(search_col));
+                    .unwrap_or_else(|| icon(&SEARCH, 13.0).color(crate::ui::icons::themed_icon_ink(p, p.side, &SEARCH, search_col, false)));
                 box_el = box_el.child(lead).child(input_el);
                 if let Some(btn) = clear_btn {
                     box_el = box_el.child(btn);
@@ -197,7 +197,7 @@ impl<'a> SearchField<'a> {
                 }
                 let lead = self
                     .leading
-                    .unwrap_or_else(|| icon(&SEARCH, size::CONTROL_BAR - 10.0).color(search_col));
+                    .unwrap_or_else(|| icon(&SEARCH, size::CONTROL_BAR - 10.0).color(crate::ui::icons::themed_icon_ink(p, p.bg, &SEARCH, search_col, false)));
                 r = r.child(lead).child(input_el);
                 if let Some(btn) = clear_btn {
                     // Align the 12 pt × glyph's right ink inside its 24 pt target with the 16 pt right axis.

@@ -4,33 +4,102 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use rune::Icon;
+use rune::{Color, Icon};
+
+use crate::roles::{Roles, mix};
+use crate::store::{IconColor, IconStyle};
+use crate::theme::Pal;
 
 #[path = "icons_weights.rs"]
 mod weights;
 
 static APPLIED_STYLE: AtomicU8 = AtomicU8::new(0);
+static APPLIED_COLOR: AtomicU8 = AtomicU8::new(0);
 
 /// Activates the Phosphor icon weight swap (`Regular`, `Bold`, `Fill`, or `Duotone`) globally via
 /// `rune::text::set_icon_swap`. Cheap no-op when the style has not changed.
-pub fn sync_icon_style(style: crate::store::IconStyle) {
+pub fn sync_icon_style(style: IconStyle) {
     let code = match style {
-        crate::store::IconStyle::Regular => 0,
-        crate::store::IconStyle::Bold => 1,
-        crate::store::IconStyle::Fill => 2,
-        crate::store::IconStyle::Duotone => 3,
+        IconStyle::Regular => 0,
+        IconStyle::Bold => 1,
+        IconStyle::Fill => 2,
+        IconStyle::Duotone => 3,
     };
     if APPLIED_STYLE.load(Ordering::Relaxed) == code {
         return;
     }
     APPLIED_STYLE.store(code, Ordering::Release);
     let swap: Option<fn(&Icon) -> Option<&'static Icon>> = match style {
-        crate::store::IconStyle::Regular => None,
-        crate::store::IconStyle::Bold => Some(weights::swap_bold),
-        crate::store::IconStyle::Fill => Some(weights::swap_fill),
-        crate::store::IconStyle::Duotone => Some(weights::swap_duotone),
+        IconStyle::Regular => None,
+        IconStyle::Bold => Some(weights::swap_bold),
+        IconStyle::Fill => Some(weights::swap_fill),
+        IconStyle::Duotone => Some(weights::swap_duotone),
     };
     rune::text::set_icon_swap(swap);
+}
+
+/// Syncs the active icon color mode (`Neutral`, `Accent`, or `Theme`) for the current frame.
+pub fn sync_icon_color(mode: IconColor) {
+    let code = match mode {
+        IconColor::Neutral => 0,
+        IconColor::Accent => 1,
+        IconColor::Theme => 2,
+    };
+    if APPLIED_COLOR.load(Ordering::Relaxed) != code {
+        APPLIED_COLOR.store(code, Ordering::Release);
+    }
+}
+
+/// Returns the active icon color mode for the current frame.
+#[inline]
+pub fn icon_color_mode() -> IconColor {
+    match APPLIED_COLOR.load(Ordering::Relaxed) {
+        1 => IconColor::Accent,
+        2 => IconColor::Theme,
+        _ => IconColor::Neutral,
+    }
+}
+
+/// Picks the theme palette hue for an icon in `IconColor::Theme` mode.
+fn semantic_hue(p: &Pal, icon: &Icon) -> Color {
+    let r = Roles::new(p);
+    match icon.name {
+        "FOLDER" | "FOLDER_OPEN" | "FOLDER_PLUS" | "LIGHT_BULB" | "CALENDAR" | "CLOCK" | "STICKY" => r.yellow,
+        "CANVAS" | "DIAGRAM" | "LAYERS" | "DRAW_TO_SHAPE" | "MINIMAP" => r.magenta,
+        "KANBAN" | "ROWS" | "LAYOUT_COLUMNS" | "LAYOUT_DITHER" | "LAYOUT_AMOEBA" | "HIGHLIGHTER" | "IMPORTANT" => r.orange,
+        "MAP" | "LAYOUT_RIGHT" | "LAYOUT_LEFT" | "LAYOUT_BOTH" | "LAYOUT_DOWN" | "LAYOUT_UP" | "LINK" | "WIKI" => r.cyan,
+        "IMAGE" | "TASK" | "CHECK" | "CIRCLE_DASHED" | "PLAY" | "PLUS" | "FILE_PLUS" => r.green,
+        "CODE" | "SEARCH" | "EYE" | "PENCIL" | "FILE_TEXT" | "LAYOUT_PREVIEW_DEFAULT" | "LAYOUT_PREVIEW_TYPESET" | "INFO" | "HELP" => r.blue,
+        "TRASH" | "WARNING" | "CAUTION" | "LOCK" | "LOCK_OPEN" | "KEY" => r.red,
+        _ => p.acc,
+    }
+}
+
+/// Resolves `(rest, hot)` icon colors for `icon` on surface `bg`, returning `(rest_neutral, hot_neutral)`
+/// unchanged when `IconColor::Neutral` is active, and contrast-checked theme hues otherwise.
+pub fn themed_tint(p: &Pal, bg: Color, icon: &Icon, rest_neutral: Color, hot_neutral: Color) -> (Color, Color) {
+    let base = match icon_color_mode() {
+        IconColor::Neutral => return (rest_neutral, hot_neutral),
+        IconColor::Accent => p.acc,
+        IconColor::Theme => semantic_hue(p, icon),
+    };
+    let rest = Roles::readable_on(mix(rest_neutral, base, 0.72), bg, 3.2);
+    let hot = Roles::readable_on(base, bg, 4.5);
+    (rest, hot)
+}
+
+/// Resolves a single static icon color on surface `bg` (`active` lifts to full readable hue).
+pub fn themed_icon_ink(p: &Pal, bg: Color, icon: &Icon, fallback: Color, active: bool) -> Color {
+    let base = match icon_color_mode() {
+        IconColor::Neutral => return fallback,
+        IconColor::Accent => p.acc,
+        IconColor::Theme => semantic_hue(p, icon),
+    };
+    if active {
+        Roles::readable_on(base, bg, 4.5)
+    } else {
+        Roles::readable_on(mix(fallback, base, 0.75), bg, 3.2)
+    }
 }
 
 macro_rules! phosphor {

@@ -280,6 +280,24 @@ fn appearance(v: V) -> El {
                     .collect(),
             ),
         ))
+        .child(row_(
+            v,
+            "icon-color",
+            "Icon color",
+            Some("Keep icons neutral, tint them with your accent, or follow the theme palette."),
+            settings_seg(
+                v,
+                "icon-color-seg",
+                crate::store::IconColor::ALL
+                    .into_iter()
+                    .map(|mode| {
+                        seg(mode.label(), set.icon_color == mode, move |s: &mut App, _| {
+                            s.settings_mut().icon_color = mode;
+                        })
+                    })
+                    .collect(),
+            ),
+        ))
 }
 
 /// Inline searchable system font picker for Preview or Source mode (`P-MD-08`).

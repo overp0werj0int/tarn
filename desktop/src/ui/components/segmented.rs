@@ -182,16 +182,27 @@ fn seg_width(has_icon: bool, label: &str, sz: SegmentedSize, pad_x: f32, style: 
 }
 
 fn render_visual(
+    p: &Pal,
+    bg: Color,
     glyph: Option<&'static Icon>,
     text: String,
     sz: SegmentedSize,
     style: TextStyle,
     ink: Color,
     hot: Option<Color>,
+    disabled: bool,
 ) -> El {
     let icon_el = glyph.map(|ic| {
-        let g = icon(ic, sz.icon_size()).color(ink);
-        if let Some(h) = hot { g.group_color(h) } else { g }
+        let (ic_ink, ic_hot) = if disabled {
+            (ink, None)
+        } else if let Some(h) = hot {
+            let (r, hi) = crate::ui::icons::themed_tint(p, bg, ic, ink, h);
+            (r, Some(hi))
+        } else {
+            (crate::ui::icons::themed_icon_ink(p, bg, ic, ink, true), None)
+        };
+        let g = icon(ic, sz.icon_size()).color(ic_ink);
+        if let Some(h) = ic_hot { g.group_color(h) } else { g }
     });
     let text_el = (!text.is_empty()).then(|| {
         let t = label(text, style, ink).truncate();
@@ -291,7 +302,7 @@ fn build_segmented(
                 .label(a11y)
                 .help(reason)
                 .disabled(true)
-                .child(render_visual(sg.icon, sg.label, sz, style, rest_ink.alpha(state::DISABLED_CONTENT), None));
+                .child(render_visual(p, track, sg.icon, sg.label, sz, style, rest_ink.alpha(state::DISABLED_CONTENT), None, true));
             if behavior == SegBehavior::ToolbarGroup {
                 b = b.no_window_drag();
             }
@@ -312,7 +323,7 @@ fn build_segmented(
             .fill(Color::TRANSPARENT)
             .hover_group()
             .label(a11y)
-            .child(render_visual(sg.icon, sg.label, sz, style, rest_ink, (!on).then_some(p.ink)));
+            .child(render_visual(p, track, sg.icon, sg.label, sz, style, rest_ink, (!on).then_some(p.ink), false));
         if let Some(tip) = sg.help {
             b = b.help(tip);
         }
@@ -397,7 +408,7 @@ fn build_segmented(
                 row()
                     .size(widths[i], h)
                     .center()
-                    .child(render_visual(meta.icon, meta.label, sz, style, ink, None)),
+                    .child(render_visual(p, p.bg, meta.icon, meta.label, sz, style, ink, None, meta.disabled)),
             );
         }
 

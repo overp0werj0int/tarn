@@ -247,14 +247,14 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             .w_full()
             .gap(6.0)
             .center_y()
-            .child(icon(&IMAGE, 13.0).color(if on { c.text } else { c.dim }))
+            .child(icon(&IMAGE, 13.0).color(super::super::icons::themed_icon_ink(v.p, v.p.side, &IMAGE, if on { c.text } else { c.dim }, on)))
             .child(title_text.shrink().min_w(0.0))
     } else if matches!(t, Shelved::Canvas(_)) {
         row()
             .w_full()
             .gap(6.0)
             .center_y()
-            .child(icon(&CANVAS, 13.0).color(if on { c.text } else { c.dim }))
+            .child(icon(&CANVAS, 13.0).color(super::super::icons::themed_icon_ink(v.p, v.p.side, &CANVAS, if on { c.text } else { c.dim }, on)))
             .child(title_text.shrink().min_w(0.0))
     } else if let Some(sp) = status_path {
         row()
