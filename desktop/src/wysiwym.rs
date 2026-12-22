@@ -460,8 +460,8 @@ impl App {
     /// Mutable access to the active block's `TextEdit` for Rune's `on_edit` hook.
     pub fn wysiwym_cur_edit(&mut self) -> &mut TextEdit {
         self.wysiwym_ensure_active();
-        if let Some(ab) = self.wysiwym.active.as_mut() {
-            return &mut ab.edit;
+        if self.wysiwym.active.is_some() {
+            return &mut self.wysiwym.active.as_mut().expect("checked is_some").edit;
         }
         self.cur_edit()
     }
