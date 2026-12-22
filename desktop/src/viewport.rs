@@ -1,15 +1,14 @@
-//! The map's throw (MAP-033): a touchpad swipe over the canvas coasts on when the fingers lift,
-//! as a page and the kanban board do (RD-27, decision 0012). Rune throws every bounded scroll
-//! viewport natively (`runtime/input/throw.rs`, `runtime/scroll/fling.rs`), including Preview,
-//! Source, and Board (`board-scroll`, `board-col-scroll:*`). Because the map is an infinite 2D
-//! zoomable canvas driven via `on_wheel`, it runs the exact same Chrome physics here: least-squares
-//! velocity over the last three frames, `PhysicsBasedFlingCurve` (with first-step frame clamp),
-//! Wayland `touchpad_hold` stop, and `FlingBooster` (a quick second swipe within 50 ms adds the
-//! stopped fling's start speed and grows the travel bound by the same factor).
+//! Unified 2D infinite-viewport base shared by Map mode, Canvas mode, and Radial Board.
+//!
+//! Owns the 2D affine camera math (`Camera2D`), ease-out cubic camera glides (`CameraGlide`),
+//! touchpad fling/throw physics (`Throw`: Chromium's `PhysicsBasedFlingCurve` + `FlingBooster` +
+//! Wayland `touchpad_hold`, matching Rune's built-in scroll views), and unified wheel / magnify /
+//! per-frame step orchestration (`ViewportMotion`).
 
 use std::collections::VecDeque;
+use std::time::Duration;
 
-use rune::{GesturePhase, Mods};
+use rune::{GesturePhase, Mods, Tx, WheelEvent};
 
 /// Platforms whose trackpads coast by themselves (macOS reports momentum as wheel deltas).
 const THROWS: bool = !cfg!(target_os = "macos");
@@ -31,7 +30,7 @@ const DECELERATION: f64 = 2.7559e-5 * 96.0 * 1e6;
 const DURATION_DECELERATION: f64 = 2300.0;
 /// The longest a fling runs (`kMaxCurveDurationForFling`), seconds.
 const MAX_DURATION: f64 = 2.0;
-/// How many canvas extents a fling may travel at most, before boost (`kDefaultBoundsMultiplier`).
+/// How many viewport extents a fling may travel at most, before boost (`kDefaultBoundsMultiplier`).
 const BOUNDS: f64 = 3.0;
 const P1: (f64, f64) = (0.2, 1.0);
 const P2: (f64, f64) = (0.55, 1.0);
@@ -46,6 +45,226 @@ fn dot(a: V2, b: V2) -> f64 {
 
 fn len2(a: V2) -> f64 {
     dot(a, a)
+}
+
+/// 2D affine viewport camera (`screen = pan + world * zoom`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Camera2D {
+    pub pan: [f32; 2],
+    pub zoom: f32,
+}
+
+impl Camera2D {
+    pub const fn new(pan: [f32; 2], zoom: f32) -> Self {
+        Self { pan, zoom }
+    }
+
+    pub fn pan_by(self, d: [f32; 2]) -> Self {
+        Self { pan: [self.pan[0] + d[0], self.pan[1] + d[1]], zoom: self.zoom }
+    }
+
+    /// Zooms by `factor` keeping the world point under local screen point `anchor` fixed.
+    pub fn zoom_about(self, anchor: [f32; 2], factor: f32, bounds: (f32, f32)) -> Self {
+        let nz = (self.zoom * factor).clamp(bounds.0, bounds.1);
+        let wx = (anchor[0] - self.pan[0]) / self.zoom;
+        let wy = (anchor[1] - self.pan[1]) / self.zoom;
+        Self { pan: [anchor[0] - wx * nz, anchor[1] - wy * nz], zoom: nz }
+    }
+
+    pub fn lerp(from: Self, to: Self, t: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        Self {
+            pan: [mix(from.pan[0], to.pan[0]), mix(from.pan[1], to.pan[1])],
+            zoom: mix(from.zoom, to.zoom),
+        }
+    }
+}
+
+/// Converts a `Ctrl+wheel` vertical delta into a zoom multiplier consistent across all 2D views.
+pub fn ctrl_wheel_factor(dy: f32) -> f32 {
+    (1.0 - dy / 200.0).clamp(0.5, 2.0)
+}
+
+/// Ease-out cubic camera glide shared by Map and Canvas (snaps under reduced motion).
+#[derive(Clone, Copy, Debug)]
+pub struct CameraGlide {
+    pub from: Camera2D,
+    pub to: Camera2D,
+    pub start: f64,
+    pub duration: f64,
+}
+
+impl CameraGlide {
+    /// Shifts both endpoints by a world-space displacement (used when Map's anchor moves during fold).
+    pub fn shift_world(&mut self, delta: [f32; 2]) {
+        self.from.pan[0] -= delta[0] * self.from.zoom;
+        self.from.pan[1] -= delta[1] * self.from.zoom;
+        self.to.pan[0] -= delta[0] * self.to.zoom;
+        self.to.pan[1] -= delta[1] * self.to.zoom;
+    }
+
+    /// Shifts both endpoints by a screen-space displacement (used when a sidebar shifts origin).
+    pub fn shift_screen(&mut self, delta: [f32; 2]) {
+        self.from.pan[0] += delta[0];
+        self.from.pan[1] += delta[1];
+        self.to.pan[0] += delta[0];
+        self.to.pan[1] += delta[1];
+    }
+
+    fn sample(&self, now: f64) -> (Camera2D, bool) {
+        if crate::motion::reduced() || self.duration <= 0.0 {
+            return (self.to, false);
+        }
+        let u = ((now - self.start) / self.duration).clamp(0.0, 1.0) as f32;
+        let e = 1.0 - (1.0 - u).powi(3);
+        (Camera2D::lerp(self.from, self.to, e), u < 1.0)
+    }
+}
+
+/// Outcome of routing a `WheelEvent` through `ViewportMotion::handle_wheel`.
+#[derive(Clone, Copy, Debug)]
+pub enum WheelOutcome {
+    /// `Ctrl`/`Cmd` + wheel: caller zooms about `(x, y)` by `factor`.
+    Zoom { x: f32, y: f32, factor: f32 },
+    /// Wheel or trackpad scroll delta in viewport coordinates: caller pans by `[dx, dy]`.
+    Pan([f32; 2]),
+    /// Trackpad lift (`GesturePhase::Ended` with zero delta): any fling wake is already scheduled.
+    Ended,
+}
+
+/// Result of advancing `ViewportMotion::step` on a frame.
+#[derive(Clone, Copy, Debug)]
+pub struct ViewportStep {
+    pub camera: Camera2D,
+    pub from_glide: bool,
+    pub glide_finished: bool,
+}
+
+/// Shared pan/throw/glide controller embedded in Map, Canvas, and Radial Board state.
+#[derive(Default)]
+pub struct ViewportMotion {
+    throw: Throw,
+    pub glide: Option<CameraGlide>,
+}
+
+impl ViewportMotion {
+    pub fn is_gliding(&self) -> bool {
+        self.glide.is_some()
+    }
+
+    /// Target camera if a glide is in flight, else `current`.
+    pub fn target(&self, current: Camera2D) -> Camera2D {
+        self.glide.map_or(current, |g| g.to)
+    }
+
+    /// Stops any active fling coast and camera glide (e.g. on drag, zoom, or view reset).
+    pub fn stop(&mut self) {
+        self.throw.stop();
+        self.glide = None;
+    }
+
+    /// Stops any running fling coast without cancelling an explicit glide.
+    pub fn stop_throw(&mut self) {
+        self.throw.stop();
+    }
+
+    /// Cancels any active glide without disturbing throw tracking.
+    pub fn clear_glide(&mut self) {
+        self.glide = None;
+    }
+
+    /// Wayland `touchpad_hold`: stops a running coast in place and opens the 50 ms boost window.
+    pub fn touchpad_hold(&mut self, app_now: f64) {
+        self.throw.hold(app_now);
+    }
+
+    /// Starts a smooth camera glide from `from` to `to`, stopping any active throw.
+    /// Returns `Some(to)` when reduced motion is active or the delta is within `(min_pan, min_zoom)`
+    /// so the caller snaps immediately; returns `None` when a glide was armed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_glide(
+        &mut self,
+        from: Camera2D,
+        to: Camera2D,
+        now: f64,
+        duration: f64,
+        min_pan: f32,
+        min_zoom: f32,
+        tx: Option<&mut Tx>,
+    ) -> Option<Camera2D> {
+        self.throw.stop();
+        let dp = (from.pan[0] - to.pan[0]).abs() + (from.pan[1] - to.pan[1]).abs();
+        let dz = (from.zoom - to.zoom).abs();
+        if crate::motion::reduced() || from == to || (dp < min_pan && dz < min_zoom) {
+            self.glide = None;
+            return Some(to);
+        }
+        self.glide = Some(CameraGlide { from, to, start: now, duration });
+        if let Some(tx) = tx {
+            tx.wake_after(Duration::from_millis(16));
+        }
+        None
+    }
+
+    /// Handles a wheel or trackpad swipe event for any 2D infinite viewport: `Ctrl/Cmd+wheel`
+    /// zooms, `Shift+wheel` pans horizontally, trackpad frames feed `Throw`, and finger lift
+    /// starts a Chrome-physics coast.
+    pub fn handle_wheel(
+        &mut self,
+        e: &WheelEvent,
+        now: f64,
+        extent: [f32; 2],
+        parent_scale: f32,
+        tx: &mut Tx,
+    ) -> WheelOutcome {
+        if e.mods.cmd || e.mods.ctrl {
+            self.stop();
+            return WheelOutcome::Zoom { x: e.x, y: e.y, factor: ctrl_wheel_factor(e.dy) };
+        }
+        let t = e.time.unwrap_or(now);
+        let cz = parent_scale.max(0.05);
+        let (dx, dy) = if e.mods.shift && e.dx == 0.0 {
+            (e.dy / cz, 0.0)
+        } else {
+            (e.dx / cz, e.dy / cz)
+        };
+        if e.phase == GesturePhase::Ended && (dx, dy) == (0.0, 0.0) {
+            if self.throw.released(t, now, extent, e.mods) {
+                tx.wake_after(Duration::ZERO);
+            }
+            return WheelOutcome::Ended;
+        }
+        self.glide = None;
+        if e.precise {
+            self.throw.moved((dx, dy), e.phase, t);
+        } else {
+            self.throw.stepped();
+        }
+        WheelOutcome::Pan([dx, dy])
+    }
+
+    /// Steps any active fling coast or camera glide at app time `now`, scheduling the next wake
+    /// when motion continues.
+    pub fn step(&mut self, current: Camera2D, now: f64, tx: &mut Tx) -> Option<ViewportStep> {
+        if let Some(([dx, dy], running)) = self.throw.step(now) {
+            if running {
+                tx.wake_after(Duration::ZERO);
+            }
+            return Some(ViewportStep {
+                camera: current.pan_by([dx, dy]),
+                from_glide: false,
+                glide_finished: false,
+            });
+        }
+        let g = self.glide?;
+        let (camera, running) = g.sample(now);
+        if running {
+            tx.wake_after(Duration::from_millis(16));
+        } else {
+            self.glide = None;
+        }
+        Some(ViewportStep { camera, from_glide: true, glide_finished: !running })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -121,9 +340,9 @@ impl Boost {
     }
 }
 
-/// What the map's swipes know between frames, and the coast running now.
+/// What a viewport's swipes know between frames, and the coast running now.
 #[derive(Default)]
-pub struct Throw {
+struct Throw {
     /// The latest finger frames, newest first.
     frames: VecDeque<Frame>,
     /// Platform time of the last frame, and of the last that moved.
@@ -153,7 +372,7 @@ impl Coast {
 impl Throw {
     /// A finger frame `d` (pan points) at platform time `t`. It stops any running coast first,
     /// opening the boost window if one was active.
-    pub fn moved(&mut self, d: (f32, f32), phase: GesturePhase, t: f64) {
+    fn moved(&mut self, d: (f32, f32), phase: GesturePhase, t: f64) {
         if !THROWS {
             return;
         }
@@ -181,16 +400,16 @@ impl Throw {
     }
 
     /// A wheel step that is no finger (a mouse notch): it throws nothing.
-    pub fn stepped(&mut self) {
+    fn stepped(&mut self) {
         self.frames.clear();
         self.last = None;
         self.coast = None;
         self.boost = Boost::Off;
     }
 
-    /// The fingers lifted at platform time `t`: the coast starts at app time `now`, in a canvas
+    /// The fingers lifted at platform time `t`: the coast starts at app time `now`, in a viewport
     /// `extent` points along the swipe's longer axis. False when it would not move.
-    pub fn released(&mut self, t: f64, now: f64, extent: [f32; 2], mods: Mods) -> bool {
+    fn released(&mut self, t: f64, now: f64, extent: [f32; 2], mods: Mods) -> bool {
         if !THROWS {
             return false;
         }
@@ -220,7 +439,7 @@ impl Throw {
 
     /// Fingers landed on the trackpad (Wayland hold gesture) at app time `app_now`: stops a
     /// running coast where it is and opens the 50 ms boost window, matching Rune's `touchpad_hold`.
-    pub fn hold(&mut self, app_now: f64) {
+    fn hold(&mut self, app_now: f64) {
         if !THROWS {
             return;
         }
@@ -237,13 +456,13 @@ impl Throw {
     }
 
     /// Hard stop from a drag, pinch, or camera glide: ends coast and boost state.
-    pub fn stop(&mut self) {
+    fn stop(&mut self) {
         self.coast = None;
         self.boost = Boost::Off;
     }
 
     /// The pan the coast adds by app time `now`, and whether it runs on; None when none runs.
-    pub fn step(&mut self, now: f64) -> Option<([f32; 2], bool)> {
+    fn step(&mut self, now: f64) -> Option<([f32; 2], bool)> {
         let c = self.coast.as_mut()?;
         let (d, running) = c.fling.step((now - c.at).max(0.0));
         c.at = now;

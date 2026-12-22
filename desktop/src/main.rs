@@ -38,8 +38,8 @@ pub(crate) use tarn_core::map_fold;
 pub(crate) use tarn_core::map_geom;
 mod map_layout;
 mod map_motion;
-mod map_throw;
 mod mcp;
+mod viewport;
 mod highlight;
 mod motion;
 mod note_view;
@@ -169,10 +169,7 @@ fn main() {
         .chrome(rune::Chrome { full_size_content: true, traffic_lights: Some((14.0, 13.0)), drag_regions: true })
         .titlebar(rune::Titlebar::new(ui::titlebar::BAR_H))
         .on_close(|s: &mut App, _tx| s.flush_all())
-        .on_touchpad_hold(|s: &mut App| {
-            s.touchpad_hold();
-            s.board_touchpad_hold();
-        })
+        .on_touchpad_hold(|s: &mut App| s.touchpad_hold())
         .on_key_capture(keys::on_key_capture)
         .on_key_up_capture(keys::on_key_up_capture)
         .run();

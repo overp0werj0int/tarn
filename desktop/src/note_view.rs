@@ -440,9 +440,9 @@ impl App {
         let before_card_cam: Option<([f32; 2], f32)> = match id {
             ViewId::Card(_) if *mode == Mode::Map => self
                 .map
+                .viewport
                 .glide
-                .as_ref()
-                .map(|g| g.to)
+                .map(|g| (g.to.pan, g.to.zoom))
                 .or_else(|| self.map.views.get(note).filter(|v| v.user_zoomed).map(|v| (v.pan, v.zoom))),
             ViewId::Card(_) if *mode == Mode::Board => self
                 .board
@@ -459,9 +459,9 @@ impl App {
                 let zoomed = self.map.views.get(note).is_some_and(|v| v.user_zoomed);
                 let cam = zoomed.then(|| {
                     self.map
+                        .viewport
                         .glide
-                        .as_ref()
-                        .map(|g| g.to)
+                        .map(|g| (g.to.pan, g.to.zoom))
                         .or_else(|| self.map.views.get(note).map(|v| (v.pan, v.zoom)))
                 }).flatten();
                 Some((cam, zoomed))

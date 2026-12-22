@@ -331,7 +331,7 @@ impl App {
         let dt = (now - g.tick).clamp(0.0, 0.05) as f32;
         g.tick = now;
         let ([px, py], z) = self.map_camera();
-        self.map.glide = None;
+        self.map.viewport.stop();
         self.set_camera([px + vx * dt, py + vy * dt], z);
         self.map_aim();
         tx.wake_after(Duration::from_millis(16));

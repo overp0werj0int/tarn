@@ -1293,14 +1293,9 @@ impl App {
         let board_lay = self.board_layout();
 
         if board_lay.is_radial() && self.board_editable() && self.board.layout.borrow().radial_scale > 0.0 {
-            if let Some(([dx, dy], running)) = self.board.radial_throw.step(now) {
-                let mut cam = self.board_radial_camera();
-                cam.pan[0] += dx;
-                cam.pan[1] += dy;
-                self.board_radial_set_camera(cam);
-                if running {
-                    tx.wake_after(Duration::from_millis(16));
-                }
+            let cur = self.board_radial_camera();
+            if let Some(step) = self.board.radial_viewport.step(crate::viewport::Camera2D::new(cur.pan, cur.zoom), now, tx) {
+                self.board_radial_set_camera(crate::board_app::RadialCamera { pan: step.camera.pan, zoom: step.camera.zoom });
             }
             let pause_bg = self.layer().is_some()
                 || self.board.composer.is_some()

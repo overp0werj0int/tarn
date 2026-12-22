@@ -1700,7 +1700,7 @@ impl App {
         self.poll_writer(t, tx);
         changed |= self.poll_map(t, tx);
         changed |= self.poll_board(t, tx);
-        changed |= self.poll_canvas_glide(t, tx);
+        changed |= self.poll_canvas(t, tx);
         changed |= self.poll_canvas_views(t, tx);
         self.write_probe_state();
         if self.want_editor_focus && self.laid_out.get() {
@@ -1757,6 +1757,20 @@ impl App {
             changed = true;
         }
         changed
+    }
+
+    /// A trackpad's fingers landed (Wayland hold gesture): stops every active 2D viewport coast
+    /// (Map, Canvas, Radial Board, and any mounted canvas card views) and opens the 50 ms boost
+    /// window, matching Rune's built-in flings.
+    pub fn touchpad_hold(&mut self) {
+        let now = self.now.get();
+        self.map.viewport.touchpad_hold(now);
+        self.board.radial_viewport.touchpad_hold(now);
+        self.canvas.viewport.touchpad_hold(now);
+        for slot in self.view_slots.values_mut() {
+            slot.map.viewport.touchpad_hold(now);
+            slot.board.radial_viewport.touchpad_hold(now);
+        }
     }
 
     /// Cached sync conflict copies for `active`, invalidated only when the vault's write counter
@@ -1848,7 +1862,7 @@ impl App {
                 return;
             }
         }
-        if self.mode == Mode::Map && (self.map.glide.is_some() || self.map.relayout.is_some()) {
+        if self.mode == Mode::Map && (self.map.viewport.is_gliding() || self.map.relayout.is_some()) {
             return;
         }
         match self.prepare_due {

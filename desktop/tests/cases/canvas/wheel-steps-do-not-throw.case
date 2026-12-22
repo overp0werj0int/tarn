@@ -1,0 +1,18 @@
+Discrete wheel steps on the canvas pan by exact deltas without throwing, Shift+wheel pans horizontally, and Ctrl+wheel zooms about the pointer matching Map mode.
+note: Start.md
+state: {"left_open": true}
+at: 2.0
+events: tap:canvas:Canvases|C.canvas@0.2 wheel:-10,0,640,420@0.8 wheel:-10,0,640,420@0.816 wheel:-10,0,640,420@0.832 wheel:0,-50,640,420+shift@1.0 wheel:0,-50,640,420+cmd@1.3
+expect: rect:canvas-card:a: [508.13, 290.0, 375.0, 187.5]
+--- before
+# Start
+--- file Canvases/C.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"a","type":"text","x":0,"y":0,"width":240,"height":120,"props":{"text":"Card A"}}
+ ],
+ "edges": []
+}
+--- after
+# Start

@@ -511,16 +511,6 @@ pub fn recognize_drawn_shape(raw: &[[f32; 2]]) -> RecognizedShape {
     RecognizedShape::Ink
 }
 
-/// Active smooth camera glide (`S8`: Play, Find, Fit, nested canvas enter/leave; instant under
-/// reduced motion).
-#[derive(Clone, Copy, Debug)]
-pub struct CanvasGlide {
-    pub from: CanvasCamera,
-    pub to: CanvasCamera,
-    pub start: f64,
-    pub duration: f64,
-}
-
 /// Cached miniature rectangle for a nested `type: "canvas"` card (`S18`).
 #[derive(Clone, Debug)]
 pub struct NestedMiniRect {
@@ -569,6 +559,16 @@ pub struct CanvasCamera {
 impl Default for CanvasCamera {
     fn default() -> Self {
         Self { pan: [80.0, 60.0], zoom: 1.0, fitted: false }
+    }
+}
+
+impl CanvasCamera {
+    pub fn as_2d(self) -> crate::viewport::Camera2D {
+        crate::viewport::Camera2D::new(self.pan, self.zoom)
+    }
+
+    pub fn from_2d(c: crate::viewport::Camera2D, fitted: bool) -> Self {
+        Self { pan: c.pan, zoom: c.zoom, fitted }
     }
 }
 
@@ -1399,8 +1399,10 @@ pub struct CanvasState {
     pub find_hits: Vec<String>,
     pub find_cur: usize,
 
-    /// S8: Smooth camera glide state (stepped in `App::poll`).
-    pub glide: Option<CanvasGlide>,
+    /// Shared 2D viewport pan/throw/glide controller (`viewport.rs`).
+    pub viewport: crate::viewport::ViewportMotion,
+    /// `fitted` flag carried across an active canvas camera glide.
+    pub glide_fitted: bool,
     /// Camera saved when auto-zooming in to step into an illegible card, restored on exit.
     pub step_in_return_cam: Option<CanvasCamera>,
 
@@ -1483,7 +1485,8 @@ impl Default for CanvasState {
             find_query: TextEdit::new(""),
             find_hits: Vec::new(),
             find_cur: 0,
-            glide: None,
+            viewport: crate::viewport::ViewportMotion::default(),
+            glide_fitted: true,
             step_in_return_cam: None,
             clipboard: None,
             format_sub: None,
@@ -1534,7 +1537,7 @@ impl CanvasState {
         self.find_open = false;
         self.find_hits.clear();
         self.find_cur = 0;
-        self.glide = None;
+        self.viewport.stop();
         self.step_in_return_cam = None;
         self.space_held = false;
         self.space_opened_peek = false;
@@ -2455,55 +2458,33 @@ impl App {
     // -------------------------------------------------------------------------
 
     /// S8: Glides the canvas camera smoothly to `to` over 240 ms ease-out cubic, or jumps
-    /// immediately under reduced motion.
+    /// immediately under reduced motion, using the shared `viewport::ViewportMotion` base.
     pub fn canvas_glide_to(&mut self, to: CanvasCamera, tx: Option<&mut Tx>) {
-        if crate::motion::reduced() {
-            self.canvas.glide = None;
-            self.set_canvas_camera(to);
-            return;
-        }
-        let from = self.canvas_camera();
-        let dp = (from.pan[0] - to.pan[0]).abs() + (from.pan[1] - to.pan[1]).abs();
-        let dz = (from.zoom - to.zoom).abs();
-        if dp < 1.0 && dz < 0.003 {
-            self.canvas.glide = None;
-            self.set_canvas_camera(to);
-            return;
-        }
-        self.canvas.glide = Some(CanvasGlide {
-            from,
-            to,
-            start: self.now.get(),
-            duration: 0.24,
-        });
-        if let Some(tx) = tx {
-            tx.wake_after(Duration::from_millis(16));
+        let from = self.canvas_camera().as_2d();
+        self.canvas.glide_fitted = to.fitted;
+        if let Some(snapped) = self.canvas.viewport.start_glide(from, to.as_2d(), self.now.get(), 0.24, 1.0, 0.003, tx) {
+            self.set_canvas_camera(CanvasCamera::from_2d(snapped, to.fitted));
         }
     }
 
-    /// S8: Steps any active canvas camera glide (called from `App::poll`).
-    pub(crate) fn poll_canvas_glide(&mut self, t: f64, tx: &mut Tx) -> bool {
-        let Some(g) = self.canvas.glide else { return false };
-        if crate::motion::reduced() {
-            self.canvas.glide = None;
-            self.set_canvas_camera(g.to);
+    /// Steps any active canvas fling coast or camera glide (called from `App::poll`), keeping pure
+    /// throw coasting zero-rebuild (`false`) whenever the visible world stays inside `cull_bounds`.
+    pub(crate) fn poll_canvas(&mut self, t: f64, tx: &mut Tx) -> bool {
+        let cur = self.canvas_camera();
+        let Some(step) = self.canvas.viewport.step(cur.as_2d(), t, tx) else {
+            return false;
+        };
+        let fitted = if step.from_glide { self.canvas.glide_fitted } else { true };
+        self.set_canvas_camera(CanvasCamera::from_2d(step.camera, fitted));
+        if step.from_glide {
             return true;
         }
-        let u = ((t - g.start) / g.duration).clamp(0.0, 1.0) as f32;
-        let e = 1.0 - (1.0 - u).powi(3);
-        let lerp = |a: f32, b: f32| a + (b - a) * e;
-        let cur = CanvasCamera {
-            pan: [lerp(g.from.pan[0], g.to.pan[0]), lerp(g.from.pan[1], g.to.pan[1])],
-            zoom: lerp(g.from.zoom, g.to.zoom),
-            fitted: g.to.fitted,
-        };
-        self.set_canvas_camera(cur);
-        if u < 1.0 {
-            tx.wake_after(Duration::from_millis(16));
+        if self.canvas_pan_can_live_only() {
+            false
         } else {
-            self.canvas.glide = None;
+            self.canvas.cull_bounds.set(None);
+            true
         }
-        true
     }
 
     pub fn canvas_wheel(&mut self, ev: &WheelEvent, tx: &mut Tx) -> bool {
@@ -2511,15 +2492,9 @@ impl App {
         if self.canvas.peek.is_some() {
             return false;
         }
-        self.canvas.glide = None;
         let mut cam = self.canvas_camera();
-        if ev.mods.ctrl || ev.mods.cmd {
-            let factor = (1.0 + ev.dy * 0.008).clamp(0.75, 1.33);
-            self.canvas_zoom_about_local(ev.x, ev.y, factor, tx);
-            return true;
-        }
         // When stepped into a card and the wheel is over that card, let the card's own scroll
-        // viewport (Preview, Edit, Source, Board) consume the wheel instead of panning the canvas.
+        // viewport (Preview, Edit, Source, Board, Map) consume the wheel instead of panning canvas.
         if let Some(nid) = &self.canvas.stepped_in
             && let Some(doc) = &self.canvas.doc
             && let Some(n) = doc.nodes.iter().find(|n| &n.id == nid)
@@ -2532,14 +2507,26 @@ impl App {
                 return false;
             }
         }
-        cam.pan[0] += ev.dx;
-        cam.pan[1] += ev.dy;
-        cam.fitted = true;
-        self.set_canvas_camera(cam);
-        if self.canvas_pan_can_live_only() {
-            tx.live_only();
-        } else {
-            self.canvas.cull_bounds.set(None);
+        let sr = self.canvas.stage_rect.get();
+        let extent = [sr[2].max(320.0), sr[3].max(240.0)];
+        match self.canvas.viewport.handle_wheel(ev, tx.clock(), extent, 1.0, tx) {
+            crate::viewport::WheelOutcome::Zoom { x, y, factor } => {
+                self.canvas_zoom_about_local(x, y, factor, tx);
+            }
+            crate::viewport::WheelOutcome::Pan([dx, dy]) => {
+                cam.pan[0] += dx;
+                cam.pan[1] += dy;
+                cam.fitted = true;
+                self.set_canvas_camera(cam);
+                if self.canvas_pan_can_live_only() {
+                    tx.live_only();
+                } else {
+                    self.canvas.cull_bounds.set(None);
+                }
+            }
+            crate::viewport::WheelOutcome::Ended => {
+                tx.live_only();
+            }
         }
         true
     }
@@ -2552,16 +2539,12 @@ impl App {
     }
 
     pub fn canvas_zoom_about_local(&mut self, lx: f32, ly: f32, factor: f32, tx: &mut Tx) {
-        self.canvas.glide = None;
+        self.canvas.viewport.stop();
         self.canvas.step_in_return_cam = None;
-        let mut cam = self.canvas_camera();
-        let old_z = cam.zoom;
-        let new_z = (old_z * factor).clamp(MIN_ZOOM, MAX_ZOOM);
-        let k = new_z / old_z;
-        cam.pan[0] = lx - (lx - cam.pan[0]) * k;
-        cam.pan[1] = ly - (ly - cam.pan[1]) * k;
-        cam.zoom = new_z;
-        cam.fitted = true;
+        let cur = self.canvas_camera();
+        let next2d = cur.as_2d().zoom_about([lx, ly], factor, (MIN_ZOOM, MAX_ZOOM));
+        let new_z = next2d.zoom;
+        let cam = CanvasCamera::from_2d(next2d, true);
         self.set_canvas_camera(cam);
         // Stage 8: zooming far into a nested canvas enters it; zooming far out leaves back to parent.
         if factor > 1.0 && new_z >= 2.2 {
@@ -2733,14 +2716,14 @@ impl App {
         let before = self.canvas_camera();
         let was_fitted = before.fitted;
         self.canvas_fit_all(prefer_selection);
-        if was_fitted && self.canvas.glide.is_some() {
+        if was_fitted && self.canvas.viewport.is_gliding() {
             tx.wake_after(Duration::from_millis(16));
         }
     }
 
     /// Pans the canvas so world coordinate `[wx, wy]` sits at the center of the viewport (from Overview).
     pub fn canvas_center_on_world(&mut self, world: [f32; 2], tx: &mut Tx) {
-        self.canvas.glide = None;
+        self.canvas.viewport.stop();
         let sr = self.canvas.stage_rect.get();
         let mut cam = self.canvas_camera();
         cam.pan[0] = sr[2] * 0.5 - world[0] * cam.zoom;
@@ -2776,7 +2759,7 @@ impl App {
         if self.canvas.parse_error.is_some() {
             return;
         }
-        self.canvas.glide = None;
+        self.canvas.viewport.stop();
         let wp = d.window_point();
         match d.phase {
             Phase::Down => {
@@ -5421,7 +5404,7 @@ impl App {
             self.canvas_focus_card_impl(&id);
             if let Some(tx) = tx {
                 self.canvas_find_scroll_card(&id, tx);
-                if self.canvas.glide.is_some() {
+                if self.canvas.viewport.is_gliding() {
                     tx.wake_after(Duration::from_millis(16));
                 }
             }
@@ -5505,7 +5488,7 @@ impl App {
                         .position(|n| n.own.start <= match_line && match_line < n.own.end)
                     {
                         s.map_select(idx, tx);
-                        s.map.glide = None;
+                        s.map.viewport.stop();
                         let laid = s.map_laid();
                         if let Some(p) = laid.at[idx] {
                             let sz = [s.view_w.get().max(120.0), s.view_h.get().max(80.0)];
@@ -5548,7 +5531,7 @@ impl App {
         let id = self.canvas.find_hits[self.canvas.find_cur].clone();
         self.canvas_focus_card_impl(&id);
         self.canvas_find_scroll_card(&id, tx);
-        if self.canvas.glide.is_some() {
+        if self.canvas.viewport.is_gliding() {
             tx.wake_after(Duration::from_millis(16));
         }
     }
@@ -5667,11 +5650,8 @@ impl App {
             let fpx = CanvasNodeStyle::from_node(&node).font_size_px.max(8.0);
             (fpx, (16.0 / fpx).max(1.0).clamp(0.75, MAX_ZOOM))
         };
-        let cam = self
-            .canvas
-            .glide
-            .as_ref()
-            .map_or_else(|| self.canvas_camera(), |g| g.to);
+        let cur = self.canvas_camera();
+        let cam = CanvasCamera::from_2d(self.canvas.viewport.target(cur.as_2d()), cur.fitted);
         if base_px * cam.zoom >= STEP_IN_LEGIBLE_PX {
             return;
         }

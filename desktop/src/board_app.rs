@@ -284,7 +284,7 @@ pub struct BoardState {
     pub hovered_radial_card: Option<NodeId>,
     pub radial_cam: HashMap<String, RadialCamera>,
     pub radial_pan_drag: Option<[f32; 2]>,
-    pub radial_throw: crate::map_throw::Throw,
+    pub radial_viewport: crate::viewport::ViewportMotion,
     pub radial_live_pan: Live<[f32; 2]>,
     pub radial_live_zoom: Live<f32>,
     pub radial_scan_rot: Live<f32>,
@@ -340,7 +340,7 @@ impl Default for BoardState {
             hovered_radial_card: None,
             radial_cam: HashMap::new(),
             radial_pan_drag: None,
-            radial_throw: crate::map_throw::Throw::default(),
+            radial_viewport: crate::viewport::ViewportMotion::default(),
             radial_live_pan: Live::new([0.0, 0.0]),
             radial_live_zoom: Live::new(1.0),
             radial_scan_rot: Live::new(0.0),
@@ -403,7 +403,7 @@ impl App {
         self.board_cancel_hold();
         self.board_clear_hover();
         self.board.hovered_radial_card = None;
-        self.board.radial_throw.stop();
+        self.board.radial_viewport.stop();
         self.board.radial_pan_drag = None;
         self.board.radial_live_pan.set([0.0, 0.0]);
         self.board.radial_live_zoom.set(1.0);
@@ -495,22 +495,17 @@ impl App {
         if !self.board_editable() || !self.board_is_radial() || !factor.is_finite() || factor <= 0.0 {
             return;
         }
-        self.board.radial_throw.stop();
+        self.board.radial_viewport.stop();
         let cam = self.board_radial_camera();
-        let nz = (cam.zoom * factor).clamp(RADIAL_ZOOM_MIN, RADIAL_ZOOM_MAX);
-        if (nz - cam.zoom).abs() < 1e-5 {
+        let next2d = crate::viewport::Camera2D::new(cam.pan, cam.zoom)
+            .zoom_about([canvas_x, canvas_y], factor, (RADIAL_ZOOM_MIN, RADIAL_ZOOM_MAX));
+        if (next2d.zoom - cam.zoom).abs() < 1e-5 {
             tx.live_only();
             return;
         }
-        let wx = (canvas_x - cam.pan[0]) / cam.zoom;
-        let wy = (canvas_y - cam.pan[1]) / cam.zoom;
-        let next = RadialCamera {
-            pan: [canvas_x - wx * nz, canvas_y - wy * nz],
-            zoom: nz,
-        };
         let old_pct = (cam.zoom * 100.0).round() as i32;
-        let new_pct = (nz * 100.0).round() as i32;
-        self.board_radial_set_camera(next);
+        let new_pct = (next2d.zoom * 100.0).round() as i32;
+        self.board_radial_set_camera(RadialCamera { pan: next2d.pan, zoom: next2d.zoom });
         if old_pct == new_pct {
             tx.live_only();
         }
@@ -524,7 +519,7 @@ impl App {
     }
 
     pub fn board_radial_zoom_reset(&mut self, _tx: &mut Tx) {
-        self.board.radial_throw.stop();
+        self.board.radial_viewport.stop();
         self.board.radial_pan_drag = None;
         self.board_radial_set_camera(RadialCamera::default());
         if let Some(rel) = self.active.as_deref() {
@@ -536,31 +531,20 @@ impl App {
         if !self.board_editable() || !self.board_is_radial() {
             return;
         }
-        if e.mods.cmd || e.mods.ctrl {
-            self.board_radial_zoom_about(e.x, e.y, 1.0 - e.dy / 200.0, tx);
-            return;
-        }
-        let t = e.time.unwrap_or_else(|| tx.clock());
-        let (dx, dy) = if e.mods.shift && e.dx == 0.0 { (e.dy, 0.0) } else { (e.dx, e.dy) };
-        if e.phase == rune::GesturePhase::Ended && (dx, dy) == (0.0, 0.0) {
-            let v = self.board.layout.borrow().view;
-            let extent = [v[2].max(320.0), v[3].max(240.0)];
-            if self.board.radial_throw.released(t, tx.clock(), extent, e.mods) {
-                tx.wake_after(std::time::Duration::ZERO);
+        let v = self.board.layout.borrow().view;
+        let extent = [v[2].max(320.0), v[3].max(240.0)];
+        let scale = self.active_view_zoom;
+        match self.board.radial_viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
+            crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.board_radial_zoom_about(x, y, factor, tx),
+            crate::viewport::WheelOutcome::Pan([dx, dy]) => {
+                let mut cam = self.board_radial_camera();
+                cam.pan[0] += dx;
+                cam.pan[1] += dy;
+                self.board_radial_set_camera(cam);
+                tx.live_only();
             }
-            tx.live_only();
-            return;
+            crate::viewport::WheelOutcome::Ended => tx.live_only(),
         }
-        if e.precise {
-            self.board.radial_throw.moved((dx, dy), e.phase, t);
-        } else {
-            self.board.radial_throw.stepped();
-        }
-        let mut cam = self.board_radial_camera();
-        cam.pan[0] += dx;
-        cam.pan[1] += dy;
-        self.board_radial_set_camera(cam);
-        tx.live_only();
     }
 
     pub fn board_radial_magnify(&mut self, e: &rune::MagnifyEvent, tx: &mut Tx) {
@@ -574,7 +558,7 @@ impl App {
         }
         match d.phase {
             rune::Phase::Down => {
-                self.board.radial_throw.stop();
+                self.board.radial_viewport.stop();
                 self.board.radial_pan_drag = Some(self.board_radial_camera().pan);
                 tx.live_only();
             }
@@ -625,10 +609,6 @@ impl App {
         let col_heading = model.columns[ring.min(model.columns.len() - 1)].key_id(&t);
         let lane = sectors.get(sector).cloned().flatten();
         self.board_new_card_in_lane(col_heading, lane, tx);
-    }
-
-    pub fn board_touchpad_hold(&mut self) {
-        self.board.radial_throw.hold(self.now.get());
     }
 
     /// Borrowed expanded parent card `NodeId`s for `view` (zero allocation on view frames).

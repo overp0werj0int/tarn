@@ -600,12 +600,6 @@ pub(super) fn canvas(v: V) -> El {
         .on_wheel(move |s: &mut App, e: WheelEvent, tx: &mut Tx| {
             s.touch_activity();
             s.in_view(&sc_whl, |s| {
-                // The window sends Ctrl + wheel as a pinch (`on_magnify`); a wheel that still holds
-                // Ctrl zooms the same way.
-                if e.mods.cmd || e.mods.ctrl {
-                    s.map_zoom_about(e.x, e.y, 1.0 - e.dy / 200.0, tx);
-                    return true;
-                }
                 s.map_wheel(&e, tx);
                 true
             })

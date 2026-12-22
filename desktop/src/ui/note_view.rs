@@ -120,7 +120,7 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
                     return false;
                 }
                 s.touch_activity();
-                let factor = (1.0 + ev.dy * 0.008).clamp(0.75, 1.33);
+                let factor = crate::viewport::ctrl_wheel_factor(ev.dy).clamp(0.75, 1.33);
                 s.in_view(&sc_whl, |s| s.canvas_zoom_mounted_text(Some(factor), tx));
                 true
             })

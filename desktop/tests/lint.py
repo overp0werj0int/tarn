@@ -100,7 +100,7 @@ def check_layer_boundaries() -> list[str]:
         "desktop/src",
         [
             "export_html.rs", "map_layout.rs", "writer.rs", "page.rs", "search.rs",
-            "keymap.rs", "reveal.rs", "vault.rs", "store.rs", "crash.rs", "mcp.rs",
+            "keymap.rs", "reveal.rs", "viewport.rs", "vault.rs", "store.rs", "crash.rs", "mcp.rs",
         ],
         ["crate::ui::"],
     )
@@ -124,7 +124,7 @@ def check_layer_boundaries() -> list[str]:
     errors += check_no_tokens(
         SRC,
         "desktop/src",
-        ["map_layout.rs", "map_app.rs", "map_drag.rs", "map_find.rs", "map_motion.rs", "map_throw.rs"],
+        ["map_layout.rs", "map_app.rs", "map_drag.rs", "map_find.rs", "map_motion.rs", "viewport.rs"],
         ["crate::board", "self.board", "Mode::Board"],
     )
     errors += check_no_tokens(

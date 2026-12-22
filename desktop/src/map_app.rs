@@ -120,12 +120,6 @@ impl MapView {
     }
 }
 
-pub(crate) struct Glide {
-    from: ([f32; 2], f32),
-    pub(crate) to: ([f32; 2], f32),
-    start: f64,
-}
-
 /// The typography tier of a node (MAP-038).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tier {
@@ -163,9 +157,8 @@ pub struct MapState {
     laid: RefCell<Option<(LaidKey, Rc<Laid>)>>,
     sizes: RefCell<Sizes>,
     tree_sizes: RefCell<TreeSizes>,
-    pub(crate) glide: Option<Glide>,
-    /// A touchpad swipe's coast after the fingers lift (`map_throw`).
-    pub(crate) throw: crate::map_throw::Throw,
+    /// Shared 2D viewport pan/throw/glide controller (`viewport.rs`).
+    pub(crate) viewport: crate::viewport::ViewportMotion,
     pub(crate) relayout: Option<crate::map_motion::Relayout>,
     pub(crate) frame: RefCell<Option<crate::map_motion::Frame>>,
     /// The pan when the canvas's drag began.
@@ -277,8 +270,7 @@ impl Default for MapState {
             laid: RefCell::new(None),
             sizes: RefCell::new((0, "", "", HashMap::new())),
             tree_sizes: RefCell::new(None),
-            glide: None,
-            throw: Default::default(),
+            viewport: Default::default(),
             relayout: None,
             frame: RefCell::new(None),
             drag_from: None,
@@ -653,7 +645,8 @@ impl App {
 
     /// The zoom the canvas HUD displays for `view`.
     pub fn map_target_zoom_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
-        self.map_of(view).glide.as_ref().map_or_else(|| self.map_camera_of(view).1, |g| g.to.1)
+        let (pan, zoom) = self.map_camera_of(view);
+        self.map_of(view).viewport.target(crate::viewport::Camera2D::new(pan, zoom)).zoom
     }
 
     /// The zoom the canvas HUD displays: the glide target while a zoom glide is in flight so
@@ -733,13 +726,13 @@ impl App {
 
     /// The zoom level used for detail switches in `view` (`None` = `Primary`).
     pub fn map_detail_zoom_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
-        let base = match &self.map_of(view).glide {
+        let base = match self.map_of(view).viewport.glide {
             Some(g) => {
                 let cur = self.map_camera_of(view).1;
-                if g.to.1 > g.from.1 && cur >= 0.50 {
-                    g.to.1
+                if g.to.zoom > g.from.zoom && cur >= 0.50 {
+                    g.to.zoom
                 } else {
-                    g.from.1.min(g.to.1)
+                    g.from.zoom.min(g.to.zoom)
                 }
             }
             None => self.map_camera_of(view).1,
@@ -765,15 +758,21 @@ impl App {
         h.finish()
     }
 
+    fn map_target_cam(&self) -> ([f32; 2], f32) {
+        let (pan, zoom) = self.map_camera();
+        let c = self.map.viewport.target(crate::viewport::Camera2D::new(pan, zoom));
+        (c.pan, c.zoom)
+    }
+
     /// Moves the camera at once, running no view unless what is mounted changes.
     pub fn map_move(&mut self, pan: [f32; 2], zoom: f32, tx: &mut Tx) {
-        self.map.throw.stop();
+        self.map.viewport.stop_throw();
         self.map_move_inner(pan, zoom, tx);
     }
 
     fn map_move_inner(&mut self, pan: [f32; 2], zoom: f32, tx: &mut Tx) {
         let before = self.map_signature();
-        self.map.glide = None;
+        self.map.viewport.clear_glide();
         self.map.zoom_edit = None;
         self.map.drawer_return_pan = None;
         if let Some(e) = &mut self.map.inline {
@@ -797,20 +796,16 @@ impl App {
 
     /// Glides the camera to `to` over 200 ms, or jumps under reduced motion (MAP-043).
     fn map_glide(&mut self, to: ([f32; 2], f32), tx: &mut Tx) {
-        let to = (to.0, to.1.clamp(ZOOM_MIN, ZOOM_MAX));
-        let from = self.map_camera();
+        let to = crate::viewport::Camera2D::new(to.0, to.1.clamp(ZOOM_MIN, ZOOM_MAX));
+        let (fp, fz) = self.map_camera();
+        let from = crate::viewport::Camera2D::new(fp, fz);
         self.map.zoom_edit = None;
-        self.map.throw.stop();
-        if crate::motion::reduced() || from == to {
-            self.set_camera(to.0, to.1);
-            self.map.glide = None;
-            return;
+        if let Some(snapped) = self.map.viewport.start_glide(from, to, self.now.get(), GLIDE, 0.0, 0.0, Some(tx)) {
+            self.set_camera(snapped.pan, snapped.zoom);
         }
-        self.map.glide = Some(Glide { from, to, start: self.now.get() });
-        tx.wake_after(Duration::from_millis(16));
     }
 
-    /// Before each frame: a camera glide's next step. True when it mounts something new.
+    /// Before each frame: a camera throw or glide's next step. True when it mounts something new.
     pub(crate) fn poll_map(&mut self, t: f64, tx: &mut Tx) -> bool {
         let mut committed = self.place_due() | self.poll_field(tx) | self.poll_zoom_edit(tx) | self.poll_drag(t, tx) | self.poll_relayout(t, tx);
         let node_menu = matches!(self.menu(), Some(m) if matches!(m.of, crate::layer::MenuOf::Node(_)));
@@ -831,68 +826,38 @@ impl App {
             self.map.canvas_focused = focused;
             committed = true;
         }
-        if let Some(([dx, dy], running)) = self.map.throw.step(t) {
+        let (pan, zoom) = self.map_camera();
+        if let Some(step) = self.map.viewport.step(crate::viewport::Camera2D::new(pan, zoom), t, tx) {
             let before = self.map_signature();
-            let ([px, py], z) = self.map_camera();
-            self.set_camera([px + dx, py + dy], z);
-            if running {
-                tx.wake_after(Duration::ZERO);
-            }
-            committed |= self.map_signature() != before;
+            self.set_camera(step.camera.pan, step.camera.zoom);
+            committed |= step.glide_finished || self.map_signature() != before;
         }
-        let Some(g) = &self.map.glide else { return committed };
-        let u = ((t - g.start) / GLIDE).clamp(0.0, 1.0) as f32;
-        let e = 1.0 - (1.0 - u).powi(3);
-        let (from, to) = (g.from, g.to);
-        let mix = |a: f32, b: f32| a + (b - a) * e;
-        let before = self.map_signature();
-        self.set_camera([mix(from.0[0], to.0[0]), mix(from.0[1], to.0[1])], mix(from.1, to.1));
-        if u < 1.0 {
-            tx.wake_after(Duration::from_millis(16));
-        } else {
-            self.map.glide = None;
-            committed = true;
-        }
-        committed || self.map_signature() != before
+        committed
     }
 
-    /// A wheel or touchpad scroll over the canvas pans the camera by its deltas; the fingers'
-    /// lift throws it on (`map_throw`).
+    /// A wheel or touchpad scroll over the canvas pans or zooms the camera through the shared
+    /// 2D viewport base (`viewport.rs`), throwing on finger lift.
     pub fn map_wheel(&mut self, e: &rune::WheelEvent, tx: &mut Tx) {
-        let t = e.time.unwrap_or_else(|| tx.clock());
-        let cz = self.active_view_zoom.max(0.05);
-        let (dx, dy) = if e.mods.shift && e.dx == 0.0 { (e.dy / cz, 0.0) } else { (e.dx / cz, e.dy / cz) };
-        if e.phase == rune::GesturePhase::Ended && (dx, dy) == (0.0, 0.0) {
-            if self.map.throw.released(t, tx.clock(), self.map_size(), e.mods) {
-                tx.wake_after(Duration::ZERO);
+        let extent = self.map_size();
+        let scale = self.active_view_zoom;
+        match self.map.viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
+            crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.map_zoom_about(x, y, factor, tx),
+            crate::viewport::WheelOutcome::Pan([dx, dy]) => {
+                let ([px, py], z) = self.map_camera();
+                self.map_move_inner([px + dx, py + dy], z, tx);
             }
-            tx.live_only();
-            return;
+            crate::viewport::WheelOutcome::Ended => tx.live_only(),
         }
-        if e.precise {
-            self.map.throw.moved((dx, dy), e.phase, t);
-        } else {
-            self.map.throw.stepped();
-        }
-        let ([px, py], z) = self.map_camera();
-        self.map_move_inner([px + dx, py + dy], z, tx);
-    }
-
-    /// A trackpad's fingers landed: the map's coast stops where it is and opens the 50 ms fling
-    /// boost window, matching Rune's built-in flings.
-    pub fn touchpad_hold(&mut self) {
-        self.map.throw.hold(self.now.get());
     }
 
     /// Scales the camera by `f` about canvas point `(x, y)`: the world point under it stays.
     pub fn map_zoom_about(&mut self, x: f32, y: f32, f: f32, tx: &mut Tx) {
-        let ([px, py], z) = self.map_camera();
-        let nz = (z * f).clamp(ZOOM_MIN, ZOOM_MAX);
-        let (wx, wy) = ((x - px) / z, (y - py) / z);
+        let (pan, z) = self.map_camera();
+        let next = crate::viewport::Camera2D::new(pan, z).zoom_about([x, y], f, (ZOOM_MIN, ZOOM_MAX));
         if let Some(v) = self.map_view_mut() {
             v.user_zoomed = true;
         }
-        self.map_move([x - wx * nz, y - wy * nz], nz, tx);
+        self.map_move(next.pan, next.zoom, tx);
     }
 
     /// `+`, `=`, `-`, `Ctrl+=`, `Ctrl++`, `Ctrl+-`, and the canvas zoom HUD buttons (MAP-034):
@@ -900,7 +865,7 @@ impl App {
     /// that keeps it inside the free canvas. A selected node off screen is centred instead. Glides
     /// smoothly (snapping under reduced motion) and chains from any in-flight glide target.
     pub fn map_zoom_step(&mut self, f: f32, tx: &mut Tx) {
-        let (_, z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let (_, z) = self.map_target_cam();
         self.map_zoom_to(z * f, tx);
     }
 
@@ -910,7 +875,7 @@ impl App {
         if self.active.is_none() || self.active_locked() {
             return;
         }
-        let ([px, py], z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let ([px, py], z) = self.map_target_cam();
         let nz = target.clamp(ZOOM_MIN, ZOOM_MAX);
         let sel = self.map_selected();
         let Some(p) = self.map_laid().at[sel] else { return };
@@ -1048,7 +1013,7 @@ impl App {
         let sel = self.map_selected();
         let l = self.map_laid();
         let Some(p) = l.at[sel] else { return };
-        let ([px, py], z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let ([px, py], z) = self.map_target_cam();
         let [fx0, _, fx1, _] = self.map_free();
         let pad = 16.0;
         let dx = if fx0 > 0.0 && px + p.x * z < fx0 + pad {
@@ -1077,7 +1042,7 @@ impl App {
     pub(crate) fn map_drawer_closed(&mut self, tx: &mut Tx) {
         let Some((rel, pan)) = self.map.drawer_return_pan.take() else { return };
         if self.mode == Mode::Map && !self.active_locked() && self.active.as_deref() == Some(rel.as_str()) {
-            let z = self.map.glide.as_ref().map_or_else(|| self.map_camera().1, |g| g.to.1);
+            let z = self.map_target_cam().1;
             self.map_glide((pan, z), tx);
         } else if let Some(v) = self.map.views.get_mut(&rel) {
             v.pan = pan;
@@ -1524,7 +1489,7 @@ impl App {
         }
         let id = t.nodes[i].id;
         let sides = crate::map_fold::sides(&t);
-        let current_cam = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let current_cam = self.map_target_cam();
         if let Some(v) = self.map_view_mut() {
             if v.branch_only.is_none() && v.placed {
                 v.branch_only_cam = Some(current_cam);
@@ -1590,7 +1555,7 @@ impl App {
         }
         let h = self.map.size.get()[1];
         let step = if h > 0.0 { crate::reader::page_step(self.b(), h) } else { 400.0 };
-        let base = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let base = self.map_target_cam();
         let dy = if down { -step } else { step };
         self.map_glide(([base.0[0], base.0[1] + dy], base.1), tx);
         tx.live_only();
@@ -1611,11 +1576,8 @@ impl App {
         if shift[0] != 0.0 || shift[1] != 0.0 {
             let ([px, py], z) = self.map_camera();
             self.set_camera([px - shift[0] * z, py - shift[1] * z], z);
-            if let Some(g) = &mut self.map.glide {
-                g.from.0[0] -= shift[0] * g.from.1;
-                g.from.0[1] -= shift[1] * g.from.1;
-                g.to.0[0] -= shift[0] * g.to.1;
-                g.to.0[1] -= shift[1] * g.to.1;
+            if let Some(g) = &mut self.map.viewport.glide {
+                g.shift_world(shift);
             }
         }
         self.map_relayout_shifted(None, shift, tx);
@@ -1977,7 +1939,7 @@ impl App {
         }
         let old_origin = self.map.origin.get();
         let old_size = self.map.size.get();
-        let (old_pan, old_z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let (old_pan, old_z) = self.map_target_cam();
         let size = [w, h];
         self.map.origin.set([x, y]);
         self.map.size.set(size);
@@ -1989,11 +1951,8 @@ impl App {
                 let pan = [v.pan[0] + dx, v.pan[1] + dy];
                 let z = v.zoom;
                 self.set_camera(pan, z);
-                if let Some(g) = &mut self.map.glide {
-                    g.from.0[0] += dx;
-                    g.from.0[1] += dy;
-                    g.to.0[0] += dx;
-                    g.to.0[1] += dy;
+                if let Some(g) = &mut self.map.viewport.glide {
+                    g.shift_screen([dx, dy]);
                 }
             }
         }
@@ -2007,7 +1966,7 @@ impl App {
                     && old_pan[1] + p.bottom() * old_z >= 0.0
                     && old_pan[1] + p.y * old_z <= old_size[1];
                 if was_visible {
-                    let ([px, py], z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+                    let ([px, py], z) = self.map_target_cam();
                     let pad = 16.0;
                     let nudge = if left_shrunk && px + p.x * z < 0.0 {
                         pad - (px + p.x * z)
@@ -2124,7 +2083,7 @@ impl App {
         let own = &t.nodes[last].own;
         let i = if !own.is_empty() && span.contains(&own.start) { last } else { t.at_line(span.start) };
         let Some(placed) = self.map_open_to(i) else { return };
-        self.map.glide = None;
+        self.map.viewport.stop();
         if !placed {
             if self.map.size.get()[0] > 0.0 {
                 self.place_camera();
@@ -2174,7 +2133,7 @@ impl App {
         let line = if self.active_locked() { 0 } else { self.current_source_line() };
         self.mode_source = crate::motion::InputSource::from_tx(tx);
         self.mode = to;
-        self.map.glide = None;
+        self.map.viewport.stop();
         if to == Mode::Source {
             self.source_jump(line, tx);
         } else if to == Mode::Edit {
@@ -2779,7 +2738,7 @@ impl App {
             return;
         }
         self.map.pending_paste = Some(self.now.get());
-        tx.wake_after(std::time::Duration::from_millis(60));
+        tx.wake_after(Duration::from_millis(60));
         tx.read_clipboard(|s: &mut App, content, tx| {
             s.map.pending_paste = None;
             if !s.paste_content(content, tx) {
@@ -3101,7 +3060,7 @@ impl App {
 
     /// The zoom the add toolbar is sized for in `view`.
     pub fn map_bar_zoom_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
-        self.map_of(view).glide.as_ref().map_or_else(|| self.map_camera_of(view).1, |g| g.to.1)
+        self.map_target_zoom_of(view)
     }
 
     /// The new node the field names in `view`, while it names one in the note shown.
@@ -3240,7 +3199,7 @@ impl App {
     /// Ensures the active inline-edit field is framed at a legible scale (>= `EDIT_ZOOM_MIN`)
     /// and fully visible inside the free canvas.
     fn frame_inline_edit(&mut self, i: usize, tx: &mut Tx) {
-        let cam = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let cam = self.map_target_cam();
         if cam.1 < EDIT_ZOOM_MIN {
             let to = self.centred_on(i, 1.0);
             self.map_glide(to, tx);
@@ -3284,7 +3243,7 @@ impl App {
         let [fw, fh] = field_size(&e.edit.text, p.w - 2.0 * l.metrics.pad_x - room, st, l.metrics.wrap_w(&t.nodes[i].kind));
         let w = p.w.max(fw + room + 2.0 * l.metrics.pad_x);
         let h = p.h.max(fh + l.metrics.pad_b) + p.line_room();
-        let ([px, py], z) = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let ([px, py], z) = self.map_target_cam();
         let [x0, y0, x1, mut y1] = self.map_free();
         let [cw, ch] = self.map_size();
         if !self.active_locked() && cw >= 360.0 && !(self.foot_shows() && cw < 640.0) {
@@ -3350,7 +3309,7 @@ impl App {
         let tree = self.map_tree();
         let base = self.active_text().to_string();
         let anchor = tree.nodes[self.map_selected()].id;
-        let cam = self.map.glide.as_ref().map_or_else(|| self.map_camera(), |g| g.to);
+        let cam = self.map_target_cam();
         let edit_return_cam = Some(cam).filter(|c| c.1 < EDIT_ZOOM_MIN);
         let last_hash = edit_hash(&edit);
         let original = edit.text.clone();
@@ -3442,7 +3401,7 @@ impl App {
     pub(crate) fn map_new_notes(&mut self) {
         self.map_settle();
         self.map.views.clear();
-        self.map.glide = None;
+        self.map.viewport.stop();
         self.map.relayout = None;
         self.map.node_drag = None;
         self.map.zoom_edit = None;
