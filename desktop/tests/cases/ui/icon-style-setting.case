@@ -1,0 +1,9 @@
+Appearance Icons setting switches Phosphor icon weight between Regular, Bold, Fill, and Duotone and persists in state.json.
+note: Welcome.md
+at: 1.8
+events: key:,+cmd@0.15 scroll:-900,720,400@0.35 tap:icon-style-seg-3@0.75
+expect: state:settings.icon_style: "duotone"
+--- before
+# Welcome
+
+Hello.

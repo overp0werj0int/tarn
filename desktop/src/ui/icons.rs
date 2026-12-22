@@ -2,7 +2,36 @@
 //! Paths come from `@phosphor-icons/core` on its 256×256 viewBox (Regular weight, with Bold
 //! for small chevrons and checkmarks so their stroke matches at 10–12 pt).
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
 use rune::Icon;
+
+#[path = "icons_weights.rs"]
+mod weights;
+
+static APPLIED_STYLE: AtomicU8 = AtomicU8::new(0);
+
+/// Activates the Phosphor icon weight swap (`Regular`, `Bold`, `Fill`, or `Duotone`) globally via
+/// `rune::text::set_icon_swap`. Cheap no-op when the style has not changed.
+pub fn sync_icon_style(style: crate::store::IconStyle) {
+    let code = match style {
+        crate::store::IconStyle::Regular => 0,
+        crate::store::IconStyle::Bold => 1,
+        crate::store::IconStyle::Fill => 2,
+        crate::store::IconStyle::Duotone => 3,
+    };
+    if APPLIED_STYLE.load(Ordering::Relaxed) == code {
+        return;
+    }
+    APPLIED_STYLE.store(code, Ordering::Release);
+    let swap: Option<fn(&Icon) -> Option<&'static Icon>> = match style {
+        crate::store::IconStyle::Regular => None,
+        crate::store::IconStyle::Bold => Some(weights::swap_bold),
+        crate::store::IconStyle::Fill => Some(weights::swap_fill),
+        crate::store::IconStyle::Duotone => Some(weights::swap_duotone),
+    };
+    rune::text::set_icon_swap(swap);
+}
 
 macro_rules! phosphor {
     ($name:ident, $d:expr) => {

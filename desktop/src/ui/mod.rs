@@ -315,6 +315,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     cx.reduced_motion(reduced);
     crate::motion::set(reduced);
     components::highlight::set_outline_blur(s.settings().outline_blur);
+    icons::sync_icon_style(s.settings().icon_style);
     let p = s.palette(cx.system_dark());
     let dark = p.dark;
     s.sys_dark.set(cx.system_dark());
@@ -523,6 +524,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
 pub(crate) fn prepare_cold(s: &App, cx: &mut Cx<App>) -> El {
     theme::set_scale(cx.env().scale);
     components::highlight::set_outline_blur(s.settings().outline_blur);
+    icons::sync_icon_style(s.settings().icon_style);
     let p = s.palette(cx.system_dark());
     let dark = p.dark;
     let [vw, vh] = cx.layout_size("root").unwrap_or([s.view_w.get().max(1280.0), s.view_h.get().max(800.0)]);

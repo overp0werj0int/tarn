@@ -262,6 +262,24 @@ fn appearance(v: V) -> El {
                 ],
             ),
         ))
+        .child(row_(
+            v,
+            "icon-style",
+            "Icons",
+            Some("Phosphor icon style used across toolbars, menus, and panels."),
+            settings_seg(
+                v,
+                "icon-style-seg",
+                crate::store::IconStyle::ALL
+                    .into_iter()
+                    .map(|style| {
+                        seg(style.label(), set.icon_style == style, move |s: &mut App, _| {
+                            s.settings_mut().icon_style = style;
+                        })
+                    })
+                    .collect(),
+            ),
+        ))
 }
 
 /// Inline searchable system font picker for Preview or Source mode (`P-MD-08`).

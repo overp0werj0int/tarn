@@ -564,8 +564,10 @@ def answer(what, els, home):
     if what.startswith("state:"):
         import glob
         found = glob.glob(os.path.join(os.path.dirname(home), "state.json")) + glob.glob(os.path.join(home, ".config", "*", "state.json"))
-        saved = json.load(open(found[0])) if found else {}
-        return "%s: %s" % (what, json.dumps(saved.get(what[6:])) if found else None)
+        val = json.load(open(found[0])) if found else None
+        for part in what[6:].split("."):
+            val = val.get(part) if isinstance(val, dict) else None
+        return "%s: %s" % (what, json.dumps(val) if found else None)
     if what == "doc-y":
         r = rect(els, "doc-col")
         return "doc-y: %s" % (r[1] if r else None)
