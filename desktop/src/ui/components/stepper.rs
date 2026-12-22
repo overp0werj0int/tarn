@@ -29,11 +29,13 @@ pub fn stepper(
 ) -> El {
     let dec = IconButton::text(p, dec_key, "−", dec_aria)
         .size(IconButtonSize::Sm)
+        .inner_radius()
         .zone(Zone::Chrome)
         .disabled(!can_dec)
         .on_press(on_dec);
     let inc = IconButton::text(p, inc_key, "+", inc_aria)
         .size(IconButtonSize::Sm)
+        .inner_radius()
         .zone(Zone::Chrome)
         .disabled(!can_inc)
         .on_press(on_inc);

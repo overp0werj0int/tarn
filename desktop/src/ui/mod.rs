@@ -214,13 +214,14 @@ pub(crate) struct ShellFrame {
 impl ShellFrame {
     pub(crate) fn compute(is_vault: bool, focus: bool, left: bool, right: bool) -> Self {
         let framed = is_vault && !focus && (left || right);
-        let r = tokens::radius::FIELD;
+        let r = tokens::radius::DIALOG;
+        let bw = tokens::border::HAIRLINE;
         if framed {
             Self {
                 framed: true,
                 top: tokens::size::MAIN_TOP,
                 corners: [if left { r } else { 0.0 }, if right { r } else { 0.0 }, 0.0, 0.0],
-                borders: [1.0, if right { 1.0 } else { 0.0 }, 0.0, if left { 1.0 } else { 0.0 }],
+                borders: [bw, if right { bw } else { 0.0 }, 0.0, if left { bw } else { 0.0 }],
             }
         } else {
             Self {

@@ -6,9 +6,9 @@ events: tap:pin:Zeta.md@1.45 tap:editor@1.70 key:End+cmd@1.85 type:_edited@2.00 
 events: tap:notes-sort@2.75 tap:menu-sort-modified@3.05 hover:700,400@3.35
 expect: text:label-pinned: 'PINNED · 2'
 expect: rect:shelf: None
-expect: rect:pinned-section: [0.0, 49.0, 248.0, 87.0]
-expect: rect:vault: [0.0, 136.0, 248.0, 623.0]
-expect: rect:file:Zeta.md: [8.0, 167.0, 232.0, 28.0]
+expect: rect:pinned-section: [0.0, 48.5, 248.0, 89.0]
+expect: rect:vault: [0.0, 137.5, 248.0, 622.5]
+expect: rect:file:Zeta.md: [8.0, 168.5, 232.0, 28.0]
 expect: opacity:unpin-btn:Board.md: 0.0
 expect: opacity:pin-btn:Alpha.md: 0.0
 expect: rect:pin-btn:Board.md: None

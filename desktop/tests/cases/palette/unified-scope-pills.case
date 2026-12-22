@@ -1,10 +1,10 @@
-Ctrl+K opens a 600 pt dialog with inline 22 pt scope pills (All, Notes, Commands, Headings, Tasks, Tags), cycles scopes via Tab/Shift+Tab, shows uppercase tabular section counts, dims folder path prefixes, and renders updated footer hints (P-PAL-01).
+Ctrl+K opens a 600 pt dialog with inline 24 pt scope pills (All, Notes, Commands, Headings, Tasks, Tags), cycles scopes via Tab/Shift+Tab, shows uppercase tabular section counts, dims folder path prefixes, and renders updated footer hints (P-PAL-01).
 note: Home.md
 state: {"mode": "source", "right_open": false}
 events: key:k+cmd@0.2 key:Tab@0.5 key:Tab@0.7 key:Tab@0.9 key:Tab@1.1 key:Tab+shift@1.3 type:Sprint@1.6
 expect: rect:palette-frame: [340.0, 88.0, 600.0, {any}]
-expect: rect:pal-scope-all: [{any}, {any}, {any}, 22.0]
-expect: rect:pal-scope-headings: [{any}, {any}, {any}, 22.0]
+expect: rect:pal-scope-all: [{any}, {any}, {any}, 24.0]
+expect: rect:pal-scope-headings: [{any}, {any}, {any}, 24.0]
 expect: text:pal-scopes: 'All Notes Commands Headings Tasks Tags'
 expect: text:pal-sec-headings: 'HEADINGS · 1'
 expect: text:pal-0: 'Release Sprint docs/behavior/ board'

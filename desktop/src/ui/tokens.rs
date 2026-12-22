@@ -7,10 +7,22 @@
 use rune::{Anim, Color, Curve, Edge, Effect, El, Shadow, Spring, SpringPair, Transition};
 
 use crate::roles::Roles;
-use crate::theme::{Pal, rgba};
+use crate::theme::Pal;
 
-/// Spacing and distancing scale: 4 pt grid with compact desktop half-steps (`6` and `10`) plus
-/// `1` and `2` micro steps.
+/// Hairline and control border thicknesses from Linear's precision border system:
+/// `0.5 pt` hairlines separate surfaces and panels; `1.0 pt` outlines frame interactive controls;
+/// `1.5 pt` strokes mark active selection and focus rings.
+pub mod border {
+    /// Structural surface frames, dialogs, popups, panels, floating bars, tooltips, dividers, keycaps.
+    pub const HAIRLINE: f32 = 0.5;
+    /// Interactive control outlines (outline/destructive/pill buttons, text inputs, checkboxes, choice cards/pills).
+    pub const CONTROL: f32 = 1.0;
+    /// Active selection and focus accent rings (`Highlight`, `FocusRing`, selected cards, drop zones).
+    pub const ACTIVE: f32 = 1.5;
+}
+
+/// Spacing and distancing scale: Linear's 4 pt base grid (`4..32`) plus `1` and `2` micro steps
+/// (legacy `6` and `10` retained only for tight optical sub-alignments).
 pub mod space {
     pub const PX_1: f32 = 1.0;
     pub const PX_2: f32 = 2.0;
@@ -20,16 +32,18 @@ pub mod space {
     pub const PX_10: f32 = 10.0;
     pub const PX_12: f32 = 12.0;
     pub const PX_16: f32 = 16.0;
+    pub const PX_20: f32 = 20.0;
     pub const PX_24: f32 = 24.0;
+    pub const PX_28: f32 = 28.0;
     pub const PX_32: f32 = 32.0;
 
     /// Between adjacent list rows or mini-bar icon buttons.
     pub const GAP_MICRO: f32 = PX_1;
     /// Between an icon and its count, or sibling controls in a tight bar.
     pub const GAP_TIGHT: f32 = PX_4;
-    /// Between a field label and its input, or a dialog title and description.
-    pub const GAP_FIELD: f32 = PX_6;
-    /// Between adjacent buttons or inputs in a row.
+    /// Between a field label and its input, or a dialog title and description (`8 pt` element gap).
+    pub const GAP_FIELD: f32 = PX_8;
+    /// Between adjacent buttons or inputs in a row (`8 pt` element gap).
     pub const GAP_CONTROL: f32 = PX_8;
     /// Between form groups or items in a header.
     pub const GAP_GROUP: f32 = PX_12;
@@ -38,11 +52,11 @@ pub mod space {
 
     /// Track inset inside segmented controls, mini-bars and switches.
     pub const PAD_TRACK: f32 = PX_2;
-    /// Horizontal padding inside single-line text inputs and menu rows.
-    pub const PAD_INPUT_X: f32 = PX_10;
-    /// Horizontal padding inside text buttons.
+    /// Horizontal padding inside single-line text inputs (`12 pt` on 4 pt grid).
+    pub const PAD_INPUT_X: f32 = PX_12;
+    /// Horizontal padding inside text buttons (`12 pt` outline/ghost; `16 pt` primary Md).
     pub const PAD_BUTTON_X: f32 = PX_12;
-    /// Padding inside modal dialogs.
+    /// Padding inside modal dialogs (`24 pt` card padding).
     pub const PAD_DIALOG: f32 = PX_24;
     /// Wide body padding in Settings.
     pub const PAD_DIALOG_WIDE: f32 = PX_32;
@@ -52,29 +66,32 @@ pub mod space {
     /// Total horizontal or vertical window clearance (`2 * DIALOG_MARGIN`).
     pub const DIALOG_MARGIN_BOTH: f32 = DIALOG_MARGIN * 2.0;
 
-    /// Edge fade height for scrolling side panels.
-    pub const SCROLL_FADE_PANEL: f32 = 14.0;
-    /// Edge fade height for scrolling modal sheets (Settings, Help).
-    pub const SCROLL_FADE_DIALOG: f32 = 28.0;
+    /// Edge fade height for scrolling side panels (`16 pt` on 4 pt grid).
+    pub const SCROLL_FADE_PANEL: f32 = PX_16;
+    /// Edge fade height for scrolling modal sheets (Settings, Help; `28 pt` on 4 pt grid).
+    pub const SCROLL_FADE_DIALOG: f32 = PX_28;
 }
 
-/// Concentric corner radius scale: four steps plus pill (`outer = inner + container_pad`).
+/// Linear's strict five-step corner radius vocabulary (`2 / 4 / 6 / 12 / 9999`).
 pub mod radius {
-    /// Controls inside a `CONTROL`-radius bar, row or field, key caps, inline tags.
+    /// Micro indicators, typeset controls, minimap rectangles (`--radius-small`).
+    #[allow(dead_code)]
+    pub const SMALL: f32 = 2.0;
+    /// Badges, tags, key caps, checkboxes, and inner controls inside `6 pt` tracks (`--radius-badges`).
     pub const INNER: f32 = 4.0;
-    /// Icon buttons, list rows, floating bars, segments, sidebar search.
+    /// Buttons, icon buttons, inputs, list rows, menu rows, floating bars, subtle cards (`--radius-buttons`).
     pub const CONTROL: f32 = 6.0;
-    /// Text buttons (primary, outline, destructive), dialog inputs, segmented tracks, cards, menus.
-    pub const FIELD: f32 = 8.0;
-    /// Board columns (BRD-008).
-    pub const COLUMN: f32 = 10.0;
-    /// Modal dialogs (Settings, Lock, Trash, Palette, Help, Edit sheet).
+    /// Inputs, dialog buttons, segmented tracks, and subtle cards (`--radius-inputs`, `6 pt`).
+    pub const FIELD: f32 = 6.0;
+    /// Board columns (`--radius-cards`, `12 pt`).
+    pub const COLUMN: f32 = 12.0;
+    /// Modal dialogs, panel cards, floating popups/menus, and main workspace frame (`--radius-cards`, `12 pt`).
     pub const DIALOG: f32 = 12.0;
-    /// Fully rounded pills (toasts, notices, count pills).
-    pub const PILL: f32 = 999.0;
+    /// Fully rounded pills (toasts, notices, count pills, pill buttons, switches; `--radius-pills`).
+    pub const PILL: f32 = 9999.0;
 }
 
-/// Interactive control heights (4 pt steps, all `>= 24 pt` pointer targets) and shared layout
+/// Interactive control heights (strict 4 pt steps, all `>= 24 pt` pointer targets) and shared layout
 /// dimensions.
 pub mod size {
     /// Compact buttons inside a bar (title bar, mini-bar, find bar, toast actions, mode pills).
@@ -84,14 +101,14 @@ pub mod size {
     /// Dialog buttons and single-line dialog inputs.
     pub const CONTROL_DIALOG: f32 = 32.0;
 
-    /// Menu and settings navigation row height.
-    pub const MENU_ROW: f32 = 30.0;
-    /// Window title bar height.
+    /// Compact menu, palette, and settings navigation row height (`28 pt`, aligned with sidebar/outline rows).
+    pub const MENU_ROW: f32 = CONTROL_PANEL;
+    /// Window title bar height (`40 pt`).
     pub const TITLEBAR_H: f32 = 40.0;
     /// Top inset above the framed main surface when a docked sidebar is visible.
     pub const MAIN_TOP: f32 = super::space::PX_8;
-    /// Shared left/right panel footer height (`CONTROL_PANEL` + 6 pt top/bottom pad + 1 pt border).
-    pub const FOOTER_H: f32 = CONTROL_PANEL + 2.0 * super::space::PX_6 + 1.0;
+    /// Shared left/right panel footer height (`40 pt`, aligned with `TITLEBAR_H` on 4 pt grid).
+    pub const FOOTER_H: f32 = TITLEBAR_H;
     /// Docked outline panel width.
     pub const OUTLINE_W: f32 = crate::page::OUTLINE_W;
 
@@ -113,8 +130,8 @@ pub mod size {
     pub const MINI_BAR_GAP: f32 = super::space::GAP_MICRO;
     pub const MINI_BAR_H: f32 = MINI_BTN + 2.0 * MINI_BAR_PX;
 
-    /// Switch geometry.
-    pub const SWITCH_W: f32 = 50.0;
+    /// Switch geometry (`48 × 28 pt` on 4 pt grid, `24 pt` knob with `2 pt` inset).
+    pub const SWITCH_W: f32 = 48.0;
     pub const SWITCH_H: f32 = CONTROL_PANEL;
     pub const KNOB_INSET: f32 = super::space::PAD_TRACK;
     pub const KNOB: f32 = SWITCH_H - 2.0 * KNOB_INSET;
@@ -379,85 +396,123 @@ pub mod motion {
     }
 }
 
-/// Theme-aware elevations. Light themes cast warm brown shadows; dark themes cast deep neutral
-/// shadows so popups and dialogs separate cleanly on dark backgrounds.
+/// Linear-aligned elevation system: hairline borders + inset edges for embedded cards
+/// (`--shadow-subtle`), compact `--shadow-sm` (`0 2px 4px`) for floating toolbars/controls,
+/// `--shadow-subtle-4` for popups, and `--shadow-xl` (`0 4px 32px`) for modal dialogs — neutral
+/// across every light and dark colourscheme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elevation {
-    /// Floating mini-bars, formatting toolbar, toasts and canvas HUDs.
+    /// Floating mini-bars, formatting toolbar, toasts, tooltips and canvas HUDs (`--shadow-sm`).
     Toolbar,
-    /// Elevated inset panel cards (e.g. sidebar Open tabs card on flat sidebar bg).
+    /// Embedded panel cards separated by inset hairline rather than outer drop shadow (`--shadow-subtle`).
     Card,
-    /// Menus, find bar and lightweight popups.
+    /// Menus, find bar and lightweight popups (`--shadow-subtle-4`).
     Popup,
-    /// Modal dialogs: Settings, Lock, Trash, Palette, Help and Edit sheet.
+    /// Modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet and Lightbox (`--shadow-xl`).
     Dialog,
-    /// Raised active segment inside a segmented track.
+    /// Raised active segment inside a segmented track (`--shadow-subtle-3` / `--shadow-sm`).
     Segment,
     /// Switch knob.
     Knob,
-    /// Sliding selection glass lift shadow (`components::SelectionGlass`, `MAP-055`, `BRD-012`).
+    /// Tight lift shadow (`--shadow-sm`).
     SelectionGlass,
 }
 
 impl Elevation {
     pub fn shadows(self, p: &Pal, k: f32) -> Vec<Shadow> {
-        let ring = if p.dark { Color::BLACK.alpha(0.32) } else { rgba("#1e1405", 0.10) };
+        let ring = Color::BLACK.alpha(if p.dark { 0.50 } else { 0.08 });
+        let panel_line = Roles::panel(p).hairline;
         match self {
             Elevation::Toolbar => vec![Shadow {
                 x: 0.0,
                 y: 2.0 * k,
-                blur: 10.0 * k,
-                spread: -2.0 * k,
-                color: Color::BLACK.alpha(if p.dark { 0.32 } else { 0.10 }),
+                blur: 4.0 * k,
+                spread: 0.0,
+                color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
                 inset: false,
             }],
-            Elevation::Card => vec![
-                Shadow {
+            Elevation::Card => {
+                let mut out = vec![Shadow {
                     x: 0.0,
-                    y: 3.0 * k,
-                    blur: 10.0 * k,
+                    y: 0.0,
+                    blur: 0.0,
+                    spread: 1.0 * k,
+                    color: panel_line,
+                    inset: true,
+                }];
+                if p.dark {
+                    out.push(Shadow {
+                        x: 0.0,
+                        y: 1.0 * k,
+                        blur: 0.0,
+                        spread: 0.0,
+                        color: Color::WHITE.alpha(0.04),
+                        inset: true,
+                    });
+                }
+                out
+            }
+            Elevation::Popup => {
+                let mut out = Vec::with_capacity(4);
+                if p.dark {
+                    out.push(Shadow {
+                        x: 0.0,
+                        y: 0.0,
+                        blur: 0.0,
+                        spread: 1.0 * k,
+                        color: Color::WHITE.alpha(0.03),
+                        inset: true,
+                    });
+                    out.push(Shadow {
+                        x: 0.0,
+                        y: 1.0 * k,
+                        blur: 0.0,
+                        spread: 0.0,
+                        color: Color::WHITE.alpha(0.04),
+                        inset: true,
+                    });
+                }
+                out.push(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false });
+                out.push(Shadow {
+                    x: 0.0,
+                    y: 4.0 * k,
+                    blur: 12.0 * k,
                     spread: 0.0,
-                    color: if p.dark { Color::BLACK.alpha(0.38) } else { rgba("#1e1405", 0.085) },
+                    color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
                     inset: false,
-                },
-                Shadow {
+                });
+                out
+            }
+            Elevation::Dialog => {
+                let mut out = Vec::with_capacity(3);
+                if p.dark {
+                    out.push(Shadow {
+                        x: 0.0,
+                        y: 1.0 * k,
+                        blur: 0.0,
+                        spread: 0.0,
+                        color: Color::WHITE.alpha(0.04),
+                        inset: true,
+                    });
+                }
+                out.push(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false });
+                out.push(Shadow {
                     x: 0.0,
-                    y: 1.0 * k,
-                    blur: 2.0 * k,
+                    y: 4.0 * k,
+                    blur: 32.0 * k,
                     spread: 0.0,
-                    color: if p.dark { Color::BLACK.alpha(0.28) } else { rgba("#1e1405", 0.055) },
+                    color: Color::BLACK.alpha(if p.dark { 0.60 } else { 0.20 }),
                     inset: false,
-                },
-            ],
-            Elevation::Popup => vec![
-                Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false },
-                Shadow {
-                    x: 0.0,
-                    y: 14.0 * k,
-                    blur: 34.0 * k,
-                    spread: -10.0 * k,
-                    color: if p.dark { Color::BLACK.alpha(0.55) } else { rgba("#281c0a", 0.30) },
-                    inset: false,
-                },
-            ],
-            Elevation::Dialog => vec![
-                Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false },
-                Shadow {
-                    x: 0.0,
-                    y: 24.0 * k,
-                    blur: 60.0 * k,
-                    spread: -16.0 * k,
-                    color: if p.dark { Color::BLACK.alpha(0.65) } else { rgba("#281c0a", 0.38) },
-                    inset: false,
-                },
-            ],
+                });
+                out
+            }
             Elevation::Segment => vec![
                 Shadow {
                     x: 0.0,
                     y: 1.0 * k,
                     blur: 2.0 * k,
                     spread: 0.0,
-                    color: if p.dark { Color::BLACK.alpha(0.35) } else { rgba("#281c0a", 0.14) },
+                    color: Color::BLACK.alpha(if p.dark { 0.35 } else { 0.10 }),
                     inset: false,
                 },
                 Shadow {
@@ -465,7 +520,7 @@ impl Elevation {
                     y: 0.0,
                     blur: 0.0,
                     spread: 1.0 * k,
-                    color: if p.dark { Color::BLACK.alpha(0.20) } else { rgba("#281c0a", 0.05) },
+                    color: Color::BLACK.alpha(if p.dark { 0.20 } else { 0.06 }),
                     inset: false,
                 },
             ],
@@ -480,9 +535,9 @@ impl Elevation {
             Elevation::SelectionGlass => vec![Shadow {
                 x: 0.0,
                 y: 2.0 * k,
-                blur: 8.0 * k,
-                spread: -k,
-                color: Color::BLACK.alpha(if p.dark { 0.30 } else { 0.12 }),
+                blur: 4.0 * k,
+                spread: 0.0,
+                color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
                 inset: false,
             }],
         }
@@ -496,14 +551,14 @@ impl Elevation {
     }
 }
 
-/// Side-drawer shadow matching `Elevation::Toolbar` along the horizontal axis.
+/// Side-drawer shadow aligned with Linear's compact shadow spread.
 pub fn drawer_shadow(p: &Pal, x: f32) -> Shadow {
     Shadow {
-        x,
+        x: x.signum() * 4.0,
         y: 0.0,
-        blur: 22.0,
-        spread: -4.0,
-        color: Color::BLACK.alpha(if p.dark { 0.5 } else { 0.12 }),
+        blur: 16.0,
+        spread: 0.0,
+        color: Color::BLACK.alpha(if p.dark { 0.45 } else { 0.14 }),
         inset: false,
     }
 }
@@ -537,11 +592,12 @@ impl FocusRing {
     pub fn spec(self, p: &Pal) -> (f32, f32, Color) {
         let accent = Roles::readable_on(Roles::readable_on(p.acc, p.bg, 3.1), p.side, 3.1);
         let input_accent = Roles::readable_on(Roles::readable_on(p.acc, p.bg, 4.5), p.side, 4.5);
+        let w = border::ACTIVE;
         match self {
-            FocusRing::Standard => (1.5, -1.5, accent),
-            FocusRing::Tight => (1.5, -1.5, accent),
-            FocusRing::Input => (1.5, -1.5, input_accent),
-            FocusRing::Inset => (1.5, -1.5, accent),
+            FocusRing::Standard => (w, -w, accent),
+            FocusRing::Tight => (w, -w, accent),
+            FocusRing::Input => (w, -w, input_accent),
+            FocusRing::Inset => (w, -w, accent),
         }
     }
 

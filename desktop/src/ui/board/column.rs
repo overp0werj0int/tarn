@@ -365,7 +365,7 @@ pub(super) fn composer_el(rc: &RenderCtx, edit: &rune::TextEdit) -> El {
             .gap(space::PX_8)
             .radius(radius::FIELD)
             .fill(c.on_page(c.card))
-            .border(1.0, c.hairline)
+            .border(super::super::tokens::border::HAIRLINE, c.hairline)
             .border_layout(),
         p,
     )
@@ -616,7 +616,7 @@ fn checklist_frame(rc: &RenderCtx, depth: usize) -> El {
     let rows = col().w_full();
     if depth == 0 {
         let c = &rc.cx.look.c;
-        rows.pt(space::PX_6).child(el().h(1.0).mx(ROW_PX).mb(space::PX_4).fill(c.hairline).inert())
+        rows.pt(space::PX_8).child(el().h(super::super::tokens::border::HAIRLINE).mx(ROW_PX).mb(space::PX_4).fill(c.hairline).inert())
     } else {
         rows.pl(ROW_INDENT)
     }
@@ -902,7 +902,7 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
         .radius(radius::FIELD)
         .fill(c.on_page(c.card))
         .border(
-            1.0,
+            super::super::tokens::border::HAIRLINE,
             if glass_selected || multi_selected {
                 rune::Color::TRANSPARENT
             } else {
@@ -1129,7 +1129,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
             .h((inner_w / 3.0).round())
             .radius(radius::INNER)
             .fill(c.on_page(c.panel))
-            .border(1.0, c.hairline)
+            .border(super::super::tokens::border::HAIRLINE, c.hairline)
             .border_layout()
             .role("img")
             .label(if img.alt.is_empty() { "Image".to_string() } else { img.alt.clone() });

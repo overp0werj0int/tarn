@@ -8,10 +8,10 @@ expect: focus: menu-export-markdown (ring shown)
 expect: opacity:menu-export-sub: 1.0
 expect: rect:tree-menu: [{any}]
 expect: rect:tree-menu-scroll: [{any}]
-expect: rect:menu-export: [{any}, {any}, {any}, 30.0]
+expect: rect:menu-export: [{any}, {any}, {any}, 28.0]
 expect: rect:slot:menu-export: [{any}]
 expect: rect:menu-export-sub: [{any}]
-expect: rect:menu-export-markdown: [{any}, {any}, {any}, 30.0]
+expect: rect:menu-export-markdown: [{any}, {any}, {any}, 28.0]
 expect: state:settings: {any}"paragraph_focus": true{any}
 --- before
 # Hello

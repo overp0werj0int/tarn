@@ -20,7 +20,7 @@ use crate::ui::V;
 use crate::ui::icons::{CHECK, CHEVRON_RIGHT};
 use crate::ui::panel;
 use crate::ui::styles::{self, nav};
-use crate::ui::tokens::{Zone, motion, radius, size, space, state};
+use crate::ui::tokens::{Zone, border, motion, radius, size, space, state};
 
 /// Menu panel inner padding (`4 pt`).
 pub const MENU_PAD: f32 = space::PX_4;
@@ -31,8 +31,8 @@ pub const MENU_ICON: f32 = 14.0;
 pub const MENU_TRAILING_SLOT: f32 = space::PX_16;
 /// Horizontal separation between a parent menu and an attached child submenu (`2 pt`).
 pub const MENU_SUB_GAP: f32 = space::PX_2;
-/// Menu horizontal divider height (`9 pt`: `4 pt` top + `1 pt` rule + `4 pt` bottom).
-pub const MENU_SEP_H: f32 = space::PX_4 + space::PX_1 + space::PX_4;
+/// Menu horizontal divider height (`8 pt` on 4 pt grid, holding a centered `0.5 pt` hairline).
+pub const MENU_SEP_H: f32 = space::PX_8;
 
 /// Selection indicator kind for checkable or radio menu rows (`P-MOT-02`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,22 +128,24 @@ pub fn push_menu_sep(entries: &mut Vec<MenuEntry>) {
     }
 }
 
-/// Horizontal 1 pt hairline menu separator.
+/// Horizontal 0.5 pt hairline menu separator inside an 8 pt slot.
 pub fn menu_sep(p: &Pal) -> El {
-    el().w_full()
-        .px(space::PX_6)
-        .py(space::PX_4)
+    row()
+        .w_full()
+        .h(MENU_SEP_H)
+        .px(space::PX_8)
+        .center_y()
         .inert()
-        .child(el().w_full().h(space::PX_1).fill(p.line))
+        .child(el().w_full().h(border::HAIRLINE).fill(p.line))
 }
 
 /// Shared uppercase caption header + hairline divider for lightweight quick-picker popups.
 pub fn picker_head(title: &str, p: &Pal) -> (Option<El>, f32) {
-    let head_h = (14.0 + space::PX_6 + space::PX_4 + MENU_SEP_H).ceil();
+    let head_h = (14.0 + space::PX_8 + space::PX_4 + MENU_SEP_H).ceil();
     let head = Some(
         col()
             .w_full()
-            .child(styles::caption(title, true, p).pt(space::PX_6).px(space::PX_8).pb(space::PX_4))
+            .child(styles::caption(title, true, p).pt(space::PX_8).px(space::PX_8).pb(space::PX_4))
             .child(menu_sep(p)),
     );
     (head, head_h)
@@ -491,7 +493,7 @@ fn render_menu_surface(
         .w(m.w)
         .padding(MENU_PAD)
         .gap(space::GAP_MICRO)
-        .radius(radius::FIELD)
+        .radius(radius::DIALOG)
         .role("menu")
         .focus_group()
         .children(head)
@@ -578,8 +580,8 @@ pub fn confirm_popover(
         .absolute(x, y)
         .w(w)
         .padding(space::PX_12)
-        .gap(space::PX_10)
-        .radius(radius::FIELD)
+        .gap(space::PX_12)
+        .radius(radius::DIALOG)
         .role("alertdialog")
         .label(msg.clone())
         .child(label(msg, nav(panel::BODY, false).lh(18.0), p.ink).wrap())

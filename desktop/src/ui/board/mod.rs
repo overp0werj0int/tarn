@@ -44,8 +44,8 @@ use crate::roles::Roles;
 pub(super) const COL_PAD: f32 = crate::page::BOARD_COL_PAD;
 /// Gap between cards inside a column (BRD-010).
 pub(super) const CARD_GAP: f32 = space::GAP_CONTROL;
-/// Card padding: 10 px top/bottom, 12 px left/right (BRD-010).
-pub(super) const CARD_PY: f32 = space::PX_10;
+/// Card padding: 8 px top/bottom, 12 px left/right (Linear compact 4 px grid, BRD-010).
+pub(super) const CARD_PY: f32 = space::PX_8;
 pub(super) const CARD_PX: f32 = space::PX_12;
 /// Maximum visible lines on a board card before clipping with triple dots (scrollable on Find).
 pub(super) const CARD_MAX_LINES: f32 = 3.0;

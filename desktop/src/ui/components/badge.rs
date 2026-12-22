@@ -175,7 +175,7 @@ impl<'a> TagBadge<'a> {
     pub fn inline(&self) -> InlineTag {
         let (fill, ink) = self.colors();
         let k = self.scale;
-        InlineTag { fill, ink, size: styles::scale::SMALL * k, weight: styles::weight::MEDIUM, pad_x: space::PX_6 * k, pad_y: space::PX_2 * k }
+        InlineTag { fill, ink, size: styles::scale::CONTROL * k, weight: styles::weight::REGULAR, pad_x: space::PX_6 * k, pad_y: space::PX_2 * k }
     }
 
     fn display_text(&self) -> String {
@@ -214,7 +214,7 @@ impl<'a> TagBadge<'a> {
         let (fill, ink) = self.colors();
         let k = self.scale;
         let text_str = self.display_text();
-        let style = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
+        let style = styles::sans(styles::scale::CONTROL * k, styles::weight::REGULAR);
         let mut chip = if self.leading.is_none() {
             padded(text_str, style, ink, space::PX_6 * k, space::PX_2 * k, 0.0)
                 .radius(radius::INNER * k)
@@ -280,7 +280,7 @@ impl<'a> TagBadge<'a> {
         let k = self.scale;
         let text_str = self.display_text();
         let a11y = self.aria_label.unwrap_or_else(|| text_str.clone());
-        let style = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
+        let style = styles::sans(styles::scale::CONTROL * k, styles::weight::REGULAR);
         let key = self.key.clone().unwrap_or_else(|| format!("tag-badge:{text_str}"));
         let mut r = row()
             .key(key.clone())
@@ -315,7 +315,7 @@ impl<'a> TagBadge<'a> {
         let (fill, ink) = self.colors();
         let k = self.scale;
         let text_str = self.display_text();
-        let style = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
+        let style = styles::sans(styles::scale::CONTROL * k, styles::weight::REGULAR);
         let rm_k = rm_key.into();
         let rm_btn = Highlight::chrome(p, Zone::Chrome)
             .key(rm_k.clone())
@@ -348,11 +348,11 @@ impl<'a> TagBadge<'a> {
     }
 }
 
-/// Measures the rendered width of a plain [`TagBadge`] (`11 pt` medium Inter Variable + `6 pt`
+/// Measures the rendered width of a plain [`TagBadge`] (`12 pt` regular Inter Variable + `6 pt`
 /// horizontal padding on each side) for single-line overflow fitting (for example Kanban card tag
 /// rows collapsing overflow into a `+N` badge).
 pub fn tag_badge_measure_w(label_text: &str) -> f32 {
-    let style = styles::sans(styles::scale::SMALL, styles::weight::MEDIUM);
+    let style = styles::sans(styles::scale::CONTROL, styles::weight::REGULAR);
     rune::text::measure(label_text, &[], style, None).0.ceil() + 2.0 * space::PX_6
 }
 

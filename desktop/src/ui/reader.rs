@@ -11,7 +11,7 @@ use super::components::{
 };
 use super::layer::Card;
 use super::styles::{self, caption, sans};
-use super::tokens::{radius, size, space};
+use super::tokens::{border, radius, size, space};
 use super::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CLOSE, GEAR, SEARCH};
 use crate::app::App;
 use crate::keymap::Ctx;
@@ -124,9 +124,9 @@ pub fn find_bar(v: V) -> El {
     let mut top_row = row()
         .w_full()
         .h(row_h)
-        .pl(if is_source { 6.0 } else { 12.0 })
-        .pr(6.0)
-        .gap(6.0)
+        .pl(if is_source { 8.0 } else { 12.0 })
+        .pr(8.0)
+        .gap(8.0)
         .center_y();
     if is_source {
         let glyph = if show_replace { &CHEVRON_DOWN } else { &CHEVRON_RIGHT };
@@ -173,7 +173,7 @@ pub fn find_bar(v: V) -> El {
                 .h(FIND_ERR_H)
                 .px(12.0)
                 .center_y()
-                .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline_soft)
+                .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline_soft)
                 .border_layout()
                 .child(error_line(v.p, err).key("find-error")),
         );
@@ -219,12 +219,12 @@ pub fn find_bar(v: V) -> El {
                 .key("replace-row")
                 .w_full()
                 .h(FIND_REPLACE_H)
-                // Align Replace input with the Search icon column (6 pt pad + 24 pt toggle + 6 pt gap).
-                .pl(36.0)
-                .pr(6.0)
-                .gap(6.0)
+                // Align Replace input with the Search icon column (8 pt pad + 24 pt toggle + 8 pt gap).
+                .pl(40.0)
+                .pr(8.0)
+                .gap(8.0)
                 .center_y()
-                .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline_soft)
+                .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline_soft)
                 .border_layout()
                 .child(rep_field)
                 .child(
@@ -392,17 +392,17 @@ pub(super) fn help_sheet(v: V) -> Card {
         )
         .w(w)
         .px(24.0);
-    let card = col().key("help-body").w(w).px(24.0).py(18.0).gap(18.0);
-    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(COL_W.min(w - 48.0)).gap(18.0)).collect();
+    let card = col().key("help-body").w(w).px(24.0).py(16.0).gap(16.0);
+    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(COL_W.min(w - 48.0)).gap(16.0)).collect();
     let scroll_h = (v.vh - space::DIALOG_MARGIN_BOTH - header_h - search_h - footer_h).clamp(80.0, 620.0);
     // With no query each group keeps its column; with one the matches flow from the top-left
     // (WR-163, RD-105), so a few never sit under an empty left half. Rows run in that order too,
     // so Up and Down step through them as they are drawn.
-    let room = ((scroll_h - 36.0) / (ROW_H + ROW_GAP)).max(0.0) as usize;
+    let room = ((scroll_h - 32.0) / (ROW_H + ROW_GAP)).max(0.0) as usize;
     let split = if cols == 2 { crate::help::left_groups(help_layout, &found, query, room) } else { found.len() };
     let mut n = 0;
     for (gi, (title, rows)) in found.iter().enumerate() {
-        let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(caption(title, false, v.p).mb(6.0));
+        let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(caption(title, false, v.p).mb(8.0));
         for (i, r) in rows.iter().enumerate() {
             let mut keys = row().gap(4.0).w(KEYS_W).flex_wrap().center_y();
             for tok in crate::help::row_tokens(km, r, &search.q.text) {
@@ -505,9 +505,10 @@ fn help_field(s: &mut App) -> &mut rune::TextEdit {
 /// A toast's place: this far above the note area's bottom edge (RD-98).
 const TOAST_LIFT: f32 = 28.0;
 
-/// A pill's height at the note area's foot: one line of popup text, 7 px above and below it.
-/// The toast with Undo and the notice hold their 24 px buttons in the same 30 px.
-const PILL_H: f32 = 30.0;
+/// A pill's height at the note area's foot (`32 pt` on Linear's 4 pt grid): one line of popup
+/// text, `8 px` above and below it. The toast with Undo and the notice hold their `24 px` buttons
+/// inside the same `32 px` height (`4 px` top/bottom pad).
+const PILL_H: f32 = size::CONTROL_DIALOG;
 
 /// The room between the notice and the toast under it.
 const PILL_GAP: f32 = 8.0;
@@ -540,9 +541,9 @@ pub fn toast(v: V, msg: &str) -> El {
         right,
         lift,
         radius::PILL,
-        14.0,
-        14.0,
-        7.0,
+        16.0,
+        16.0,
+        8.0,
         el().child(text(msg.to_string()).font(styles::popup()).color(c.text).truncate().shrink().min_w(0.0)),
     )
 }
@@ -694,10 +695,10 @@ pub fn undo_toast(v: V, d: &crate::folders::Deleted) -> El {
         right,
         lift,
         radius::PILL,
-        14.0,
+        16.0,
         4.0,
-        3.0,
-        row().gap(6.0).center_y().shrink().min_w(0.0).child(msg).child(undo),
+        4.0,
+        row().gap(space::PX_8).center_y().shrink().min_w(0.0).child(msg).child(undo),
     )
 }
 
@@ -763,11 +764,11 @@ pub(super) fn notice(v: V, msg: &str) -> El {
         left,
         right,
         notice_lift(v),
-        if h > PILL_H { PILL_H / 2.0 } else { radius::PILL },
-        14.0,
+        if h > PILL_H { radius::DIALOG } else { radius::PILL },
+        16.0,
         4.0,
-        3.0,
-        row().gap(6.0).items_start().child(words).children(open_btn).child(dismiss),
+        4.0,
+        row().gap(space::PX_8).items_start().child(words).children(open_btn).child(dismiss),
     )
 }
 

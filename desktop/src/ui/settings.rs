@@ -8,7 +8,7 @@ use super::components::{
     kbd, label, section_header, seg, segmented_sm, settings_seg, stepper, switch, tag_badge,
 };
 use super::layer::Card;
-use super::tokens::{radius, size, space};
+use super::tokens::{border, radius, size, space};
 use super::{settings_mcp, settings_sync};
 use crate::app::{App, FontSlot, SECS, Sec};
 use super::styles::{self, literal, note, sans};
@@ -58,14 +58,14 @@ pub(super) fn settings(v: V) -> Card {
             ),
         );
     }
-    let nav = col().key("set-nav").w(nav_w(v)).h_full().py(18.0).px(space::PX_10).fill(p.side).child(styles::caption("settings", false, p).px(space::PX_8).pb(space::PX_10)).child(tabs);
+    let nav = col().key("set-nav").w(nav_w(v)).h_full().py(space::PX_20).px(space::PX_12).fill(p.side).child(styles::caption("settings", false, p).px(space::PX_8).pb(space::PX_12)).child(tabs);
     let title = SECS.iter().find(|x| x.0 == s.set_sec).map_or("", |x| x.1);
     // Align the 14 pt × glyph inside its 28 pt target (7 pt right hitbox inset) flush with the
     // content column's right edge `pad(v)`.
     let close_pr = (pad(v) - 7.0).max(space::PX_8);
     let head = row()
         .key("set-head")
-        .h(58.0)
+        .h(56.0)
         .w_full()
         .pl(pad(v))
         .pr(close_pr)
@@ -143,9 +143,9 @@ fn small(v: V) -> bool {
     v.vw < size::NARROW_NOTE_W
 }
 
-/// The section list's width.
+/// The section list's width (`152 / 192 pt` on 4 pt grid).
 fn nav_w(v: V) -> f32 {
-    if small(v) { 150.0 } else { 190.0 }
+    if small(v) { 152.0 } else { 192.0 }
 }
 
 /// The page's side margin.
@@ -177,21 +177,21 @@ pub fn row_(v: V, key: &str, title: &str, desc: Option<&str>, control: El) -> El
 /// over the other when the body is narrow (`stacked`).
 pub fn pair(v: V, key: &str, left: El, control: El) -> El {
     let r = if stacked(v) {
-        col().gap(10.0).child(left.w_full()).child(control.self_start().max_w(body_width(v)))
+        col().gap(space::PX_12).child(left.w_full()).child(control.self_start().max_w(body_width(v)))
     } else {
-        row().gap(24.0).center_y().child(left.grow(1.0).shrink().min_w(0.0)).child(control)
+        row().gap(space::PX_24).center_y().child(left.grow(1.0).shrink().min_w(0.0)).child(control)
     };
-    r.key(key).w_full().py(16.0).border_sides([1.0, 0.0, 0.0, 0.0], v.p.line).border_layout()
+    r.key(key).w_full().py(space::PX_16).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], v.p.line).border_layout()
 }
 
 pub fn desc_text(v: V, d: &str) -> El {
-    text(d).font(super::styles::desc()).color(v.p.mute).wrap().mt(3.0).w_full()
+    text(d).font(super::styles::desc()).color(v.p.mute).wrap().mt(space::PX_4).w_full()
 }
 
 /// A block with a title and description over its own content.
 pub fn block(v: V, key: &str, title: &str, desc: Option<&str>) -> El {
     let p = v.p;
-    let mut c = col().key(key).w_full().py(16.0).border_sides([1.0, 0.0, 0.0, 0.0], p.line).border_layout().child(label(title, super::styles::row_title(), p.ink));
+    let mut c = col().key(key).w_full().py(space::PX_16).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line).border_layout().child(label(title, super::styles::row_title(), p.ink));
     if let Some(d) = desc {
         c = c.child(desc_text(v, d));
     }
@@ -420,14 +420,14 @@ fn theme_grid(v: V, dark: bool) -> El {
     if theme::omarchy().is_some_and(|o| o.dark == dark) {
         items.push(("omarchy", "Omarchy"));
     }
-    const THEME_CARD_H: f32 = 93.0;
+    const THEME_CARD_H: f32 = 96.0;
     let cols = if body_width(v) >= 380.0 { 3 } else { 2 };
-    let cw = ((body_width(v) - 10.0 * (cols as f32 - 1.0)) / cols as f32).floor();
+    let cw = ((body_width(v) - space::PX_12 * (cols as f32 - 1.0)) / cols as f32).floor();
     let slot = if dark { "dark" } else { "light" };
-    let mut grid = col().key(format!("{slot}-themes")).w_full().gap(10.0).mt(14.0).role("radiogroup").focus_group();
+    let mut grid = col().key(format!("{slot}-themes")).w_full().gap(space::PX_12).mt(space::PX_16).role("radiogroup").focus_group();
     let card_border = crate::roles::mix(p.bg, p.ink, if p.dark { 0.16 } else { 0.18 });
     for chunk in items.chunks(cols) {
-        let mut r = row().w_full().gap(10.0);
+        let mut r = row().w_full().gap(space::PX_12);
         for &(id, name) in chunk {
             let tp = theme::themed(id, dark, &accent);
             let on = picked == id;
@@ -435,21 +435,21 @@ fn theme_grid(v: V, dark: bool) -> El {
             let picture = row()
                 .key("picture")
                 .w_full()
-                .h(54.0)
-                .radius(6.0)
+                .h(52.0)
+                .radius(radius::INNER)
                 .fill(tp.bg)
-                .border(1.0, pic_border)
+                .border(border::HAIRLINE, pic_border)
                 .border_layout()
-                .clip_rounded(6.0)
+                .clip_rounded(radius::INNER)
                 .child(el().w(20.0).h_full().fill(tp.side))
                 .child(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
-                        .px(10.0)
-                        .pt(11.0)
-                        .gap(6.0)
-                        .child(el().w(44.0).h(5.0).radius(2.5).fill(tp.ink))
+                        .px(space::PX_8)
+                        .pt(space::PX_12)
+                        .gap(space::PX_4)
+                        .child(el().w(44.0).h(5.0).radius(2.0).fill(tp.ink))
                         .child(el().w(62.0).h(4.0).radius(2.0).fill(tp.mute))
                         .child(row().gap(4.0).child(el().w(20.0).h(4.0).radius(2.0).fill(tp.acc)).child(el().w(28.0).h(4.0).radius(2.0).fill(tp.mark))),
                 );
@@ -471,8 +471,7 @@ fn theme_grid(v: V, dark: bool) -> El {
                 }
             })
             .size(cw, THEME_CARD_H)
-            .padding(space::PX_6)
-            .pb(space::PX_8)
+            .padding(space::PX_8)
             .child(inner);
             r = r.child(card);
         }
@@ -531,8 +530,8 @@ fn accent_block(v: V) -> El {
             s.settings_mut().accent = if t.starts_with('#') { t } else { format!("#{t}") };
         }
     });
-    let custom = row().key("accent-custom").gap(10.0).center_y().mt(12.0).child(label("Custom", styles::control(), p.ink2)).child(el().w(120.0).child(field));
-    block(v, "accent", "Accent colour", Some("Links, tags, buttons and the selection use it.")).child(swatches.mt(14.0)).child(custom)
+    let custom = row().key("accent-custom").gap(space::PX_12).center_y().mt(space::PX_12).child(label("Custom", styles::control(), p.ink2)).child(el().w(120.0).child(field));
+    block(v, "accent", "Accent colour", Some("Links, tags, buttons and the selection use it.")).child(swatches.mt(space::PX_16)).child(custom)
 }
 
 fn editor(v: V) -> El {
@@ -540,12 +539,12 @@ fn editor(v: V) -> El {
     let set = v.s.settings();
     let editor_sys = theme::is_system_font(&set.font);
     let editor_id = if editor_sys { "" } else { theme::editor_font(&set.font).id };
-    const FONT_CARD_H: f32 = 98.0;
-    let mut cards = col().key("font-cards").w_full().gap(10.0).mt(14.0).role("radiogroup").focus_group();
+    const FONT_CARD_H: f32 = 96.0;
+    let mut cards = col().key("font-cards").w_full().gap(space::PX_12).mt(space::PX_16).role("radiogroup").focus_group();
     // As many columns as fit cards wide enough for their sample line, up to three.
-    let cols = ((body_width(v) + 10.0) / 178.0).floor().clamp(1.0, 3.0) as usize;
-    let card_w = (body_width(v) - 10.0 * (cols as f32 - 1.0)) / cols as f32;
-    let mut card_row = row().w_full().gap(10.0);
+    let cols = ((body_width(v) + space::PX_12) / 178.0).floor().clamp(1.0, 3.0) as usize;
+    let card_w = (body_width(v) - space::PX_12 * (cols as f32 - 1.0)) / cols as f32;
+    let mut card_row = row().w_full().gap(space::PX_12);
     for (i, f) in EDITOR_FONTS.iter().enumerate() {
         let on = editor_id == f.id;
         let id = f.id;
@@ -559,13 +558,11 @@ fn editor(v: V) -> El {
             s.settings_mut().font = id.into();
         })
         .size(card_w, FONT_CARD_H)
-        .pt(space::PX_12)
-        .px(14.0)
-        .pb(14.0)
+        .padding(space::PX_12)
         .child(inner);
         card_row = card_row.child(b);
         if i % cols == cols - 1 || i + 1 == EDITOR_FONTS.len() {
-            cards = cards.child(std::mem::replace(&mut card_row, row().w_full().gap(10.0)));
+            cards = cards.child(std::mem::replace(&mut card_row, row().w_full().gap(space::PX_12)));
         }
     }
     let code_id = theme::pick(&theme::CODE_FONTS, &set.code_font).id;

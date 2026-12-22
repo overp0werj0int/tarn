@@ -73,47 +73,58 @@ body size B: `size(step) = round(B × 1.25^step)`, H1 to H4 at steps 3, 2, 1 and
 
 ## Shape, spacing and size
 
-All tokens live in `desktop/src/ui/tokens.rs`:
+All tokens live in `desktop/src/ui/tokens.rs`, aligned with Linear's compact 4 pt grid, 5-step
+radius vocabulary, and hairline border system (while preserving all 15 Tarn colourschemes):
 
-- Spacing grid: 1, 2, 4, 6, 8, 10, 12, 16, 24, 32 with semantic gap and padding roles.
-- Concentric radius scale: `INNER` (4) inside controls and key caps, `CONTROL` (6) for icon
-  buttons, rows, bars, segments and panel search, `FIELD` (8) for text buttons, dialog inputs,
-  segmented tracks, cards and menus, `COLUMN` (10) for board columns, `DIALOG` (12) for every
-  modal dialog, `PILL` (999) for toasts, notices, counts and switches.
-- Control heights (4 pt steps): `CONTROL_BAR` (24) in bars and pills, `CONTROL_PANEL` (28) in
-  panels, segments, switches and row buttons, `CONTROL_DIALOG` (32) in dialog buttons and
-  inputs. Interactive menu and Settings navigation rows are `MENU_ROW` (30); Command Palette rows
-  are `PALETTE_ROW` (36); title bar is 40 (`TITLEBAR_H`), sitting inside the main surface on
-  `p.bg`; when any docked sidebar is visible outside Zen mode (`ui::ShellFrame`), the window uses
-  one seamless `p.side` outer background behind both full-height sidebars and frames the main
-  surface `MAIN_TOP` (8) from the top edge with `FIELD` (8) rounded top corners beside each open
-  sidebar and a 1 pt `Roles::panel(p).hairline` border, returning to full-bleed `p.bg` when both
-  sidebars close or Zen mode is active; side-panel rows share 28 with 8 inset and text at 16;
-  both panel footers share `FOOTER_H` (41).
+- Spacing grid: 4 pt base unit (`4, 8, 12, 16, 20, 24, 28, 32`) plus `1` and `2` micro steps,
+  `8 pt` element gap (`GAP_FIELD` / `GAP_CONTROL`), `12 pt` input/button padding (`16 pt` for
+  primary Md buttons), and `24 pt` modal/card padding (`PAD_DIALOG`).
+- Linear radius vocabulary (`2 / 4 / 6 / 12 / 9999`): `SMALL` (2) for micro indicators, `INNER`
+  (4) for badges, tags, key caps, checkboxes, and inner pills inside `6 pt` tracks, `CONTROL` /
+  `FIELD` (6) for all buttons (primary, outline, ghost, icon), inputs (panel & dialog), list/menu
+  rows, segmented/stepper tracks, floating bars, tooltips, and subtle cards, `COLUMN` / `DIALOG`
+  (12) for modal dialogs, popup menus/cards, panel cards, board columns, and the framed main
+  workspace corners, `PILL` (9999) for toasts, notices, pill buttons, count pills, and switches.
+- Border thickness (`tokens::border`): `HAIRLINE` (0.5 pt) for structural frames, dialogs,
+  popups, panels, floating bars, tooltips, dividers, subtle cards, and keycaps; `CONTROL` (1.0 pt)
+  for interactive control outlines (outline/destructive buttons, text inputs, checkboxes, choice
+  cards/pills); `ACTIVE` (1.5 pt) for accent focus and selection rings.
+- Control heights (strict 4 pt steps): `CONTROL_BAR` (24) in bars and pills, `CONTROL_PANEL` (28)
+  in panels, menu/palette/settings rows (`MENU_ROW` = 28), segments, switches (`48 × 28`), and
+  row buttons, `CONTROL_DIALOG` (32) in dialog buttons, dialog inputs, and toasts. Title bar and
+  panel footers share 40 pt (`TITLEBAR_H` / `FOOTER_H`); when any docked sidebar is visible
+  outside Zen mode (`ui::ShellFrame`), the window uses one seamless `p.side` outer background
+  behind both full-height sidebars and frames the main surface `MAIN_TOP` (8) from the top edge
+  with `DIALOG` (12) rounded top corners beside each open sidebar and a `0.5 pt`
+  `Roles::panel(p).hairline` border, returning to full-bleed `p.bg` when both sidebars close or
+  Zen mode is active; side-panel rows share 28 with 8 inset and text at 16.
 - Icon sizes couple to button size: 12 in 24 pt mini-bars and find bar, 14 in 24 pt title bar
   and 28 pt panel or dialog close buttons, 16 in the 28 pt formatting toolbar, 10 for fold
   chevrons.
 - Disabled uses 38% opacity for icons and plain labels and 45% for bordered buttons, distinct
   from busy async buttons at 65% fill with a busy label.
-- Pointer targets are at least 24 by 24. Borders are 1 in the hairline colour.
+- Pointer targets are at least 24 by 24.
 
 ## Elevation
 
-`tokens::Elevation` defines seven theme-aware elevations (warm brown on light themes, neutral
-black on dark themes): `Toolbar` (compact soft blur for mini-bars, formatting toolbar, zen pill,
-toasts, tooltips, canvas HUDs), `Card` (two-layer warm-brown / dark-neutral lift for elevated inset
-panel cards such as the Note-mode Open tabs shelf), `Popup` (menus, find bar, layout picker,
-Zen floating tabs card, top-bar Open tabs dropdown), `Dialog` (Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox),
-`Segment` (raised segment), `Knob` (switch knob), and `SelectionGlass` (tight soft lift for spatial
-canvas/picker selection on Map, Board, and Map Layout Picker only). Docked side panels sit
-seamlessly on `p.side` with no shadow or panel divider border (the framed main surface's 1 pt
-`Roles::panel(p).hairline` supplies the edge, while narrow-window overlay drawers keep
-`drawer_shadow` and a 1 pt hairline, and the Note-mode Open tabs shelf inset card inside the sidebar
-uses `Elevation::Card`). Floating minibars apply `group_opacity` directly on the pill rather than on a
-clipped ancestor wrapper so opacity fades never clip their shadow into a rectangle. Scrollable
-board columns and swimlanes use native alpha fades (`El::scroll_fade`) rather than painted opaque
-gradient slabs, while click-to-reveal overflowing Board cards and Map nodes/cards clip cleanly and
-signal overflow with the shared triple-dots indicator (`overflow_dots_row` / `overflow_dots_badge`).
+`tokens::Elevation` implements Linear's hairline-first elevation hierarchy using neutral black
+shadows calibrated for light and dark themes across every Tarn colourscheme: `Toolbar`
+(`--shadow-sm`, `0 2px 4px`, for mini-bars, formatting toolbar, zen pill, toasts, tooltips,
+canvas HUDs), `Card` (`--shadow-subtle`, inset `1px` hairline border with zero outer drop shadow
+for embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`--shadow-subtle-4`,
+inset top edge highlight on dark + `1px` ring + compact `0 4px 12px` drop shadow for menus, find
+bar, layout picker, Zen floating tabs card, top-bar Open tabs dropdown), `Dialog` (`--shadow-xl`,
+inset top edge highlight on dark + `1px` ring + `0 4px 32px` shadow for Settings, Lock, Trash,
+Palette, Help, Edit sheet, Lightbox), `Segment` (`0 1px 2px` + `1px` ring for raised active
+segments and primary CTA buttons), `Knob` (switch knob), and `SelectionGlass` (`--shadow-sm`,
+`0 2px 4px`). Docked side panels sit seamlessly on `p.side` with no shadow or panel divider border
+(the framed main surface's `0.5 pt` `Roles::panel(p).hairline` supplies the edge, while
+narrow-window overlay drawers keep compact `drawer_shadow` and a `0.5 pt` hairline). Floating
+minibars apply `group_opacity` directly on the pill rather than on a clipped ancestor wrapper so
+opacity fades never clip their shadow into a rectangle. Scrollable board columns and swimlanes
+use native alpha fades (`El::scroll_fade`) rather than painted opaque gradient slabs, while
+click-to-reveal overflowing Board cards and Map nodes/cards clip cleanly and signal overflow with
+the shared triple-dots indicator (`overflow_dots_row` / `overflow_dots_badge`).
 
 ## Motion
 

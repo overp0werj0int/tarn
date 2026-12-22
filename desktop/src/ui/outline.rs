@@ -9,7 +9,7 @@ use super::components::{
     count_pill, count_pill_on, label, name_tip, panel_scroll, section_header,
 };
 use super::editor::group;
-use super::tokens::{Zone, space};
+use super::tokens::{Zone, border, space};
 use super::{V, lists, panel, styles};
 use crate::app::{App, Mode};
 use crate::keys::mod_click;
@@ -49,7 +49,7 @@ fn backlink_row(
     let shift = super::baseline_shift(name_style, small);
     let mut head = row()
         .w_full()
-        .gap(6.0)
+        .gap(space::PX_8)
         .center_y()
         .child(
             text(md::base(note_path))
@@ -91,8 +91,8 @@ fn backlink_row(
         .key(row_key)
         .mx(panel::INSET)
         .px(panel::TEXT_X - panel::INSET)
-        .py(5.0)
-        .radius(6.0)
+        .py(space::PX_4)
+        .radius(super::tokens::radius::CONTROL)
         .hover(c.hover)
         .hover_group()
         .role("button")
@@ -220,7 +220,7 @@ pub(super) fn outline_shell(v: V, top_bar: Option<El>, body: El, footers: Vec<El
         .min_h(0.0)
         .fill(v.p.side);
     if overlay {
-        pane = pane.border_sides([0.0, 0.0, 0.0, 1.0], c.hairline).border_layout();
+        pane = pane.border_sides([0.0, 0.0, 0.0, border::HAIRLINE], c.hairline).border_layout();
     } else if bar_top > 0.0 {
         pane = pane.child(el().key("outline-top-edge").w_full().h(bar_top).window_drag());
     }
@@ -718,7 +718,7 @@ fn attachments_inspector(v: V) -> El {
         .w_full()
         .px(PANEL_X)
         .center_y()
-        .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline)
+        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
         .border_layout()
         .child(
             label(
@@ -773,11 +773,11 @@ fn counts(v: V) -> El {
             .child(label(format!("{} min read", count.minutes), style, c.faint).key("read-time"))
     };
     if matches!(s.mode, Mode::Source | Mode::Edit) {
-        r = r.py(10.0);
+        r = r.py(space::PX_8);
     } else {
-        // In preview there is no status footer beneath counts; match side-foot's 41 pt height
+        // In preview there is no status footer beneath counts; match side-foot's 40 pt height
         // and top hairline so the left and right panels align across the window's foot.
-        r = r.h(super::tokens::size::FOOTER_H).border_sides([1.0, 0.0, 0.0, 0.0], c.hairline).border_layout();
+        r = r.h(super::tokens::size::FOOTER_H).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline).border_layout();
     }
     r
 }
@@ -818,7 +818,7 @@ fn footer(v: V, line_col: Option<(usize, usize)>) -> Option<El> {
         .gap(12.0)
         .px(PANEL_X)
         .center_y()
-        .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline)
+        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
         .border_layout()
         .clip_rounded(0.0)
         .child(label(at, style, c.faint).key("caret-pos"));

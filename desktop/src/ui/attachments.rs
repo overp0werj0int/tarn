@@ -20,7 +20,7 @@ use super::components::{
 };
 use super::icons::{CIRCLE_DASHED, FILE_TEXT, FUNNEL, IMAGE, SORT};
 use super::styles::{INTER_FEATURES_TNUM, control, control_medium, sans, scale, weight};
-use super::tokens::{motion, radius, space};
+use super::tokens::{border, motion, radius, space};
 use crate::app::App;
 use crate::attachments::{
     AttachmentFilter, AttachmentItem, AttachmentSort, elide_middle, filter_and_sort, format_bytes,
@@ -304,12 +304,12 @@ pub(super) fn gallery(v: V) -> El {
             .key("att-unlinked-bar")
             .w_full()
             .px(pad_x)
-            .py(space::PX_10)
+            .py(space::PX_8)
             .gap(space::PX_12)
             .center_y()
             .justify_between()
             .fill(c.wash)
-            .border_sides([0.0, 0.0, 1.0, 0.0], c.hairline)
+            .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline)
             .border_layout()
             .child(
                 row()
@@ -385,7 +385,7 @@ fn tile(v: V, c: &Roles, item: &AttachmentItem, idx: usize, selected: bool, dimm
         .radius(radius::FIELD)
         .clip_rounded(radius::FIELD)
         .fill(c.panel)
-        .border(1.0, c.hairline)
+        .border(border::HAIRLINE, c.hairline)
         .border_layout()
         .center()
         .child(thumb_body);
@@ -396,7 +396,7 @@ fn tile(v: V, c: &Roles, item: &AttachmentItem, idx: usize, selected: bool, dimm
             .pin(None, Some(space::PX_6), Some(space::PX_6), None)
             .radius(radius::INNER)
             .fill(p.bg.alpha(0.92))
-            .border(1.0, c.hairline)
+            .border(border::HAIRLINE, c.hairline)
             .border_layout()
             .child(
                 TagBadge::new(p, "Unlinked")

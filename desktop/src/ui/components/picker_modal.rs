@@ -10,7 +10,7 @@ use rune::{El, ScrollSpec, col, el, row};
 use super::dialog_frame;
 use crate::theme::Pal;
 use crate::ui::layer::Card;
-use crate::ui::tokens::{size, space};
+use crate::ui::tokens::{border, size, space};
 
 /// Canonical top viewport ratio (`11%`) for all top-anchored picker modals.
 pub const PICKER_TOP_FRAC: f32 = 0.11;
@@ -93,7 +93,7 @@ impl<'a> PickerModal<'a> {
             .px(space::PX_16)
             .gap(space::PX_12)
             .center_y()
-            .border_sides([1.0, 0.0, 0.0, 0.0], p.line)
+            .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
             .border_layout()
             .children(self.footer_left)
             .child(el().grow(1.0));

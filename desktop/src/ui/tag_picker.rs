@@ -26,7 +26,7 @@ pub(super) fn tag_picker(v: V, tp: &TagPicker) -> Card {
     let rows = tag_picker_rows(tp);
     let idx = tp.idx.min(rows.len().saturating_sub(1));
 
-    let mut leading_chips = row().gap(space::PX_6).flex_wrap().center_y().child(tag_badge(
+    let mut leading_chips = row().gap(space::PX_8).flex_wrap().center_y().child(tag_badge(
         p,
         if tp.targets.len() > 1 { format!("tags · {}", tp.targets.len()) } else { "tags".into() },
     ));
@@ -135,7 +135,7 @@ fn section_hdr(p: &crate::theme::Pal, key: &'static str, title: &'static str) ->
     row()
         .key(key)
         .w_full()
-        .h(22.0)
+        .h(size::CONTROL_BAR)
         .px(space::PX_12)
         .center_y()
         .child(styles::caption(title, true, p))

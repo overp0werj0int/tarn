@@ -9,12 +9,13 @@
   --q-font-mono-code-features: 'cv01' 1, 'ss03' 1, 'liga' 0, 'clig' 0, 'calt' 0;
   --q-font-serif: 'Newsreader', Georgia, serif;
   /* radius */
-  --q-r-inner: 4px; /* ui/tokens.rs: controls inside a control-radius bar, row or field; key caps; inline tags */
-  --q-r-control: 6px; /* ui/tokens.rs: icon buttons, panel rows, floating bars, menu rows, segments, sidebar search */
-  --q-r-field: 8px; /* ui/tokens.rs: text buttons (primary, outline, destructive), dialog inputs, segmented tracks, cards, menus */
-  --q-r-column: 10px; /* ui/tokens.rs: board columns */
-  --q-r-dialog: 12px; /* ui/tokens.rs: modal dialogs (Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox) */
-  --q-r-pill: 999px; /* ui/tokens.rs: toasts, notices, count pills, switches */
+  --q-r-small: 2px; /* ui/tokens.rs: micro indicators, typeset controls, minimap rectangles (--radius-small) */
+  --q-r-inner: 4px; /* ui/tokens.rs: badges, tags, key caps, checkboxes, inner controls inside 6 pt tracks (--radius-badges) */
+  --q-r-control: 6px; /* ui/tokens.rs: buttons, icon buttons, inputs, panel rows, floating bars, menu rows, subtle cards (--radius-buttons) */
+  --q-r-field: 6px; /* ui/tokens.rs: inputs, dialog buttons, segmented tracks, subtle cards (--radius-inputs) */
+  --q-r-column: 12px; /* ui/tokens.rs: board columns (--radius-cards) */
+  --q-r-dialog: 12px; /* ui/tokens.rs: modal dialogs, panel cards, floating popups/menus, main workspace frame (--radius-cards) */
+  --q-r-pill: 9999px; /* ui/tokens.rs: toasts, notices, count pills, pill buttons, switches (--radius-pills) */
   /* size */
   --q-h-titlebar: 40px; /* ui/tokens.rs: title bar */
   --q-h-control-bar: 24px; /* ui/tokens.rs: title bar, find bar, mini-bar buttons and mode pills */
@@ -24,14 +25,14 @@
   --q-icon-bar: 14px; /* ui/components/icon_button.rs: icons in 24 pt title-bar and 28 pt panel/dialog-close buttons */
   --q-icon-toolbar: 16px; /* ui/components/icon_button.rs: formatting toolbar icons in 28 pt buttons */
   --q-h-mini-bar: 28px; /* ui/tokens.rs: floating mini-bar, map zoom HUD, map add-toolbar */
-  --q-h-seg: 28px; /* ui/components/segmented.rs: Settings segment (CONTROL_PANEL) inside 32 pt track; pill_group pills use 24 (CONTROL_BAR) */
-  --q-switch-w: 50px; /* ui/tokens.rs: switch track width */
+  --q-h-seg: 28px; /* ui/components/segmented.rs: Settings segment (CONTROL_PANEL) inside 32 pt track; segmented_sm uses 24 (CONTROL_BAR) */
+  --q-switch-w: 48px; /* ui/tokens.rs: switch track width (4 pt grid) */
   --q-switch-h: 28px; /* ui/tokens.rs: switch track height */
-  --q-h-menu-row: 30px; /* ui/tokens.rs: menu row */
+  --q-h-menu-row: 28px; /* ui/tokens.rs: menu, palette, and settings nav row (compact 4 pt grid, aligned with sidebar/outline rows) */
   --q-h-panel-row: 28px; /* ui/sidebar/parts.rs: shared sidebar and outline single-line row */
-  --q-h-side-tab: 35px; /* ui/sidebar/parts.rs: sidebar two-line row (open tab, search result) */
+  --q-h-side-tab: 40px; /* ui/sidebar/parts.rs: sidebar two-line row (open tab, search result; 4 pt grid) */
   --q-h-side-label: 24px; /* ui/sidebar/parts.rs: sidebar section label */
-  --q-h-footer: 41px; /* ui/tokens.rs: shared sidebar and outline footer height */
+  --q-h-footer: 40px; /* ui/tokens.rs: shared sidebar and outline footer height (aligned with titlebar on 4 pt grid) */
   --q-w-outline: 236px; /* ui/tokens.rs: docked outline panel width */
   --q-w-dialog-sm: 400px; /* ui/tokens.rs: narrow modal dialog max width (Lock) */
   --q-w-dialog-md: 460px; /* ui/tokens.rs: medium modal dialog max width (Trash) */
@@ -41,15 +42,15 @@
   --q-sp-micro: 1px; /* ui/tokens.rs: between adjacent list rows or mini-bar buttons */
   --q-sp-track: 2px; /* ui/tokens.rs: track inset inside segmented controls, mini-bars and switches */
   --q-sp-tight: 4px; /* ui/tokens.rs: between icon and count, or tight bar controls */
-  --q-sp-field: 6px; /* ui/tokens.rs: between a field label and its input, or dialog title and description */
+  --q-sp-field: 8px; /* ui/tokens.rs: between a field label and its input, or dialog title and description (Linear 8 pt element gap) */
   --q-sp-control: 8px; /* ui/tokens.rs: panel row inset, row padding, gap between adjacent buttons */
-  --q-sp-input-x: 10px; /* ui/tokens.rs: horizontal padding inside single-line inputs and menu rows */
-  --q-sp-button-x: 12px; /* ui/tokens.rs: horizontal padding inside text buttons and form-group gaps */
+  --q-sp-input-x: 12px; /* ui/tokens.rs: horizontal padding inside single-line inputs (4 pt grid) */
+  --q-sp-button-x: 12px; /* ui/tokens.rs: horizontal padding inside outline/ghost buttons (16 pt for primary Md) and form-group gaps */
   --q-sp-section: 16px; /* ui/tokens.rs: panel text start and section gaps inside dialogs */
-  --q-sp-dialog: 24px; /* ui/tokens.rs: modal dialog padding and minimum window margin per side */
+  --q-sp-dialog: 24px; /* ui/tokens.rs: modal dialog padding and minimum window margin per side (Linear 24 pt card padding) */
   --q-sp-dialog-wide: 32px; /* ui/tokens.rs: wide body padding in Settings */
-  --q-scroll-fade-panel: 14px; /* ui/tokens.rs: edge fade height for scrolling side panels */
-  --q-scroll-fade-dialog: 28px; /* ui/tokens.rs: edge fade height for scrolling modal sheets */
+  --q-scroll-fade-panel: 16px; /* ui/tokens.rs: edge fade height for scrolling side panels (4 pt grid) */
+  --q-scroll-fade-dialog: 28px; /* ui/tokens.rs: edge fade height for scrolling modal sheets (4 pt grid) */
   /* type */
   --q-fs-caption: 10px; /* ui/styles.rs: section labels, capitals, 1 px tracking; compact key caps (14 px line) */
   --q-fs-small: 11px; /* ui/styles.rs: tooltips, sidebar outline entries, count pills, small hints */
@@ -69,13 +70,13 @@
   --q-fs-display-md: 64px; /* ui/styles.rs: large display (-0.022em tracking) */
   --q-fs-display-lg: 72px; /* ui/styles.rs: hero display (-0.022em tracking) */
   /* shadow */
-  --q-sh-toolbar: 0 2px 10px -2px rgba(0,0,0,.10); /* ui/tokens.rs: floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (Elevation::Toolbar; alpha .32 on dark themes) */
-  --q-sh-card: 0 3px 10px rgba(30,20,5,.085), 0 1px 2px rgba(30,20,5,.055); /* ui/tokens.rs: elevated inset panel cards: docked sidebar Open tabs shelf (Elevation::Card; neutral black .38/.28 on dark themes) */
-  --q-sh-popup: 0 0 0 1px rgba(30,20,5,.10), 0 14px 34px -10px rgba(40,28,10,.30); /* ui/tokens.rs: menus, find bar, layout picker, Zen floating card (Elevation::Popup; neutral black on dark themes) */
-  --q-sh-dialog: 0 0 0 1px rgba(30,20,5,.10), 0 24px 60px -16px rgba(40,28,10,.38); /* ui/tokens.rs: all modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox (Elevation::Dialog; neutral black on dark themes) */
-  --q-sh-seg: 0 1px 2px rgba(40,28,10,.14), 0 0 0 1px rgba(40,28,10,.05); /* ui/tokens.rs: raised active segment inside a segmented track (Elevation::Segment; neutral black on dark themes) */
+  --q-sh-toolbar: 0 2px 4px rgba(0,0,0,.12); /* ui/tokens.rs: Linear --shadow-sm for floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (Elevation::Toolbar; alpha .40 on dark themes) */
+  --q-sh-card: inset 0 0 0 1px var(--q-line); /* ui/tokens.rs: Linear --shadow-subtle inset hairline border for embedded panel cards with no outer drop shadow (Elevation::Card; adds inset 0 1px 0 rgba(255,255,255,.04) on dark themes) */
+  --q-sh-popup: 0 0 0 1px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.12); /* ui/tokens.rs: Linear --shadow-subtle-4 for menus, find bar, layout picker, Zen floating card (Elevation::Popup; dark themes use inset top sheen + .50/.40 black) */
+  --q-sh-dialog: 0 0 0 1px rgba(0,0,0,.08), 0 4px 32px rgba(0,0,0,.20); /* ui/tokens.rs: Linear --shadow-xl for all modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox (Elevation::Dialog; dark themes use inset top sheen + .50/.60 black) */
+  --q-sh-seg: 0 1px 2px rgba(0,0,0,.10), 0 0 0 1px rgba(0,0,0,.06); /* ui/tokens.rs: raised active segment and primary CTA tactile micro-shadow (Elevation::Segment; dark themes use .35/.20 black) */
   --q-sh-knob: 0 1px 2px rgba(0,0,0,.25); /* ui/tokens.rs: switch knob (Elevation::Knob) */
-  --q-sh-selection-glass: 0 2px 8px -1px rgba(0,0,0,.12); /* ui/tokens.rs: sliding selection glass lift shadow on Map, Board, and Map Layout Picker (Elevation::SelectionGlass; alpha .30 on dark themes) */
+  --q-sh-selection-glass: 0 2px 4px rgba(0,0,0,.12); /* ui/tokens.rs: Linear --shadow-sm lift shadow (Elevation::SelectionGlass; alpha .40 on dark themes) */
 }
 :root, .t-paper { /* Paper, values computed from theme.rs build() */
   --q-desk: #efebe3;

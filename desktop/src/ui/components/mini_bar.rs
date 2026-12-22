@@ -8,7 +8,7 @@ use rune::{Color, El, Icon, row};
 
 use super::icon_button::{IconButton, IconButtonSize};
 use crate::theme::Pal;
-use crate::ui::tokens::{Elevation, Zone, radius, size, space};
+use crate::ui::tokens::{Elevation, Zone, border, radius, size, space};
 
 pub const MINI_BTN: f32 = size::MINI_BTN;
 pub const MINI_BAR_H: f32 = size::MINI_BAR_H;
@@ -24,7 +24,7 @@ pub const TOOLBAR_H: f32 = size::TITLEBAR_H;
 pub const TOOLBAR_PX: f32 = space::PX_4;
 pub const TOOLBAR_GAP: f32 = space::PX_2;
 pub const TOOLBAR_SEP_H: f32 = 16.0;
-pub const TOOLBAR_SEP_MX: f32 = 5.0;
+pub const TOOLBAR_SEP_MX: f32 = space::PX_4;
 pub const TOOLBAR_RADIUS: f32 = radius::CONTROL;
 
 /// Width of a primary 40 pt [`toolbar_bar`] holding `buttons` `IconButtonSize::Md` controls and
@@ -33,7 +33,7 @@ pub fn toolbar_bar_w(buttons: usize, seps: usize) -> f32 {
     let items = buttons + seps;
     2.0 * TOOLBAR_PX
         + buttons as f32 * size::CONTROL_PANEL
-        + seps as f32 * (1.0 + 2.0 * TOOLBAR_SEP_MX)
+        + seps as f32 * (border::HAIRLINE + 2.0 * TOOLBAR_SEP_MX)
         + items.saturating_sub(1) as f32 * TOOLBAR_GAP
 }
 
@@ -43,10 +43,10 @@ pub fn mini_bar_w(n: usize) -> f32 {
 }
 
 /// Shared floating toolbar backing (mini-bars, formatting toolbar, toasts, notices and canvas
-/// HUD): the opaque page background, so nothing under a bar reads through its buttons, a 1 pt
-/// border, and `Elevation::Toolbar` scaled by `k`.
+/// HUD): the opaque page background, so nothing under a bar reads through its buttons, a 0.5 pt
+/// hairline border, and `Elevation::Toolbar` scaled by `k`.
 pub fn toolbar_surface(e: El, p: &Pal, k: f32) -> El {
-    Elevation::Toolbar.apply(e.fill(p.bg).border(k, p.line), p, k)
+    Elevation::Toolbar.apply(e.fill(p.bg).border(border::HAIRLINE * k, p.line), p, k)
 }
 
 /// Shared primary 40 pt toolbar row (without surface backing, for bars whose backing reveals on

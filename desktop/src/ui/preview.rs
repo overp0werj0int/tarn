@@ -3221,7 +3221,7 @@ pub fn bloom_card(v: V) -> Option<El> {
         .w(place.w)
         .max_w(BLOOM_MAX_W)
         .padding(BLOOM_PAD)
-        .radius(radius::FIELD)
+        .radius(radius::DIALOG)
         .paint_order(45)
         .role("region")
         .label("Preview card")

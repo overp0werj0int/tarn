@@ -11,7 +11,7 @@ use crate::app::App;
 use crate::theme::Pal;
 use crate::ui::V;
 use crate::ui::styles::{self, literal, placeholder_ink};
-use crate::ui::tokens::{FocusRing, Zone, radius, size, space};
+use crate::ui::tokens::{FocusRing, Zone, border, radius, size, space};
 
 /// A text field's placeholder, set through [`Hint::hint`] and never `El::placeholder` directly:
 /// Rune draws a focused field's 1.5 pt caret at the text's start, where the placeholder's first
@@ -70,7 +70,7 @@ pub fn input_frame(p: &Pal, key: impl Into<String>, sz: InputSize, bad: bool, fo
             .center_y()
             .radius(rad)
             .fill(p.bg)
-            .border(1.0, edge)
+            .border(border::CONTROL, edge)
             .border_layout()
             .clip_rounded(rad),
         p,
@@ -89,7 +89,7 @@ pub fn area_frame(p: &Pal, key: impl Into<String>, h: f32, bad: bool, focused: b
             .px(space::PAD_INPUT_X)
             .radius(radius::FIELD)
             .fill(p.bg)
-            .border(1.0, if bad { p.err } else { p.line })
+            .border(border::CONTROL, if bad { p.err } else { p.line })
             .border_layout()
             .scroll(ScrollSpec { stick_bottom: false }),
         p,
@@ -112,7 +112,7 @@ pub fn secret_toggle(
         .h_full()
         .px(space::PAD_INPUT_X)
         .center()
-        .border_sides([0.0, 0.0, 0.0, 1.0], p.line)
+        .border_sides([0.0, 0.0, 0.0, border::HAIRLINE], p.line)
         .border_layout()
         .hover_group()
         .role("button")
@@ -259,7 +259,7 @@ pub fn mono_box(p: &Pal, key: impl Into<String>, value: impl Into<String>, wrap:
         col()
             .key(key.into())
             .w_full()
-            .py(7.0)
+            .py(space::PX_8)
             .px(space::PAD_INPUT_X)
             .radius(radius::FIELD)
             .fill(p.code)

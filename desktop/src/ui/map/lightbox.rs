@@ -21,7 +21,7 @@ use crate::ui::tokens::space;
 
 /// The card's padding, the gap around the image, and the header and footer bar heights.
 const PAD: f32 = 12.0;
-const GAP: f32 = 10.0;
+const GAP: f32 = 8.0;
 const HEAD_H: f32 = 28.0;
 const BAR_H: f32 = 28.0;
 /// Minimum card content width so the header title and mini-bar stay well separated.

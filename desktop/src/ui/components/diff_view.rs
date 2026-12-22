@@ -9,7 +9,7 @@ use rune::{Color, El, ScrollSpec, TextStyle, col, el, row, text};
 use crate::roles::{Roles, mix};
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{radius, space};
+use crate::ui::tokens::{border, radius, space};
 
 /// Semantic kind of one line inside [`DiffView`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,7 +142,7 @@ impl<'a> DiffView<'a> {
             .px(self.pad_x)
             .gap(space::PX_8)
             .center_y()
-            .border_sides([0.0, 0.0, 1.0, 0.0], c.hairline_soft);
+            .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline_soft);
         if let Some(lead) = self.head_leading {
             head = head.child(lead);
         }

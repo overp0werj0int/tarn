@@ -113,9 +113,9 @@ pub fn name_tip(path: &str) -> String {
     }
 }
 
-/// Hairline vertical separator between button groups in toolbars and bars.
+/// Hairline vertical separator between button groups in toolbars and bars (`0.5 pt`).
 pub fn bar_sep(p: &Pal, key: impl Into<String>, h: f32) -> El {
-    el().key(key.into()).w(1.0).h(h).fill(p.line)
+    el().key(key.into()).w(crate::ui::tokens::border::HAIRLINE).h(h).fill(p.line)
 }
 
 /// The width `dots` takes: none where the system or the window manager draws window buttons

@@ -20,7 +20,7 @@ use super::panel;
 use super::styles::{medium, nav};
 use super::icons::{CHEVRON_DOWN, CIRCLE_DASHED, GEAR, PLUS, SEARCH, TAG, TRASH};
 use super::components::{Hint, Button, ButtonVariant, IconButton, IconButtonSize, InputSize, SearchField, ToggleKind, panel_scroll, status_dot};
-use super::tokens::Zone;
+use super::tokens::{Zone, border};
 use crate::app::App;
 use crate::roles::Roles;
 
@@ -93,7 +93,7 @@ pub fn sidebar(v: V) -> El {
         .min_h(0.0)
         .fill(p.side);
     if overlay {
-        side = side.border_sides([0.0, 1.0, 0.0, 0.0], c.hairline).border_layout();
+        side = side.border_sides([0.0, border::HAIRLINE, 0.0, 0.0], c.hairline).border_layout();
     } else if bar_top > 0.0 {
         side = side.child(el().key("side-top-edge").w_full().h(bar_top).window_drag());
     }
@@ -129,7 +129,7 @@ fn header(v: V) -> El {
         .w_full()
         .h(super::titlebar::BAR_H)
         .pr(BAR_PAD)
-        .gap(6.0)
+        .gap(8.0)
         .center_y()
         .window_drag()
         .child(super::titlebar::corner_room().w(super::titlebar::CORNER_W));
@@ -271,7 +271,7 @@ fn search_bar(v: V) -> El {
         .child(search_field(v));
     if v.s.results().is_some() {
         let c = Roles::panel(v.p);
-        bar = bar.border_sides([0.0, 0.0, 1.0, 0.0], c.hairline).border_layout();
+        bar = bar.border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline).border_layout();
     }
     bar
 }
@@ -455,7 +455,7 @@ fn foot(v: V) -> El {
         .px(BAR_PAD)
         .gap(4.0)
         .center_y()
-        .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline)
+        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
         .border_layout()
         .role("toolbar")
         .label("Sidebar footer")

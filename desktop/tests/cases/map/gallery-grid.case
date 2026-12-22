@@ -8,7 +8,7 @@ expect: rect:map-card:3: [{any}]
 expect: rect:map-thumb:3:0: [{any}]
 expect: rect:map-thumb:3:1: [{any}]
 expect: rect:map-thumb:3:2: [{any}]
-expect: rect:lightbox-pic: [536.5, 90.0, 207.0, 620.0]
+expect: rect:lightbox-pic: [536.0, 88.0, 208.0, 624.0]
 expect: text:lightbox-caption: 'three'
 expect: selected: map-node:3
 --- before

@@ -19,7 +19,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::icons::keycap_icon;
 use crate::ui::styles::{self, keys, scale};
-use crate::ui::tokens::{radius, space};
+use crate::ui::tokens::{border, radius, space};
 
 /// Canonical square keycap side (including `1 pt` border on each side -> `18 × 18 pt` inner box).
 pub const KBD_SIDE: f32 = 20.0;
@@ -29,10 +29,10 @@ pub const KBD_FONT: f32 = scale::CAPTION;
 pub const KBD_LH: f32 = 13.0;
 /// Geometric keycap icon box (`10.24 * 200/256 = 8.00 pt` ink span, matching `11 pt` cap-height ink).
 pub const KBD_ICON: f32 = 10.24;
-/// Horizontal gap between split keycaps in a chord (`[⌃] [⇧] [K]`).
-pub const KBD_SPLIT_GAP: f32 = 3.0;
+/// Horizontal gap between split keycaps in a chord (`[⌃] [⇧] [K]`, `4 pt` on Linear's 4 pt grid).
+pub const KBD_SPLIT_GAP: f32 = space::PX_4;
 /// Horizontal padding for multi-character keycaps (`F1`, `Right-click`) that extend past `KBD_SIDE`.
-pub const KBD_MULTI_PX: f32 = 5.0;
+pub const KBD_MULTI_PX: f32 = space::PX_4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum KeyPiece {
@@ -132,7 +132,7 @@ fn build_single_cap(c: &Roles, tok: &str) -> El {
     let base = row()
         .radius(radius::INNER)
         .fill(c.raised)
-        .border(1.0, c.hairline)
+        .border(border::HAIRLINE, c.hairline)
         .border_layout()
         .center();
     if let Some(ic) = keycap_icon(tok) {

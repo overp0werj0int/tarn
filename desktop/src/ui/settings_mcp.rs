@@ -9,7 +9,7 @@ use super::components::{
     settings_seg, settings_seg_literal, status_dot, switch, tag_badge,
 };
 use super::settings::{block, row_};
-use super::tokens::{Zone, radius, space, state};
+use super::tokens::{Zone, border, radius, space, state};
 use crate::app::App;
 use crate::store::{MCP_TOOLS, new_token};
 use super::styles::{self, literal, scale};
@@ -68,19 +68,19 @@ pub fn mcp(v: V) -> El {
         let grid = col()
             .key("http")
             .w_full()
-            .gap(14.0)
-            .pb(18.0)
+            .gap(space::PX_16)
+            .pb(space::PX_16)
             .child(
                 row()
                     .key("http-top")
                     .w_full()
-                    .gap(12.0)
-                    .child(col().key("port").w(110.0).gap(6.0).child(label("Port", styles::control_medium(), p.ink2)).child(literal_field(v, "mcp-port", "Port", port, "", false, false, f32::INFINITY, |s, t| {
+                    .gap(space::PX_12)
+                    .child(col().key("port").w(112.0).gap(space::PX_8).child(label("Port", styles::control_medium(), p.ink2)).child(literal_field(v, "mcp-port", "Port", port, "", false, false, f32::INFINITY, |s, t| {
                         let digits: String = t.chars().filter(|c| c.is_ascii_digit()).take(5).collect();
                         s.settings_mut().mcp.port = digits;
                     })))
                     .child(
-                        col().key("addr").grow(1.0).min_w(0.0).gap(6.0).child(label("Address", styles::control_medium(), p.ink2)).child(
+                        col().key("addr").grow(1.0).min_w(0.0).gap(space::PX_8).child(label("Address", styles::control_medium(), p.ink2)).child(
                             mono_box(p, "addr-box", url(v), false),
                         ),
                     ),
@@ -89,7 +89,7 @@ pub fn mcp(v: V) -> El {
                 col()
                     .key("token")
                     .w_full()
-                    .gap(6.0)
+                    .gap(space::PX_8)
                     .child(
                         row()
                             .key("token-head")
@@ -139,9 +139,9 @@ pub fn mcp(v: V) -> El {
             .key(row_key.clone())
             .w_full()
             .gap(space::GAP_GROUP)
-            .px(space::PX_6)
-            .mx(-space::PX_6)
-            .py(7.0)
+            .px(space::PX_8)
+            .mx(-space::PX_8)
+            .py(space::PX_8)
             .radius(radius::CONTROL)
             .center_y()
             .opacity(if avail { 1.0 } else { state::DISABLED_BORDERED })
@@ -228,13 +228,13 @@ pub fn mcp(v: V) -> El {
             .w_full()
             .pt(16.0)
             .pb(4.0)
-            .border_sides([1.0, 0.0, 0.0, 0.0], p.line)
+            .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
             .border_layout()
             .child(
                 row()
                     .key("client-head")
                     .w_full()
-                    .gap(12.0)
+                    .gap(space::PX_12)
                     .center_y()
                     .justify_between()
                     .child(col().key("text").min_w(0.0).child(label("Client configuration", styles::row_title(), p.ink)).child(super::settings::desc_text(v, "Paste this into the AI app's MCP settings.")))
@@ -245,7 +245,7 @@ pub fn mcp(v: V) -> El {
                         s.mcp_copied_at = Some(std::time::Instant::now());
                     })),
             )
-            .child(el().key("cfg").w_full().mt(space::PX_12).radius(radius::FIELD).fill(p.code).scroll_x().child(text(cfg).font(styles::mono_code(scale::MONO_SM, styles::mono_line(scale::MONO_SM))).color(p.ink2).py(space::PX_12).px(14.0)))
+            .child(el().key("cfg").w_full().mt(space::PX_12).radius(radius::FIELD).fill(p.code).scroll_x().child(text(cfg).font(styles::mono_code(scale::MONO_SM, styles::mono_line(scale::MONO_SM))).color(p.ink2).py(space::PX_12).px(space::PX_12)))
             .child(
                 row()
                     .key("mcp-status")

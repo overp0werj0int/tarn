@@ -2,9 +2,9 @@ Typing a hidden command synonym in Ctrl+K dynamically promotes Commands above we
 note: Home.md
 state: {"mode": "source", "right_open": false}
 events: key:k+cmd@0.2 key:Down@0.4 key:Down@0.6 type:preferences@0.9
-expect: rect:pal-sec-commands: [344.0, 172.0, 592.0, 22.0]
+expect: rect:pal-sec-commands: [344.0, 176.0, 592.0, 24.0]
 expect: text:pal-sec-commands: 'COMMANDS · 1'
-expect: rect:pal-sec-notes: [344.0, 226.0, 592.0, 26.0]
+expect: rect:pal-sec-notes: [344.0, 230.0, 592.0, 28.0]
 expect: text:pal-sec-notes: 'NOTES · 1'
 expect: text:pal-0: 'Open settings ⌃ ,'
 expect: text:pal-1: 'Project References'

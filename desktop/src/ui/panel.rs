@@ -10,11 +10,11 @@ use super::styles::{nav, panel_line};
 pub const CAPTION: f32 = 10.0;
 pub const BODY_SMALL: f32 = 11.0;
 pub const BODY: f32 = 12.0;
-/// A caption's distance from the top of its section. Its left edge is the rows' text edge,
-/// `TEXT_X`.
-pub const CAPTION_Y: f32 = 18.0;
-/// From a caption to the first row under it.
-pub const CAPTION_GAP: f32 = 10.0;
+/// A caption's distance from the top of its section (`16 pt` on 4 pt grid). Its left edge is the
+/// rows' text edge, `TEXT_X`.
+pub const CAPTION_Y: f32 = 16.0;
+/// From a caption to the first row under it (`8 pt` element gap).
+pub const CAPTION_GAP: f32 = 8.0;
 /// The room a focused row's ring takes past the row's edge: its 3 point gap and 2 point stroke
 /// (`ui::focus_ring`). A side list keeps it clear at both ends, at rest and as a row scrolls in
 /// to take focus (RING).
@@ -23,7 +23,7 @@ pub const RING_ROOM: f32 = 5.0;
 pub const INSET: f32 = super::tokens::space::PX_8;
 /// A row's text starts here, plus `INDENT` a level (`INSET + 8`, aligned with sidebar, SP-01).
 pub const TEXT_X: f32 = INSET + super::tokens::space::PX_8;
-pub const INDENT: f32 = 14.0;
+pub const INDENT: f32 = 12.0;
 /// A row's text ends this far from the panel's right edge.
 pub const RIGHT: f32 = super::tokens::space::PX_16;
 const RADIUS: f32 = super::tokens::radius::CONTROL;

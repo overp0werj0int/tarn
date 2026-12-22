@@ -261,6 +261,10 @@ fn build_segmented(
         r = r.label(lbl);
     }
 
+    let item_rad = match behavior {
+        SegBehavior::RadioGroup => radius::INNER,
+        SegBehavior::ToolbarGroup => radius::CONTROL,
+    };
     let mut sweep_items = Vec::with_capacity(segs.len());
     for (i, sg) in segs.into_iter().enumerate() {
         let on = sg.on && sg.disabled_reason.is_none();
@@ -283,7 +287,7 @@ fn build_segmented(
                 .key(seg_key)
                 .size(w, h)
                 .center()
-                .radius(radius::CONTROL)
+                .radius(item_rad)
                 .label(a11y)
                 .help(reason)
                 .disabled(true)
@@ -304,7 +308,7 @@ fn build_segmented(
             .key(seg_key.clone())
             .size(w, h)
             .center()
-            .radius(radius::CONTROL)
+            .radius(item_rad)
             .fill(Color::TRANSPARENT)
             .hover_group()
             .label(a11y)
@@ -401,8 +405,8 @@ fn build_segmented(
             .key(format!("{key}-indicator-clip"))
             .pin(Some(0.0), Some(0.0), None, None)
             .size(active_w, h)
-            .radius(radius::CONTROL)
-            .clip_rounded(radius::CONTROL)
+            .radius(item_rad)
+            .clip_rounded(item_rad)
             .frame_motion(pill_anim)
             .inert()
             .child(sweep_row);
@@ -412,7 +416,7 @@ fn build_segmented(
                 el().key(format!("{key}-indicator"))
                     .pin(Some(track_pad + active_x), Some(track_pad), None, None)
                     .size(active_w, h)
-                    .radius(radius::CONTROL)
+                    .radius(item_rad)
                     .fill(p.bg)
                     .paint_order(1)
                     .frame_motion(pill_anim)
@@ -427,7 +431,7 @@ fn build_segmented(
                 el().key(format!("{key}-indicator"))
                     .pin(Some(track_pad + active_x), Some(track_pad), None, None)
                     .size(active_w, h)
-                    .radius(radius::CONTROL)
+                    .radius(item_rad)
                     .paint_order(1)
                     .frame_motion(pill_anim)
                     .inert()

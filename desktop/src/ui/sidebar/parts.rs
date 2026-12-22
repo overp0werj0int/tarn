@@ -27,8 +27,8 @@ pub(super) const END_TEXT: f32 = 7.0;
 pub(super) const GAP: f32 = super::super::tokens::space::GAP_MICRO;
 /// A single-line row's height, aligned with the outline panel (`SZ-05`, `CONTROL_PANEL`).
 pub(super) const ROW_H: f32 = super::super::tokens::size::CONTROL_PANEL;
-/// A two-row row's height: 12 pt title and 10 pt caption with generous breathing room (SB-07).
-pub(super) const TWO_ROWS_H: f32 = 38.0;
+/// A two-row row's height: 12 pt title and 10 pt caption (`40 pt` on Linear's 4 pt grid, SB-07).
+pub(super) const TWO_ROWS_H: f32 = 40.0;
 /// A row's corners.
 pub(super) const RADIUS: f32 = super::super::tokens::radius::CONTROL;
 /// An inner control's corners inside a `RADIUS` row or field (`TYPOPOLISH`).
@@ -72,21 +72,21 @@ fn label_parts(p: &Pal, out: El, name: &str, count: String) -> El {
 /// (24 pt, SB-08). When `inset` is true it applies `mx(INSET)`; pass false when an outer row
 /// already provides horizontal inset (such as the vault header row with its sort trigger).
 pub(super) fn label_row(p: &Pal, key: &str, lead: Option<El>, name: &str, count: String, inset: bool) -> El {
-    let mut out = row().key(key).h(LABEL_H).px(ROW_PX).gap(6.0).center_y().radius(RADIUS);
+    let mut out = row().key(key).h(LABEL_H).px(ROW_PX).gap(8.0).center_y().radius(RADIUS);
     if inset {
         out = out.mx(INSET);
     }
     // The lead sits in a folder icon's place, centred on the icon axis, the name in the name column.
     let out = match lead {
-        Some(lead) => out.pl(ROW_PX - ICON_IN).child(row().w(super::ICON).mr(COL - super::ICON + ICON_IN - 6.0).justify_center().center_y().child(lead)),
+        Some(lead) => out.pl(ROW_PX - ICON_IN).child(row().w(super::ICON).mr(COL - super::ICON + ICON_IN - 8.0).justify_center().center_y().child(lead)),
         None => out,
     };
     label_parts(p, out, name, count)
 }
 
-/// A non-interactive section heading in search results (Titles, Text, Tags, Tagged): the spec's
-/// 10 pt top and 5 pt bottom padding over 10 pt text (25 pt tall, SB-05).
+/// A non-interactive section heading in search results (Titles, Text, Tags, Tagged): `12 pt` top
+/// and `4 pt` bottom padding on Linear's 4 pt grid (SB-05).
 pub(super) fn section_label(p: &Pal, key: &str, name: &str, count: String) -> El {
-    let out = row().key(key).mx(INSET).px(ROW_PX).pt(10.0).pb(5.0).gap(6.0).center_y();
+    let out = row().key(key).mx(INSET).px(ROW_PX).pt(12.0).pb(4.0).gap(8.0).center_y();
     label_parts(p, out, name, count)
 }

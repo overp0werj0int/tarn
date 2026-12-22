@@ -1,12 +1,13 @@
 {
   "_note": "Tarn desktop, as built. Every token names where its value lives in desktop/src. Hand-kept; build.py merges it with the themes it reads from theme.rs into tokens.json and tokens.css.",
   "radius": [
-    ["r-inner", 4, "ui/tokens.rs", "controls inside a control-radius bar, row or field; key caps; inline tags"],
-    ["r-control", 6, "ui/tokens.rs", "icon buttons, panel rows, floating bars, menu rows, segments, sidebar search"],
-    ["r-field", 8, "ui/tokens.rs", "text buttons (primary, outline, destructive), dialog inputs, segmented tracks, cards, menus"],
-    ["r-column", 10, "ui/tokens.rs", "board columns"],
-    ["r-dialog", 12, "ui/tokens.rs", "modal dialogs (Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox)"],
-    ["r-pill", 999, "ui/tokens.rs", "toasts, notices, count pills, switches"]
+    ["r-small", 2, "ui/tokens.rs", "micro indicators, typeset controls, minimap rectangles (--radius-small)"],
+    ["r-inner", 4, "ui/tokens.rs", "badges, tags, key caps, checkboxes, inner controls inside 6 pt tracks (--radius-badges)"],
+    ["r-control", 6, "ui/tokens.rs", "buttons, icon buttons, inputs, panel rows, floating bars, menu rows, subtle cards (--radius-buttons)"],
+    ["r-field", 6, "ui/tokens.rs", "inputs, dialog buttons, segmented tracks, subtle cards (--radius-inputs)"],
+    ["r-column", 12, "ui/tokens.rs", "board columns (--radius-cards)"],
+    ["r-dialog", 12, "ui/tokens.rs", "modal dialogs, panel cards, floating popups/menus, main workspace frame (--radius-cards)"],
+    ["r-pill", 9999, "ui/tokens.rs", "toasts, notices, count pills, pill buttons, switches (--radius-pills)"]
   ],
   "size": [
     ["h-titlebar", 40, "ui/tokens.rs", "title bar"],
@@ -17,14 +18,14 @@
     ["icon-bar", 14, "ui/components/icon_button.rs", "icons in 24 pt title-bar and 28 pt panel/dialog-close buttons"],
     ["icon-toolbar", 16, "ui/components/icon_button.rs", "formatting toolbar icons in 28 pt buttons"],
     ["h-mini-bar", 28, "ui/tokens.rs", "floating mini-bar, map zoom HUD, map add-toolbar"],
-    ["h-seg", 28, "ui/components/segmented.rs", "Settings segment (CONTROL_PANEL) inside 32 pt track; pill_group pills use 24 (CONTROL_BAR)"],
-    ["switch-w", 50, "ui/tokens.rs", "switch track width"],
+    ["h-seg", 28, "ui/components/segmented.rs", "Settings segment (CONTROL_PANEL) inside 32 pt track; segmented_sm uses 24 (CONTROL_BAR)"],
+    ["switch-w", 48, "ui/tokens.rs", "switch track width (4 pt grid)"],
     ["switch-h", 28, "ui/tokens.rs", "switch track height"],
-    ["h-menu-row", 30, "ui/tokens.rs", "menu row"],
+    ["h-menu-row", 28, "ui/tokens.rs", "menu, palette, and settings nav row (compact 4 pt grid, aligned with sidebar/outline rows)"],
     ["h-panel-row", 28, "ui/sidebar/parts.rs", "shared sidebar and outline single-line row"],
-    ["h-side-tab", 35, "ui/sidebar/parts.rs", "sidebar two-line row (open tab, search result)"],
+    ["h-side-tab", 40, "ui/sidebar/parts.rs", "sidebar two-line row (open tab, search result; 4 pt grid)"],
     ["h-side-label", 24, "ui/sidebar/parts.rs", "sidebar section label"],
-    ["h-footer", 41, "ui/tokens.rs", "shared sidebar and outline footer height"],
+    ["h-footer", 40, "ui/tokens.rs", "shared sidebar and outline footer height (aligned with titlebar on 4 pt grid)"],
     ["w-outline", 236, "ui/tokens.rs", "docked outline panel width"],
     ["w-dialog-sm", 400, "ui/tokens.rs", "narrow modal dialog max width (Lock)"],
     ["w-dialog-md", 460, "ui/tokens.rs", "medium modal dialog max width (Trash)"],
@@ -35,15 +36,15 @@
     ["sp-micro", 1, "ui/tokens.rs", "between adjacent list rows or mini-bar buttons"],
     ["sp-track", 2, "ui/tokens.rs", "track inset inside segmented controls, mini-bars and switches"],
     ["sp-tight", 4, "ui/tokens.rs", "between icon and count, or tight bar controls"],
-    ["sp-field", 6, "ui/tokens.rs", "between a field label and its input, or dialog title and description"],
+    ["sp-field", 8, "ui/tokens.rs", "between a field label and its input, or dialog title and description (Linear 8 pt element gap)"],
     ["sp-control", 8, "ui/tokens.rs", "panel row inset, row padding, gap between adjacent buttons"],
-    ["sp-input-x", 10, "ui/tokens.rs", "horizontal padding inside single-line inputs and menu rows"],
-    ["sp-button-x", 12, "ui/tokens.rs", "horizontal padding inside text buttons and form-group gaps"],
+    ["sp-input-x", 12, "ui/tokens.rs", "horizontal padding inside single-line inputs (4 pt grid)"],
+    ["sp-button-x", 12, "ui/tokens.rs", "horizontal padding inside outline/ghost buttons (16 pt for primary Md) and form-group gaps"],
     ["sp-section", 16, "ui/tokens.rs", "panel text start and section gaps inside dialogs"],
-    ["sp-dialog", 24, "ui/tokens.rs", "modal dialog padding and minimum window margin per side"],
+    ["sp-dialog", 24, "ui/tokens.rs", "modal dialog padding and minimum window margin per side (Linear 24 pt card padding)"],
     ["sp-dialog-wide", 32, "ui/tokens.rs", "wide body padding in Settings"],
-    ["scroll-fade-panel", 14, "ui/tokens.rs", "edge fade height for scrolling side panels"],
-    ["scroll-fade-dialog", 28, "ui/tokens.rs", "edge fade height for scrolling modal sheets"]
+    ["scroll-fade-panel", 16, "ui/tokens.rs", "edge fade height for scrolling side panels (4 pt grid)"],
+    ["scroll-fade-dialog", 28, "ui/tokens.rs", "edge fade height for scrolling modal sheets (4 pt grid)"]
   ],
   "type": [
     ["fs-caption", 10, "ui/styles.rs", "section labels, capitals, 1 px tracking; compact key caps (14 px line)"],
@@ -85,12 +86,12 @@
     ["ring-inset", "2 wide, 2 inside, ink", "ui/tokens.rs", "controls seated inside a bordered input box"]
   ],
   "shadow": [
-    ["sh-toolbar", "0 2px 10px -2px rgba(0,0,0,.10)", "ui/tokens.rs", "floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (Elevation::Toolbar; alpha .32 on dark themes)"],
-    ["sh-card", "0 3px 10px rgba(30,20,5,.085), 0 1px 2px rgba(30,20,5,.055)", "ui/tokens.rs", "elevated inset panel cards: docked sidebar Open tabs shelf (Elevation::Card; neutral black .38/.28 on dark themes)"],
-    ["sh-popup", "0 0 0 1px rgba(30,20,5,.10), 0 14px 34px -10px rgba(40,28,10,.30)", "ui/tokens.rs", "menus, find bar, layout picker, Zen floating card (Elevation::Popup; neutral black on dark themes)"],
-    ["sh-dialog", "0 0 0 1px rgba(30,20,5,.10), 0 24px 60px -16px rgba(40,28,10,.38)", "ui/tokens.rs", "all modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox (Elevation::Dialog; neutral black on dark themes)"],
-    ["sh-seg", "0 1px 2px rgba(40,28,10,.14), 0 0 0 1px rgba(40,28,10,.05)", "ui/tokens.rs", "raised active segment inside a segmented track (Elevation::Segment; neutral black on dark themes)"],
+    ["sh-toolbar", "0 2px 4px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-sm for floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (Elevation::Toolbar; alpha .40 on dark themes)"],
+    ["sh-card", "inset 0 0 0 1px var(--q-line)", "ui/tokens.rs", "Linear --shadow-subtle inset hairline border for embedded panel cards with no outer drop shadow (Elevation::Card; adds inset 0 1px 0 rgba(255,255,255,.04) on dark themes)"],
+    ["sh-popup", "0 0 0 1px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-subtle-4 for menus, find bar, layout picker, Zen floating card (Elevation::Popup; dark themes use inset top sheen + .50/.40 black)"],
+    ["sh-dialog", "0 0 0 1px rgba(0,0,0,.08), 0 4px 32px rgba(0,0,0,.20)", "ui/tokens.rs", "Linear --shadow-xl for all modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox (Elevation::Dialog; dark themes use inset top sheen + .50/.60 black)"],
+    ["sh-seg", "0 1px 2px rgba(0,0,0,.10), 0 0 0 1px rgba(0,0,0,.06)", "ui/tokens.rs", "raised active segment and primary CTA tactile micro-shadow (Elevation::Segment; dark themes use .35/.20 black)"],
     ["sh-knob", "0 1px 2px rgba(0,0,0,.25)", "ui/tokens.rs", "switch knob (Elevation::Knob)"],
-    ["sh-selection-glass", "0 2px 8px -1px rgba(0,0,0,.12)", "ui/tokens.rs", "sliding selection glass lift shadow on Map, Board, and Map Layout Picker (Elevation::SelectionGlass; alpha .30 on dark themes)"]
+    ["sh-selection-glass", "0 2px 4px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-sm lift shadow (Elevation::SelectionGlass; alpha .40 on dark themes)"]
   ]
 }

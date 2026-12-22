@@ -5,14 +5,14 @@
 
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Elevation, radius, space};
+use crate::ui::tokens::{Elevation, border, radius, space};
 
 /// Builds Tarn's `HelpLook` for the active palette `p`.
 pub fn tooltip_look(p: &Pal) -> rune::HelpLook {
     rune::HelpLook::system(p.dark)
         .fill(p.bg)
         .ink(p.ink)
-        .ring(1.0, p.line)
+        .ring(border::HAIRLINE, p.line)
         .radius(radius::CONTROL)
         .padding(space::PX_8, space::PX_4)
         .font(styles::tooltip())

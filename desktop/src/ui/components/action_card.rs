@@ -10,7 +10,7 @@ use super::{Control, Selectable, label};
 use crate::app::App;
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Zone, radius, space};
+use crate::ui::tokens::{Zone, border, radius, space};
 
 /// Clickable bordered action card with optional leading icon, title, muted description, and
 /// trailing arrow cue.
@@ -27,13 +27,12 @@ pub fn action_card(
     let mut card = row()
         .key(key.clone())
         .w_full()
-        .px(space::PX_16)
-        .py(14.0)
+        .padding(space::PX_16)
         .gap(space::GAP_SECTION)
         .center_y()
-        .radius(radius::FIELD)
+        .radius(radius::DIALOG)
         .fill(p.bg)
-        .border(1.0, p.line)
+        .border(border::HAIRLINE, p.line)
         .border_layout()
         .role("button")
         .label(title_str.clone());

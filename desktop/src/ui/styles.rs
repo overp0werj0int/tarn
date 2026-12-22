@@ -295,9 +295,9 @@ pub fn body() -> TextStyle {
     sans(scale::BODY, weight::REGULAR)
 }
 
-/// Single-line text field content (13 pt regular Inter Variable).
+/// Single-line dialog text field content (14 pt regular Inter Variable, matching Linear Text Input).
 pub fn field() -> TextStyle {
-    sans(scale::BODY, weight::REGULAR)
+    sans(scale::ROW_TITLE, weight::REGULAR)
 }
 
 /// Command palette search input (15 pt regular Inter Variable).

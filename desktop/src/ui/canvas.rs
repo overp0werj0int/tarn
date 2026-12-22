@@ -1106,10 +1106,10 @@ pub(super) fn view(v: V) -> El {
         let find_bar = popup_frame(row(), p)
             .key("canvas-find-bar")
             .px(space::PX_8)
-            .py(space::PX_6)
-            .gap(space::PX_6)
+            .py(space::PX_8)
+            .gap(space::PX_8)
             .center_y()
-            .radius(radius::FIELD)
+            .radius(radius::CONTROL)
             .child(
                 input_frame(p, "canvas-find-frame", InputSize::Panel, false, false)
                     .w(184.0)
@@ -3732,8 +3732,8 @@ fn fmt_popout(p: &crate::theme::Pal, label: impl Into<String>) -> El {
         .w(FMT_POPOUT_W)
         .px(space::PX_12)
         .py(space::PX_12)
-        .gap(space::PX_10)
-        .radius(radius::FIELD)
+        .gap(space::PX_12)
+        .radius(radius::DIALOG)
         .on_press(|_: &mut App| {})
 }
 

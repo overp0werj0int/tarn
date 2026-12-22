@@ -13,7 +13,7 @@ use super::super::lists;
 use super::super::styles::nav;
 use super::super::icons::{CANVAS, CHEVRON_DOWN, CLOSE, IMAGE};
 use super::super::components::{Highlight, IconButton, IconButtonSize, active_bar, name_tip, note_status_icons};
-use super::super::tokens::{Elevation, Zone};
+use super::super::tokens::{Elevation, Zone, border};
 use super::ICON;
 use super::parts::{COL, GAP, ICON_IN, OUT_TEXT, RADIUS, ROW_TEXT, TAB_TITLE_LH, TWO_ROWS_H, caption_style};
 use super::tree::last_part;
@@ -22,8 +22,8 @@ use crate::md;
 use crate::roles::Roles;
 use crate::sidebar::Reorder;
 
-/// Single-line tab row height (inactive root tab with unique name, or active root tab with no sections).
-pub(super) const SINGLE_TAB_H: f32 = 34.0;
+/// Single-line tab row height (`32 pt` on Linear's 4 pt grid).
+pub(super) const SINGLE_TAB_H: f32 = 32.0;
 /// Two-line tab row height (active tab with sections, or subfolder/duplicate-name tab).
 const TAB_H: f32 = TWO_ROWS_H;
 /// The spring the tabs a lifted tab passes step aside on.
@@ -319,7 +319,7 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
         .pointer_buttons([PointerButton::Primary, PointerButton::Middle])
         .child(names);
     if has_divider {
-        el = el.border_sides([0.0, 0.0, 1.0, 0.0], c.hairline_soft).border_layout();
+        el = el.border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline_soft).border_layout();
     }
     if sections > 0 {
         el = el.expanded(out);

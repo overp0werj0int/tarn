@@ -12,7 +12,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
 use crate::ui::styles::{self, error_ink};
-use crate::ui::tokens::{Zone, radius, size, space, state};
+use crate::ui::tokens::{Elevation, Zone, border, radius, size, space, state};
 
 /// Visual intent of a text button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,10 +56,16 @@ impl ButtonSize {
 
     const fn px(self, variant: ButtonVariant) -> f32 {
         match variant {
-            ButtonVariant::Ghost | ButtonVariant::GhostAccent => space::PX_8,
-            ButtonVariant::Pill | ButtonVariant::PillError => space::PX_8,
+            ButtonVariant::Primary => match self {
+                ButtonSize::Sm => space::PX_12,
+                ButtonSize::Md => space::PX_16,
+            },
+            ButtonVariant::Ghost | ButtonVariant::GhostAccent | ButtonVariant::Pill | ButtonVariant::PillError => match self {
+                ButtonSize::Sm => space::PX_8,
+                ButtonSize::Md => space::PX_12,
+            },
             _ => match self {
-                ButtonSize::Sm => space::PX_10,
+                ButtonSize::Sm => space::PX_8,
                 ButtonSize::Md => space::PAD_BUTTON_X,
             },
         }
@@ -68,11 +74,7 @@ impl ButtonSize {
     const fn radius(self, variant: ButtonVariant) -> f32 {
         match variant {
             ButtonVariant::Pill | ButtonVariant::PillError => radius::PILL,
-            ButtonVariant::Ghost | ButtonVariant::GhostAccent => radius::PILL,
-            _ => match self {
-                ButtonSize::Sm => radius::CONTROL,
-                ButtonSize::Md => radius::FIELD,
-            },
+            _ => radius::CONTROL,
         }
     }
 }
@@ -262,31 +264,50 @@ impl<'a> Button<'a> {
                 if self.disabled { p.mute } else { rc.readable_dim() },
             )
         } else {
+            let is_md = matches!(self.size, ButtonSize::Md);
             match self.variant {
-                ButtonVariant::Primary => (styles::sans(styles::scale::BODY, styles::weight::MEDIUM), p.on_acc),
-                ButtonVariant::Outline => (styles::control(), if self.disabled { p.mute } else { zone_ink }),
-                ButtonVariant::AccentOutline => (
-                    styles::control_medium(),
-                    if self.disabled { p.mute } else { Roles::readable_on(p.acc, zone_bg, 4.5) },
+                ButtonVariant::Primary => (
+                    styles::sans(
+                        if is_md { styles::scale::ROW_TITLE } else { styles::scale::CONTROL },
+                        styles::weight::MEDIUM,
+                    ),
+                    p.on_acc,
                 ),
-                ButtonVariant::Ghost => (styles::control(), if self.disabled { p.mute } else { zone_ink }),
-                ButtonVariant::GhostAccent => (
-                    styles::control_medium(),
+                ButtonVariant::Outline | ButtonVariant::Ghost => (
+                    if is_md { styles::body() } else { styles::control() },
+                    if self.disabled { p.mute } else { zone_ink },
+                ),
+                ButtonVariant::AccentOutline | ButtonVariant::GhostAccent => (
+                    if is_md {
+                        styles::sans(styles::scale::BODY, styles::weight::MEDIUM)
+                    } else {
+                        styles::control_medium()
+                    },
                     if self.disabled { p.mute } else { Roles::readable_on(p.acc, zone_bg, 4.5) },
                 ),
                 ButtonVariant::Pill => (
-                    styles::sans(styles::scale::SMALL, styles::weight::MEDIUM),
+                    if is_md { styles::body() } else { styles::control() },
                     if self.disabled { p.mute } else { zone_ink },
                 ),
                 ButtonVariant::PillError => (
-                    styles::sans(styles::scale::SMALL, styles::weight::MEDIUM),
+                    if is_md { styles::body() } else { styles::control() },
                     if self.disabled { p.mute } else { error_ink(p) },
                 ),
                 ButtonVariant::Destructive => (
-                    styles::control_medium(),
+                    if is_md {
+                        styles::sans(styles::scale::BODY, styles::weight::MEDIUM)
+                    } else {
+                        styles::control_medium()
+                    },
                     if self.disabled { p.mute } else { error_ink(p) },
                 ),
-                ButtonVariant::ArmedDestructive => (styles::sans(styles::scale::CONTROL, styles::weight::SEMIBOLD), p.bg),
+                ButtonVariant::ArmedDestructive => (
+                    styles::sans(
+                        if is_md { styles::scale::BODY } else { styles::scale::CONTROL },
+                        styles::weight::SEMIBOLD,
+                    ),
+                    p.bg,
+                ),
             }
         };
 
@@ -324,13 +345,13 @@ impl<'a> Button<'a> {
                 let fill = if self.busy { p.button.alpha(state::BUSY) } else { p.button };
                 let e = e.fill(fill);
                 if interactive {
-                    e.hover(p.button_hover).selection_outset(p, self.zone)
+                    Elevation::Segment.apply(e, p, 1.0).hover(p.button_hover).selection_outset(p, self.zone)
                 } else {
                     e
                 }
             }
             ButtonVariant::Outline => {
-                let mut e = e.border(1.0, zone_edge).border_layout();
+                let mut e = e.border(border::CONTROL, zone_edge).border_layout();
                 if let Some(bg) = self.fill_override {
                     e = e.fill(bg);
                 }
@@ -341,8 +362,8 @@ impl<'a> Button<'a> {
                 }
             }
             ButtonVariant::AccentOutline => {
-                let border = if self.disabled { zone_edge } else { p.acc.alpha(0.55) };
-                let mut e = e.border(1.0, border).border_layout();
+                let bcol = if self.disabled { zone_edge } else { p.acc.alpha(0.55) };
+                let mut e = e.border(border::CONTROL, bcol).border_layout();
                 if let Some(bg) = self.fill_override {
                     e = e.fill(bg);
                 }
@@ -365,7 +386,7 @@ impl<'a> Button<'a> {
             }
             ButtonVariant::Pill => {
                 let bg = self.fill_override.unwrap_or(p.soft);
-                let e = e.fill(bg).border(1.0, zone_edge).border_layout();
+                let e = e.fill(bg).border(border::HAIRLINE, zone_edge).border_layout();
                 if interactive {
                     e.hover(self.zone.hover(p)).selection(p, self.zone)
                 } else {
@@ -374,7 +395,7 @@ impl<'a> Button<'a> {
             }
             ButtonVariant::PillError => {
                 let bg = self.fill_override.unwrap_or_else(|| p.err.alpha(0.10));
-                let e = e.fill(bg).border(1.0, p.err.alpha(0.35)).border_layout();
+                let e = e.fill(bg).border(border::HAIRLINE, p.err.alpha(0.35)).border_layout();
                 if interactive {
                     e.hover(self.zone.hover(p)).selection(p, self.zone)
                 } else {
@@ -382,8 +403,8 @@ impl<'a> Button<'a> {
                 }
             }
             ButtonVariant::Destructive => {
-                let border = if self.disabled { zone_edge } else { p.err.alpha(0.65) };
-                let mut e = e.border(1.0, border).border_layout();
+                let bcol = if self.disabled { zone_edge } else { p.err.alpha(0.65) };
+                let mut e = e.border(border::CONTROL, bcol).border_layout();
                 if let Some(bg) = self.fill_override {
                     e = e.fill(bg);
                 }

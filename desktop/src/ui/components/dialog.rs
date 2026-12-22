@@ -10,7 +10,7 @@ use rune::{Color, El, ScrollFade, ScrollSpec, col, el};
 
 use crate::roles::{Roles, mix};
 use crate::theme::Pal;
-use crate::ui::tokens::{Elevation, radius, size, space};
+use crate::ui::tokens::{Elevation, border, radius, size, space};
 
 /// Edge fade height for scrolling modal sheets (`Settings`, `Help`).
 pub const SCROLL_FADE: f32 = space::SCROLL_FADE_DIALOG;
@@ -103,7 +103,7 @@ pub fn dialog_frame(p: &Pal, key: impl Into<String>, max_w: Option<f32>) -> El {
         .key(key.into())
         .radius(radius::DIALOG)
         .fill(p.bg)
-        .border(0.5, edge);
+        .border(border::HAIRLINE, edge);
     if let Some(mw) = max_w {
         e = e.w_full().max_w(mw);
     }
@@ -119,12 +119,12 @@ pub fn dialog_plane() -> El {
 /// border, and theme-aware `Elevation::Popup`.
 pub fn popup_frame(e: El, p: &Pal) -> El {
     let c = Roles::new(p);
-    Elevation::Popup.apply(e.fill(c.bg).border(0.5, c.hairline), p, 1.0)
+    Elevation::Popup.apply(e.fill(c.bg).border(border::HAIRLINE, c.hairline), p, 1.0)
 }
 
 /// Floating bar corner radius and 0.5 px hairline (formatting toolbar and find bar).
 pub fn bar_edge(e: El, c: &Roles) -> El {
-    e.radius(radius::CONTROL).border(0.5, c.hairline)
+    e.radius(radius::CONTROL).border(border::HAIRLINE, c.hairline)
 }
 
 /// Scrolling sheet page with top and bottom edge fades (`Settings`, `Help`).

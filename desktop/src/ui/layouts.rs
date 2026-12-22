@@ -19,9 +19,9 @@ use crate::ui::tokens::{motion, radius};
 const PAD: f32 = 12.0;
 const GAP: f32 = 8.0;
 const TILE_W: f32 = 112.0;
-const TILE_H: f32 = 99.0;
+const TILE_H: f32 = 100.0;
 pub(in crate::ui) const THUMB: [f32; 2] = [100.0, 66.0];
-const TILE_PAD: f32 = 5.0;
+const TILE_PAD: f32 = 4.0;
 const EDGE: f32 = 8.0;
 
 type PickFn = Box<dyn Fn(&mut App, &mut Tx) + 'static>;
@@ -133,8 +133,8 @@ pub(in crate::ui) fn layouts(v: V, source: motion::InputSource) -> Card {
         .absolute(x, v.shell_frame().bar_bottom() + 6.0)
         .w(w)
         .padding(PAD)
-        .gap(10.0)
-        .radius(radius::FIELD)
+        .gap(GAP)
+        .radius(radius::DIALOG)
         .child(header)
         .child(grid)
         .child(foot)
@@ -350,8 +350,8 @@ fn canvas_layouts(v: V, card_id: &str, source: motion::InputSource) -> Card {
         .absolute(x, y)
         .w(w)
         .padding(PAD)
-        .gap(10.0)
-        .radius(radius::FIELD)
+        .gap(GAP)
+        .radius(radius::DIALOG)
         .child(header)
         .child(view_bar)
         .child(grid)
@@ -417,7 +417,7 @@ fn tile(v: V, c: &Roles, item: LayoutTile, idx: usize) -> El {
     let digit = idx + 1;
     let key_badge = kbd(v.p, digit.to_string()).key(format!("layout-key-{digit}"));
     let mut name = row()
-        .gap(5.0)
+        .gap(4.0)
         .center_y()
         .child(key_badge)
         .child(
@@ -433,7 +433,7 @@ fn tile(v: V, c: &Roles, item: LayoutTile, idx: usize) -> El {
         .role("button")
         .size(TILE_W, TILE_H)
         .padding(TILE_PAD)
-        .gap(6.0)
+        .gap(4.0)
         .items_center()
         .justify_center()
         .cursor(rune::Cursor::Pointer)

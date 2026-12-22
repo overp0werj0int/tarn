@@ -13,7 +13,7 @@ use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::icons::{CLOSE, SEARCH};
-use crate::ui::tokens::{FocusRing, Zone, size, space};
+use crate::ui::tokens::{FocusRing, Zone, border, size, space};
 
 /// Style variant of [`SearchField`] — strictly 2 variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,7 +164,7 @@ impl<'a> SearchField<'a> {
                 let mut box_el = input_frame(p, self.box_key, sz, false, self.focused)
                     .pl(space::PX_8)
                     .pr(space::PX_4)
-                    .gap(space::PX_6);
+                    .gap(space::PX_8);
                 if let Some(bg) = self.fill_override {
                     box_el = box_el.fill(bg);
                 }
@@ -181,14 +181,14 @@ impl<'a> SearchField<'a> {
                 box_el
             }
             SearchFieldVariant::Header => {
-                let h = self.min_h.unwrap_or(46.0);
+                let h = self.min_h.unwrap_or(48.0);
                 let mut r = row()
                     .key(self.box_key)
                     .w_full()
                     .px(space::PX_16)
                     .gap(space::PX_8)
                     .center_y()
-                    .border_sides([0.0, 0.0, 1.0, 0.0], p.line)
+                    .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], p.line)
                     .border_layout();
                 if self.wrap_leading {
                     r = r.min_h(h).py(space::PX_8).flex_wrap();

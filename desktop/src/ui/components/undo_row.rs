@@ -12,7 +12,7 @@ use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Zone, motion, radius, size, space};
+use crate::ui::tokens::{Zone, border, motion, radius, size, space};
 
 /// Height (`1.5 pt`) of the draining countdown hairline under the inline `Undo` button.
 pub const DRAIN_H: f32 = 1.5;
@@ -44,7 +44,7 @@ impl UndoRowSize {
     const fn px(self) -> f32 {
         match self {
             UndoRowSize::Sm => space::PX_8,
-            UndoRowSize::Md => space::PX_10,
+            UndoRowSize::Md => space::PX_12,
         }
     }
 
@@ -224,7 +224,7 @@ impl<'a> UndoRow<'a> {
             .center_y()
             .radius(self.size.radius())
             .fill(bg)
-            .border(1.0, border)
+            .border(border::HAIRLINE, border)
             .border_layout()
             .clip_rounded(self.size.radius())
             .role("status")

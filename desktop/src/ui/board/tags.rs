@@ -284,7 +284,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
             .el();
         let sc_untagged = sc.clone();
         list = list
-            .child(el().w_full().h(1.0).my(space::PX_4).fill(c.hairline))
+            .child(el().w_full().h(super::super::tokens::border::HAIRLINE).my(space::PX_4).fill(c.hairline))
             .child(Highlight::menu(p).apply(
                 row()
                     .key("board-tag-toggle:untagged")
@@ -346,12 +346,12 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
             .key(key)
             .w(menu_w)
             .padding(space::PX_4)
-            .radius(radius::FIELD)
+            .radius(radius::DIALOG)
             .role("menu")
             .label("Board tags")
             .focus_group()
             .child(head_row)
-            .child(el().w_full().h(1.0).mb(space::PX_4).fill(c.hairline))
+            .child(el().w_full().h(super::super::tokens::border::HAIRLINE).mb(space::PX_4).fill(c.hairline))
             .child(list_scroll)
             .child(foot),
         p,

@@ -9,15 +9,15 @@ use super::components::{Hint, TagBadge, TagTone, kbd, key_hint, label, tag_badge
 use super::icons::{self, LOCK, WARNING};
 use super::layer::Card;
 use super::styles::{self, nav};
-use super::tokens::{Zone, motion, radius, size, space};
+use super::tokens::{Zone, border, motion, radius, size, space};
 use crate::app::{App, PalMode, Palette};
 use crate::commands::{self, CmdIcon, PalSection, pal_data};
 use crate::keymap::Ctx;
 
-const HEAD_H: f32 = 46.0;
-const PILL_H: f32 = 22.0;
-const SCOPE_BAR_H: f32 = 34.0;
-const SEC_HDR_H: f32 = 22.0;
+const HEAD_H: f32 = 48.0;
+const PILL_H: f32 = size::CONTROL_BAR;
+const SCOPE_BAR_H: f32 = 36.0;
+const SEC_HDR_H: f32 = 24.0;
 const SEC_TOP_GAP: f32 = space::PX_4;
 const LAYER_BOTTOM: f32 = 20.0;
 /// Match regular in-app menus (`ui/menu.rs`): 30 pt row height, 4 pt list padding, 1 pt row gap,
@@ -205,9 +205,9 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
             .w_full()
             .h(SCOPE_BAR_H)
             .px(space::PX_16)
-            .gap(space::PX_6)
+            .gap(space::PX_8)
             .center_y()
-            .border_sides([0.0, 0.0, 1.0, 0.0], p.line)
+            .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], p.line)
             .border_layout()
             .role("tablist")
             .label("Palette scope");

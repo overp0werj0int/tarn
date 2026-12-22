@@ -199,11 +199,11 @@ pub fn sync(v: V) -> El {
     let s = v.s;
     let sy = &s.settings().sync;
     let pid = sy.provider.clone();
-    const PROVIDER_CARD_H: f32 = 58.0;
+    const PROVIDER_CARD_H: f32 = 60.0;
     let w = body_width(v);
     let cols = (((w + 8.0) / 158.0).floor() as usize).max(1);
     let card_w = (w - 8.0 * (cols as f32 - 1.0)) / cols as f32;
-    let mut grid = col().key("providers").w_full().gap(8.0).mt(14.0).role("radiogroup").focus_group();
+    let mut grid = col().key("providers").w_full().gap(8.0).mt(16.0).role("radiogroup").focus_group();
     let mut line = row().key("prow-0").w_full().gap(8.0);
     for (i, pv) in PROVIDERS.iter().enumerate() {
         if i > 0 && i % cols == 0 {
@@ -214,7 +214,7 @@ pub fn sync(v: V) -> El {
         let id = pv.id;
         let inner = col()
             .w_full()
-            .gap(3.0)
+            .gap(4.0)
             .child(text(pv.name).font(sans(scale::BODY, weight::MEDIUM)).color(p.ink).truncate().max_w(card_w - 26.0))
             .child(text(pv.kind).font(styles::small()).color(if on { p.acc } else { p.mute }).truncate().max_w(card_w - 26.0));
         let card = super::components::choice_card(p, format!("pv-{id}"), pv.name, on, None, move |s: &mut App, _: &mut Tx| {
@@ -225,7 +225,7 @@ pub fn sync(v: V) -> El {
             }
         })
         .size(card_w, PROVIDER_CARD_H)
-        .py(super::tokens::space::PX_10)
+        .py(super::tokens::space::PX_8)
         .px(super::tokens::space::PX_12)
         .child(inner);
         line = line.child(card);
@@ -243,7 +243,7 @@ pub fn sync(v: V) -> El {
         _ => Vec::new(),
     };
     // The design's two-column grid: wide fields take a row, others pair up.
-    let mut form = col().key("fields").w_full().gap(14.0).mt(14.0);
+    let mut form = col().key("fields").w_full().gap(16.0).mt(16.0);
     let mut pending: Vec<El> = Vec::new();
     let fields = spec(s, &pid);
     let half = (w - 12.0) / 2.0;
@@ -264,7 +264,7 @@ pub fn sync(v: V) -> El {
     if !pending.is_empty() {
         form = form.child(row().w_full().gap(12.0).children(pending.drain(..)));
     }
-    c = c.child(block(v, "provider-form", pv.full, None).pb(18.0).child(form));
+    c = c.child(block(v, "provider-form", pv.full, None).pb(16.0).child(form));
     let when = |id: &'static str, l: &str| seg(l, sy.when == id, move |s, _| s.settings_mut().sync.when = id.into());
     c = c.child(row_(v, "when", "When to sync", Some("On save uploads a note a moment after you stop typing."), settings_seg(v, "when-seg", vec![when("save", "On save"), when("interval", "Every 5 min"), when("manual", "Manually")])));
     let enc = sy.encrypt;
@@ -285,7 +285,7 @@ pub fn sync(v: V) -> El {
             col()
                 .key("pass")
                 .w_full()
-                .gap(6.0)
+                .gap(8.0)
                 .pb(16.0)
                 .child(label("Passphrase", styles::control_medium(), p.ink2))
                 .child(super::components::literal_field(v, "pass", "Passphrase", pass, "At least 12 characters", true, false, 320.0, |s, t| {
@@ -321,11 +321,11 @@ pub fn sync(v: V) -> El {
             .key("sync-actions")
             .w_full()
             .flex_wrap()
-            .gap(10.0)
+            .gap(8.0)
             .pt(16.0)
             .pb(4.0)
             .center_y()
-            .border_sides([1.0, 0.0, 0.0, 0.0], p.line)
+            .border_sides([super::tokens::border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
             .border_layout()
             .child(
                 Button::primary(p, "test", if s.sync.testing() { "Working…" } else { "Test connection" })
@@ -358,14 +358,14 @@ fn field(v: V, pid: &str, fd: &Field, bad: bool) -> El {
         .justify_between()
         .child(label(fd.label, styles::control_medium(), p.ink2))
         .child(text(fd.hint).font(styles::small()).color(p.mute).truncate().shrink().min_w(0.0).mt(super::baseline_shift(styles::control_medium(), styles::small())));
-    let mut c = col().key(format!("f-{}", fd.key)).gap(6.0).min_w(0.0).child(head);
+    let mut c = col().key(format!("f-{}", fd.key)).gap(8.0).min_w(0.0).child(head);
     let key = fd.key;
     match fd.kind {
         Kind::Text | Kind::Secret => {
             c = c.child(super::components::literal_field(v, &field_key(s, pid, key), fd.label, value, fd.ph, fd.kind == Kind::Secret, bad, f32::INFINITY, move |s, t| set_cfg(s, key, t)));
         }
         Kind::Choice => {
-            let mut r = row().key("opts").w_full().flex_wrap().gap(6.0).role("radiogroup").focus_group();
+            let mut r = row().key("opts").w_full().flex_wrap().gap(8.0).role("radiogroup").focus_group();
             for (i, (ov, ol)) in fd.opts.iter().enumerate() {
                 let on = value == *ov;
                 let ov = *ov;

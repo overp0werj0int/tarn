@@ -13,10 +13,10 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::panel;
 use crate::ui::styles;
-use crate::ui::tokens::{Elevation, radius, space};
+use crate::ui::tokens::{Elevation, border, radius, space};
 
-/// Border thickness of an elevated panel card (`1 pt`).
-pub const CARD_BORDER: f32 = 1.0;
+/// Border thickness of an elevated panel card (`0.5 pt` Linear hairline).
+pub const CARD_BORDER: f32 = border::HAIRLINE;
 
 /// Elevated side-panel card shell (`p.side` fill, `radius::DIALOG`, `1 pt` panel hairline,
 /// rounded inner clip), shared by the docked Open-notes shelf (`Elevation::Card`) and the Zen

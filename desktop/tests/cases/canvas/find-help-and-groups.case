@@ -7,7 +7,7 @@ expect: rect:canvas-card:g2: None
 expect: rect:canvas-card:a: None
 expect: text:canvas-group-name:g1: 'Core · 2'
 expect: text:canvas-find-count: '3 of 3'
-expect: rect:canvas-find-bar: [937.16, 62.0, 326.84, 40.0]
+expect: rect:canvas-find-bar: [929.16, 62.0, 334.84, 44.0]
 expect: rect:canvas-card:c: [591.72, 303.03, 345.56, 243.92]
 expect: rect:cv:c:find-cur: [630.35, 511.34, 83.24, 28.46]
 --- before

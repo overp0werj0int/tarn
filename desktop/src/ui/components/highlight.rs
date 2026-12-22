@@ -12,12 +12,12 @@ use rune::{Color, El, Shadow, el};
 
 use crate::roles::Roles;
 use crate::theme::Pal;
-use crate::ui::tokens::Zone;
+use crate::ui::tokens::{Zone, border, radius};
 
-/// Default corner radius of a spatial selection overlay (`MAP-055`).
-pub const GLASS_R: f32 = 10.0;
+/// Default corner radius of a spatial selection overlay (`MAP-055`, aligned with `radius::CONTROL`).
+pub const GLASS_R: f32 = radius::CONTROL;
 /// Default stroke width for unified Fey/Linear accent selection (`1.5 pt`).
-pub const SELECTION_STROKE_W: f32 = 1.5;
+pub const SELECTION_STROKE_W: f32 = border::ACTIVE;
 /// Outset gap for accent rings around solid-filled controls (`Primary`, `ArmedDestructive`, `Switch`).
 pub const SELECTION_OUTSET_GAP: f32 = 2.0;
 /// Minimum graphic contrast of the accent selection stroke against its surface (`WCAG 2.4.13`, `MAP-055`).
@@ -237,14 +237,14 @@ impl<'a> Highlight<'a> {
         Roles::panel(p).hairline
     }
 
-    /// Applies the unified active-control surface (`active_fill` + `1 pt` `active_border`).
+    /// Applies the unified active-control surface (`active_fill` + `0.5 pt` `active_border`).
     pub fn apply_active_control(e: El, p: &Pal, k: f32) -> El {
-        e.fill(Self::active_fill(p)).border(k, Self::active_border(p))
+        e.fill(Self::active_fill(p)).border(border::HAIRLINE * k, Self::active_border(p))
     }
 
     /// Opaque variant of [`Self::apply_active_control`] composited onto `surface`.
     pub fn apply_active_control_on(e: El, p: &Pal, surface: Color, k: f32) -> El {
-        e.fill(Self::active_fill_on(p, surface)).border(k, Self::active_border(p))
+        e.fill(Self::active_fill_on(p, surface)).border(border::HAIRLINE * k, Self::active_border(p))
     }
 
     fn from_style(p: &'a Pal, mode: PointerMode, style: SelectionStyle, hover_fill: Option<Color>) -> Self {

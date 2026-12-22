@@ -1644,7 +1644,7 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
     }
     Some(
         super::components::popup_frame(el(), v.p)
-            .radius(super::tokens::radius::CONTROL)
+            .radius(super::tokens::radius::DIALOG)
             .key("ac-pop")
             .pin(Some(x), Some(y), None, None)
             .w(POP_W)

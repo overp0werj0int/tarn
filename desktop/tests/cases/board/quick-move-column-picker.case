@@ -3,7 +3,7 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 events: key:M+shift@0.3 key:2@0.6 key:s+cmd@1.0
 expect: rect:board-move-menu: None
 expect: selected: board-card:14672087047627959266
-expect: rect:board-selection: [24.0, 143.0, 264.0, 40.0]
+expect: rect:board-selection: [24.0, 143.0, 264.0, 36.0]
 --- before
 ---
 kanban-plugin: board

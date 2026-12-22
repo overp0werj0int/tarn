@@ -188,7 +188,7 @@ def fsm_buttons_inputs_and_toast(tmp, fast, bin_path):
     sb = parse_rect(r.get("rect:search-box"))
     check(sb is not None and approx(sb[3], 28.0), f"InputSize::Panel search-box height expected 28, got {sb}")
     toast_r = parse_rect(r.get("rect:toast"))
-    check(toast_r is not None and approx(toast_r[3], 30.0), f"toast pill height expected 30, got {toast_r}")
+    check(toast_r is not None and approx(toast_r[3], 32.0), f"toast pill height expected 32, got {toast_r}")
 
     # 2. Undo toast FSM: delete note -> toast-undo (ButtonSize::Sm = 24 pt) -> tap Undo -> note restored
     folder = os.path.join(tmp, "undo_vault")
@@ -342,7 +342,7 @@ def fsm_settings_controls_and_sizes(tmp, fast, bin_path):
     su = parse_rect(r_ed1.get("rect:size-up"))
     sw = parse_rect(r_ed1.get("rect:toolbar-switch"))
     check(su is not None and approx(su[2], 24.0) and approx(su[3], 24.0), f"stepper button size-up expected 24x24, got {su}")
-    check(sw is not None and approx(sw[2], 50.0) and approx(sw[3], 28.0), f"switch expected 50x28, got {sw}")
+    check(sw is not None and approx(sw[2], 48.0) and approx(sw[3], 28.0), f"switch expected 48x28, got {sw}")
     check(r_ed1.get("role:toolbar-switch") == "switch", f"toolbar-switch role expected switch, got {r_ed1.get('role:toolbar-switch')}")
     base_sz = r_ed1.get("text:size-label", "")
 
@@ -400,7 +400,7 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
     pill = parse_rect(r1.get("rect:pal-scope-notes"))
     check(frame is not None and approx(frame[2], 600.0), f"PickerModal palette-frame expected 600 pt wide, got {frame}")
     check(parse_rect(r1.get("rect:pal-scopes")) is not None, f"inline scope strip pal-scopes must render: {r1}")
-    check(pill is not None and approx(pill[3], 22.0), f"inline scope pill height expected 22 pt, got {pill}")
+    check(pill is not None and approx(pill[3], 24.0), f"inline scope pill height expected 24 pt, got {pill}")
     check(r1.get("text:pal-scopes", "").strip("'") == "All Notes Commands Headings Tasks Tags", f"unexpected scope pills: {r1}")
     check(r1.get("text:pal-sec-notes", "").strip("'").startswith("NOTES · "), f"Tab should switch to Notes scope: {r1}")
 

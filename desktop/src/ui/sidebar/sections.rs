@@ -8,7 +8,7 @@ use rune::{El, Live, col, el, icon, row, text};
 use super::super::V;
 use super::super::panel;
 use super::super::styles::{INTER_FEATURES_COUNT, medium, nav};
-use super::super::tokens::{Elevation, Zone, space};
+use super::super::tokens::{Elevation, Zone, border, space};
 use super::super::icons::SORT;
 use super::super::components::{Button, CARD_BORDER, panel_card, panel_scroll, section_header};
 use super::parts::{COUNT_TEXT, END_TEXT, GAP, INSET, LABEL_H, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X, label_row};
@@ -20,8 +20,8 @@ use crate::roles::Roles;
 const CARD_MT: f32 = 4.0;
 /// The card's padding on each side: its text starts at the rows' text edge.
 pub(super) const CARD_PX: f32 = TEXT_X - INSET - CARD_BORDER;
-/// Header height inside the elevated Open card ("Open  4 open").
-const CARD_HEAD_H: f32 = 34.0;
+/// Header height inside the elevated Open card ("Open  4 open", `36 pt` on 4 pt grid).
+const CARD_HEAD_H: f32 = 36.0;
 /// Maximum pinned note rows shown before the `PINNED` section scrolls (`P-SIDE-03`).
 const MAX_AUTO_PINNED: usize = 5;
 /// The room above the vault's label.
@@ -53,7 +53,7 @@ fn pinned_el(v: V) -> Option<El> {
     } else {
         list
     };
-    Some(col().key("pinned-section").w_full().pb(space::PX_6).child(head).child(body))
+    Some(col().key("pinned-section").w_full().pb(space::PX_8).child(head).child(body))
 }
 
 /// Sidebar content lists: in Note mode the Open card takes the room alone (SB-119); in Folder
@@ -113,9 +113,9 @@ fn card_header(v: V, n: usize) -> El {
         .h(CARD_HEAD_H)
         .pl(CARD_PX)
         .pr(END_TEXT - CARD_BORDER)
-        .gap(6.0)
+        .gap(space::PX_8)
         .center_y()
-        .border_sides([0.0, 0.0, 1.0, 0.0], c.hairline)
+        .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline)
         .border_layout()
         .child(text("Open").font(medium(ROW_TEXT)).color(c.text))
         .child(text(format!("{n} open")).font(nav(COUNT_TEXT, false).features(INTER_FEATURES_COUNT)).color(c.faint))
