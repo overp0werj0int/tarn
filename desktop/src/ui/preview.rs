@@ -688,7 +688,7 @@ fn on_link(s: &mut App, id: &str, tx: &mut Tx) {
 pub(super) fn look_ui_at(v: V, width: f32) -> Look {
     let set = v.s.settings();
     let mono = super::styles::ui_mono_family();
-    let b = v.view.and_then(|sp| sp.size_override).unwrap_or(set.size as f32);
+    let b = v.view.and_then(|sp| sp.size_override).or(v.s.active_size_override).unwrap_or(set.size as f32);
     let (asc, desc) = theme::metrics(theme::SANS);
     let (mono_asc, mono_desc) = theme::metrics(mono);
     Look {

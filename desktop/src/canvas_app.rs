@@ -6480,6 +6480,7 @@ impl App {
             layout: None,
             size: [360.0, 400.0],
             zoom: 1.0,
+            size_override: None,
         };
         self.canvas.suppress_auto_undo += 1;
         self.in_view(&scope, |s| {

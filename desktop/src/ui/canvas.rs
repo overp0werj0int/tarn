@@ -2842,24 +2842,7 @@ fn file_card_body(
     if style.font_explicit {
         spec.font_override = Some(style.font);
     }
-    let is_radial_board = mode == Mode::Board
-        && matches!(
-            layout,
-            Some(crate::note_view::ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba))
-        );
-    let view_zoom = if mode == Mode::Map || is_radial_board {
-        1.0
-    } else {
-        s.view_slots
-            .get(&crate::note_view::ViewId::Card(node.id.clone()))
-            .and_then(|sl| sl.reader.text_zoom)
-            .or_else(|| node.prop_f64("viewZoom").filter(|v| v.is_finite() && *v > 0.0).map(|v| v as f32))
-            .unwrap_or(1.0)
-    };
-    if style.size_explicit || (view_zoom - 1.0).abs() > 0.005 {
-        let base_px = if style.size_explicit { style.font_size_px } else { s.settings().size as f32 };
-        spec.size_override = Some((base_px * view_zoom).clamp(8.0, 72.0));
-    }
+    spec.size_override = s.canvas_card_size_override(node, mode, layout);
     spec.ink_override = canvas_ink_color(p, style.text_color);
     if style.fill_color != CanvasFillColor::Surface || !style.framed {
         spec.bg_override = Some(card_fill);

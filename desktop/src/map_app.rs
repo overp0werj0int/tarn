@@ -532,12 +532,21 @@ impl App {
         None
     }
 
+    /// Base body font size for a map view: honors any per-card `size_override` (both via
+    /// `NoteViewSpec` during rendering and via `active_size_override` inside `App::in_view`),
+    /// falling back to `settings().size`.
+    pub fn map_body_size(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
+        view.and_then(|sp| sp.size_override)
+            .or(self.active_size_override)
+            .unwrap_or(self.settings().size as f32)
+    }
+
     /// The layout of the note shown in `view` (`None` = `Primary`), run again only when the text,
     /// the folds, the text size or the fonts change (MAP-045).
     pub fn map_laid_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> Rc<Laid> {
         let map = self.map_of(view);
         let t = self.map_tree_of(view);
-        let b = self.settings().size as f32;
+        let b = self.map_body_size(view);
         let (prose, mono, prose_id, mono_id) = self.fonts();
         let epoch = rune::text::font_epoch();
         let empty = Folds::default();
@@ -957,7 +966,7 @@ impl App {
     fn map_extent(&self) -> [f32; 4] {
         let t = self.map_tree();
         let l = self.map_laid();
-        let font = ui_chip_font(self.settings().size as f32);
+        let font = ui_chip_font(self.map_body_size(None));
         let none = Folds::default();
         let folds = self.map_view().map_or(&none, |v| &v.folds);
         let mut boxes = Vec::new();
@@ -2252,7 +2261,7 @@ impl App {
         let Some(p) = l.at[i] else { return false };
         let ([px, py], z) = self.map_camera();
         let [fx0, fy0, fx1, fy1] = self.map_free();
-        let b = self.settings().size as f32;
+        let b = self.map_body_size(None);
         let room = task_room(&t.nodes[i], b);
         let (x_lo, x_hi, y_lo, y_hi) = if room > 0.0 {
             let lh = page::line(b, 1.45);
@@ -3236,7 +3245,7 @@ impl App {
         let t = self.map_tree();
         let l = self.map_laid();
         let Some(p) = l.at[i] else { return };
-        let b = self.settings().size as f32;
+        let b = self.map_body_size(None);
         let (prose, mono, _, _) = self.fonts();
         let room = task_room(&t.nodes[i], b);
         let st = style(tier(&t, i), b, prose, mono);

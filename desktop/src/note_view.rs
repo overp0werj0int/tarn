@@ -117,6 +117,7 @@ pub enum ViewScope {
         layout: Option<ViewLayout>,
         size: [f32; 2],
         zoom: f32,
+        size_override: Option<f32>,
     },
 }
 
@@ -129,7 +130,7 @@ impl ViewScope {
     pub fn to_spec(&self) -> Option<NoteViewSpec> {
         match self {
             ViewScope::Primary => None,
-            ViewScope::Mounted { id, note, mode, layout, size, zoom } => Some(NoteViewSpec {
+            ViewScope::Mounted { id, note, mode, layout, size, zoom, size_override } => Some(NoteViewSpec {
                 id: id.clone(),
                 note: note.clone(),
                 mode: *mode,
@@ -141,7 +142,7 @@ impl ViewScope {
                 only_lines: None,
                 lifted_out: Vec::new(),
                 font_override: None,
-                size_override: None,
+                size_override: *size_override,
                 ink_override: None,
                 bg_override: None,
                 branch_only: None,
@@ -264,6 +265,7 @@ impl NoteViewSpec {
                 layout: self.layout,
                 size: self.size,
                 zoom: self.zoom.max(0.05),
+                size_override: self.size_override,
             },
         }
     }
@@ -313,6 +315,7 @@ impl App {
                 layout: self.active_layout_override,
                 size: [self.view_w.get(), self.view_h.get()],
                 zoom: self.active_view_zoom,
+                size_override: self.active_size_override,
             },
         }
     }
@@ -402,7 +405,7 @@ impl App {
     /// `App` method unchanged, swaps everything back, and syncs any note text change to every
     /// other mounted editor of that note (`MF1`, `MF2`).
     pub fn in_view<R>(&mut self, scope: &ViewScope, f: impl FnOnce(&mut Self) -> R) -> R {
-        let ViewScope::Mounted { id, note, mode, layout, size, zoom } = scope else {
+        let ViewScope::Mounted { id, note, mode, layout, size, zoom, size_override } = scope else {
             return f(self);
         };
         let mut slot = self.view_slots.remove(id).unwrap_or_default();
@@ -422,6 +425,7 @@ impl App {
         let prev_mode = std::mem::replace(&mut self.mode, *mode);
         let prev_view = std::mem::replace(&mut self.active_view, id.clone());
         let prev_layout = std::mem::replace(&mut self.active_layout_override, *layout);
+        let prev_size_override = std::mem::replace(&mut self.active_size_override, *size_override);
         let prev_zoom = std::mem::replace(&mut self.active_view_zoom, *zoom);
         let prev_vw = self.view_w.replace(size[0]);
         let prev_vh = self.view_h.replace(size[1]);
@@ -481,6 +485,7 @@ impl App {
         self.view_w.set(prev_vw);
         self.view_h.set(prev_vh);
         self.active_view_zoom = prev_zoom;
+        self.active_size_override = prev_size_override;
         self.active_layout_override = prev_layout;
         self.active_view = prev_view;
         self.mode = prev_mode;
@@ -652,6 +657,37 @@ impl App {
         }
     }
 
+    /// Effective base text size override for a canvas file card, shared by card rendering and
+    /// `ViewScope` construction so layout (`map_laid_of`) and drawing (`map_look`) always agree.
+    pub(crate) fn canvas_card_size_override(
+        &self,
+        node: &crate::canvas::CanvasNode,
+        mode: Mode,
+        layout: Option<ViewLayout>,
+    ) -> Option<f32> {
+        let style = crate::canvas_app::CanvasNodeStyle::from_node_with_sketchy(node, self.settings().canvas_sketchy);
+        let is_radial_board = mode == Mode::Board
+            && matches!(
+                layout,
+                Some(ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba))
+            );
+        let view_zoom = if mode == Mode::Map || is_radial_board {
+            1.0
+        } else {
+            self.view_slots
+                .get(&ViewId::Card(node.id.clone()))
+                .and_then(|sl| sl.reader.text_zoom)
+                .or_else(|| node.prop_f64("viewZoom").filter(|v| v.is_finite() && *v > 0.0).map(|v| v as f32))
+                .unwrap_or(1.0)
+        };
+        if style.size_explicit || (view_zoom - 1.0).abs() > 0.005 {
+            let base_px = if style.size_explicit { style.font_size_px } else { self.settings().size as f32 };
+            Some((base_px * view_zoom).clamp(8.0, 72.0))
+        } else {
+            None
+        }
+    }
+
     /// Ticks active mounted note views on the current canvas (drag settle, glides, radial throw,
     /// inline undo expiry) and applies any deferred cross-note navigation from a clicked link.
     pub fn poll_canvas_views(&mut self, t: f64, tx: &mut rune::Tx) -> bool {
@@ -668,6 +704,7 @@ impl App {
                             return None;
                         }
                         let (mode, layout) = crate::canvas_app::node_view_and_layout(n);
+                        let size_override = self.canvas_card_size_override(n, mode, layout);
                         Some(ViewScope::Mounted {
                             id: ViewId::Card(n.id.clone()),
                             note: rel.to_string(),
@@ -675,6 +712,7 @@ impl App {
                             layout,
                             size: [n.width as f32, (n.height as f32 - 28.0).max(80.0)],
                             zoom,
+                            size_override,
                         })
                     })
                     .collect()
@@ -717,6 +755,7 @@ impl App {
             crate::canvas_app::node_view_and_layout(node)
         };
         let zoom = self.active_canvas_zoom();
+        let size_override = self.canvas_card_size_override(node, mode, layout);
         Some(ViewScope::Mounted {
             id: ViewId::Card(node.id.clone()),
             note: rel.to_string(),
@@ -724,6 +763,7 @@ impl App {
             layout,
             size: [node.width as f32, (node.height as f32 - 28.0).max(80.0)],
             zoom,
+            size_override,
         })
     }
 
@@ -740,6 +780,7 @@ impl App {
             layout: pv.layout,
             size: [w, (h - 40.0).max(160.0)],
             zoom: 1.0,
+            size_override: None,
         })
     }
 
@@ -756,6 +797,7 @@ impl App {
             layout: bv.layout,
             size: [w, (h - 38.0).max(160.0)],
             zoom: 1.0,
+            size_override: None,
         })
     }
 

@@ -65,7 +65,7 @@ pub(super) fn branch_color(c: &Roles, branch: usize) -> Color {
 /// (`map_layout::card_max_w`), with dim and faint lifted to read on the canvas, cards and
 /// placeholders across all themes (MAP-074).
 fn map_look(v: V) -> Look {
-    let b = v.s.settings().size as f32;
+    let b = v.s.map_body_size(v.view);
     let mut look = look_ui_at(v, crate::map_layout::card_max_w(b));
     look.c.dim = look.c.readable_dim();
     let bg_card = look.c.on_page(look.c.card);

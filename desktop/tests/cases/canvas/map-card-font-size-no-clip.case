@@ -1,0 +1,34 @@
+A Map card on Canvas with an explicit fontSize override lays out node boxes at the overridden size instead of clipping text inside settings.size boxes.
+note: Features.md
+state: {"left_open": true}
+at: 1.0
+events: tap:canvas:Canvases|Board.canvas@0.2
+expect: rect:cv:m1:map-text-more:1: None
+expect: rect:cv:m1:map-text-more:3: None
+expect: rect:cv:m1:map-text-more:4: None
+--- before
+# Markdown features
+
+## Rendering
+- [ ] Add pure-Rust GPU math rendering
+  - **Why:** Quiet.md proved `katex-rs` works in pure Rust
+
+## Decision
+- [ ] Decide plain-Markdown task metadata
+  - Option A (Obsidian Tasks / TaskForge emoji + ISO standard)
+--- file Canvases/Board.canvas
+{
+  "nodes": [
+    {
+      "id": "m1",
+      "type": "file",
+      "file": "Features.md",
+      "x": 0,
+      "y": 0,
+      "width": 900,
+      "height": 700,
+      "props": { "view": "map", "fontSize": "xl" }
+    }
+  ],
+  "edges": []
+}

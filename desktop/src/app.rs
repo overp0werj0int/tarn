@@ -1050,6 +1050,8 @@ pub struct App {
     pub active_view: crate::note_view::ViewId,
     /// Optional layout override active inside `App::in_view` (from `.canvas` node `props`).
     pub active_layout_override: Option<crate::note_view::ViewLayout>,
+    /// Optional base text size override active inside `App::in_view` (from `.canvas` card style/zoom).
+    pub active_size_override: Option<f32>,
     /// Ancestor canvas zoom factor active inside `App::in_view` (1.0 for `Primary`).
     pub active_view_zoom: f32,
     /// Deferred cross-note navigation triggered from inside a mounted card (e.g. clicking a link).
@@ -1319,6 +1321,7 @@ pub fn init() -> App {
         default_view_slot: crate::note_view::ViewSlot::default(),
         active_view: crate::note_view::ViewId::Primary,
         active_layout_override: None,
+        active_size_override: None,
         active_view_zoom: 1.0,
         pending_view_nav: None,
     };
