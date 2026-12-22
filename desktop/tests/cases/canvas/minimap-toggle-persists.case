@@ -1,0 +1,19 @@
+Toggling the canvas minimap off hides canvas-overview and persists canvas_minimap: false in state.json.
+note: Alpha.md
+state: {"left_open": true}
+at: 1.4
+events: tap:canvas:Canvases|Work.canvas@0.2 tap:canvas-minimap-toggle@0.6
+expect: rect:canvas-overview: None
+expect: label:canvas-minimap-toggle: 'Show minimap'
+expect: state:canvas_minimap: false
+--- before
+# Alpha
+
+Alpha body.
+--- file Canvases/Work.canvas
+{
+  "nodes": [
+    {"id": "a", "type": "file", "file": "Alpha.md", "x": 0, "y": 0, "width": 320, "height": 220}
+  ],
+  "edges": []
+}

@@ -175,7 +175,7 @@ pub(super) fn layout_tools(v: V, mut r: El) -> El {
         );
     }
     if s.canvas.parse_error.is_none() && s.canvas.doc.is_some() {
-        let show_minimap = s.canvas.show_minimap;
+        let show_minimap = s.persist.canvas_minimap;
         r = r.child(
             IconButton::new(
                 p,
@@ -904,7 +904,7 @@ pub(super) fn view(v: V) -> El {
     let stack_zoom_hud = sw < tb_w + 196.0;
 
     // Floating Overview minimap (bottom-left; stacks cleanly above the bottom bar on narrow windows).
-    if s.canvas.show_minimap && !doc.nodes.is_empty() {
+    if s.persist.canvas_minimap && !doc.nodes.is_empty() {
         let items: Vec<OverviewItem> = doc
             .nodes
             .iter()

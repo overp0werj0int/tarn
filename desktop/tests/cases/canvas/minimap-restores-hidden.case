@@ -1,0 +1,18 @@
+Canvas restores canvas_minimap: false from state.json on launch and persists re-enabling it.
+note: Alpha.md
+state: {"left_open": true, "canvas_minimap": false}
+at: 0.6
+events: tap:canvas:Canvases|Work.canvas@0.2
+expect: rect:canvas-overview: None
+expect: label:canvas-minimap-toggle: 'Show minimap'
+--- before
+# Alpha
+
+Alpha body.
+--- file Canvases/Work.canvas
+{
+  "nodes": [
+    {"id": "a", "type": "file", "file": "Alpha.md", "x": 0, "y": 0, "width": 320, "height": 220}
+  ],
+  "edges": []
+}

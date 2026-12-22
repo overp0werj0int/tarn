@@ -297,6 +297,9 @@ pub struct Persist {
     pub canvas_last_view: Option<String>,
     #[serde(default)]
     pub canvas_last_layout: Option<String>,
+    /// Whether the bottom-left Canvas Overview minimap is visible.
+    #[serde(default = "yes")]
+    pub canvas_minimap: bool,
     /// True when loaded from an existing `state.json` on disk (not fresh default state).
     #[serde(skip)]
     pub loaded_from_disk: bool,
@@ -318,6 +321,7 @@ impl Default for Persist {
             sidebar: crate::sidebar::Layout::default(),
             canvas_last_view: None,
             canvas_last_layout: None,
+            canvas_minimap: true,
             loaded_from_disk: false,
         }
     }

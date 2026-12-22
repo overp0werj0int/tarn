@@ -1330,8 +1330,6 @@ pub struct CanvasState {
     pub show: CanvasShow,
     /// When enabled, arrow/Tab navigation automatically fits and centers the focused object(s).
     pub autofit: bool,
-    /// Whether the bottom-left Canvas Overview minimap is visible.
-    pub show_minimap: bool,
     /// Selected node IDs (in selection order; last is primary).
     pub selected: Vec<String>,
     /// Selected drawn edge ID (when clicking a line label/midpoint).
@@ -1452,7 +1450,6 @@ impl Default for CanvasState {
             tool: CanvasTool::Select,
             show: CanvasShow::default(),
             autofit: false,
-            show_minimap: true,
             selected: Vec::new(),
             selected_edge: None,
             connect_from: None,
@@ -5582,12 +5579,13 @@ impl App {
         }
     }
 
-    /// Toggles visibility of the bottom-left Canvas Overview minimap.
+    /// Toggles visibility of the bottom-left Canvas Overview minimap and persists the preference.
     pub fn canvas_toggle_minimap(&mut self) {
-        self.canvas.show_minimap = !self.canvas.show_minimap;
-        if !self.canvas.show_minimap {
+        self.persist.canvas_minimap = !self.persist.canvas_minimap;
+        if !self.persist.canvas_minimap {
             self.canvas.ov_xform.set(None);
         }
+        self.persist_later();
     }
 
     /// Unobstructed safe viewport `[x0, y0, x1, y1]` inside `"canvas-stage"` (stage-local coords),
