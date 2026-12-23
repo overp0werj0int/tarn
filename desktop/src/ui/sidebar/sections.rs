@@ -160,9 +160,8 @@ fn sort_button(v: V) -> El {
 fn vault_el(v: V) -> El {
     let s = v.s;
     // The header's switcher names the folder, so the label names what the tree lists (SB-48).
-    let count = s.files().len().to_string();
     // A right-click, the Menu key or Shift+F10 on the label opens the vault's menu (SB-110).
-    let mut head = vault_label(v, count)
+    let mut head = vault_label(v)
         .on_secondary_press(|s: &mut App, at, tx| s.open_menu(crate::layer::MenuOf::Folder, (at.x, at.y), tx));
     // A note dragged onto the label, or the tree's empty space, goes to the root, which the
     // label stands for: it wears the drop target's mark, as a folder's row does (SB-116).
@@ -187,7 +186,7 @@ fn vault_el(v: V) -> El {
         .child(super::scroll("side-scroll", tree::tree(v)))
 }
 
-/// The vault section's label: "Notes" in small capitals and a count (SB-05).
-fn vault_label(v: V, count: String) -> El {
-    label_row(v.p, "label-vault", None, "Notes", count, false)
+/// The vault section's label: "Notes" in small capitals (SB-05).
+fn vault_label(v: V) -> El {
+    label_row(v.p, "label-vault", None, "Notes", String::new(), false)
 }

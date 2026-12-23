@@ -865,43 +865,53 @@ fn tab_menu(v: V, t: &crate::app::Shelved, _at: (f32, f32)) -> Vec<Entry> {
 /// The tree's menu: grouped into create, organise/lock, and destructive actions.
 fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
     match on.clone() {
-        MenuOn::Folder(f) if f == crate::images::ATTACHMENTS => vec![
-            entry(Item {
-                key: Some("menu-open-gallery"),
-                ..item(&icons::IMAGE, "Open gallery", Box::new(|s, tx| s.open_attachments(tx)))
-            }),
-            entry(Item {
-                key: Some("menu-copy-attachments-path"),
-                ..item(
-                    &icons::COPY,
-                    "Copy path",
-                    Box::new(|s, tx| s.copy_shelved_path(&crate::app::Shelved::Attachments, tx)),
-                )
-            }),
-        ],
-        MenuOn::Folder(f) if f == crate::canvas::CANVASES_DIR => vec![
-            entry(Item {
-                key: Some("menu-new-canvas"),
-                ..item(&icons::CANVAS, "New canvas", Box::new(|s, tx| s.new_canvas(None, tx)))
-            }),
-        ],
-        MenuOn::Folder(f) => {
-            let (f2, f3, f4) = (f.clone(), f.clone(), f.clone());
-            vec![
-                entry(item(&icons::FILE_PLUS, "New note here", Box::new(move |s, tx| s.new_note_in(Some(&f), None, tx)))),
-                entry(item(&icons::FOLDER_PLUS, "New folder here", Box::new(move |s, tx| s.start_new_folder(&f2, tx)))),
-                Entry::Sep,
+        MenuOn::Folder(f) => match crate::folders::folder_kind(&f) {
+            crate::folders::FolderKind::Attachments => vec![
                 entry(Item {
-                    key: Some("menu-rename-folder"),
-                    ..item(&icons::PENCIL, "Rename folder", Box::new(move |s, tx| s.start_rename_folder(&f3, tx)))
+                    key: Some("menu-open-gallery"),
+                    ..item(&icons::IMAGE, "Open gallery", Box::new(|s, tx| s.open_attachments(tx)))
                 }),
-                Entry::Sep,
                 entry(Item {
-                    destructive: true,
-                    ..item(&icons::TRASH, "Delete folder", Box::new(move |s, tx| s.ask_delete_folder(&f4, at, tx)))
+                    key: Some("menu-copy-attachments-path"),
+                    ..item(
+                        &icons::COPY,
+                        "Copy path",
+                        Box::new(|s, tx| s.copy_shelved_path(&crate::app::Shelved::Attachments, tx)),
+                    )
                 }),
-            ]
-        }
+            ],
+            crate::folders::FolderKind::Canvases => vec![
+                entry(Item {
+                    key: Some("menu-new-canvas"),
+                    ..item(&icons::CANVAS, "New canvas", Box::new(|s, tx| s.new_canvas(None, tx)))
+                }),
+            ],
+            kind @ (crate::folders::FolderKind::Regular | crate::folders::FolderKind::Journal) => {
+                let (f2, f3, f4) = (f.clone(), f.clone(), f.clone());
+                let mut entries = Vec::new();
+                if kind == crate::folders::FolderKind::Journal {
+                    entries.push(entry(Item {
+                        key: Some("menu-open-today"),
+                        ..item(&icons::PEN, "Open today's journal entry", Box::new(|s, tx| s.open_today(tx)))
+                    }));
+                }
+                entries.extend([
+                    entry(item(&icons::FILE_PLUS, "New note here", Box::new(move |s, tx| s.new_note_in(Some(&f), None, tx)))),
+                    entry(item(&icons::FOLDER_PLUS, "New folder here", Box::new(move |s, tx| s.start_new_folder(&f2, tx)))),
+                    Entry::Sep,
+                    entry(Item {
+                        key: Some("menu-rename-folder"),
+                        ..item(&icons::PENCIL, "Rename folder", Box::new(move |s, tx| s.start_rename_folder(&f3, tx)))
+                    }),
+                    Entry::Sep,
+                    entry(Item {
+                        destructive: true,
+                        ..item(&icons::TRASH, "Delete folder", Box::new(move |s, tx| s.ask_delete_folder(&f4, at, tx)))
+                    }),
+                ]);
+                entries
+            }
+        },
         MenuOn::Note(n) => {
             let (n1, n2) = (n.clone(), n.clone());
             let mut entries = vec![

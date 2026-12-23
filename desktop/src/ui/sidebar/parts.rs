@@ -62,9 +62,14 @@ pub(super) fn two_rows(key: impl Into<String>, title: El, caption: El) -> El {
 /// 0.1 em tracking on the left, 510 tabular count on the right, both in faint (SB-05, SB-07).
 fn label_parts(p: &Pal, out: El, name: &str, count: String) -> El {
     let c = Roles::panel(p);
-    out.child(super::super::components::section_header(p, name, false).truncate().shrink().min_w(0.0))
-        .child(el().grow(1.0))
-        .child(text(count).font(sans(scale::CAPTION, weight::MEDIUM).lh(scale::CAPTION).features(INTER_FEATURES_COUNT)).color(c.faint))
+    let out = out
+        .child(super::super::components::section_header(p, name, false).truncate().shrink().min_w(0.0))
+        .child(el().grow(1.0));
+    if count.is_empty() {
+        out
+    } else {
+        out.child(text(count).font(sans(scale::CAPTION, weight::MEDIUM).lh(scale::CAPTION).features(INTER_FEATURES_COUNT)).color(c.faint))
+    }
 }
 
 /// A section's label keyed `key`: `lead` (a chevron, for a label that folds), then `name` in

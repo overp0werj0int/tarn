@@ -3,7 +3,7 @@ state: {"mode": "source", "left_open": true, "right_open": false}
 events: tap:file:Other.md@0.3 tap:tabs-menu-btn@0.9
 expect: rect:shelf: None
 expect: rect:label-shelf: None
-expect: text:label-vault: 'NOTES 2'
+expect: text:label-vault: 'NOTES'
 expect: text:tabs-item:tab:Note.md: 'Note'
 expect: text:tabs-item:tab:Other.md: 'Other'
 --- before

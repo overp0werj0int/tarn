@@ -4,7 +4,7 @@ events: tap:file:Other.md@0.3 key:w+cmd@0.9 tap:side-search-btn@1.4 key:Tab+shif
 expect: focus: toggle-left (ring shown)
 expect: rect:shelf: None
 expect: rect:label-shelf: None
-expect: text:label-vault: 'NOTES 2'
+expect: text:label-vault: 'NOTES'
 --- before
 # Note
 

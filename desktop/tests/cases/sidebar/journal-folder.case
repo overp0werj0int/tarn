@@ -1,0 +1,18 @@
+Top-level Journal folder shows its pen icon in the sidebar and its hover + button creates and opens today's journal entry instead of an Untitled note.
+note: Overview.md
+state: {"mode": "source", "left_open": true, "right_open": false}
+events: hover:dir:Journal@0.4 tap:new-journal@0.7 key:s+cmd@1.2
+expect: rect:folder-journal: [{any}, {any}, 14.0, 14.0]
+expect: rect:folder-shut: None
+expect: file:Journal/20*.md: Journal/2020-01-01.md ({any} bytes), Journal/20{any}.md ({any} bytes)
+expect: file:Journal/Untitled*.md: none
+expect: file:Untitled*.md: none
+expect: text:editor: '# {any}#journal{any}'
+--- before
+# Overview
+--- file Journal/2020-01-01.md
+# January 1, 2020
+
+#journal
+
+Archive entry.

@@ -225,6 +225,28 @@ fn find_note_slot(root: &Folder, parent: &str, rel: &str) -> Option<usize> {
     cur.notes.iter().position(|n| n == rel)
 }
 
+/// Top-level folder holding daily journal notes (`Journal/YYYY-MM-DD.md`).
+pub const JOURNAL_DIR: &str = "Journal";
+
+/// Visual and action classification of a folder in the vault tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderKind {
+    Regular,
+    Attachments,
+    Canvases,
+    Journal,
+}
+
+/// Classifies `path` into its folder role in the vault tree.
+pub fn folder_kind(path: &str) -> FolderKind {
+    match path {
+        p if p == crate::images::ATTACHMENTS => FolderKind::Attachments,
+        p if p == crate::canvas::CANVASES_DIR => FolderKind::Canvases,
+        p if p == JOURNAL_DIR => FolderKind::Journal,
+        _ => FolderKind::Regular,
+    }
+}
+
 /// Whether `path` is a Tarn-managed special folder (`Attachments`, `Canvases`, or inside one).
 pub fn is_special_folder(path: &str) -> bool {
     for special in [crate::images::ATTACHMENTS, crate::canvas::CANVASES_DIR] {

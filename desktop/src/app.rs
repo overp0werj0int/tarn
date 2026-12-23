@@ -4038,9 +4038,13 @@ impl App {
     }
 
     pub fn open_today(&mut self, tx: &mut Tx) {
+        if self.refuse_in_note_mode() || self.vault.is_none() {
+            return;
+        }
         let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
         let now = rune::LocalTime::at(ms);
-        let p = format!("Journal/{:04}-{:02}-{:02}.md", now.year, now.month, now.day);
+        let journal_dir = crate::folders::JOURNAL_DIR;
+        let p = format!("{journal_dir}/{:04}-{:02}-{:02}.md", now.year, now.month, now.day);
         let existing = self.files().get(&p).cloned();
         let text = match existing {
             Some(t) => t,
@@ -4051,8 +4055,8 @@ impl App {
                     let now = now_ns();
                     v.set_born(p.clone(), now);
                     v.set_modified(p.clone(), now);
-                    if !v.folders.iter().any(|f| f == "Journal") {
-                        v.folders.push("Journal".into());
+                    if !v.folders.iter().any(|f| f == journal_dir) {
+                        v.folders.push(journal_dir.into());
                         v.folders.sort();
                     }
                 }
@@ -4063,6 +4067,7 @@ impl App {
         };
         let end = text.len();
         self.open_file(&p, Some(Sel { start: end, end, line: None, force_source: true }), tx);
+        self.close_drawer(tx);
     }
 
     /// A wiki link: opens the note it names, or creates it. A `#Heading` after the name

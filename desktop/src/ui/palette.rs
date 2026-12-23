@@ -35,7 +35,7 @@ fn cmd_icon(ic: CmdIcon) -> &'static rune::Icon {
     match ic {
         CmdIcon::FilePlus => &icons::FILE_PLUS,
         CmdIcon::FolderPlus => &icons::FOLDER_PLUS,
-        CmdIcon::Calendar => &icons::CALENDAR,
+        CmdIcon::Pen => &icons::PEN,
         CmdIcon::FileText => &icons::FILE_TEXT,
         CmdIcon::Code => &icons::CODE,
         CmdIcon::Eye => &icons::EYE,

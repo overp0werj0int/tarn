@@ -52,8 +52,8 @@ impl LineHeight {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IconStyle {
-    #[default]
     Regular,
+    #[default]
     Bold,
     Fill,
     Duotone,
@@ -76,9 +76,9 @@ impl IconStyle {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IconColor {
-    #[default]
     Neutral,
     Accent,
+    #[default]
     Theme,
 }
 
@@ -167,8 +167,8 @@ impl Default for Settings {
             quiet_while_typing: true,
             outline_blur: false,
             canvas_sketchy: false,
-            icon_style: IconStyle::Regular,
-            icon_color: IconColor::Neutral,
+            icon_style: IconStyle::Bold,
+            icon_color: IconColor::Theme,
             typewriter_scroll: false,
             toolbar: true,
             update_links: true,

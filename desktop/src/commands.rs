@@ -13,7 +13,7 @@ pub type Run = fn(&mut App, &mut Tx);
 pub enum CmdIcon {
     FilePlus,
     FolderPlus,
-    Calendar,
+    Pen,
     FileText,
     Code,
     Eye,
@@ -151,7 +151,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
         cmd("New note", "app.new-note", CmdIcon::FilePlus, &["create", "add", "blank", "document", "file"], |s, tx| s.new_note(None, tx)),
         cmd("New canvas", "", CmdIcon::Map, &["create", "board", "whiteboard", "table", "spatial"], |s, tx| s.new_canvas(None, tx)),
         cmd("New folder", "", CmdIcon::FolderPlus, &["create", "directory", "mkdir"], |s, tx| s.start_new_folder("", tx)),
-        cmd("Open today's journal entry", "", CmdIcon::Calendar, &["daily", "diary", "today", "log"], |s, tx| s.open_today(tx)),
+        cmd("Open today's journal entry", "", CmdIcon::Pen, &["daily", "diary", "today", "log"], |s, tx| s.open_today(tx)),
         cmd("Open quick switcher", "app.quick-switcher", CmdIcon::FileText, &["files", "jump", "goto", "find note"], |s, tx| s.quick_open(tx)),
     ];
     if !s.note_mode() && s.has_attachments_folder() {

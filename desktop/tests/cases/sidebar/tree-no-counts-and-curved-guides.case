@@ -1,0 +1,16 @@
+Sidebar Notes header and folders omit note counts, and expanded folders draw curved tree guides on nested rows.
+note: Overview.md
+state: {"mode": "source", "left_open": true, "right_open": false}
+file: Attachments/pic.png ../map/fixtures/small.png
+events: tap:dir:Docs@0.3
+expect: text:label-vault: 'NOTES'
+expect: text:dir:Docs: 'Docs'
+expect: text:dir:Attachments: 'Attachments'
+expect: rect:count: None
+expect: rect:tree-guides: [{any}, {any}, 28.0, {any}]
+--- before
+# Overview
+--- file Docs/Guide.md
+# Guide
+--- file Docs/Spec.md
+# Spec

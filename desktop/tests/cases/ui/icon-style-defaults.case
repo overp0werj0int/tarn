@@ -1,0 +1,9 @@
+Fresh Tarn settings default icon_style to bold and icon_color to theme.
+note: Welcome.md
+events: hover:10,10@0.1 key:s+cmd@0.3
+expect: state:settings.icon_style: "bold"
+expect: state:settings.icon_color: "theme"
+--- before
+# Welcome
+
+Hello.
