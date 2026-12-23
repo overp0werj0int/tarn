@@ -9,7 +9,7 @@ use super::super::V;
 use super::super::panel;
 use super::super::styles::{INTER_FEATURES_COUNT, medium, nav};
 use super::super::tokens::{Elevation, Zone, border, space};
-use super::super::icons::SORT;
+use super::super::icons::note_sort_icon_of;
 use super::super::components::{Button, CARD_BORDER, panel_card, panel_scroll, section_header};
 use super::parts::{COUNT_TEXT, END_TEXT, GAP, INSET, LABEL_H, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X, label_row};
 use super::{shelf, tree};
@@ -128,13 +128,14 @@ fn sort_button(v: V) -> El {
     let p = v.p;
     let c = Roles::panel(p);
     let sort = v.s.note_sort;
+    let sort_icon = note_sort_icon_of(sort);
     let menu_open = v.s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::NoteSort));
     let sort_rect = Live::new([0.0; 4]);
     let anchor = sort_rect.clone();
     Button::ghost(p, "notes-sort", sort.label())
         .sm()
         .zone(Zone::Panel)
-        .leading(icon(&SORT, 11.0).color(c.faint))
+        .leading(icon(sort_icon, 11.0).key(format!("notes-sort-{}", sort_icon.name.to_lowercase())).color(c.faint))
         .expanded(menu_open)
         .aria_label(format!("Sort notes: {}", sort.label()))
         .help(format!("Sort notes: {} (click to change)", sort.label()))

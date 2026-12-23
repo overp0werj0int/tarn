@@ -7,6 +7,7 @@ expect: text:label-vault: 'NOTES'
 expect: text:dir:Docs: 'Docs'
 expect: text:dir:Attachments: 'Attachments'
 expect: rect:count: None
+expect: rect:active-tree-bar: [{any}, {any}, 2.0, {any}]
 expect: rect:tree-guides: [{any}, {any}, 28.0, {any}]
 --- before
 # Overview

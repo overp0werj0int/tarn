@@ -1295,17 +1295,17 @@ fn note_sort_menu(v: V) -> Vec<Entry> {
         entry(Item {
             key: Some("menu-sort-name"),
             check: Some(MenuCheck::Radio(cur == NoteSort::Name)),
-            ..item(&icons::SORT, NoteSort::Name.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Name)))
+            ..item(icons::note_sort_icon_of(NoteSort::Name), NoteSort::Name.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Name)))
         }),
         entry(Item {
             key: Some("menu-sort-modified"),
             check: Some(MenuCheck::Radio(cur == NoteSort::Modified)),
-            ..item(&icons::CLOCK, NoteSort::Modified.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Modified)))
+            ..item(icons::note_sort_icon_of(NoteSort::Modified), NoteSort::Modified.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Modified)))
         }),
         entry(Item {
             key: Some("menu-sort-created"),
             check: Some(MenuCheck::Radio(cur == NoteSort::Created)),
-            ..item(&icons::CALENDAR, NoteSort::Created.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Created)))
+            ..item(icons::note_sort_icon_of(NoteSort::Created), NoteSort::Created.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Created)))
         }),
     ]
 }

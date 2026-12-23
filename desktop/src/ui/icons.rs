@@ -693,3 +693,13 @@ pub fn preview_icon_of(layout: crate::front_matter::PreviewLayout) -> &'static I
         PreviewLayout::Typeset => &LAYOUT_PREVIEW_TYPESET,
     }
 }
+
+/// The icon for a sidebar note sort order, shared by the sort trigger and sort menu.
+pub fn note_sort_icon_of(sort: crate::sidebar::NoteSort) -> &'static Icon {
+    use crate::sidebar::NoteSort;
+    match sort {
+        NoteSort::Name => &SORT,
+        NoteSort::Modified => &CLOCK,
+        NoteSort::Created => &CALENDAR,
+    }
+}

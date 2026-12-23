@@ -304,7 +304,7 @@ impl Roles {
             hairline: fg.alpha(ld(0.14, 0.12)),
             hairline_soft: fg.alpha(ld(0.09, 0.075)),
             guide: fg.alpha(ld(0.18, 0.14)),
-            guide_active: accent.alpha(ld(0.45, 0.50)),
+            guide_active: accent,
             selection: accent.alpha(ld(0.22, 0.3)),
             chip_fill: fg.alpha(ld(0.07, 0.085)),
             chip_edge: fg.alpha(ld(0.07, 0.06)),
@@ -380,7 +380,7 @@ impl Roles {
         r.hairline = panel_stroke(if p.dark { 1.32 } else { 1.28 }, if p.dark { 0.11 } else { 0.12 });
         r.hairline_soft = panel_stroke(if p.dark { 1.20 } else { 1.18 }, if p.dark { 0.08 } else { 0.085 });
         r.guide = panel_stroke(if p.dark { 1.55 } else { 1.52 }, if p.dark { 0.16 } else { 0.18 });
-        r.guide_active = mix(p.side, r.accent, if p.dark { 0.55 } else { 0.48 });
+        r.guide_active = r.accent;
         let fills = r.panel_fills(p);
         let lift = |c: Color, toward: Color, min: &dyn Fn(Color) -> f32| {
             let mut out = c;

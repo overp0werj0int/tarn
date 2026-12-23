@@ -1,0 +1,14 @@
+Active nested note omits active-tree-bar and highlights the curved tree guide path instead.
+note: Overview.md
+state: {"mode": "source", "left_open": true, "right_open": false}
+events: tap:dir:Docs@0.2 tap:dir:Docs|Nested@0.5 tap:file:Docs|Nested|Deep.md@0.8
+expect: rect:active-tree-bar: None
+expect: rect:tree-guides: [{any}, {any}, {any}, {any}]
+--- before
+# Overview
+--- file Docs/Alpha.md
+# Alpha
+--- file Docs/Nested/Deep.md
+# Deep
+--- file Docs/Nested/Sibling.md
+# Sibling
