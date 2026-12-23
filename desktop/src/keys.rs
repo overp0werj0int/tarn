@@ -69,8 +69,20 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
     let stack: &[Ctx] = if stop.is_some() && !crate::focus::chord(ev) { &[Ctx::Global] } else { page_stack(s) };
     let field = tx.focused().is_some_and(crate::focus::field);
     let writing = s.writing_note();
-    if vault && s.is_attachments_tab() && stop.is_none() && !field && s.attachments_key(ev, tx) {
-        return true;
+    if vault && s.is_attachments_tab() {
+        if (ev.mods.ctrl || ev.mods.cmd)
+            && !ev.mods.shift
+            && !ev.mods.alt
+            && !ev.mods.logo
+            && (matches!(&ev.key, rune::Key::Command('f'))
+                || matches!(&ev.key, rune::Key::Text(t) if t.eq_ignore_ascii_case("f")))
+        {
+            s.open_find(tx);
+            return true;
+        }
+        if stop.is_none() && !field && s.attachments_key(ev, tx) {
+            return true;
+        }
     }
     // `Ctrl+B` toggles the sidebar from anywhere on a canvas tab (including sidebar/toolbar stops)
     // whenever not stepped into a note card, Peek, or text input.

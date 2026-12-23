@@ -1,0 +1,13 @@
+Find in Attachments searches strictly by attachment filename rather than the Attachments/ path prefix or linking note names.
+note: Overview.md
+state: {"left_open": true}
+file: Attachments/alpha-photo.png ../map/fixtures/small.png
+file: Attachments/beta-diagram.png ../map/fixtures/wide.png
+events: tap:dir:Attachments@0.2 key:f+cmd@0.5 type:Attach@0.7
+expect: text:find-count: 'No matches'
+expect: opacity:att-tile:Attachments|alpha-photo.png: 0.3199999928474426
+expect: opacity:att-tile:Attachments|beta-diagram.png: 0.3199999928474426
+--- before
+# Overview
+
+![alpha](Attachments/alpha-photo.png)

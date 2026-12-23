@@ -1797,19 +1797,15 @@ impl App {
         false
     }
 
-    /// Returns vault-relative paths of all currently visible attachments matching the active Find
-    /// query (matching filename, relative path, or any linking note name via `FindMatcher`).
+    /// Returns vault-relative paths of all currently visible attachments whose filename matches the
+    /// active Find query (`FindMatcher`).
     pub fn attachments_hits(&self) -> Vec<String> {
         let Ok(Some(matcher)) = self.find_matcher() else {
             return Vec::new();
         };
         self.attachments_visible()
             .into_iter()
-            .filter(|item| {
-                !matcher.find_ranges(&item.name).is_empty()
-                    || !matcher.find_ranges(&item.rel).is_empty()
-                    || item.backlinks.iter().any(|bl| !matcher.find_ranges(&bl.note_path).is_empty())
-            })
+            .filter(|item| !matcher.find_ranges(&item.name).is_empty())
             .map(|item| item.rel)
             .collect()
     }
