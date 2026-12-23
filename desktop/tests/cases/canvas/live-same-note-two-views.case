@@ -2,8 +2,8 @@ Same note placed twice on a canvas in Source and Preview updates on disk and in 
 note: Brief.md
 state: {"left_open": true}
 events: tap:canvas:Canvases|Dual.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0.8 key:Left@1.0 type:_live_edit@1.2 key:Escape@2.2
-expect: rect:cv:n1:editor: [330.75, 217.25, 340.0, 157.5]
-expect: rect:cv:n2:preview: [765.75, 202.25, 447.5, 118.75]
+expect: rect:cv:n1:editor: [329.14, 213.91, 337.73, 156.45]
+expect: rect:cv:n2:preview: [761.23, 199.0, 444.52, 117.95]
 expect: text:cv:n2:preview: 'Brief Initial line. live edit'
 --- before
 # Brief

@@ -3,7 +3,7 @@ note: Note.md
 state: {"left_open": true}
 at: 1.1
 events: tap:canvas:Canvases|Broken.canvas@0.3 key:s+cmd@0.7
-expect: rect:canvas-parse-error: [249.0, 50.0, 1031.0, 37.0]
+expect: rect:canvas-parse-error: [249.0, 50.0, 1022.0, 37.0]
 expect: text:canvas-parse-error: 'Could not read canvas (read-only) — line 4: key must be a string at line 4 column 14'
 expect: text:toast: 'Cannot save unreadable canvas'
 expect: file:Canvases/Broken.canvas: Canvases/Broken.canvas (52 bytes)

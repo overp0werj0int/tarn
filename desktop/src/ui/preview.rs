@@ -3,7 +3,7 @@
 
 pub(super) mod code;
 mod front;
-mod list;
+pub(super) mod list;
 pub(super) mod mermaid;
 pub(super) mod table;
 
@@ -64,6 +64,10 @@ impl Look {
         }
     }
     /// Optical heading weight matching [`Cx::heading`] for `level` 1..=6.
+    pub(super) fn with_width(&self, width: f32) -> Look {
+        Look { width, ..*self }
+    }
+
     pub(super) fn heading_weight(&self, level: usize) -> f32 {
         if self.typeset {
             if level <= 4 { 700.0 } else { 400.0 }
@@ -115,6 +119,10 @@ impl Tone {
     /// Top-level text in `color` at `size` and `lead`.
     pub(super) fn top(color: Color, size: f32, lead: f32) -> Tone {
         Tone { color, size, lead, contained: false, quote_depth: 0 }
+    }
+
+    pub(super) fn with_color(self, color: Color) -> Tone {
+        Tone { color, ..self }
     }
 }
 
@@ -768,13 +776,6 @@ pub(super) fn look(v: V) -> Look {
         crate::front_matter::PreviewLayout::Default
     };
     look_for(v, column(v).width, layout)
-}
-
-/// Top and bottom scroll-edge fades for Preview `doc-scroll` outside zen mode (`PREVFADE`),
-/// deep enough (40 pt linear) to visibly soften the first scrolled prose line below the titlebar
-/// without obstructing the reading progress line or Find backing.
-pub(super) fn scroll_fade() -> rune::ScrollFade {
-    rune::ScrollFade::strength(40.0).full_at(1.0).linear()
 }
 
 /// Renders a short standalone Markdown string (such as a canvas `text` card) using Tarn's real
@@ -1647,7 +1648,11 @@ impl Cx<'_> {
         out
     }
 
-    fn block(&self, bl: &Block, tone: Tone) -> El {
+    pub(super) fn with_look<'b>(&'b self, look: &'b Look) -> Cx<'b> {
+        Cx { look, ..*self }
+    }
+
+    pub(super) fn block(&self, bl: &Block, tone: Tone) -> El {
         match &bl.kind {
             Kind::FrontMatter { title, fields } => front::section(self, title, fields),
             Kind::Heading { level, runs, text: t, .. } => self.heading(*level, runs, t, bl.pid, tone),

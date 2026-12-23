@@ -4,7 +4,7 @@
 //! with transparent text lies over them and takes the typing. Both lay out the same text in the
 //! same font at the same width, so the caret and selection land on the drawn glyphs.
 
-use rune::{Color, El, Key, KeyEvent, ScrollFade, ScrollSpec, TextEdit, TextHighlight, TextStyle, Tx, col, el, icon, row, text, text_input};
+use rune::{Color, El, Key, KeyEvent, ScrollSpec, TextEdit, TextHighlight, TextStyle, Tx, col, el, icon, row, text, text_input};
 
 use super::components::{Hint, Control, IconButton, IconButtonSize, input_focus_ring, label, name_tip};
 use super::{V, preview};
@@ -56,24 +56,7 @@ pub fn body(v: V) -> El {
         && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked())
         && v.s.reader.find.open
         && !shows_toolbar(v);
-    // Text fades under the title bar and into the sheet's foot (WR-177). The bands let presses
-    // through to the text.
     let c = Roles::new(v.p);
-    let fade_top = || {
-        el().pin(Some(0.0), Some(0.0), Some(0.0), None)
-            .inert()
-            .key("fade-top")
-            .h(28.0)
-            .gradient(c.bg, c.bg.alpha(0.0))
-    };
-    let foot = [(0.0, c.bg.alpha(0.0)), (0.6, c.bg), (1.0, c.bg)];
-    let fade_foot = || {
-        el().pin(Some(0.0), None, Some(0.0), Some(0.0))
-            .inert()
-            .key("fade-foot")
-            .h(64.0)
-            .linear_gradient(std::f32::consts::PI, foot)
-    };
     let scroll_thumb = || {
         // The thumb fades over 300 ms (WR-93), and snaps immediately on/off while keeping its
         // 700 ms hold under reduced motion (`Spring::NONE`, PAGE-84, `THUMBFIX`). Shared by
@@ -88,9 +71,10 @@ pub fn body(v: V) -> El {
             .live_rect(&v.s.reader.thumb)
             .live_opacity(shown)
     };
-    // Wrap `doc-scroll` and its viewport-aligned overlays (`fade-top`, `fade-foot`, `thumb`) in
-    // one container strictly below `find_backing` so `thumb`'s `live_rect` shares the viewport's
-    // `[0, 0]` origin whether or not Find is open (`THUMBFIX`).
+    // Wrap `doc-scroll` and its viewport-aligned `thumb` in one container strictly below
+    // `find_backing` so `thumb`'s `live_rect` shares the viewport's `[0, 0]` origin whether or not
+    // Find is open (`THUMBFIX`). Edge fades come uniformly from `super::main_edge_scroll_fade()`
+    // on each scrolling viewport in both regular and Zen mode.
     let mapping = v.has_doc() && super::mapping(v.s);
     let page = match layout {
         Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) => {
@@ -134,16 +118,6 @@ pub fn body(v: V) -> El {
         .child_exit(rune::Transition::none())
         .child(stage);
     if spec.is_some_and(|sp| sp.surface == crate::layout::SurfaceKind::Page) && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked()) {
-        if writer {
-            // While the toolbar shows, its own fade does the top.
-            if !shows_toolbar(v) {
-                view = view.child(fade_top());
-            }
-            view = view.child(fade_foot());
-        } else if focus {
-            // Page-surface layouts (Preview, Attachments, future Journal) gain subtle edge fades in Zen mode.
-            view = view.child(fade_top()).child(fade_foot());
-        }
         view = view.child(scroll_thumb());
     }
     // In zen mode the progress bar runs along the window's top edge (`ui::view`).
@@ -593,9 +567,11 @@ fn doc_scroll(v: V) -> El {
         );
         content = content.child(column);
     } else if s.files().is_empty() {
-        content = content.min_h(v.vh - v.shell_frame().bar_bottom() - 1.0).justify_center().padding(40.0).child(empty_vault(v));
+        let min_h = if focus { v.vh } else { v.vh - v.shell_frame().vertical_chrome() - 1.0 };
+        content = content.min_h(min_h).justify_center().padding(40.0).child(empty_vault(v));
     } else {
-        content = content.min_h(v.vh - v.shell_frame().bar_bottom() - 1.0).justify_center().padding(40.0).child(no_tab(v));
+        let min_h = if focus { v.vh } else { v.vh - v.shell_frame().vertical_chrome() - 1.0 };
+        content = content.min_h(min_h).justify_center().padding(40.0).child(no_tab(v));
     }
     // A scroll viewport is a column: in a row its content would stretch to the viewport's
     // height and leave nothing to scroll.
@@ -636,12 +612,8 @@ fn doc_scroll(v: V) -> El {
             }
         });
     if super::reading(s) {
-        // The page holds its top block in place when text above it changes (RD-11, RD-13),
-        // and fades scrolled edges subtly outside zen mode (`SCROLLFADE`).
+        // The page holds its top block in place when text above it changes (RD-11, RD-13).
         scroll = scroll.scroll_anchor();
-        if !focus {
-            scroll = scroll.scroll_fade(preview::scroll_fade());
-        }
     }
     // The room the caret keeps from the view's edges while you type. Rune applies one margin
     // symmetrically at both edges and snaps instantly in `follow_caret()`. While a foot band shows
@@ -655,8 +627,10 @@ fn doc_scroll(v: V) -> El {
         if v.s.show_replace_row() || v.s.find_error().is_some() {
             below = below.max(find_top(v) + find_h(v));
         }
-        scroll = scroll.scroll_fade(ScrollFade::strength(below + 8.0).with_end(ScrollFade::strength(0.0)));
+        scroll = scroll.scroll_fade(super::main_edge_scroll_fade_top(below + 8.0));
         margin = top_band(v);
+    } else {
+        scroll = scroll.scroll_fade(super::main_edge_scroll_fade());
     }
     let lower_with_band = s.writing()
         && v.caret.is_some_and(|c| c[1] + c[3] / 2.0 > v.vh / 2.0)
@@ -1200,8 +1174,8 @@ pub fn source_column(v: V) -> crate::page::Column {
 pub(super) fn docked(v: V) -> (f32, f32) {
     let shell = v.shell_frame();
     (
-        if v.left_visible() { super::sidebar::W + shell.borders[3] } else { 0.0 },
-        if v.right_visible() { super::OUTLINE_W + shell.borders[1] } else { 0.0 },
+        if v.left_visible() { super::sidebar::W + shell.borders[3] } else { shell.left + shell.borders[3] },
+        if v.right_visible() { super::OUTLINE_W + shell.borders[1] } else { shell.right + shell.borders[1] },
     )
 }
 

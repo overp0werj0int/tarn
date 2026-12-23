@@ -3,8 +3,8 @@ note: Lite.md
 events: key:m+cmd@0.3 key:0+cmd@0.5 key:-@0.8 key:-@0.9 key:-@1.0 key:-@1.1 key:-@1.2
 expect: scale:map-node:5: 0.3276999890804291
 expect: rect:map-lite:7: None
-expect: rect:map-card:7: [801.53, 384.36, 26.2, 27.53]
-expect: rect:map-card:12: [801.53, 418.61, 24.25, 21.95]
+expect: rect:map-card:7: [797.03, 379.86, 26.2, 27.53]
+expect: rect:map-card:12: [797.03, 414.11, 24.25, 21.95]
 expect: text:map-node:16: 'Text.'
 --- before
 ---

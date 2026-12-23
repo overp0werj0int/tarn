@@ -605,8 +605,20 @@ fn attachments_inspector(v: V) -> El {
     let c = Roles::panel(p);
     let selected = s.attachments_selected_item();
 
-    let body = if let Some(item) = selected {
+    let (head, body) = if let Some(item) = selected {
         let linked_title = format!("Linked from · {}", item.backlinks.len());
+        let mut head = row()
+            .key("insp-head")
+            .w_full()
+            .pl(panel::TEXT_X)
+            .pr(panel::RIGHT)
+            .center_y()
+            .child(section_header(p, &linked_title, false).key("insp-linked-header"));
+        if v.right_over() {
+            head = head.pt(space::PX_12).pb(panel::CAPTION_GAP);
+        } else {
+            head = head.h(super::titlebar::BAR_H);
+        }
         let mut links = lists::list(col().key("insp-linked-list").w_full().gap(space::PX_2), "list");
         for (i, bl) in item.backlinks.iter().enumerate() {
             let note_path = bl.note_path.clone();
@@ -629,13 +641,6 @@ fn attachments_inspector(v: V) -> El {
             .w_full()
             .pb(space::PX_12)
             .child_exit(rune::Transition::none())
-            .child(
-                section_header(p, &linked_title, false)
-                    .key("insp-linked-header")
-                    .pl(panel::TEXT_X)
-                    .pt(space::PX_12)
-                    .pb(panel::CAPTION_GAP),
-            )
             .child(links);
         if item.backlinks.is_empty() {
             let empty_msg = match item.trash_refs {
@@ -684,28 +689,40 @@ fn attachments_inspector(v: V) -> El {
             );
         }
 
-        list.child(
-            section_header(p, "Details", false)
-                .key("insp-details-header")
-                .pl(panel::TEXT_X)
-                .pt(panel::CAPTION_Y + 6.0)
-                .pb(panel::CAPTION_GAP),
-        )
-        .child(table)
+        let body = list
+            .child(
+                section_header(p, "Details", false)
+                    .key("insp-details-header")
+                    .pl(panel::TEXT_X)
+                    .pt(panel::CAPTION_Y + 6.0)
+                    .pb(panel::CAPTION_GAP),
+            )
+            .child(table);
+        (head, body)
     } else {
-        col()
+        let mut head = row()
+            .key("insp-head")
+            .w_full()
+            .pl(panel::TEXT_X)
+            .pr(panel::RIGHT)
+            .center_y()
+            .child(section_header(p, "Inspector", false));
+        if v.right_over() {
+            head = head.pt(space::PX_12).pb(panel::CAPTION_GAP);
+        } else {
+            head = head.h(super::titlebar::BAR_H);
+        }
+        let body = col()
             .key("insp-body")
             .w_full()
             .px(panel::TEXT_X)
-            .pt(space::PX_16)
-            .gap(space::PX_6)
-            .child(section_header(p, "Inspector", false))
             .child(
                 text("Select an attachment to inspect its backlinks and file details.")
                     .key("insp-empty")
                     .font(styles::nav(panel::BODY_SMALL, false))
                     .color(c.faint),
-            )
+            );
+        (head, body)
     };
 
     let inv = s.attachments_inventory();
@@ -718,8 +735,7 @@ fn attachments_inspector(v: V) -> El {
         .w_full()
         .px(PANEL_X)
         .center_y()
-        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
-        .border_layout()
+        .justify_center()
         .child(
             label(
                 summary,
@@ -729,7 +745,7 @@ fn attachments_inspector(v: V) -> El {
             .key("att-summary"),
         );
 
-    outline_shell(v, None, body, vec![foot])
+    outline_shell(v, Some(head), body, vec![foot])
 }
 
 /// The word count and reading time, left-aligned under the outline's list at the same inset as
@@ -754,7 +770,7 @@ fn counts(v: V) -> El {
     } else {
         None
     };
-    let r = row().key("counts").w_full().px(PANEL_X).center_y();
+    let r = row().key("counts").w_full().px(PANEL_X).center_y().justify_center();
     let mut r = if s.mode == Mode::Board {
         let (t, model) = s.board_model();
         let (done, total) = model.stats(&t);
@@ -776,8 +792,8 @@ fn counts(v: V) -> El {
         r = r.py(space::PX_8);
     } else {
         // In preview there is no status footer beneath counts; match side-foot's 40 pt height
-        // and top hairline so the left and right panels align across the window's foot.
-        r = r.h(super::tokens::size::FOOTER_H).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline).border_layout();
+        // so the left and right panels align across the window's foot.
+        r = r.h(super::tokens::size::FOOTER_H);
     }
     r
 }
@@ -818,8 +834,7 @@ fn footer(v: V, line_col: Option<(usize, usize)>) -> Option<El> {
         .gap(12.0)
         .px(PANEL_X)
         .center_y()
-        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
-        .border_layout()
+        .justify_center()
         .clip_rounded(0.0)
         .child(label(at, style, c.faint).key("caret-pos"));
     match link_at_caret(doc, pos) {

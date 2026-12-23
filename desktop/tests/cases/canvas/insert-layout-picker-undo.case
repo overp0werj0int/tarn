@@ -2,8 +2,8 @@ Inserting a note via I opens the shared layout picker, switching view and layout
 note: Plan.md
 state: {"left_open": true}
 events: tap:canvas:Canvases|Work.canvas@0.2 key:i@0.5 key:Enter@0.9 tap:canvas-pick-view-board@1.2 tap:layout-dither@1.5 key:Escape@1.75 key:Delete@2.0 key:z+ctrl@2.4
-expect: rect:canvas-card:n1: [585.0, 205.0, 560.0, 440.0]
-expect: rect:cv:n1:dither-static: [689.63, 263.63, 350.75, 350.75]
+expect: rect:canvas-card:n1: [580.0, 201.0, 560.0, 440.0]
+expect: rect:cv:n1:dither-static: [684.63, 259.63, 350.75, 350.75]
 --- before
 # Plan
 

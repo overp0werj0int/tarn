@@ -4,8 +4,8 @@ state: {"left_open": true}
 at: 3.5
 events: tap:canvas:Canvases|Work.canvas@0.2 tap:canvas-card:n1@0.8 type:_@1.0 tap:canvas-peek-body@1.15 type:_@1.35 key:Enter+cmd@1.65 tap:canvas-beside-mode-source@1.95 tap:beside:editor@2.25 key:End+cmd@2.45 type:edited@2.65 key:Enter@2.95 key:s+cmd@3.15
 expect: rect:canvas-peek: None
-expect: rect:canvas-beside: [940.0, 50.0, 340.0, 750.0]
-expect: rect:beside:editor: [953.0, 133.0, 290.59, 154.0]
+expect: rect:canvas-beside: [931.0, 50.0, 340.0, 741.0]
+expect: rect:beside:editor: [944.0, 133.0, 290.59, 154.0]
 expect: text:cv:n1:preview: 'Brief Initial line edited'
 --- before
 # Brief

@@ -776,8 +776,12 @@ pub(super) fn view(v: V) -> El {
         .on_drop_files(|s: &mut App, files, tx: &mut Tx| {
             s.canvas_drop_files(files, None, tx);
         })
-        .child(dots)
-        .child(world);
+        .child(super::clip_main_edge_fade(
+            el().key("canvas-viewport")
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .child(dots)
+                .child(world),
+        ));
 
     // Empty-canvas quiet help line (`SPEC.md` decision 6).
     if doc.nodes.is_empty() {
@@ -4751,9 +4755,9 @@ pub(super) fn panel(v: V) -> El {
     let show_row = |key: &'static str, name: &'static str, on: bool, count: usize, toggle: fn(&mut App)| -> El {
         row()
             .key(key)
-            .w_full()
+            .mx(super::panel::INSET)
             .h(size::CONTROL_PANEL)
-            .px(space::PX_6)
+            .px(super::panel::TEXT_X - super::panel::INSET)
             .gap(space::PX_8)
             .center_y()
             .radius(radius::CONTROL)
@@ -4777,11 +4781,10 @@ pub(super) fn panel(v: V) -> El {
     };
 
     let mut body = col()
+        .key("canvas-panel")
         .w_full()
-        .px(space::PX_12)
-        .py(space::PX_12)
-        .gap(space::PX_4)
-        .child(section_header(p, "SHOW", false))
+        .pb(space::PX_12)
+        .gap(space::PX_2)
         .child(show_row("canvas-show-lines", "Lines you drew", show.drawn_lines, counts[0], |s| {
             s.canvas.show.drawn_lines = !s.canvas.show.drawn_lines;
         }))
@@ -4799,9 +4802,12 @@ pub(super) fn panel(v: V) -> El {
     if !path_order.is_empty()
         && let Some(doc) = &s.canvas.doc
     {
-        body = body
-            .child(el().h(space::PX_12))
-            .child(section_header(p, "THE PATH READS AS", false));
+        body = body.child(
+            section_header(p, "THE PATH READS AS", false)
+                .pl(super::panel::TEXT_X)
+                .pt(super::panel::CAPTION_Y)
+                .pb(super::panel::CAPTION_GAP),
+        );
         for (idx, nid) in path_order.iter().enumerate() {
             let Some(node) = doc.nodes.iter().find(|n| &n.id == nid) else { continue };
             let (step_txt, _) = s.canvas_path_step_text(node);
@@ -4809,8 +4815,8 @@ pub(super) fn panel(v: V) -> El {
             body = body.child(
                 row()
                     .key(format!("canvas-path-read:{idx}"))
-                    .w_full()
-                    .px(space::PX_6)
+                    .mx(super::panel::INSET)
+                    .px(super::panel::TEXT_X - super::panel::INSET)
                     .py(space::PX_4)
                     .gap(space::PX_8)
                     .radius(radius::CONTROL)
@@ -4834,7 +4840,8 @@ pub(super) fn panel(v: V) -> El {
         }
         body = body.child(
             row()
-                .pt(space::PX_6)
+                .px(super::panel::TEXT_X)
+                .pt(space::PX_8)
                 .gap(space::PX_6)
                 .child(
                     Button::outline(p, "canvas-path-save-note", "Save as a note")
@@ -4863,17 +4870,20 @@ pub(super) fn panel(v: V) -> El {
 
     // Stage 8: "NEARBY" — vault notes linking to/from notes currently on the canvas.
     if !nearby.is_empty() {
-        body = body
-            .child(el().h(space::PX_12))
-            .child(section_header(p, "NEARBY", false));
+        body = body.child(
+            section_header(p, "NEARBY", false)
+                .pl(super::panel::TEXT_X)
+                .pt(super::panel::CAPTION_Y)
+                .pb(super::panel::CAPTION_GAP),
+        );
         for (idx, (rel, reason)) in nearby.into_iter().take(12).enumerate() {
             let name = md::base(&rel).to_string();
             let rel_c = rel.clone();
             body = body.child(
                 row()
                     .key(format!("canvas-nearby-add:{idx}"))
-                    .w_full()
-                    .px(space::PX_6)
+                    .mx(super::panel::INSET)
+                    .px(super::panel::TEXT_X - super::panel::INSET)
                     .py(space::PX_4)
                     .gap(space::PX_6)
                     .center_y()
@@ -4906,11 +4916,19 @@ pub(super) fn panel(v: V) -> El {
         }
     }
 
-    el().key("canvas-panel")
-        .w(super::OUTLINE_W)
-        .h_full()
-        .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(body)
+    let mut head = row()
+        .key("canvas-panel-head")
+        .w_full()
+        .pl(super::panel::TEXT_X)
+        .pr(super::panel::RIGHT)
+        .center_y()
+        .child(section_header(p, "SHOW", false));
+    if v.right_over() {
+        head = head.pt(space::PX_12).pb(super::panel::CAPTION_GAP);
+    } else {
+        head = head.h(super::titlebar::BAR_H);
+    }
+    super::outline::outline_shell(v, Some(head), body, Vec::new())
 }
 
 impl App {

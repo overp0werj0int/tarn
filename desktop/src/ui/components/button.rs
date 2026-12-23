@@ -248,10 +248,11 @@ impl<'a> Button<'a> {
         self
     }
 
-    fn build_shell(self) -> (El, bool) {
+    fn build_shell(self, focusable: bool) -> (El, bool) {
         let p = self.p;
         let c = Roles::panel(p);
         let interactive = !self.disabled && !self.busy;
+        let ring = interactive && focusable;
         let a11y = self.aria_label.unwrap_or_else(|| self.text.clone());
         let zone_bg = self.zone.bg(p);
         let zone_edge = if matches!(self.zone, Zone::Panel) { c.hairline } else { p.line };
@@ -345,7 +346,8 @@ impl<'a> Button<'a> {
                 let fill = if self.busy { p.button.alpha(state::BUSY) } else { p.button };
                 let e = e.fill(fill);
                 if interactive {
-                    Elevation::Segment.apply(e, p, 1.0).hover(p.button_hover).selection_outset(p, self.zone)
+                    let e = Elevation::Segment.apply(e, p, 1.0).hover(p.button_hover);
+                    if ring { e.selection_outset(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -356,7 +358,8 @@ impl<'a> Button<'a> {
                     e = e.fill(bg);
                 }
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -368,7 +371,8 @@ impl<'a> Button<'a> {
                     e = e.fill(bg);
                 }
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -379,7 +383,8 @@ impl<'a> Button<'a> {
                     e = e.fill(bg);
                 }
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -388,7 +393,8 @@ impl<'a> Button<'a> {
                 let bg = self.fill_override.unwrap_or(p.soft);
                 let e = e.fill(bg).border(border::HAIRLINE, zone_edge).border_layout();
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -397,7 +403,8 @@ impl<'a> Button<'a> {
                 let bg = self.fill_override.unwrap_or_else(|| p.err.alpha(0.10));
                 let e = e.fill(bg).border(border::HAIRLINE, p.err.alpha(0.35)).border_layout();
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -409,7 +416,8 @@ impl<'a> Button<'a> {
                     e = e.fill(bg);
                 }
                 if interactive {
-                    e.hover(self.zone.hover(p)).selection(p, self.zone)
+                    let e = e.hover(self.zone.hover(p));
+                    if ring { e.selection(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -417,7 +425,7 @@ impl<'a> Button<'a> {
             ButtonVariant::ArmedDestructive => {
                 let e = e.fill(p.err);
                 if interactive {
-                    e.selection_outset(p, self.zone)
+                    if ring { e.selection_outset(p, self.zone) } else { e.no_focus_ring() }
                 } else {
                     e
                 }
@@ -460,12 +468,12 @@ impl<'a> Button<'a> {
 
     /// Finishes an interactive button with its click/Space/Enter handler.
     pub fn on_press(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
-        let (e, interactive) = self.build_shell();
+        let (e, interactive) = self.build_shell(true);
         if interactive { e.control(run) } else { e }
     }
 
     /// Finishes a non-interactive (disabled or busy) button.
     pub fn el(self) -> El {
-        self.build_shell().0
+        self.build_shell(false).0
     }
 }

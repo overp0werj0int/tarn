@@ -1,0 +1,43 @@
+In Edit (WYSIWYM) mode, clicking a paragraph inside a list item converts only that sub-block to live source while sibling items, tables, and callouts stay rendered in Preview.
+note: ListEdit.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:6@0.3 key:End@0.6 type:_edited@0.8 key:s+cmd@1.2
+expect: rect:wysiwym-active-row:6: [{any}]
+expect: rect:wysiwym-block:2: [{any}]
+expect: rect:wysiwym-block:4: [{any}]
+expect: rect:wysiwym-block:8: [{any}]
+expect: rect:wysiwym-block:12: [{any}]
+--- before
+Intro paragraph.
+
+- Plain bullet
+- [x] Completed task
+- [ ] Parent task
+
+  Indented body paragraph.
+
+  | A | B |
+  | --- | --- |
+  | 1 | 2 |
+
+  > [!TIP]
+  > Helpful tip.
+
+- [ ] Following task
+--- after
+Intro paragraph.
+
+- Plain bullet
+- [x] Completed task
+- [ ] Parent task
+
+  Indented body paragraph. edited
+
+  | A | B |
+  | --- | --- |
+  | 1 | 2 |
+
+  > [!TIP]
+  > Helpful tip.
+
+- [ ] Following task

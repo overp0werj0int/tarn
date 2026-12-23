@@ -2,7 +2,7 @@ Resizing a note card via its SE corner handle updates width and height on disk, 
 note: Wrap.md
 state: {"left_open": true}
 events: tap:canvas:Canvases|Resize.canvas@0.2 tap:canvas-card:n1@0.5 drag:canvas-resize-n1-se>120,80@0.8
-expect: rect:canvas-card:n1: [602.0, 241.0, 445.0, 380.0]
+expect: rect:canvas-card:n1: [597.5, 236.5, 445.0, 380.0]
 --- before
 # Wrap test
 

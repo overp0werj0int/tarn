@@ -634,10 +634,14 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
     let sc_m = rc.scope();
     let sc_d = rc.scope();
     let sc_dc = rc.scope();
-    let world = el()
+    let world_el = el()
         .key(rc.key("board-radial-world"))
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .clip_soft(0.0)
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
+    let world = (if rc.v.is_primary() {
+        super::super::clip_main_edge_fade(world_el)
+    } else {
+        world_el.clip_soft(0.0)
+    })
         .paint_order(1)
         .on_wheel(move |s: &mut App, e: WheelEvent, tx: &mut Tx| {
             s.touch_activity();

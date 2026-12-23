@@ -4,7 +4,7 @@ state: {"left_open": true}
 at: 2.6
 events: tap:canvas:Canvases|Changed.canvas@0.2 tap:canvas-lifted-repick:x1:0@1.2 key:s+cmd@1.8
 expect: rect:canvas-lifted-changed:x1: None
-expect: rect:canvas-lifted-body:x1: [815.75, 303.5, 322.5, 161.25]
+expect: rect:canvas-lifted-body:x1: [811.25, 299.0, 322.5, 161.25]
 --- before
 # Film brief
 

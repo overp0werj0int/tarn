@@ -4,8 +4,8 @@ state: {"left_open": true}
 at: 3.0
 events: tap:canvas:Canvases|Outer.canvas@0.2 tap:canvas-card:c1@0.8 key:Enter@1.1 tap:canvas-card:inner1@1.5 key:Escape@1.85 key:Escape@2.15
 expect: text:crumb-file: 'Outer'
-expect: rect:canvas-nested-mini:c1: [435.75, 294.75, 282.5, 167.5]
-expect: rect:canvas-nested-cycle:c2: [810.75, 294.75, 282.5, 167.5]
+expect: rect:canvas-nested-mini:c1: [431.25, 290.25, 282.5, 167.5]
+expect: rect:canvas-nested-cycle:c2: [806.25, 290.25, 282.5, 167.5]
 --- before
 # Note
 --- file Canvases/Outer.canvas

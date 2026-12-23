@@ -3,10 +3,10 @@ note: Note.md
 state: {"left_open": true}
 at: 3.1
 events: tap:canvas:Canvases|Objects.canvas@0.2 key:,+cmd@0.8 scroll:-700,640,420@1.15 tap:canvas-style-1@1.5 key:Escape@1.85 tap:canvas-card:sc1@2.1 key:Enter@2.3 type:_extra@2.5 key:Enter@2.85
-expect: rect:canvas-scene:sc1: [435.75, 228.5, 287.5, 232.5]
-expect: rect:canvas-link:w1: [785.75, 228.5, 307.5, 142.5]
+expect: rect:canvas-scene:sc1: [431.25, 224.0, 287.5, 232.5]
+expect: rect:canvas-link:w1: [781.25, 224.0, 307.5, 142.5]
 expect: text:canvas-link-title:w1: 'Reference for the toolbar'
-expect: rect:canvas-shape:sh1: [784.5, 414.75, 237.5, 140.0]
+expect: rect:canvas-shape:sh1: [780.0, 410.25, 237.5, 140.0]
 --- before
 # Note
 --- file Canvases/Objects.canvas

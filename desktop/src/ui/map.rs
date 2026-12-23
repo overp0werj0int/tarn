@@ -579,6 +579,15 @@ pub(super) fn canvas(v: V) -> El {
     let sc_whl = sc.clone();
     let sc_mag = sc.clone();
     let sc_drg = sc;
+    let world_view = if v.is_primary() {
+        super::clip_main_edge_fade(
+            el().key(v.key("map-viewport"))
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .child(world),
+        )
+    } else {
+        world
+    };
     el().key(v.key("map-canvas"))
         .grow(1.0)
         .min_w(0.0)
@@ -590,7 +599,7 @@ pub(super) fn canvas(v: V) -> El {
         .transition(rune::Transition::none())
         .role("tree")
         .label("Map")
-        .child(world)
+        .child(world_view)
         .child(ring.unwrap_or_else(el))
         .children(ghost_el)
         .children(marquee_el)

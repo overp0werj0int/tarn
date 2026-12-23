@@ -442,7 +442,7 @@ pub(super) fn swimlanes_board_row(
             .min_h(0.0)
             .max_h(lanes_max_h)
             .scroll(ScrollSpec::default())
-            .scroll_fade(rune::ScrollFade::strength(COL_FADE).full_at(0.5).linear())
+            .scroll_fade(super::super::main_edge_scroll_fade())
             .scroll_margin(COL_FADE),
         rc,
         LANES_SCROLL_ID,

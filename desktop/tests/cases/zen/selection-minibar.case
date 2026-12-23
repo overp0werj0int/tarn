@@ -2,13 +2,13 @@ Selection-anchored floating mini-bar appears 6 pt above >= 3-char selections in 
 note: Note.md
 state: {"mode": "source"}
 events: key:.+cmd@0.1 key:End+cmd@0.25 key:Left@0.28 key:Left@0.31 key:Left+shift@0.35 key:Left+shift@0.38 key:Left+shift@0.41 key:Left+shift@0.44 key:Left+shift@0.47 tap:sel-bar-bold@0.65
-events: key:p+cmd@0.85 drag:353,228>38,0,0.2@1.05 tap:sel-bar-highlight@1.40 drag:353,228>38,0,0.2@1.65 tap:sel-bar-task@2.00 drag:395,228>32,0,0.2@2.70
+events: key:p+cmd@0.85 drag:353,188>38,0,0.2@1.05 tap:sel-bar-highlight@1.40 drag:353,188>38,0,0.2@1.65 tap:sel-bar-task@2.00 drag:395,188>32,0,0.2@2.70
 at: 3.15
-expect: rect:sel-minibar: [{any}, 183.0, 103.0, 28.0]
-expect: rect:sel-bar-copy-md: [{any}, 185.0, 24.0, 24.0]
-expect: rect:sel-bar-copy-quote: [{any}, 185.0, 24.0, 24.0]
-expect: rect:sel-bar-highlight: [{any}, 185.0, 24.0, 24.0]
-expect: rect:sel-bar-task: [{any}, 185.0, 24.0, 24.0]
+expect: rect:sel-minibar: [{any}, 143.0, 103.0, 28.0]
+expect: rect:sel-bar-copy-md: [{any}, 145.0, 24.0, 24.0]
+expect: rect:sel-bar-copy-quote: [{any}, 145.0, 24.0, 24.0]
+expect: rect:sel-bar-highlight: [{any}, 145.0, 24.0, 24.0]
+expect: rect:sel-bar-task: [{any}, 145.0, 24.0, 24.0]
 --- before
 # Focus
 

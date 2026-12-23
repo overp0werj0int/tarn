@@ -259,7 +259,7 @@ pub(super) fn gallery(v: V) -> El {
         .w_full()
         .transition(Transition::none())
         .scroll(ScrollSpec { stick_bottom: false })
-        .scroll_fade(super::preview::scroll_fade())
+        .scroll_fade(super::main_edge_scroll_fade())
         .on_scroll_offset(move |at| {
             let now = [at.offset[1], at.max[1], at.viewport[1], at.viewport[0]];
             let moved = (live.get()[0] - now[0]).abs() > 0.01;

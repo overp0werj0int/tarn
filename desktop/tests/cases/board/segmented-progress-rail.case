@@ -3,10 +3,10 @@ state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:3797247949787526136@0.2 tap:menu-board-col-fold@0.4 tap:board-card-title:11913474227877327771@0.7
 expect: text:board-progress: '2 of 4 done'
 expect: label:board-progress: '2 of 4 tasks done'
-expect: rect:board-progress-rail: [1168.0, 78.0, 96.0, 2.0]
-expect: rect:board-progress-rail-seg:0: [1168.0, 78.0, 22.5, 2.0]
-expect: rect:board-progress-rail-seg:1: [1192.5, 78.0, 22.5, 2.0]
-expect: rect:board-progress-rail-seg:3: [1241.5, 78.0, 22.5, 2.0]
+expect: rect:board-progress-rail: [1159.0, 78.0, 96.0, 2.0]
+expect: rect:board-progress-rail-seg:0: [1159.0, 78.0, 22.5, 2.0]
+expect: rect:board-progress-rail-seg:1: [1183.5, 78.0, 22.5, 2.0]
+expect: rect:board-progress-rail-seg:3: [1232.5, 78.0, 22.5, 2.0]
 expect: rect:board-progress-rail-fill: None
 expect: text:board-folded-count:3797247949787526136: '2'
 expect: rect:board-folded-col:3797247949787526136: [557.0, 104.0, 40.0, 100.0]

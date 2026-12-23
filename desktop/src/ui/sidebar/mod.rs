@@ -369,7 +369,6 @@ pub(super) fn kbd(v: V, k: String) -> El {
 fn foot(v: V) -> El {
     let p = v.p;
     let s = v.s;
-    let c = Roles::panel(p);
     // The tags show as the search for "#" (SB-74, SB-75).
     let tags = (!s.note_mode()).then(|| {
         let on = s.query.text.trim_start().starts_with('#');
@@ -455,8 +454,6 @@ fn foot(v: V) -> El {
         .px(BAR_PAD)
         .gap(4.0)
         .center_y()
-        .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline)
-        .border_layout()
         .role("toolbar")
         .label("Sidebar footer")
         .focus_group()

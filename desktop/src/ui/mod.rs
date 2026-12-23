@@ -36,6 +36,36 @@ mod wysiwym;
 pub(crate) use map::Sizer as MapSizer;
 pub(crate) const OUTLINE_W: f32 = outline::PANEL_W;
 
+/// Progressive Gaussian edge blur sigma (in points) for main-area edge fade zones (`0.0` = pure
+/// linear alpha fade). Adjust [`tokens::space::MAIN_EDGE_FADE`] or [`MAIN_EDGE_BLUR`] here to
+/// tune every main-area view in both regular and Zen mode at once.
+pub(super) const MAIN_EDGE_BLUR: f32 = 0.0;
+
+/// Standardized `ScrollFade` for every scrolling main-area viewport (top/bottom and left/right,
+/// regular and Zen mode).
+pub(super) fn main_edge_scroll_fade() -> rune::ScrollFade {
+    let f = rune::ScrollFade::strength(tokens::space::MAIN_EDGE_FADE)
+        .full_at(1.0)
+        .linear();
+    if MAIN_EDGE_BLUR > 0.0 { f.blur(MAIN_EDGE_BLUR) } else { f }
+}
+
+/// Standardized `ScrollFade` with a custom top clearance (for the floating Source/Edit formatting
+/// toolbar) while keeping the unified bottom edge fade and blur settings.
+pub(super) fn main_edge_scroll_fade_top(top_width: f32) -> rune::ScrollFade {
+    let end = main_edge_scroll_fade();
+    let f = rune::ScrollFade::strength(top_width).full_at(1.0).linear();
+    let top = if MAIN_EDGE_BLUR > 0.0 { f.blur(MAIN_EDGE_BLUR) } else { f };
+    top.with_end(end)
+}
+
+/// Standardized 4-sided edge fade (`left`, `top`, `right`, `bottom`) for non-scrolling 2D pan/zoom
+/// main-area viewports (`Map`, `Canvas`, `Radial Board`), matching [`main_edge_scroll_fade`].
+pub(super) fn clip_main_edge_fade(e: El) -> El {
+    let w = tokens::space::MAIN_EDGE_FADE;
+    e.clip_fade_linear(w, w, w, w)
+}
+
 use rune::{Cx, El, TextStyle, col, el, row};
 
 use crate::app::{App, Screen};
@@ -207,6 +237,9 @@ impl V<'_> {
 pub(crate) struct ShellFrame {
     pub framed: bool,
     pub top: f32,
+    pub bottom: f32,
+    pub left: f32,
+    pub right: f32,
     pub corners: [f32; 4],
     pub borders: [f32; 4],
 }
@@ -216,17 +249,24 @@ impl ShellFrame {
         let framed = is_vault && !focus && (left || right);
         let r = tokens::radius::DIALOG;
         let bw = tokens::border::HAIRLINE;
+        let edge = tokens::size::MAIN_TOP;
         if framed {
             Self {
                 framed: true,
-                top: tokens::size::MAIN_TOP,
-                corners: [if left { r } else { 0.0 }, if right { r } else { 0.0 }, 0.0, 0.0],
-                borders: [bw, if right { bw } else { 0.0 }, 0.0, if left { bw } else { 0.0 }],
+                top: edge,
+                bottom: edge,
+                left: if left { 0.0 } else { edge },
+                right: if right { 0.0 } else { edge },
+                corners: [r; 4],
+                borders: [bw; 4],
             }
         } else {
             Self {
                 framed: false,
                 top: 0.0,
+                bottom: 0.0,
+                left: 0.0,
+                right: 0.0,
                 corners: [0.0; 4],
                 borders: [0.0; 4],
             }
@@ -237,8 +277,16 @@ impl ShellFrame {
         self.top + self.borders[0]
     }
 
+    pub fn corner_left(self) -> f32 {
+        if self.left > 0.0 { self.left + self.borders[3] } else { 0.0 }
+    }
+
     pub fn bar_bottom(self) -> f32 {
         self.bar_top() + titlebar::BAR_H
+    }
+
+    pub fn vertical_chrome(self) -> f32 {
+        self.bar_bottom() + self.bottom + self.borders[2]
     }
 }
 
@@ -469,7 +517,6 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 quiet_chrome(outline::outline(v), v)
                     .transition(tokens::motion::slide_reversible(tokens::motion::Travel::Left, slide, false).hold_layout())
             });
-            let bar = if focus { el().key("titlebar-room").h(titlebar::BAR_H) } else { titlebar::titlebar(v) };
             let mut main = col().key("main").grow(1.0).w_full().min_w(0.0).min_h(0.0).fill(p.bg);
             if shell.framed {
                 main = main
@@ -478,12 +525,24 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                     .border_sides(shell.borders, crate::roles::Roles::panel(p).hairline)
                     .border_layout();
             }
-            main = main.child(bar).child(editor::body(v));
+            if !focus {
+                main = main.child(titlebar::titlebar(v));
+            }
+            main = main.child(editor::body(v));
             let mut main_wrap = col().key("main-wrap").grow(1.0).min_w(0.0).h_full().motion(slide);
+            if shell.left > 0.0 {
+                main_wrap = main_wrap.pl(shell.left);
+            }
+            if shell.right > 0.0 {
+                main_wrap = main_wrap.pr(shell.right);
+            }
             if shell.top > 0.0 {
                 main_wrap = main_wrap.child(el().key("main-top-edge").w_full().h(shell.top).window_drag());
             }
             main_wrap = main_wrap.child(main);
+            if shell.bottom > 0.0 {
+                main_wrap = main_wrap.child(el().key("main-bottom-edge").w_full().h(shell.bottom));
+            }
             let frame = row().key("frame").w_full().h_full().children(side).child(main_wrap).children(right);
             if focus {
                 root.child(frame)

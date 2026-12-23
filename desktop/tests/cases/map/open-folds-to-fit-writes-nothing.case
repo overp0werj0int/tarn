@@ -3,7 +3,7 @@ note: Board.md
 size: 1440x900
 events: key:m+cmd@0.3 key:s+cmd@1.2
 expect: label:map-node:42: '#eng Realtime sync engine The merge is three-way with a stored base., level 3, collapsed, 9 hidden, not checked'
-expect: text:zoom-pct: '80%'
+expect: text:zoom-pct: '79%'
 --- before
 ---
 kanban-plugin: board

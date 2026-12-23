@@ -444,6 +444,7 @@ pub(super) fn board(v: V) -> El {
                 .w_full()
                 .h_full()
                 .scroll_x()
+                .scroll_fade(super::main_edge_scroll_fade())
                 .scroll_margin(outer_pad + COL_PAD)
                 .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_sv, |s| s.board_scroll_view_laid_out(r, tx)))
                 .on_scroll_offset({

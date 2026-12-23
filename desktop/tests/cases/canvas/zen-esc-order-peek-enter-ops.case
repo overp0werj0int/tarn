@@ -5,6 +5,8 @@ at: 5.0
 events: tap:canvas:Canvases|C.canvas@0.2 tap:focus@0.6 tap:canvas-card:p@0.9 type:_@1.2 key:Escape@1.5 key:Enter@1.8 key:Escape@2.1 tap:canvas-fmt-sub-color@2.4 key:Escape@2.7 key:Escape@3.0 key:Escape@3.3 key:Escape@3.6
 expect: rect:canvas-peek: None
 expect: rect:canvas-fmt-sub: None
+expect: rect:canvas-stage: [0.0, 0.0, 1280.0, 800.0]
+expect: rect:focus-hint-pill: [{any}, 8.0, {any}, 24.0]
 expect: rect:zen-actions: [1087.5, 4.0, 176.5, 32.0]
 expect: focus: canvas-stage (no ring)
 --- before

@@ -2,7 +2,7 @@ Pressing T creates a text card, typing saves Markdown to .canvas, and arrow keys
 note: Note.md
 state: {"left_open": true}
 events: tap:canvas:Canvases|Cards.canvas@0.2 key:t@0.5 type:Hello_world@0.8 key:Escape@1.2 key:Right+alt@1.5
-expect: rect:canvas-card:t1: [659.0, 355.0, 260.0, 140.0]
+expect: rect:canvas-card:t1: [654.0, 351.0, 260.0, 140.0]
 expect: text:canvas-text-md:t1: 'Hello world'
 --- before
 # Note

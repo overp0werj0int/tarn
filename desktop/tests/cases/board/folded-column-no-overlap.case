@@ -1,8 +1,8 @@
 Folded columns stand as rails in their places beside a tall open column, which keeps the full board height, and nothing overlaps (BRD-033).
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:10856064137881781609@0.2 tap:menu-board-col-fold@0.4 rtap:board-head-host:3797247949787526136@0.6 tap:menu-board-col-fold@0.8
-expect: rect:board-scroll: [249.0, 96.0, 1031.0, 704.0]
-expect: rect:board-col-host:10736194977767075865: [265.0, 104.0, 280.0, 680.0]
+expect: rect:board-scroll: [249.0, 96.0, 1022.0, 695.0]
+expect: rect:board-col-host:10736194977767075865: [265.0, 104.0, 280.0, 671.0]
 expect: rect:board-folded-col:10856064137881781609: [557.0, 104.0, 40.0, 104.0]
 expect: rect:board-folded-col:3797247949787526136: [609.0, 104.0, 40.0, 100.0]
 expect: rect:board-folded-dock: None

@@ -3,7 +3,7 @@ note: Note.md
 state: {"left_open": true}
 at: 4.1
 events: tap:canvas:Canvases|Groups.canvas@0.2 drag:260,260>580,260,0.2@0.85 tap:canvas-sel-group@1.25 tap:canvas-group-name:g1@1.5 tap:canvas-group-name:g1@1.6 type:Storyboard@1.85 key:Enter@2.35 key:Enter@2.55 tap:canvas-card:t1@2.75 key:Escape@2.95 key:g+cmd+shift@3.15 key:z+cmd@3.4 key:s+cmd@3.65
-expect: rect:canvas-card:g1: [287.53, 279.86, 583.47, 206.06]
+expect: rect:canvas-card:g1: [287.78, 276.47, 577.67, 204.0]
 expect: text:canvas-group-name:g1: 'Storyboard'
 --- before
 # Note

@@ -16,13 +16,13 @@ use super::components::Hint;
 use super::editor::{hang_gutter, with_edit_menu, writer_caret};
 use super::preview::{self, Cx, Hl, Look, Tone};
 use crate::app::App;
-use crate::blocks::{Block, Kind};
+use crate::blocks::{Block, Kind, List, Task};
 use crate::keymap::Ctx;
 use crate::page;
 use crate::roles::Roles;
 use crate::sheet::line_bytes;
 use crate::writer::{self, Block as LineBlock, Ink, State as LineState};
-use crate::wysiwym::{CaretPos, caret_on_first_line, caret_on_last_line};
+use crate::wysiwym::{CaretPos, caret_on_first_line, caret_on_last_line, editable_ranges};
 
 /// Builds the full WYSIWYM live-editing page for `Mode::Edit` (Primary and mounted views).
 pub fn wysiwym(v: V) -> El {
@@ -96,6 +96,43 @@ pub fn wysiwym(v: V) -> El {
             let split_gap = if i == 0 { 0.0 } else { page::r(look.b * 0.9) };
             page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al.clone(), None));
             active_rendered = true;
+        }
+
+        if let Kind::List(ref l) = bl.kind {
+            let line = bl.lines.start;
+            let raw_row_key = s.row_key_of(v.view, &doc, i);
+            let sc_l = sc.clone();
+            let sc_s = sc.clone();
+            let list_el = wysiwym_list(
+                v,
+                &cx,
+                &look,
+                l,
+                tone,
+                active_lines.as_ref(),
+                &mut active_rendered,
+                col_geom.width,
+                col_geom.gutter,
+                0.0,
+                only_lines,
+                para_focus,
+            );
+            let raw_lay = raw_row_key.clone();
+            page_col = page_col.child(
+                el().key(v.key(&format!("wysiwym-row:{raw_row_key}")))
+                    .w_full()
+                    .pt(gap)
+                    .child(list_el)
+                    .on_layout_tx(move |s: &mut App, rect, tx| {
+                        s.in_view(&sc_l, |s| {
+                            s.row_laid_out(&raw_lay, [rect[0] + col_geom.gutter, rect[1], col_geom.width, rect[3]], tx)
+                        })
+                    })
+                    .on_secondary_press(move |s: &mut App, at, tx| {
+                        s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx))
+                    }),
+            );
+            continue;
         }
 
         let overlaps_active = active_lines
@@ -172,6 +209,248 @@ pub fn wysiwym(v: V) -> El {
     }
 
     wrap_wysiwym(v, &look, page_col)
+}
+
+/// Renders a Markdown `List` in `Mode::Edit` item-by-item and sub-block-by-sub-block so only
+/// the single active leaf block (one task line, one indented paragraph, one table, one callout,
+/// etc.) switches to inline source editing while all sibling items and nested blocks stay
+/// rendered through `ui::preview`.
+#[allow(clippy::too_many_arguments)]
+fn wysiwym_list(
+    v: V,
+    cx: &Cx,
+    look: &Look,
+    l: &List,
+    tone: Tone,
+    active_lines: Option<&Range<usize>>,
+    active_rendered: &mut bool,
+    col_width: f32,
+    col_gutter: f32,
+    indent_acc: f32,
+    only_lines: Option<&Vec<Range<usize>>>,
+    para_focus: bool,
+) -> El {
+    let sc = v.scope();
+    let c = &look.c;
+    let t = tone.size;
+    let (_, _, indent, item_gap) = preview::list::layout_metrics(cx, l, tone);
+    let inner_indent = indent_acc + indent;
+    let inner_w = (col_width - inner_indent).max(40.0);
+    let mut out = col().w_full().gap(item_gap).role("list");
+
+    for it in &l.items {
+        if let Some(only) = only_lines
+            && !only.iter().any(|r| {
+                let it_end = it.blocks.last().map_or(it.line + 1, |b| b.lines.end);
+                it.line < r.end && r.start < it_end
+            })
+        {
+            continue;
+        }
+        if let Some(sp) = v.view
+            && let Some((_, excerpt, target_id)) = sp
+                .lifted_out
+                .iter()
+                .find(|(r, _, _)| it.line >= r.start && it.line < r.end)
+        {
+            let target_c = target_id.clone();
+            out = out.child(
+                el().key(v.key(&format!("lifted-item:{}", it.line)))
+                    .ml(col_gutter + inner_indent)
+                    .w(inner_w)
+                    .child(
+                        rune::text(format!("↗ {excerpt} is out on the canvas"))
+                            .w_full()
+                            .font(look.prose(page::r(t * 0.92), tone.lead).italic())
+                            .color(c.faint)
+                            .wrap(),
+                    )
+                    .cursor(rune::Cursor::Pointer)
+                    .on_press(move |s: &mut App| s.canvas_focus_card(&target_c)),
+            );
+            continue;
+        }
+
+        let done = it.task == Task::Done;
+        let inner_tone = if done { tone.with_color(c.dim) } else { tone };
+        let inner_look = look.with_width(inner_w);
+        let inner_cx = cx.with_look(&inner_look);
+
+        if it.blocks.is_empty() {
+            let lines = it.line..(it.line + 1);
+            let overlaps = active_lines.is_some_and(|al| lines.start < al.end && al.start < lines.end);
+            if overlaps {
+                if !*active_rendered {
+                    let al = active_lines.cloned().unwrap_or(lines);
+                    out = out.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None));
+                    *active_rendered = true;
+                }
+            } else {
+                let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                let sc_p = sc.clone();
+                let mut item_el = el()
+                    .key(v.key(&format!("wysiwym-block:{}", it.line)))
+                    .ml(col_gutter + indent_acc)
+                    .w((col_width - indent_acc).max(40.0))
+                    .min_h(page::line(t, tone.lead))
+                    .cursor(rune::Cursor::Text)
+                    .on_press(move |s: &mut App, tx: &mut Tx| {
+                        s.touch_activity();
+                        s.in_view(&sc_p, |s| s.wysiwym_activate_block(lines.clone(), CaretPos::EndOfFirstLine, tx));
+                    })
+                    .child(marker);
+                if para_focus && active_lines.is_some() {
+                    item_el = item_el.opacity(0.32);
+                }
+                out = out.child(item_el);
+            }
+            continue;
+        }
+
+        let mut item_col = col().key(format!("li-{}", it.line)).w_full();
+        let mut prev_kind = None;
+        for (ci, child) in it.blocks.iter().enumerate() {
+            let k = page::rk(&child.kind);
+            let child_gap = page::inner_gap(look.b, prev_kind, k, l.tight);
+            prev_kind = Some(k);
+
+            if let Kind::List(ref sub) = child.kind {
+                if ci == 0 && child.lines.start > it.line {
+                    let head_lines = it.line..child.lines.start;
+                    let overlaps = active_lines.is_some_and(|al| head_lines.start < al.end && al.start < head_lines.end);
+                    if overlaps {
+                        if !*active_rendered {
+                            let al = active_lines.cloned().unwrap_or(head_lines);
+                            item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None));
+                            *active_rendered = true;
+                        }
+                    } else {
+                        let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                        let sc_p = sc.clone();
+                        let mut head_el = el()
+                            .key(v.key(&format!("wysiwym-block:{}", it.line)))
+                            .ml(col_gutter + indent_acc)
+                            .w((col_width - indent_acc).max(40.0))
+                            .min_h(page::line(t, tone.lead))
+                            .cursor(rune::Cursor::Text)
+                            .on_press(move |s: &mut App, tx: &mut Tx| {
+                                s.touch_activity();
+                                s.in_view(&sc_p, |s| s.wysiwym_activate_block(head_lines.clone(), CaretPos::EndOfFirstLine, tx));
+                            })
+                            .child(marker);
+                        if para_focus && active_lines.is_some() {
+                            head_el = head_el.opacity(0.32);
+                        }
+                        item_col = item_col.child(head_el);
+                    }
+                }
+                let sub_el = wysiwym_list(
+                    v,
+                    &inner_cx,
+                    &inner_look,
+                    sub,
+                    inner_tone,
+                    active_lines,
+                    active_rendered,
+                    col_width,
+                    col_gutter,
+                    inner_indent,
+                    only_lines,
+                    para_focus,
+                );
+                item_col = item_col.child(el().w_full().pt(child_gap).child(sub_el));
+                continue;
+            }
+
+            let child_lines = if ci == 0 && child.lines.start > it.line {
+                it.line..child.lines.end
+            } else {
+                child.lines.clone()
+            };
+            if let Some(only) = only_lines
+                && !only.iter().any(|r| child_lines.start < r.end && r.start < child_lines.end)
+            {
+                continue;
+            }
+            let click_lines = if let Some(only) = only_lines
+                && let Some(sub) = only.iter().find(|r| child_lines.start < r.end && r.start < child_lines.end)
+            {
+                sub.start.max(child_lines.start)..sub.end.min(child_lines.end)
+            } else {
+                child_lines.clone()
+            };
+
+            if !*active_rendered
+                && let Some(al) = active_lines
+                && al.end <= child_lines.start
+                && al.start >= it.line
+            {
+                item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al.clone(), None));
+                *active_rendered = true;
+            }
+
+            let overlaps = active_lines.is_some_and(|al| child_lines.start < al.end && al.start < child_lines.end);
+            if overlaps {
+                if !*active_rendered {
+                    let al = active_lines.cloned().unwrap_or(child_lines);
+                    item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al, Some(child)));
+                    *active_rendered = true;
+                }
+                continue;
+            }
+
+            let line = child_lines.start;
+            let sc_p = sc.clone();
+            let rendered_child = inner_cx.block(child, inner_tone).w(inner_w);
+            let mut block_el = if ci == 0 {
+                let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                let click_body = el()
+                    .key(v.key(&format!("wysiwym-block:{line}")))
+                    .w_full()
+                    .pl(indent)
+                    .cursor(rune::Cursor::Text)
+                    .on_press(move |s: &mut App, tx: &mut Tx| {
+                        s.touch_activity();
+                        s.in_view(&sc_p, |s| s.wysiwym_activate_block(click_lines.clone(), CaretPos::EndOfFirstLine, tx));
+                    })
+                    .child(rendered_child);
+                el().ml(col_gutter + indent_acc)
+                    .w((col_width - indent_acc).max(40.0))
+                    .pt(child_gap)
+                    .child(click_body)
+                    .child(marker)
+            } else {
+                el().key(v.key(&format!("wysiwym-block:{line}")))
+                    .ml(col_gutter + inner_indent)
+                    .w(inner_w)
+                    .pt(child_gap)
+                    .cursor(rune::Cursor::Text)
+                    .on_press(move |s: &mut App, tx: &mut Tx| {
+                        s.touch_activity();
+                        s.in_view(&sc_p, |s| s.wysiwym_activate_block(click_lines.clone(), CaretPos::EndOfFirstLine, tx));
+                    })
+                    .child(rendered_child)
+            };
+            if para_focus && active_lines.is_some() {
+                block_el = block_el.opacity(0.32);
+            }
+            if ci == 0
+                && let crate::note_view::ViewScope::Mounted {
+                    id: crate::note_view::ViewId::Card(ref cid),
+                    ..
+                } = sc
+            {
+                let cid = cid.clone();
+                let iline = it.line;
+                block_el = block_el.on_layout_tx(move |s: &mut App, rect, tx| {
+                    s.canvas_record_block_rect(&cid, iline, rect, tx);
+                });
+            }
+            item_col = item_col.child(block_el);
+        }
+        out = out.child(item_col);
+    }
+    out
 }
 
 fn wrap_wysiwym(v: V, look: &Look, page_col: El) -> El {
@@ -632,12 +911,12 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if (ev.mods.cmd || ev.mods.ctrl) && !ev.mods.alt && !ev.mods.shift && !ev.mods.logo && matches!(ev.key, Key::Home | Key::End) {
         let end = matches!(ev.key, Key::End);
         let doc = s.doc();
+        let ranges = editable_ranges(&doc.blocks);
         let target_lines = if let Some(lim) = s.canvas_lifted_edit_range() {
-            let allowed: Vec<std::ops::Range<usize>> = doc
-                .blocks
+            let allowed: Vec<std::ops::Range<usize>> = ranges
                 .iter()
-                .filter(|b| b.lines.start < lim.end && lim.start < b.lines.end)
-                .map(|b| b.lines.start.max(lim.start)..b.lines.end.min(lim.end))
+                .filter(|r| r.start < lim.end && lim.start < r.end)
+                .map(|r| r.start.max(lim.start)..r.end.min(lim.end))
                 .filter(|r| r.start < r.end)
                 .collect();
             if end {
@@ -646,7 +925,7 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 allowed.first().cloned()
             }
         } else {
-            (if end { doc.blocks.last() } else { doc.blocks.first() }).map(|bl| bl.lines.clone())
+            (if end { ranges.last() } else { ranges.first() }).cloned()
         };
         if let Some(lines) = target_lines {
             let caret = if end { CaretPos::End } else { CaretPos::Start };
@@ -671,18 +950,24 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 return true;
             }
             Key::Up => {
+                let editor_key = s.vk("editor");
                 if let Some(ed) = s.wysiwym_active_edit()
                     && ed.anchor == ed.focus
-                    && caret_on_first_line(&ed.text, ed.focus)
+                    && tx
+                        .input_at_visual_edge(&editor_key, true)
+                        .unwrap_or_else(|| caret_on_first_line(&ed.text, ed.focus))
                     && s.wysiwym_step_block(false, tx)
                 {
                     return true;
                 }
             }
             Key::Down => {
+                let editor_key = s.vk("editor");
                 if let Some(ed) = s.wysiwym_active_edit()
                     && ed.anchor == ed.focus
-                    && caret_on_last_line(&ed.text, ed.focus)
+                    && tx
+                        .input_at_visual_edge(&editor_key, false)
+                        .unwrap_or_else(|| caret_on_last_line(&ed.text, ed.focus))
                     && s.wysiwym_step_block(true, tx)
                 {
                     return true;

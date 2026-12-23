@@ -3,8 +3,8 @@ note: Note.md
 state: {"left_open": true}
 at: 2.6
 events: tap:canvas:Canvases|Room.canvas@0.2 tap:canvas-card:n1@0.8 key:5@1.1 key:z+cmd@1.6 key:5@2.0 key:s+cmd@2.3
-expect: rect:canvas-card:n1: [449.5, 241.0, 700.0, 475.0]
-expect: rect:canvas-card:n2: [829.5, -14.0, 250.0, 225.0]
+expect: rect:canvas-card:n1: [445.0, 236.5, 700.0, 475.0]
+expect: rect:canvas-card:n2: [825.0, -18.5, 250.0, 225.0]
 --- before
 # Note
 --- file Board.md

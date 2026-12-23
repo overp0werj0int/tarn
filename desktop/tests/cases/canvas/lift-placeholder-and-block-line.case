@@ -3,10 +3,10 @@ note: Brief.md
 state: {"left_open": true}
 at: 3.0
 events: tap:canvas:Canvases|LiftLine.canvas@0.2 tap:canvas-card:n1@0.8 key:l+shift@1.05 tap:canvas-lift-pick:2@1.35 tap:canvas-card:t1@1.7 key:c@1.9 tap:canvas-card:x1@2.15 key:s+cmd@2.55
-expect: rect:canvas-card:x1: [921.0, 122.25, 335.0, 140.0]
-expect: rect:canvas-put-back:x1: [1160.11, 126.0, 82.14, 30.0]
+expect: rect:canvas-card:x1: [912.0, 117.75, 335.0, 140.0]
+expect: rect:canvas-put-back:x1: [1151.11, 121.5, 82.14, 30.0]
 expect: text:cv:n1:preview: 'Film brief What it must say ↗ There is no import. is out on the canvas One note, three shapes.'
-expect: rect:canvas-edge-label:l1: [833.5, 384.75, 20.0, 20.0]
+expect: rect:canvas-edge-label:l1: [824.5, 380.25, 20.0, 20.0]
 --- before
 # Film brief
 

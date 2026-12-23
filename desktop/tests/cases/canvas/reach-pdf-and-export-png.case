@@ -4,8 +4,8 @@ state: {"left_open": true, "settings": {"theme": "light"}}
 file: Attachments/red.png base64:iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGN4p6T0nxLMMGrAqAGjBgwXAwC1TTEfdS5iIAAAAABJRU5ErkJggg==
 at: 2.4
 events: tap:canvas:Canvases|Reach.canvas@0.2 tap:canvas-export-png@1.0
-expect: rect:canvas-pdf:f1: [434.5, 217.25, 322.5, 107.5]
-expect: rect:canvas-pdf-open:f1: [683.73, 256.0, 58.27, 30.0]
+expect: rect:canvas-pdf:f1: [430.0, 212.75, 322.5, 107.5]
+expect: rect:canvas-pdf-open:f1: [679.23, 251.5, 58.27, 30.0]
 expect: text:canvas-pdf-open:f1: 'Open'
 expect: text:canvas-pdf-name:f1: 'Shot list.pdf'
 expect: text:canvas-pdf-pages:f1: '3 pages'

@@ -1,7 +1,7 @@
 In swimlane mode, folded columns keep their rails in the header row with their card counts, the lanes leave the rails' slices empty instead of overlapping them, and swimlane labels use standard #tag chips (BRD-009, BRD-033).
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:10856064137881781609@0.2 tap:menu-board-col-fold@0.4 rtap:board-head-host:3797247949787526136@0.6 tap:menu-board-col-fold@0.8 tap:board-swimlanes@1.0
-expect: rect:board-lanes-scroll: [265.0, 160.0, 384.0, 640.0]
+expect: rect:board-lanes-scroll: [265.0, 160.0, 384.0, 631.0]
 expect: rect:board-folded-col:10856064137881781609: [557.0, 104.0, 40.0, 104.0]
 expect: rect:board-folded-col:3797247949787526136: [609.0, 104.0, 40.0, 100.0]
 expect: text:board-folded-count:10856064137881781609: '2'

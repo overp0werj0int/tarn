@@ -14,9 +14,47 @@ use std::ops::Range;
 use rune::{TextEdit, Tx};
 
 use crate::app::{App, Mode};
-use crate::blocks::Kind;
+use crate::blocks::{Block, Kind};
 use crate::md;
 use crate::sheet::line_bytes;
+
+/// Flattens `blocks` into the source-ordered leaf editable line ranges used by `Mode::Edit`
+/// (WYSIWYM). Top-level and nested lists decompose into each item's individual child blocks so
+/// editing a single task, paragraph, table, or callout inside a list never converts the entire
+/// surrounding list to raw source.
+pub(crate) fn editable_ranges(blocks: &[Block]) -> Vec<Range<usize>> {
+    let mut out = Vec::new();
+    collect_editable_ranges(blocks, &mut out);
+    out
+}
+
+fn collect_editable_ranges(blocks: &[Block], out: &mut Vec<Range<usize>>) {
+    for bl in blocks {
+        match &bl.kind {
+            Kind::List(l) => {
+                for it in &l.items {
+                    if it.blocks.is_empty() {
+                        out.push(it.line..(it.line + 1));
+                    } else {
+                        for (ci, child) in it.blocks.iter().enumerate() {
+                            if ci == 0 && child.lines.start > it.line {
+                                if matches!(child.kind, Kind::List(_)) {
+                                    out.push(it.line..child.lines.start);
+                                    collect_editable_ranges(std::slice::from_ref(child), out);
+                                } else {
+                                    out.push(it.line..child.lines.end);
+                                }
+                            } else {
+                                collect_editable_ranges(std::slice::from_ref(child), out);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => out.push(bl.lines.clone()),
+        }
+    }
+}
 
 /// Where to place the caret when activating a block in `Mode::Edit`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,29 +308,29 @@ impl App {
         self.wysiwym_set_active_block(&rel, &text, lines, caret);
     }
 
-    /// Selects the block range and caret position for `line` in `self.doc()`.
+    /// Selects the leaf editable block range and caret position for `line` in `self.doc()`.
     fn wysiwym_pick_block_for_line(&self, line: usize, global_byte: Option<usize>, skip_front_matter: bool) -> (Range<usize>, CaretPos) {
         let doc = self.doc();
         let text = self.active_text();
-        if doc.blocks.is_empty() {
+        let ranges = editable_ranges(&doc.blocks);
+        if ranges.is_empty() {
             return (0..1, CaretPos::Start);
         }
-        let mut idx = doc
-            .blocks
+        let mut idx = ranges
             .iter()
-            .position(|b| b.lines.start <= line && line < b.lines.end)
-            .or_else(|| doc.blocks.iter().rposition(|b| b.lines.start <= line))
+            .position(|r| r.start <= line && line < r.end)
+            .or_else(|| ranges.iter().rposition(|r| r.start <= line))
             .unwrap_or(0);
         if skip_front_matter
             && line == 0
             && global_byte.is_none()
             && idx == 0
-            && matches!(doc.blocks[0].kind, Kind::FrontMatter { .. })
-            && doc.blocks.len() > 1
+            && matches!(doc.blocks.first().map(|b| &b.kind), Some(Kind::FrontMatter { .. }))
+            && ranges.len() > 1
         {
             idx = 1;
         }
-        let lines = doc.blocks[idx].lines.clone();
+        let lines = ranges[idx].clone();
         let caret = match global_byte {
             Some(gb) => {
                 let start = line_bytes(text, &lines).start;
@@ -362,7 +400,11 @@ impl App {
         let text = self.active_text().to_string();
         let (lines, caret) = self.wysiwym_pick_block_for_line(line, global_byte, true);
         let doc = self.doc();
-        let block_idx = doc.blocks.iter().position(|b| b.lines == lines).unwrap_or(0);
+        let block_idx = doc
+            .blocks
+            .iter()
+            .position(|b| b.lines.start <= lines.start && lines.start < b.lines.end)
+            .unwrap_or(0);
         self.wysiwym_set_active_block(&rel, &text, lines, caret);
         self.ac_reset();
         if block_idx == 0 {
@@ -384,7 +426,11 @@ impl App {
         let text = self.active_text().to_string();
         let (lines, _) = self.wysiwym_pick_block_for_line(line, None, false);
         let doc = self.doc();
-        let block_idx = doc.blocks.iter().position(|b| b.lines == lines).unwrap_or(0);
+        let block_idx = doc
+            .blocks
+            .iter()
+            .position(|b| b.lines.start <= lines.start && lines.start < b.lines.end)
+            .unwrap_or(0);
         self.wysiwym_set_active_block(&rel, &text, lines, CaretPos::Start);
         self.ac_reset();
         if block_idx == 0 {
@@ -403,15 +449,15 @@ impl App {
             return;
         }
         let doc = self.doc();
+        let ranges = editable_ranges(&doc.blocks);
         if let Some(lim) = self.canvas_lifted_edit_range() {
-            let lines = doc
-                .blocks
+            let lines = ranges
                 .iter()
                 .rev()
-                .find(|b| b.lines.start < lim.end && lim.start < b.lines.end)
-                .map(|b| {
-                    let ls = b.lines.start.max(lim.start);
-                    let le = b.lines.end.min(lim.end).max(ls + 1);
+                .find(|r| r.start < lim.end && lim.start < r.end)
+                .map(|r| {
+                    let ls = r.start.max(lim.start);
+                    let le = r.end.min(lim.end).max(ls + 1);
                     ls..le
                 })
                 .unwrap_or(lim);
@@ -426,11 +472,11 @@ impl App {
             }
             return;
         }
-        let Some(last) = doc.blocks.last() else {
+        let Some(last) = ranges.last() else {
             self.wysiwym_activate_block(0..1, CaretPos::End, tx);
             return;
         };
-        let lines = last.lines.clone();
+        let lines = last.clone();
         if self.wysiwym_active_lines().as_ref() == Some(&lines) {
             if let Some(ab) = self.wysiwym.active.as_mut() {
                 let n = ab.edit.text.len();
@@ -552,15 +598,15 @@ impl App {
             return false;
         };
         let doc = self.doc();
-        if doc.blocks.is_empty() {
+        let ranges = editable_ranges(&doc.blocks);
+        if ranges.is_empty() {
             return false;
         }
         if let Some(lim) = confine {
-            let allowed: Vec<Range<usize>> = doc
-                .blocks
+            let allowed: Vec<Range<usize>> = ranges
                 .iter()
-                .filter(|b| b.lines.start < lim.end && lim.start < b.lines.end)
-                .map(|b| b.lines.start.max(lim.start)..b.lines.end.min(lim.end))
+                .filter(|r| r.start < lim.end && lim.start < r.end)
+                .map(|r| r.start.max(lim.start)..r.end.min(lim.end))
                 .filter(|r| r.start < r.end)
                 .collect();
             if allowed.is_empty() {
@@ -591,14 +637,13 @@ impl App {
             self.focus_editor(tx);
             return true;
         }
-        let cur_idx = doc
-            .blocks
+        let cur_idx = ranges
             .iter()
-            .position(|b| b.lines.start <= cur_lines.start && cur_lines.start < b.lines.end)
-            .or_else(|| doc.blocks.iter().rposition(|b| b.lines.start <= cur_lines.start))
+            .position(|r| r.start <= cur_lines.start && cur_lines.start < r.end)
+            .or_else(|| ranges.iter().rposition(|r| r.start <= cur_lines.start))
             .unwrap_or(0);
         let next_idx = if down {
-            if cur_idx + 1 >= doc.blocks.len() {
+            if cur_idx + 1 >= ranges.len() {
                 return false;
             }
             cur_idx + 1
@@ -608,7 +653,7 @@ impl App {
             }
             cur_idx - 1
         };
-        let next_lines = doc.blocks[next_idx].lines.clone();
+        let next_lines = ranges[next_idx].clone();
         let caret = if down { CaretPos::Start } else { CaretPos::End };
         let Some(rel) = self.active.clone() else { return false };
         let text = self.active_text().to_string();
@@ -730,17 +775,15 @@ impl App {
         let Some(rel) = self.active.clone() else { return false };
         let text = self.active_text().to_string();
         let doc = self.doc();
-        let prev_block = doc
-            .blocks
-            .iter()
+        let prev_lines = editable_ranges(&doc.blocks)
+            .into_iter()
             .rev()
-            .find(|b| b.lines.end <= cur_lines.start && confine.as_ref().is_none_or(|lim| b.lines.start >= lim.start))
-            .cloned();
-        let Some(prev) = prev_block else {
+            .find(|r| r.end <= cur_lines.start && confine.as_ref().is_none_or(|lim| r.start >= lim.start));
+        let Some(prev_lines) = prev_lines else {
             return confine.is_some();
         };
         let before_total = text.lines().count() as isize;
-        let prev_r = line_bytes(&text, &prev.lines);
+        let prev_r = line_bytes(&text, &prev_lines);
         let cur_r = line_bytes(&text, &cur_lines);
         if cur_empty {
             // Remove the separator and empty line, landing at the end of the previous block.
@@ -751,7 +794,7 @@ impl App {
             if delta != 0 {
                 self.canvas_adjust_lifted_edit_range(delta);
             }
-            let (lines, _) = self.wysiwym_pick_block_for_line(prev.lines.start, None, false);
+            let (lines, _) = self.wysiwym_pick_block_for_line(prev_lines.start, None, false);
             self.wysiwym_set_active_block(&rel, &updated, lines, CaretPos::End);
         } else {
             // Merge current block text onto the end of the previous block (deleting blank lines).
@@ -762,7 +805,7 @@ impl App {
             if delta != 0 {
                 self.canvas_adjust_lifted_edit_range(delta);
             }
-            let (lines, _) = self.wysiwym_pick_block_for_line(prev.lines.start, None, false);
+            let (lines, _) = self.wysiwym_pick_block_for_line(prev_lines.start, None, false);
             self.wysiwym_set_active_block(&rel, &updated, lines, CaretPos::LocalByte(join_local));
         }
         self.ac_reset();

@@ -1,7 +1,7 @@
 In typewriter mode, starting a mouse drag selection does not scroll the page or jump the caret away from the dragged text.
 note: Typewriter.md
 state: {"mode": "source", "right_open": false, "settings": {"typewriter_scroll": true}}
-events: tap:editor@0.1 key:End+cmd@0.4 drag:400,200>90,0,0.4@1.0 type:REPLACED@1.6 key:s+cmd@2.1
+events: tap:editor@0.1 key:End+cmd@0.4 drag:396,200>90,0,0.4@1.0 type:REPLACED@1.6 key:s+cmd@2.1
 expect: focus: editor (no ring)
 --- before
 Line 01 alpha beta gamma delta
@@ -58,8 +58,8 @@ Line 20 alpha beta gamma delta
 Line 21 alpha beta gamma delta
 Line 22 alpha beta gamma delta
 Line 23 alpha beta gamma delta
+Line 24 alpha beta gamma delta
 REPLACEDlpha beta gamma delta
-Line 25 alpha beta gamma delta
 Line 26 alpha beta gamma delta
 Line 27 alpha beta gamma delta
 Line 28 alpha beta gamma delta

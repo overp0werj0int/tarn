@@ -3,7 +3,7 @@ note: Ideas.md
 state: {"left_open": true}
 size: 1280x800
 events: tap:canvas:Canvases|Table.canvas@0.2 tap:canvas-card:n1@0.5 key:Enter@0.7 tap:cv:n1:map-node:4@0.9 key:F2@1.1 type:Draft_v2@1.3 key:Enter@1.6 key:Down+alt@1.9 tap:cv:n1:map-node:3@2.2 type:[@2.5 key:s+cmd@2.8
-expect: rect:cv:n1:map-pill:3: [809.64, 368.58, 27.33, 19.02]
+expect: rect:cv:n1:map-pill:3: [804.7, 364.3, 27.06, 18.81]
 --- before
 # Ideas
 

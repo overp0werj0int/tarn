@@ -3,7 +3,7 @@ note: Note.md
 state: {"left_open": true}
 at: 2.4
 events: tap:canvas:Canvases|Depth.canvas@0.2 tap:canvas-card:n1@0.8 key:-@1.1 key:-@1.4 key:s+cmd@1.9
-expect: rect:canvas-card:n1: [564.5, 191.0, 400.0, 400.0]
+expect: rect:canvas-card:n1: [560.0, 186.5, 400.0, 400.0]
 expect: text:cv:n1:preview: 'Top Heading Second Level'
 --- before
 # Note

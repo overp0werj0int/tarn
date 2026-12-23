@@ -118,7 +118,7 @@ pub fn corner(v: V) -> El {
         v,
         row()
             .key("left-zone")
-            .pin(Some(0.0), Some(v.shell_frame().bar_top()), None, None)
+            .pin(Some(v.shell_frame().corner_left()), Some(v.shell_frame().bar_top()), None, None)
             .w(CORNER_W)
             .paint_order(37)
             .h(BAR_H)
@@ -245,7 +245,7 @@ fn labels_fit(v: V) -> bool {
         let shell = v.shell_frame();
         let lead = if v.left_visible() { crate::page::SIDEBAR_W + 20.0 } else { CORNER_W + 6.0 };
         let right = if v.right_visible() { crate::page::OUTLINE_W } else { 0.0 };
-        v.vw - v.trailing - lead - right - shell.borders[1] - shell.borders[3] - 8.0 - BAR_ROOM - labels_w()
+        v.vw - v.trailing - lead - right - shell.left - shell.right - shell.borders[1] - shell.borders[3] - 8.0 - BAR_ROOM - labels_w()
     };
     room >= TEXT_ROOM
 }
@@ -510,6 +510,19 @@ fn focus_bar(v: V) -> El {
         (if w <= v.vw - left - right { full } else { fallback }, left)
     };
     let pill_shown = if v.s.chrome_receded() || v.s.zen_edge_open().is_some() { 0.0 } else { 1.0 };
+    let hint_pill = (!words.is_empty()).then(|| {
+        super::components::toolbar_surface(
+            row()
+                .key("focus-hint-pill")
+                .h(super::tokens::size::CONTROL_BAR)
+                .px(super::tokens::space::PX_12)
+                .center_y()
+                .radius(super::tokens::radius::PILL),
+            p,
+            1.0,
+        )
+        .child(label(words, sans(12.0, 400.0), p.mute))
+    });
     let hint = row()
         .key("focus-hint")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -519,7 +532,7 @@ fn focus_bar(v: V) -> El {
         .center_y()
         .inert()
         .group_opacity(0.0, pill_shown)
-        .child(label(words, sans(12.0, 400.0), p.mute));
+        .children(hint_pill);
     let inner = row()
         .key("focus-inner")
         .h(BAR_H)
@@ -561,6 +574,7 @@ fn focus_bar(v: V) -> El {
     el().key("titlebar")
         .h(BAR_H)
         .w_full()
+        .paint_order(37)
         .window_drag()
         .preserve_focus_on_press(true)
         .hover_group()

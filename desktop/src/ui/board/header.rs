@@ -143,7 +143,7 @@ pub(super) fn board_header_el(
             .pb(space::PX_4)
             .max_h(max_body_h)
             .scroll(ScrollSpec { stick_bottom: false })
-            .scroll_fade(rune::ScrollFade::strength(COL_FADE).full_at(0.5).linear())
+            .scroll_fade(super::super::main_edge_scroll_fade())
             .scroll_margin(COL_FADE)
             .transition(sub_t)
             .child(rendered)

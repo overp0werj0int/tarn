@@ -167,7 +167,7 @@ pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32
             .shrink()
             .min_h(0.0)
             .scroll(ScrollSpec::default())
-            .scroll_fade(rune::ScrollFade::strength(COL_FADE).full_at(0.5).linear())
+            .scroll_fade(super::super::main_edge_scroll_fade())
             .scroll_margin(COL_FADE),
         rc,
         key_id,
@@ -1168,10 +1168,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
             .cursor_pointer(interactive);
         let handle = if interactive {
             let sc_f = rc.scope();
-            handle_b
-                .on_press(move |s: &mut App, tx| s.in_view(&sc_f, |s| s.board_toggle_fold(id, tx)))
-                .focusable(false)
-                .no_focus_ring()
+            handle_b.on_press_pointer(move |s: &mut App, tx| s.in_view(&sc_f, |s| s.board_toggle_fold(id, tx)))
         } else {
             handle_b = handle_b.disabled(true);
             handle_b.el()

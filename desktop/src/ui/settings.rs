@@ -238,7 +238,7 @@ fn appearance(v: V) -> El {
             v,
             "outline-blur",
             "Outline blur",
-            Some("Add a soft inner glow to selection outlines. Off keeps outlines crisp."),
+            Some("Add a soft outer glow to selection outlines. Off keeps outlines crisp."),
             switch(v, "outline-blur-switch", set.outline_blur, "Outline blur", |s, _| {
                 let on = s.settings().outline_blur;
                 s.settings_mut().outline_blur = !on;

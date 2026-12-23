@@ -68,6 +68,9 @@ pub mod space {
 
     /// Edge fade height for scrolling side panels (`16 pt` on 4 pt grid).
     pub const SCROLL_FADE_PANEL: f32 = PX_16;
+    /// Edge fade/blur zone width on all four sides (top, bottom, left, right) of every main-area
+    /// view in both regular and Zen modes (`24 pt` on 4 pt grid).
+    pub const MAIN_EDGE_FADE: f32 = PX_24;
     /// Edge fade height for scrolling modal sheets (Settings, Help; `28 pt` on 4 pt grid).
     pub const SCROLL_FADE_DIALOG: f32 = PX_28;
 }
@@ -563,7 +566,7 @@ pub fn drawer_shadow(p: &Pal, x: f32) -> Shadow {
     }
 }
 
-/// Subtle Fey-style diffused inner accent edge glow for unified selection frames.
+/// Subtle Fey-style diffused outer accent edge glow for unified selection frames.
 pub fn selection_glow(stroke: Color, dark: bool, blur: f32, alpha_dark: f32, alpha_light: f32) -> Shadow {
     Shadow {
         x: 0.0,
@@ -571,7 +574,7 @@ pub fn selection_glow(stroke: Color, dark: bool, blur: f32, alpha_dark: f32, alp
         blur,
         spread: 0.0,
         color: stroke.alpha(if dark { alpha_dark } else { alpha_light }),
-        inset: true,
+        inset: false,
     }
 }
 

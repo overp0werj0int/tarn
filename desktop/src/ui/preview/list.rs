@@ -10,7 +10,7 @@ use crate::page::{line, r};
 use crate::ui::components::Control;
 
 /// The indent left of each item's body and the vertical gap between items for list `l` in `tone`.
-pub(super) fn layout_metrics(cx: &Cx, l: &List, tone: Tone) -> (f32, f32, f32, f32) {
+pub(in crate::ui) fn layout_metrics(cx: &Cx, l: &List, tone: Tone) -> (f32, f32, f32, f32) {
     let look = cx.look;
     let t = tone.size;
     let lh = line(t, tone.lead);
@@ -31,7 +31,9 @@ pub(super) fn layout_metrics(cx: &Cx, l: &List, tone: Tone) -> (f32, f32, f32, f
     (mw, gap, indent, item_gap)
 }
 
-pub(super) fn list(cx: &Cx, l: &List, tone: Tone) -> El {
+/// Builds the positioned marker element (bullet, ordered numeral, or clickable task checkbox)
+/// for list item `it` inside list `l`. Shared by Preview (`list`) and WYSIWYM (`ui::wysiwym`).
+pub(in crate::ui) fn item_marker(cx: &Cx, l: &List, it: &Item, tone: Tone) -> El {
     let look = cx.look;
     let c = &look.c;
     let t = tone.size;
@@ -47,6 +49,93 @@ pub(super) fn list(cx: &Cx, l: &List, tone: Tone) -> El {
     let mx = indent - gap - mw;
     let base = look.baseline(t, lh);
     let yc = look.bullet_mid(t, lh);
+    let done = it.task == Task::Done;
+    match it.task {
+        Task::None if l.ordered => text(format!("{}.", it.number)).font(numbers).color(c.readable_dim()).align(rune::Align::End).w(mw).pin(Some(mx), Some(0.0), None, None),
+        Task::None => match l.depth % 3 {
+            0 => {
+                let d = if look.typeset { r(t * 0.28) } else { r(t * 0.34) };
+                let fill = if look.typeset { c.strong.alpha(0.78) } else { c.dim };
+                el().size(d, d)
+                    .radius(d / 2.0)
+                    .fill(fill)
+                    .pin(Some(mx + mw - r(t * 0.12) - d), Some(crate::theme::px(yc - d / 2.0)), None, None)
+            }
+            1 => {
+                let d = if look.typeset { r(t * 0.30) } else { r(t * 0.36) };
+                let stroke = if look.typeset { 1f32.max(r(t / 16.0)) } else { 1f32.max(r(t / 14.0)) };
+                let edge = if look.typeset { c.dim } else { c.faint };
+                el().size(d, d)
+                    .radius(d / 2.0)
+                    .border(stroke, edge)
+                    .pin(Some(mx + mw - r(t * 0.12) - d), Some(crate::theme::px(yc - d / 2.0)), None, None)
+            }
+            _ => {
+                let (w, h) = if look.typeset {
+                    (r(t * 0.42), 1f32.max(r(t / 16.0)))
+                } else {
+                    (r(t * 0.42), 1.5f32.max(r(t / 10.0)))
+                };
+                let fill = if look.typeset { c.dim } else { c.faint };
+                el().size(w, h)
+                    .radius(h / 2.0)
+                    .fill(fill)
+                    .pin(Some(mx + mw - r(t * 0.1) - w), Some(crate::theme::px(yc - h / 2.0)), None, None)
+            }
+        },
+        _ => {
+            // The drawn box sits flush on the first line's baseline (matching LaTeX `\square`
+            // in Typeset and cap-height proportion in regular mode) inside a >= 24 pt wide
+            // hit target clamped vertically to the row stride (BLK-32).
+            let (hit_w, hit_h) = task_hit(t, lh, item_gap);
+            let pad_x = (hit_w - bx) / 2.0;
+            let pad_y = (hit_h - bx) / 2.0;
+            let b = if look.typeset {
+                crate::ui::components::checkbox_box_typeset(cx.v.p, done, bx)
+            } else {
+                let scale = bx / crate::ui::components::CheckboxSize::Sm.box_px();
+                crate::ui::components::checkbox_box_sized(
+                    cx.v.p,
+                    done,
+                    crate::ui::components::CheckboxSize::Sm,
+                    scale,
+                )
+            };
+            let line_no = it.line;
+            let lbl = task_label(it);
+            let mut hit = el()
+                .size(hit_w, hit_h)
+                .radius(if look.typeset { 2.0 } else { 4.0 })
+                .center()
+                .hover_group()
+                .hover_motion(rune::Anim::INSTANT, rune::Anim::INSTANT)
+                .role("checkbox")
+                .checked(done)
+                .label(lbl);
+            if cx.selectable {
+                let sc = cx.v.scope();
+                hit = crate::ui::components::Highlight::chrome(cx.v.p, crate::ui::tokens::Zone::Page).apply(
+                    crate::ui::focus::stop(hit)
+                        .cursor(rune::Cursor::Pointer)
+                        .keeps_text_selection()
+                        .preserve_focus_on_press(true)
+                        .control(move |s: &mut App, _| {
+                            s.in_view(&sc, |s| s.toggle_task(line_no, !done));
+                        }),
+                );
+            }
+            let box_y = crate::theme::px(base - bx);
+            let top_y = box_y - pad_y;
+            hit.child(b).pin(Some(mx + mw - bx - pad_x), Some(top_y), None, None)
+        }
+    }
+}
+
+pub(super) fn list(cx: &Cx, l: &List, tone: Tone) -> El {
+    let look = cx.look;
+    let c = &look.c;
+    let t = tone.size;
+    let (_, _, indent, item_gap) = layout_metrics(cx, l, tone);
     let mut out = col().w_full().gap(item_gap).role("list");
     for it in &l.items {
         if let Some(sp) = cx.v.view {
@@ -79,85 +168,7 @@ pub(super) fn list(cx: &Cx, l: &List, tone: Tone) -> El {
             }
         }
         let done = it.task == Task::Done;
-        let marker = match it.task {
-            Task::None if l.ordered => text(format!("{}.", it.number)).font(numbers).color(c.readable_dim()).align(rune::Align::End).w(mw).pin(Some(mx), Some(0.0), None, None),
-            Task::None => match l.depth % 3 {
-                0 => {
-                    let d = if look.typeset { r(t * 0.28) } else { r(t * 0.34) };
-                    let fill = if look.typeset { c.strong.alpha(0.78) } else { c.dim };
-                    el().size(d, d)
-                        .radius(d / 2.0)
-                        .fill(fill)
-                        .pin(Some(mx + mw - r(t * 0.12) - d), Some(crate::theme::px(yc - d / 2.0)), None, None)
-                }
-                1 => {
-                    let d = if look.typeset { r(t * 0.30) } else { r(t * 0.36) };
-                    let stroke = if look.typeset { 1f32.max(r(t / 16.0)) } else { 1f32.max(r(t / 14.0)) };
-                    let edge = if look.typeset { c.dim } else { c.faint };
-                    el().size(d, d)
-                        .radius(d / 2.0)
-                        .border(stroke, edge)
-                        .pin(Some(mx + mw - r(t * 0.12) - d), Some(crate::theme::px(yc - d / 2.0)), None, None)
-                }
-                _ => {
-                    let (w, h) = if look.typeset {
-                        (r(t * 0.42), 1f32.max(r(t / 16.0)))
-                    } else {
-                        (r(t * 0.42), 1.5f32.max(r(t / 10.0)))
-                    };
-                    let fill = if look.typeset { c.dim } else { c.faint };
-                    el().size(w, h)
-                        .radius(h / 2.0)
-                        .fill(fill)
-                        .pin(Some(mx + mw - r(t * 0.1) - w), Some(crate::theme::px(yc - h / 2.0)), None, None)
-                }
-            },
-            _ => {
-                // The drawn box sits flush on the first line's baseline (matching LaTeX `\square`
-                // in Typeset and cap-height proportion in regular mode) inside a >= 24 pt wide
-                // hit target clamped vertically to the row stride (BLK-32).
-                let (hit_w, hit_h) = task_hit(t, lh, item_gap);
-                let pad_x = (hit_w - bx) / 2.0;
-                let pad_y = (hit_h - bx) / 2.0;
-                let b = if look.typeset {
-                    crate::ui::components::checkbox_box_typeset(cx.v.p, done, bx)
-                } else {
-                    let scale = bx / crate::ui::components::CheckboxSize::Sm.box_px();
-                    crate::ui::components::checkbox_box_sized(
-                        cx.v.p,
-                        done,
-                        crate::ui::components::CheckboxSize::Sm,
-                        scale,
-                    )
-                };
-                let line_no = it.line;
-                let lbl = task_label(it);
-                let mut hit = el()
-                    .size(hit_w, hit_h)
-                    .radius(if look.typeset { 2.0 } else { 4.0 })
-                    .center()
-                    .hover_group()
-                    .hover_motion(rune::Anim::INSTANT, rune::Anim::INSTANT)
-                    .role("checkbox")
-                    .checked(done)
-                    .label(lbl);
-                if cx.selectable {
-                    let sc = cx.v.scope();
-                    hit = crate::ui::components::Highlight::chrome(cx.v.p, crate::ui::tokens::Zone::Page).apply(
-                        crate::ui::focus::stop(hit)
-                            .cursor(rune::Cursor::Pointer)
-                            .keeps_text_selection()
-                            .preserve_focus_on_press(true)
-                            .control(move |s: &mut App, _| {
-                                s.in_view(&sc, |s| s.toggle_task(line_no, !done));
-                            }),
-                    );
-                }
-                let box_y = crate::theme::px(base - bx);
-                let top_y = box_y - pad_y;
-                hit.child(b).pin(Some(mx + mw - bx - pad_x), Some(top_y), None, None)
-            }
-        };
+        let marker = item_marker(cx, l, it, tone);
         // A done item's text is dim (BLK-31).
         let inner = if done { Tone { color: c.dim, ..tone } } else { tone };
         let inner_look = super::Look { width: (look.width - indent).max(40.0), ..*look };

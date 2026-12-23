@@ -301,7 +301,7 @@ impl<'a> IconButton<'a> {
         g
     }
 
-    fn build_shell(self) -> (El, bool) {
+    fn build_shell(self, focusable: bool) -> (El, bool) {
         let p = self.p;
         let c = Roles::panel(p);
         let k = self.scale;
@@ -413,7 +413,10 @@ impl<'a> IconButton<'a> {
         };
 
         let _ = self.ring;
-        e = e.hover(hl_fill).selection(p, self.zone);
+        e = e.hover(hl_fill);
+        if focusable {
+            e = e.selection(p, self.zone);
+        }
         if self.keeps_selection {
             e = e.keeps_text_selection();
         }
@@ -429,19 +432,20 @@ impl<'a> IconButton<'a> {
     }
 
     pub fn on_press(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
-        let (e, interactive) = self.build_shell();
+        let (e, interactive) = self.build_shell(true);
         if interactive { e.control(run) } else { e }
     }
 
     /// Pointer-only activation (no Tab stop / `focusable(true)`), for hover-revealed inline row
-    /// buttons whose parent list item already handles keyboard shortcuts (e.g. sidebar close `×`
-    /// and folder `+`).
+    /// buttons whose parent list item already handles keyboard shortcuts (e.g. sidebar close `×`,
+    /// folder `+`, note pin, outline chevron). Suppresses any focus ring so the icon never draws
+    /// a nested outline inside its enclosing focused row.
     pub fn on_press_pointer(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
-        let (e, interactive) = self.build_shell();
-        if interactive { e.on_press(run) } else { e }
+        let (e, interactive) = self.build_shell(false);
+        if interactive { e.no_focus_ring().on_press(run) } else { e }
     }
 
     pub fn el(self) -> El {
-        self.build_shell().0
+        self.build_shell(false).0
     }
 }

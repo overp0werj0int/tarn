@@ -9,7 +9,7 @@ expect: text:canvas-head:p: 'Long.md Preview'
 expect: filehas:Canvases/Layouts.canvas="layout":"down": true
 expect: filehas:Canvases/Layouts.canvas="layout":"dither": true
 expect: filehas:Canvases/Layouts.canvas="layout":"typeset": true
-expect: rect:cv:k:dither-static: [896.47, 162.88, 255.44, 255.44]
+expect: rect:cv:k:dither-static: [889.83, 162.08, 251.28, 251.28]
 --- before
 # Long
 

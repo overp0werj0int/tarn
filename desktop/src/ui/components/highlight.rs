@@ -3,7 +3,7 @@
 //!
 //! One codepath — [`SelectionStyle`], [`Selectable`] on [`rune::El`], and [`Highlight`] — governs
 //! every selectable surface in Tarn with a crisp `1.5 pt` contrast-verified accent border
-//! (`>= 3.1:1`), no fill, optional inner accent edge glow (`Settings::outline_blur`), and a `2 pt`
+//! (`>= 3.1:1`), no fill, optional outer accent edge glow (`Settings::outline_blur`), and a `2 pt`
 //! outset ring on solid-filled controls, completely independent of pointer hover.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,7 +22,7 @@ pub const SELECTION_STROKE_W: f32 = border::ACTIVE;
 pub const SELECTION_OUTSET_GAP: f32 = 2.0;
 /// Minimum graphic contrast of the accent selection stroke against its surface (`WCAG 2.4.13`, `MAP-055`).
 pub const OUTLINE_MIN_CONTRAST: f32 = 3.1;
-/// Subtle Fey-style diffused inner accent edge glow.
+/// Subtle Fey-style diffused outer accent edge glow.
 pub const SELECTION_GLOW_BLUR: f32 = 10.0;
 pub const SELECTION_GLOW_DARK: f32 = 0.22;
 pub const SELECTION_GLOW_LIGHT: f32 = 0.12;
@@ -34,7 +34,7 @@ pub fn set_outline_blur(on: bool) {
     OUTLINE_BLUR.store(on, Ordering::Relaxed);
 }
 
-/// Whether selection outlines render the soft inner accent edge glow.
+/// Whether selection outlines render the soft outer accent edge glow.
 pub fn outline_blur() -> bool {
     OUTLINE_BLUR.load(Ordering::Relaxed)
 }
@@ -187,7 +187,7 @@ impl Selectable for El {
         if selected {
             e = e.border(style.stroke_w, style.resolved_stroke());
             if let Some(glow) = style.resolved_glow() {
-                e = e.box_shadow(glow);
+                e = e.shadow_outside().box_shadow(glow);
             }
         }
         e
@@ -392,7 +392,7 @@ impl<'a> Highlight<'a> {
     }
 
     /// Builds the persistent spatial selection overlay element: crisp contrast-verified accent
-    /// border and optional diffused inner accent edge glow.
+    /// border and optional diffused outer accent edge glow.
     pub fn rim_el(&self) -> El {
         let [x, y, w, h] = self.rect;
         let rad = self.style.radius.unwrap_or_else(|| GLASS_R.min(h * 0.5)).min(h * 0.5);
@@ -405,7 +405,7 @@ impl<'a> Highlight<'a> {
             .inert();
         if let Some(mut sh) = self.style.resolved_glow() {
             sh.blur *= self.rim_scale;
-            e = e.box_shadow(sh);
+            e = e.shadow_outside().box_shadow(sh);
         }
         if let Some(ord) = self.rim_order {
             e = e.paint_order(ord);

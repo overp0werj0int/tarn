@@ -4,8 +4,8 @@ state: {"left_open": true}
 events: tap:file:Plan.md@0.3 tap:crumb-file@0.7 type:Roadmap@1.1 key:Enter@1.7 tap:canvas:Canvases|Board.canvas@2.2
 expect: file:Plan.md: none
 expect: file:Roadmap.md: Roadmap.md (7 bytes)
-expect: rect:canvas-card:n1: [389.5, 141.0, 400.0, 500.0]
-expect: rect:canvas-card:u1: [889.5, 141.0, 250.0, 150.0]
+expect: rect:canvas-card:n1: [385.0, 136.5, 400.0, 500.0]
+expect: rect:canvas-card:u1: [885.0, 136.5, 250.0, 150.0]
 --- before
 # Note
 --- file Plan.md
