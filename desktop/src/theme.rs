@@ -430,9 +430,29 @@ pub fn omarchy_dir() -> Option<std::path::PathBuf> {
 /// `key = "#rrggbb"` lines of an Omarchy `colors.toml`.
 fn parse_colors(src: &str) -> std::collections::HashMap<String, String> {
     src.lines()
-        .filter_map(|l| {
-            let (k, v) = l.split_once('=')?;
-            Some((k.trim().to_string(), v.trim().trim_matches('"').to_string()))
+        .filter_map(|line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') || line.starts_with('[') {
+                return None;
+            }
+            let (k, raw) = line.split_once('=')?;
+            let raw = raw.trim();
+            let val = if let Some(rest) = raw.strip_prefix('"') {
+                let mut out = String::new();
+                let mut chars = rest.chars();
+                loop {
+                    match chars.next()? {
+                        '\\' => out.push(chars.next()?),
+                        '"' => break out,
+                        ch => out.push(ch),
+                    }
+                }
+            } else if let Some(rest) = raw.strip_prefix('\'') {
+                rest.split_once('\'')?.0.to_string()
+            } else {
+                raw.split('#').next()?.trim().to_string()
+            };
+            Some((k.trim().to_string(), val))
         })
         .collect()
 }

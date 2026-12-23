@@ -1,0 +1,18 @@
+Omarchy colors.toml files with inline comments and comment lines still register the Omarchy theme in Settings.
+note: Home.md
+scene: settings
+events: hover:10,10@0.1
+expect: label:theme-dark-omarchy: 'Omarchy'
+expect: text:theme: 'Mode Match system follows the light or dark mode of your Omarchy theme. Light Dark Match system Light Dark Match system'
+--- before
+# Home
+--- file ~/.local/state/omarchy/current/theme/colors.toml
+mode = "dark"  # theme mode
+
+# green = cover tan, blue = dim dust tan
+accent = "#c5693d"  # rust
+background = "#140605"  # ground
+dark_background = '#0d0303'  # deep
+foreground = "#dbc0a0"  # paper
+red = "#b8352c"  # red
+blue = "#b25530"  # slate
