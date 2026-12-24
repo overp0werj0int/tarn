@@ -1,0 +1,22 @@
+Inline code in Preview and Edit mode renders with diagonal opposing corners by default (preserving uncopied padding spaces, #tag chips, <kbd> badges, and readable contrast), and toggling Settings -> Appearance -> Inline code marks off switches inline code to plain monospace without marks or side padding.
+note: InlineCode.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:2@0.3 key:,+cmd@0.6 scroll:-800,700,400@0.9 tap:inline-code-marks-switch@1.2 key:Escape@1.5
+at: 2.2
+expect: focus: editor (no ring)
+expect: state:settings.inline_code_marks: false
+expect: rect:wysiwym-active-row:2: [{any}]
+expect: text:wysiwym-block:4: 'Keep short and foo_bar() beside \xa0#tag\xa0 and \xa0Ctrl+K\xa0. \xa0#tag\xa0'
+expect: contrast:wysiwym-block:4: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
+--- before
+# Inline Code
+
+Rename `map/layout-down-menu-under-ring.case`.
+
+Keep `short` and `foo_bar()` beside #tag and <kbd>Ctrl+K</kbd>.
+--- after
+# Inline Code
+
+Rename `map/layout-down-menu-under-ring.case`.
+
+Keep `short` and `foo_bar()` beside #tag and <kbd>Ctrl+K</kbd>.

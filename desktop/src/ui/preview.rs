@@ -44,6 +44,8 @@ pub(super) struct Look {
     pub(super) c: Roles,
     /// Onyx-inspired book-typeset layout (`preview-layout: typeset`).
     pub(super) typeset: bool,
+    /// Frame inline code with diagonal opposing corner marks (`Settings::inline_code_marks`).
+    pub(super) inline_code_marks: bool,
 }
 
 impl Look {
@@ -202,6 +204,21 @@ pub fn column(v: V) -> page::Column {
     page::column(doc_w, set.size as f32, page::avg_char(prose.family), v.s.wide(), left - right)
 }
 
+/// Shared diagonal opposing corner geometry for inline code in Preview and Edit modes:
+/// `1 pt` crisp L-brackets (`┌` top-left, `┘` bottom-right), square arms proportional to code
+/// size (`5 pt` at default `12 pt` inline code), symmetric `1.5×` vertical height centered on
+/// cap-height, and quiet graphic contrast (`>= 3.2:1`) on every theme.
+pub(super) fn inline_code_corner(c: &Roles, start: usize, end: usize, size: f32, pad_x: f32) -> rune::SpanCorner {
+    let color = Roles::readable_on(c.faint, c.bg, 3.2);
+    let arm = r((size * 0.42).clamp(4.0, 8.0));
+    let height = r(size * 1.5);
+    rune::SpanCorner::new(start, end, color)
+        .width(1.0)
+        .arm(arm)
+        .pad_x(pad_x)
+        .height(height)
+}
+
 /// Rich text for one block: its string, spans, struck ranges and links.
 #[derive(Default)]
 pub(super) struct Rich {
@@ -215,6 +232,8 @@ pub(super) struct Rich {
     pub(super) marks: Vec<TextHighlight>,
     /// Inline-code chips, which get a hairline edge (PAGE-76).
     chips: Vec<(usize, usize, Color)>,
+    /// Inline-code diagonal opposing corners (`┌` top-left, `┘` bottom-right), no background fill.
+    corners: Vec<rune::SpanCorner>,
     /// Raised superscript / lowered subscript baseline shifts in points (`El::span_baseline_offsets`).
     baselines: Vec<(std::ops::Range<usize>, f32)>,
     /// Visual padding spaces around inline-code chips that copying skips.
@@ -307,8 +326,10 @@ impl Rich {
                                 .feature(*b"lnum", 1),
                         );
                     }
+                } else if look.inline_code_marks {
+                    self.code_corners(&run.t, code, tone.size, look, Some(c.code_text));
                 } else {
-                    self.chip(&run.t, code, tone.size, look, Some(c.code_text));
+                    self.push(&run.t, Span { mono: true, size: Some(code), color: Some(c.code_text), ..Span::default() });
                 }
                 prev_char = run.t.chars().last().unwrap_or(prev_char);
                 lead_done = true;
@@ -542,7 +563,29 @@ impl Rich {
         }
     }
 
-    /// Inline code on a chip (PAGE-75, PAGE-76): mono, a quarter em of room each side, the chip
+    /// Inline code framed by diagonal opposing L-corners (`┌` top-left, `┘` bottom-right)
+    /// with no background highlight, symmetric horizontal padding, and optical vertical centering.
+    fn code_corners(&mut self, t: &str, size: f32, around: f32, look: &Look, color: Option<Color>) {
+        // Reserve symmetric horizontal room on both sides with no-break spaces (skipping copy),
+        // keeping a subtle outer inset (`pad_x = -0.5`) so trailing punctuation (`.` / `,`)
+        // clears the closing corner cleanly while inner clearance stays symmetric on all 4 sides.
+        let side = 0.32 * around / look.mono_w;
+        let a = self.text.len();
+        self.text.push('\u{a0}');
+        let b = self.text.len();
+        self.text.push_str(t);
+        let c = self.text.len();
+        self.text.push('\u{a0}');
+        let d = self.text.len();
+        self.spans.push(Span { mono: true, size: Some(side), ..Span::new(a, b) });
+        self.spans.push(Span { mono: true, size: Some(size), color, ..Span::new(b, c) });
+        self.spans.push(Span { mono: true, size: Some(side), ..Span::new(c, d) });
+        self.corners.push(inline_code_corner(&look.c, a, d, size, -0.5));
+        self.uncopied.push(a..b);
+        self.uncopied.push(c..d);
+    }
+
+    /// Inline code / tag chip (PAGE-75, PAGE-76): mono, a quarter em of room each side, the chip
     /// 1.5 × its size tall.
     fn chip(&mut self, t: &str, size: f32, around: f32, look: &Look, color: Option<Color>) {
         let bg = look.c.code_bg;
@@ -622,6 +665,9 @@ impl Rich {
             e = e.uncopied(r);
         }
         e = e.text_highlights(self.marks).span_rings(self.chips.into_iter().map(|(a, b, c)| (a, b, c, 1.0)));
+        if !self.corners.is_empty() {
+            e = e.span_corners(self.corners);
+        }
         if !self.baselines.is_empty() {
             e = e.span_baseline_offsets(self.baselines);
         }
@@ -714,6 +760,7 @@ pub(super) fn look_ui_at(v: V, width: f32) -> Look {
         dark: v.p.dark,
         c: Roles::new(v.p),
         typeset: false,
+        inline_code_marks: set.inline_code_marks,
     }
 }
 
@@ -763,6 +810,7 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
         dark: v.p.dark,
         c,
         typeset,
+        inline_code_marks: set.inline_code_marks,
     }
 }
 
@@ -882,7 +930,7 @@ pub fn preview(v: V) -> El {
             doc_hash,
             note_rel,
             s.vault.as_ref().map(|v| &v.path),
-            (set.size, set.line_height, &set.preview_font, &set.code_font, s.sys_fonts_ready, layout),
+            (set.size, set.line_height, &set.preview_font, &set.code_font, set.inline_code_marks, s.sys_fonts_ready, layout),
             v.p as *const crate::theme::Pal as usize,
             (col_geom.width.to_bits(), col_geom.gutter.to_bits(), doc_w.to_bits()),
             (find.as_ref().map(|f| (s.find_query(), s.find_opts(), f.cur, f.place)), card_find_q),

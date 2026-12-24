@@ -71,6 +71,18 @@ pub(in crate::ui) fn badge(cx: &Cx, lang: &str) -> El {
     text(lang.to_lowercase()).key("badge").font(style).color(cx.look.c.readable_dim())
 }
 
+/// Inline-code-matched monospace style (same family, regular weight, and `round(B × 0.86)` size)
+/// for regular code block language designators and diff `+N −M` counts.
+fn header_label_style(cx: &Cx) -> TextStyle {
+    cx.look.mono_at(r(cx.look.b * 0.86), 1.3)
+}
+
+/// Compact inline language label for regular ruled code blocks: lowercase monospace matching
+/// inline code's family, regular weight, and size.
+fn header_badge(cx: &Cx, lang: &str) -> El {
+    text(lang.to_lowercase()).key("badge").font(header_label_style(cx)).color(cx.look.c.readable_dim())
+}
+
 /// Syntax colours for `src` in `lang` (PAGE-49 to PAGE-53).
 pub(in crate::ui) fn highlight(cx: &Cx, lang: &str, src: &str) -> Vec<Span> {
     let c = &cx.look.c;
@@ -153,9 +165,17 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
     let shown_n = if collapsed { CODE_COLLAPSE_LINES } else { n };
     let shown_spans = if collapsed { slice_spans(&full_spans, 0, shown_str.len()) } else { full_spans };
 
-    let pad_x = r(b * 1.1);
-    let (top, pad_top) = top_clearance(b);
-    let pad_b = if collapsed { r(b * 0.5) } else { r(b * 0.85) };
+    let pad_v = r(b * 0.85);
+    let (pad_x, top, pad_top, pad_b) = if look.typeset {
+        let (top, pad_top) = top_clearance(b);
+        (r(b * 1.1), top, pad_top, if collapsed { r(b * 0.5) } else { pad_v })
+    } else {
+        let label_lh = header_label_style(cx).line_height;
+        // Keep exact vertical symmetry (`pad_v`) from the top hairline to line 1 and from the
+        // last line to the bottom hairline whether or not a language label sits on the top rule.
+        let pad_top = if lang.is_empty() { pad_v } else { (pad_v - label_lh * 0.5).max(space::PX_4) };
+        (0.0, 0.0, pad_top, if collapsed { r(b * 0.5) } else { pad_v })
+    };
     let num_feats = if look.mono == crate::ui::styles::ui_mono_family() { crate::ui::styles::MONO_CODE_TNUM } else { "'tnum' 1" };
 
     // Default: code never wraps — long lines run on and the area scrolls sideways with a right-edge
@@ -234,18 +254,32 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
 
     let mut code_area = el().key(format!("code-body:{at}")).w_full().child(body);
     if collapsed {
-        let panel_bg = c.on_page(c.panel);
+        let fade_bg = if look.typeset { c.on_page(c.panel) } else { c.bg };
         let fade_h = r(b * 2.8);
         let fade_el = el()
             .key(format!("code-fade:{at}"))
             .pin(Some(0.0), None, Some(0.0), Some(0.0))
             .h(fade_h)
-            .linear_gradient(std::f32::consts::PI, [(0.0, panel_bg.alpha(0.0)), (1.0, panel_bg)])
+            .linear_gradient(std::f32::consts::PI, [(0.0, fade_bg.alpha(0.0)), (1.0, fade_bg)])
             .inert();
         code_area = code_area.child(fade_el);
     }
 
-    let mut content = col().w_full().child(code_area);
+    let mut content = col().w_full();
+    if !look.typeset {
+        let top_rule = if lang.is_empty() {
+            el().w_full().h(1.0).fill(c.hairline)
+        } else {
+            row()
+                .w_full()
+                .center_y()
+                .gap(space::PX_12)
+                .child(el().grow(1.0).min_w(0.0).h(1.0).fill(c.hairline))
+                .child(header_badge(cx, lang))
+        };
+        content = content.child(top_rule);
+    }
+    content = content.child(code_area);
     if collapsible {
         let hidden = n - CODE_COLLAPSE_LINES;
         let toggle_label = if collapsed {
@@ -275,9 +309,11 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
             .py(space::PX_4)
             .justify_center()
             .center_y()
-            .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline_soft)
+            .border_sides([1.0, 0.0, 0.0, 0.0], if look.typeset { c.hairline_soft } else { c.hairline })
             .child(expand_btn);
         content = content.child(toggle_bar);
+    } else if !look.typeset {
+        content = content.child(el().w_full().h(1.0).fill(c.hairline));
     }
 
     let pad_r = r(pad_x * 0.4) + r(pad_x * 0.5);
@@ -288,16 +324,12 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
             .border_sides([0.85, 0.0, 0.85, 0.0], c.hairline)
             .child(content)
     } else {
-        el()
-            .w_full()
-            .radius(4.0)
-            .fill(c.panel)
-            .child(content)
+        el().w_full().child(content)
     };
     if cx.page_chrome {
         card = card.key(format!("code-block:{at}"));
     }
-    if !lang.is_empty() {
+    if look.typeset && !lang.is_empty() {
         card = card.child(badge(cx, lang).pin(None, Some(top), Some(pad_r), None));
     }
     if cx.page_chrome { el().w_full().child(card) } else { card }
@@ -330,7 +362,7 @@ pub(super) fn diff(cx: &Cx, d: DiffBlock<'_>) -> El {
     let size = if look.typeset { r(b * 0.88) } else { crate::page::code_size(b) };
     let style = look.mono_at(size, if look.typeset { 1.38 } else { 1.5 });
     let pad_x = r(b * 1.1);
-    let count = count_style(cx);
+    let count = if look.typeset { count_style(cx) } else { header_label_style(cx) };
     let head_h = r(b * 2.1).max(crate::ui::components::MINI_BAR_H + 8.0);
     let mut k = 0;
     let rows: Vec<DiffRow> = lines
@@ -359,13 +391,16 @@ pub(super) fn diff(cx: &Cx, d: DiffBlock<'_>) -> El {
         .collect();
     let mut dv = DiffView::new(cx.v.p, added, removed, rows)
         .head_h(head_h)
-        .pad_x(pad_x)
+        .pad_x(if look.typeset { pad_x } else { 0.0 })
         .sign_w(r(size * 1.6))
-        .min_body_w(look.width - 2.0)
-        .body_py(r(b * 0.7))
+        .min_body_w(if look.typeset { look.width - 2.0 } else { look.width })
+        .body_py(if look.typeset { r(b * 0.7) } else { r(b * 0.85) })
         .styles(count, style);
+    if !look.typeset {
+        dv = dv.ruled();
+    }
     if !lang.is_empty() {
-        dv = dv.head_trailing(badge(cx, lang));
+        dv = dv.head_trailing(if look.typeset { badge(cx, lang) } else { header_badge(cx, lang) });
     }
     el().w_full().child(dv.el())
 }

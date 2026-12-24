@@ -79,6 +79,9 @@ pub struct Settings {
     pub quiet_while_typing: bool,
     /// Render a soft inner accent edge glow on selection outlines; off keeps outlines crisp.
     pub outline_blur: bool,
+    /// Frame inline code with diagonal opposing corner marks in preview and edit mode; off shows
+    /// monospace text only.
+    pub inline_code_marks: bool,
     /// Render canvas shapes and drawn lines in a subtle hand-drawn style instead of crisp vectors.
     pub canvas_sketchy: bool,
     /// The caret line stays at the middle of the view (WR-85).
@@ -116,6 +119,7 @@ impl Default for Settings {
             paragraph_focus: false,
             quiet_while_typing: true,
             outline_blur: false,
+            inline_code_marks: true,
             canvas_sketchy: false,
             typewriter_scroll: false,
             toolbar: true,

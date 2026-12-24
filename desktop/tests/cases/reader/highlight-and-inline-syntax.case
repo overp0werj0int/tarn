@@ -3,7 +3,7 @@ state: {"mode": "preview", "left_open": false, "right_open": false}
 events: tap:details-toggle:4@0.2 rtap:mermaid-card:10@0.6 tap:menu-mermaid-toggle@0.9 rtap:code-block:10@1.2 tap:menu-mermaid-toggle@1.5 rtap:mermaid-card:10@1.8 tap:menu-mermaid-expand@2.1 key:+@2.4
 at: 2.8
 expect: focus: mermaid-modal-focus (no ring)
-expect: text:preview: 'Inline & Diagram Showcase # Keep important text and marked text vivid, with H2O, mc2, struck, and \xa0Ctrl\xa0 + \xa0K\xa0. Keep \xa0==code==\xa0 literal. Release notes Hidden details with inside highlight. Draft Preview mermaid not a valid mermaid diagram %%% mermaid'
+expect: text:preview: 'Inline & Diagram Showcase # Keep important text and marked text vivid, with H2O, mc2, struck, and \xa0Ctrl\xa0 + \xa0K\xa0. Keep \xa0==code==\xa0 literal. Release notes Hidden details with inside highlight. Draft Preview mermaid mermaid not a valid mermaid diagram %%%'
 expect: text:code: 'not a valid mermaid diagram %%%'
 expect: rect:details:4: [351.0, 196.0, 579.0, 82.0]
 expect: rect:details-body:4: [351.0, 234.0, 579.0, 44.0]

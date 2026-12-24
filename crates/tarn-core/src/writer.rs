@@ -88,6 +88,8 @@ pub enum Block {
 pub struct Styled {
     pub spans: Vec<Span>,
     pub strikes: Vec<(usize, usize, Color)>,
+    /// Inline code spans `` `...` `` (inclusive of backticks) on this line, in byte offsets.
+    pub code_spans: Vec<(usize, usize)>,
     /// The line's hanging mark (WR-16, WR-19, WR-22, WR-25): its bytes `.0..hang.1` hang in the
     /// gutter, and its first `.0` bytes, a list item's leading whitespace, indent every line of
     /// it instead. `(0, 0)` hangs nothing.
@@ -508,6 +510,7 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
                 out.spans.push(chip(i, j + n, ink.code));
                 out.spans.push(chip(i, i + n, ink.faint));
                 out.spans.push(chip(j, j + n, ink.faint));
+                out.code_spans.push((i, j + n));
                 take(&mut taken, i, j + n);
                 i = j + n;
             }
@@ -787,7 +790,12 @@ pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
     if at < len {
         push_merged(&mut spans, colored(at, len, ghost));
     }
-    Styled { spans, strikes: s.strikes.iter().map(|&(a, b, _)| (a, b, ghost)).collect(), hang: s.hang }
+    Styled {
+        spans,
+        strikes: s.strikes.iter().map(|&(a, b, _)| (a, b, ghost)).collect(),
+        code_spans: s.code_spans.clone(),
+        hang: s.hang,
+    }
 }
 
 /// Which formatting toolbar toggles apply at the caret in Source mode.

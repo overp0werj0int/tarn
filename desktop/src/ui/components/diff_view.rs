@@ -39,7 +39,8 @@ pub fn diff_line_colors(c: &Roles, kind: DiffLineKind) -> (Option<Color>, Color)
     }
 }
 
-/// Unified diff panel (`radius::INNER`, `c.panel` tonal fill, `+N` / `−M` header, scrollable rows).
+/// Unified diff viewer: compact tonal panel by default (conflict compare), or background-free
+/// top/bottom hairline ruled layout (`.ruled()`) matching regular Preview/Edit code blocks.
 pub struct DiffView<'a> {
     p: &'a Pal,
     key: Option<String>,
@@ -51,6 +52,7 @@ pub struct DiffView<'a> {
     min_body_w: Option<f32>,
     max_body_h: Option<f32>,
     body_py: f32,
+    ruled: bool,
     count_style: TextStyle,
     sign_style: TextStyle,
     head_leading: Option<El>,
@@ -73,6 +75,7 @@ impl<'a> DiffView<'a> {
             min_body_w: None,
             max_body_h: None,
             body_py: space::PX_6,
+            ruled: false,
             count_style,
             sign_style,
             head_leading: None,
@@ -117,6 +120,12 @@ impl<'a> DiffView<'a> {
         self
     }
 
+    /// Background-free top/bottom hairline ruled layout with right-aligned header metadata.
+    pub fn ruled(mut self) -> Self {
+        self.ruled = true;
+        self
+    }
+
     pub fn styles(mut self, count_style: TextStyle, sign_style: TextStyle) -> Self {
         self.count_style = count_style;
         self.sign_style = sign_style;
@@ -135,37 +144,67 @@ impl<'a> DiffView<'a> {
 
     pub fn el(self) -> El {
         let c = Roles::new(self.p);
-        let mut head = row()
-            .key("head")
-            .w_full()
-            .h(self.head_h)
-            .px(self.pad_x)
-            .gap(space::PX_8)
-            .center_y()
-            .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline_soft);
-        if let Some(lead) = self.head_leading {
-            head = head.child(lead);
-        }
-        head = head
-            .child(text(format!("+{}", self.added)).key("added").font(self.count_style).color(c.readable_green()))
-            .child(text(format!("\u{2212}{}", self.removed)).key("removed").font(self.count_style).color(c.readable_red()))
-            .child(el().key("space").grow(1.0));
-        if let Some(tail) = self.head_trailing {
-            head = head.child(tail);
-        }
+        let added_ink = if self.ruled { Roles::readable_on(c.green, c.bg, 4.8) } else { c.readable_green() };
+        let removed_ink = if self.ruled { Roles::readable_on(c.red, c.bg, 4.8) } else { c.readable_red() };
+        let head = if self.ruled {
+            let mut meta = row()
+                .gap(space::PX_8)
+                .center_y()
+                .child(text(format!("+{}", self.added)).key("added").font(self.count_style).color(added_ink))
+                .child(text(format!("\u{2212}{}", self.removed)).key("removed").font(self.count_style).color(removed_ink));
+            if let Some(tail) = self.head_trailing {
+                meta = meta.child(tail);
+            }
+            let mut h = row()
+                .key("head")
+                .w_full()
+                .center_y()
+                .gap(space::PX_12);
+            if let Some(lead) = self.head_leading {
+                h = h.child(lead);
+            }
+            h.child(el().key("space").grow(1.0).min_w(0.0).h(1.0).fill(c.hairline))
+                .child(meta)
+        } else {
+            let mut h = row()
+                .key("head")
+                .w_full()
+                .h(self.head_h)
+                .px(self.pad_x)
+                .gap(space::PX_8)
+                .center_y()
+                .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline_soft);
+            if let Some(lead) = self.head_leading {
+                h = h.child(lead);
+            }
+            h = h
+                .child(text(format!("+{}", self.added)).key("added").font(self.count_style).color(added_ink))
+                .child(text(format!("\u{2212}{}", self.removed)).key("removed").font(self.count_style).color(removed_ink))
+                .child(el().key("space").grow(1.0));
+            if let Some(tail) = self.head_trailing {
+                h = h.child(tail);
+            }
+            h
+        };
 
-        let mut body = col().key("lines").py(self.body_py);
+        let body_pt = if self.ruled {
+            (self.body_py - self.count_style.line_height * 0.5).max(space::PX_4)
+        } else {
+            self.body_py
+        };
+        let mut body = col().key("lines").pt(body_pt).pb(self.body_py);
         if let Some(mw) = self.min_body_w {
             body = body.min_w(mw);
         } else {
             body = body.w_full();
         }
+        let row_px = if self.ruled { space::PX_4 } else { self.pad_x };
         for (i, r) in self.rows.into_iter().enumerate() {
             let (band, ink) = diff_line_colors(&c, r.kind);
             let mut rw = row()
                 .key(format!("l-{i}"))
                 .w_full()
-                .px(self.pad_x)
+                .px(row_px)
                 .child(text(r.sign).key("sign").font(self.sign_style).color(ink).w(self.sign_w))
                 .child(r.content);
             if let Some(f) = band {
@@ -185,13 +224,21 @@ impl<'a> DiffView<'a> {
             el().key("scroll").w_full().scroll_x().child(body)
         };
 
-        let mut panel = col()
-            .w_full()
-            .radius(radius::INNER)
-            .clip_rounded(radius::INNER)
-            .fill(c.panel)
-            .child(head)
-            .child(scroller);
+        let mut panel = if self.ruled {
+            col()
+                .w_full()
+                .child(head)
+                .child(scroller)
+                .child(el().w_full().h(1.0).fill(c.hairline))
+        } else {
+            col()
+                .w_full()
+                .radius(radius::INNER)
+                .clip_rounded(radius::INNER)
+                .fill(c.panel)
+                .child(head)
+                .child(scroller)
+        };
         if let Some(k) = self.key {
             panel = panel.key(k);
         }

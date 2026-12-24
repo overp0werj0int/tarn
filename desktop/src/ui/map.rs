@@ -1017,7 +1017,7 @@ fn node(cx: &Cx, t: &Tree, l: &Laid, i: usize, st: State) -> El {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (i, n.src, n.depth, selected, editing, b.to_bits(), room.to_bits(), [p.w, p.h].map(f32::to_bits), color_bits(color), color_bits(branch)).hash(&mut h);
     let pics = if n.pictures() { cx.v.s.images.epoch.get() } else { 0 };
-    (std::ptr::from_ref(cx.v.p) as usize, cx.v.s.names_gen, cx.look.family, cx.look.mono, copied, wrapped, pics, target.to_bits(), chip_compact.map(f32::to_bits), room_at.map(f32::to_bits), found).hash(&mut h);
+    (std::ptr::from_ref(cx.v.p) as usize, cx.v.s.names_gen, cx.look.family, cx.look.mono, cx.look.inline_code_marks, copied, wrapped, pics, target.to_bits(), chip_compact.map(f32::to_bits), room_at.map(f32::to_bits), found).hash(&mut h);
     p.dir.hash(&mut h);
     let body_key = cx.v.key(&format!("map-body:{tail}"));
     let body_tail = tail.clone();

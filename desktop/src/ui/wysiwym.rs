@@ -489,7 +489,7 @@ fn is_list_item_line(ln: &str) -> bool {
     digits > 0 && digits <= 9 && bytes.get(digits).is_some_and(|&c| c == b'.' || c == b')') && bytes.get(digits + 1).is_some_and(|&c| c == b' ' || c == b'\t')
 }
 
-type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<ParagraphStyle>);
+type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<ParagraphStyle>, Vec<rune::SpanCorner>);
 
 /// Unified line height and vertical rhythm calculation for active WYSIWYM blocks, matching
 /// Preview (`page.rs` + `ui/preview.rs`) across headings, paragraphs, lists, quotes, code fences,
@@ -523,6 +523,7 @@ fn wysiwym_block_styling(
     let mut strikes = Vec::new();
     let mut line_fills = Vec::new();
     let mut para_styles = Vec::new();
+    let mut code_corners = Vec::new();
 
     let mut st = LineState::default();
     let mut at = 0usize;
@@ -542,9 +543,18 @@ fn wysiwym_block_styling(
             (h_size, page::line(h_size, h_lead), heading_weight(level))
         });
 
+        let code_ranges = &styled.code_spans;
         for mut sp in styled.spans {
+            let local_start = sp.start as usize;
+            let local_end = sp.end as usize;
             sp.start += at as u32;
             sp.end += at as u32;
+            if !is_fence_line
+                && code_ranges.iter().any(|&(cs, ce)| local_start >= cs && local_end <= ce)
+            {
+                sp.bg = None;
+                sp.bg_pad = 0.0;
+            }
             if let Some((h_size, _, h_w)) = heading_override {
                 sp.size = Some(h_size);
                 if sp.weight.is_some() {
@@ -558,14 +568,18 @@ fn wysiwym_block_styling(
             }
             spans.push(sp);
         }
+        if !is_fence_line && look.inline_code_marks {
+            let corner_sz = heading_override.map_or_else(|| writer::code_size(b), |(h_size, _, _)| h_size);
+            for &(cs, ce) in code_ranges {
+                code_corners.push(preview::inline_code_corner(c, at + cs, at + ce, corner_sz, 0.0));
+            }
+        }
         for (sa, sb, col) in styled.strikes {
             strikes.push((sa + at, sb + at, Some(col)));
         }
 
         if is_quote && line_end > at {
             line_fills.push(LineFill::new(at, line_end).left_bar(2.5, crate::roles::mix(c.accent, c.bg, 0.35)));
-        } else if is_fence_line && line_end > at {
-            line_fills.push(LineFill::new(at, line_end).bg(c.code_bg).radius(4.0));
         }
 
         let mut ps = writer::paragraph_style(styled.hang, gutter);
@@ -573,13 +587,7 @@ fn wysiwym_block_styling(
             ps = ps.line_height(h_lh);
         } else if is_fence_line {
             ps = ps.line_height(c_lh);
-            if is_fence_open && i == 0 {
-                let (_, pad_top) = preview::code::top_clearance(b);
-                let extra = (pad_top - c_lh + 1.0).max(0.0);
-                if extra > 0.0 {
-                    ps = ps.space_above(extra);
-                }
-            }
+            let _ = is_fence_open;
         } else if is_rule_block && lines.len() == 1 {
             ps = ps.line_height(page::r(b * 1.2));
         } else if is_quote {
@@ -606,7 +614,7 @@ fn wysiwym_block_styling(
         at = line_end + 1;
     }
 
-    (spans, strikes, line_fills, para_styles)
+    (spans, strikes, line_fills, para_styles, code_corners)
 }
 
 /// Estimates the height of the active `text_input` at `width` using the same unified `style` and
@@ -690,7 +698,7 @@ fn active_block_row(
     let style = wysiwym_base_style(look, block_text, active_block);
     let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(room) };
     let resolves = |t: &str| s.names.resolve(t).is_some();
-    let (spans, strikes, line_fills, para_styles) = wysiwym_block_styling(block_text, look, &ink, c, gutter, active_block, &resolves);
+    let (spans, strikes, line_fills, para_styles, code_corners) = wysiwym_block_styling(block_text, look, &ink, c, gutter, active_block, &resolves);
     let input_h = measure_active_input_height(block_text, style, &spans, &para_styles, width);
     let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
 
@@ -747,6 +755,7 @@ fn active_block_row(
         .label("Note")
         .spans(spans)
         .strikes(strikes)
+        .span_corners(code_corners)
         .line_fills(line_fills)
         .text_highlights(marks)
         .on_edit(move |s: &mut App| {

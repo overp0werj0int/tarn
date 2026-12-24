@@ -251,6 +251,16 @@ fn appearance(v: V) -> El {
         ))
         .child(row_(
             v,
+            "inline-code-marks",
+            "Inline code marks",
+            Some("Frame inline code with opposing corner marks in preview and edit mode. Off shows monospace text only."),
+            switch(v, "inline-code-marks-switch", set.inline_code_marks, "Inline code marks", |s, _| {
+                let on = s.settings().inline_code_marks;
+                s.settings_mut().inline_code_marks = !on;
+            }),
+        ))
+        .child(row_(
+            v,
             "canvas-sketchy",
             "Canvas shapes and lines",
             Some("Draw shapes and lines on every canvas crisply or with a hand-drawn stroke."),
