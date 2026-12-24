@@ -128,10 +128,11 @@ impl Tone {
     }
 }
 
-/// Optical body size for Latin Modern Roman in Typeset mode (`17 pt` at default `14 pt` so its
-/// classic `0.431 em` x-height matches Tarn's prose optical size and scales cleanly with zoom).
+/// Optical body size for Latin Modern Roman in Typeset mode (`15 pt` at default `14 pt` so its
+/// classic `0.431 em` x-height and `0.683 em` cap height sit in line with both normal preview and
+/// the `12 pt` sidebar while scaling cleanly across every zoom step).
 fn typeset_body_size(set_size: f32) -> f32 {
-    r(set_size * 1.22).clamp(14.0, 28.0)
+    r(set_size * 1.07).clamp(10.0, 34.0)
 }
 
 /// Book leading for Latin Modern Roman in Typeset mode (tighter LaTeX/Onyx rhythm than web prose).

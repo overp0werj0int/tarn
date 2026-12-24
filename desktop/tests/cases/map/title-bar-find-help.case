@@ -5,7 +5,7 @@ expect: rect:find: [{any}, {any}, {any}, 24.0]
 expect: rect:map-layout: [{any}, {any}, {any}, 24.0]
 expect: rect:map-fit: [{any}, {any}, {any}, 24.0]
 expect: rect:mode-menu-btn: [{any}, {any}, 24.0, 24.0]
-expect: rect:help: [1240.0, 768.0, 24.0, 24.0]
+expect: rect:help: [1240.0, 759.5, 24.0, 24.0]
 expect: rect:bar-sep: [{any}]
 expect: rect:find-bar: None
 expect: focus: help-search (no ring)

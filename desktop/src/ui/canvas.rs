@@ -4837,32 +4837,53 @@ pub(super) fn panel(v: V) -> El {
                     ),
             );
         }
+        let icon_ink = Zone::Panel.icon_rest(p);
         body = body.child(
-            row()
-                .px(super::panel::TEXT_X)
+            col()
+                .key("canvas-path-actions")
+                .w_full()
+                .px(super::panel::INSET)
                 .pt(space::PX_8)
                 .gap(space::PX_6)
                 .child(
-                    Button::outline(p, "canvas-path-save-note", "Save as a note")
+                    row()
+                        .w_full()
+                        .gap(space::PX_6)
+                        .child(
+                            Button::outline(p, "canvas-path-play", "Play")
+                                .sm()
+                                .zone(Zone::Panel)
+                                .leading(icon(&PLAY, 12.0).color(icon_ink))
+                                .help("Play path")
+                                .on_press(|s: &mut App, tx: &mut Tx| {
+                                    s.canvas_play_start(tx);
+                                })
+                                .grow(1.0)
+                                .min_w(0.0),
+                        )
+                        .child(
+                            Button::outline(p, "canvas-path-clear", "Clear")
+                                .sm()
+                                .zone(Zone::Panel)
+                                .leading(icon(&TRASH, 12.0).color(icon_ink))
+                                .help("Clear path")
+                                .on_press(|s: &mut App, tx: &mut Tx| {
+                                    s.canvas_clear_path(tx);
+                                })
+                                .grow(1.0)
+                                .min_w(0.0),
+                        ),
+                )
+                .child(
+                    Button::outline(p, "canvas-path-save-note", "Save as note")
                         .sm()
+                        .zone(Zone::Panel)
+                        .leading(icon(&FILE_PLUS, 12.0).color(icon_ink))
+                        .help("Save path as a note")
                         .on_press(|s: &mut App, tx: &mut Tx| {
                             s.canvas_path_save_as_note(tx);
-                        }),
-                )
-                .child(
-                    Button::ghost(p, "canvas-path-play", "Play")
-                        .sm()
-                        .leading(icon(&PLAY, 11.0).color(c.accent))
-                        .on_press(|s: &mut App, tx: &mut Tx| {
-                            s.canvas_play_start(tx);
-                        }),
-                )
-                .child(
-                    Button::ghost(p, "canvas-path-clear", "Clear")
-                        .sm()
-                        .on_press(|s: &mut App, tx: &mut Tx| {
-                            s.canvas_clear_path(tx);
-                        }),
+                        })
+                        .w_full(),
                 ),
         );
     }

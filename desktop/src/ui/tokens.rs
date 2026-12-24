@@ -644,12 +644,9 @@ impl Zone {
     }
 
     /// Rest ink for icon buttons on this zone, lifted to at least 3.2:1 graphic contrast on every
-    /// theme.
+    /// theme. Unified across chrome, panel, and page zones so topbar, sidebar, and footer icons
+    /// share identical weight and visual tone.
     pub fn icon_rest(self, p: &Pal) -> Color {
-        let base = match self {
-            Zone::Chrome | Zone::Page => p.mute,
-            Zone::Panel => Roles::panel(p).dim,
-        };
-        Roles::readable_on(base, self.bg(p), 3.2)
+        Roles::readable_on(p.mute, self.bg(p), 3.2)
     }
 }

@@ -12,10 +12,10 @@ use super::super::icons::{
     folder_theme_ink,
 };
 use super::super::components::{
-    Hint, Button, EmptyState, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring, label,
-    name_tip, note_status_icons, popup_frame,
+    Hint, Button, EmptyState, Highlight, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring,
+    label, name_tip, note_status_icons, popup_frame,
 };
-use super::super::tokens::Zone;
+use super::super::tokens::{Zone, space};
 use super::parts::{COL, END_TEXT, GAP, ICON_IN, INNER_RADIUS, INSET, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X};
 use super::ICON;
 use crate::app::App;
@@ -121,6 +121,14 @@ struct TreeRow {
     overlay: Option<El>,
 }
 
+/// Wraps a sidebar tree/pinned row in [`lists::opener`]. Active rows already carry the full
+/// selected-element fill (`Highlight::active_hover_fill`) at rest, so clear the pointer hover
+/// overlay on active rows to prevent double-compositing alpha on hover.
+fn tree_opener(row_el: El, p: &crate::theme::Pal, on: bool, run: impl Fn(&mut App, &mut rune::Tx) + 'static) -> El {
+    let e = lists::opener(row_el, p, on, run);
+    if on { e.hover(rune::Color::TRANSPARENT) } else { e }
+}
+
 /// The rows of `n`'s folders and notes, each with its depth, ancestor paths, active flag, and
 /// row element, the open folders' rows under them.
 fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut Vec<TreeRow>) {
@@ -161,7 +169,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                         let open_path = cpath.clone();
                         let menu_path = cpath.clone();
                         let branch_path = cpath.clone();
-                        let r = lists::opener(canvas_row(v, cpath, depth + 1, on), v.p, on, move |s: &mut App, tx| {
+                        let r = tree_opener(canvas_row(v, cpath, depth + 1, on), v.p, on, move |s: &mut App, tx| {
                             s.open_canvas(&open_path, tx);
                         });
                         rows.push(TreeRow {
@@ -183,7 +191,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
             FolderKind::Attachments => {
                 let on = s.is_attachments_tab();
                 let menu_path = f.path.clone();
-                let r = lists::opener(attachments_folder_row(v, f, depth, on), v.p, on, |s: &mut App, tx| {
+                let r = tree_opener(attachments_folder_row(v, f, depth, on), v.p, on, |s: &mut App, tx| {
                     s.open_attachments(tx);
                 });
                 rows.push(TreeRow {
@@ -246,7 +254,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
         let menu_path = f.clone();
         let rename_path = f.clone();
         let (row_el, dot) = note_row(v, f, depth, on);
-        let r = lists::opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&path, None, tx));
+        let r = tree_opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&path, None, tx));
         rows.push(TreeRow {
             depth,
             ancestors: ancestors.clone(),
@@ -512,12 +520,15 @@ fn canvases_folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
 }
 
 /// A canvas row under the `Canvases` folder in the vault tree: matches `note_row`'s alignment and
-/// active bar at `depth`, preserving the `"canvas:<path>"` element key.
+/// active highlight at `depth`, preserving the `"canvas:<path>"` element key.
 fn canvas_row(v: V, path: &str, depth: usize, on: bool) -> El {
     let c = Roles::panel(v.p);
     let key = row_key("canvas", path);
     let title = crate::canvas::canvas_name(path);
-    let r = shade(v, &key).role("treeitem").label(title.to_string());
+    let mut r = shade(v, &key).role("treeitem").label(title.to_string());
+    if on {
+        r = r.fill(Highlight::active_hover_fill(v.p));
+    }
     let head = row()
         .grow(1.0)
         .shrink()
@@ -555,9 +566,12 @@ fn add_on_hover(
 fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool) -> El {
     let c = Roles::panel(v.p);
     let key = row_key("dir", &f.path);
-    let r = shade(v, &key)
+    let mut r = shade(v, &key)
         .role("treeitem")
         .label(f.name().to_string());
+    if on {
+        r = r.fill(Highlight::active_hover_fill(v.p));
+    }
     let head = row()
         .key("head")
         .grow(1.0)
@@ -572,6 +586,24 @@ fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool) -> El {
     r.child(head)
 }
 
+/// Soft right-edge fade veil revealed alongside a row's hover-only pin/unpin button so long note
+/// titles dissolve into the hovered row fill instead of colliding with the icon. Inset `2 pt`
+/// inside the row's rounded corners and focus ring.
+fn hover_action_veil(surf: rune::Color, pin_right: f32) -> El {
+    let inset_right = if pin_right == 0.0 { 2.0 } else { pin_right };
+    let cover_w = if pin_right == 0.0 { TARGET - 2.0 } else { TARGET };
+    row()
+        .pin(None, Some(2.0), Some(inset_right), Some(2.0))
+        .group_opacity(0.0, 1.0)
+        .inert()
+        .child(
+            el().w(space::PX_24)
+                .h_full()
+                .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, surf.alpha(0.0)), (1.0, surf)]),
+        )
+        .child(el().w(cover_w).h_full().fill(surf))
+}
+
 /// The `PINNED · N` list rendered cleanly between the Open shelf and the vault tree (`P-SIDE-03`).
 /// Pinned rows show zero clutter at rest; hovering reveals a quiet unpin button and right-click
 /// opens the note's context menu with `Unpin note`.
@@ -584,7 +616,10 @@ fn pinned_row(v: V, path: &str) -> El {
     let c = Roles::panel(v.p);
     let on = v.s.active.as_deref() == Some(path);
     let key = row_key("pin", path);
-    let r = shade(v, &key).hover_group().role("listitem").label(md::base(path).to_string());
+    let mut r = shade(v, &key).hover_group().role("listitem").label(md::base(path).to_string());
+    if on {
+        r = r.fill(Highlight::active_hover_fill(v.p));
+    }
     let locked = v.s.is_locked(path);
     let unlocked = v.s.note_unlocked(path);
     let conflict = md::conflict_origin(path).is_some();
@@ -599,6 +634,12 @@ fn pinned_row(v: V, path: &str) -> El {
         .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
     let unpin_path = path.to_string();
     let unpin_right = if locked || conflict { 20.0 } else { 0.0 };
+    let surf = if on {
+        Highlight::active_hover_fill_on(v.p, v.p.side)
+    } else {
+        Highlight::active_fill_on(v.p, v.p.side)
+    };
+    let unpin_veil = hover_action_veil(surf, unpin_right);
     let unpin_btn = IconButton::new(v.p, row_key("unpin-btn", path), &CLOSE, "Unpin note")
         .size(IconButtonSize::Sm)
         .zone(Zone::Panel)
@@ -611,26 +652,30 @@ fn pinned_row(v: V, path: &str) -> El {
         r.gap(6.0)
             .child(head)
             .children(note_status_icons(v.p, "pin", path, conflict, locked.then_some(unlocked)))
+            .child(unpin_veil)
             .child(unpin_btn)
     } else {
-        r.child(head).child(unpin_btn)
+        r.child(head).child(unpin_veil).child(unpin_btn)
     };
     let open_path = path.to_string();
     let menu_path = path.to_string();
-    lists::opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&open_path, None, tx))
+    tree_opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&open_path, None, tx))
         .on_secondary_press(move |s: &mut App, at, tx| s.open_menu(MenuOf::Tree(MenuOn::Note(menu_path.clone())), (at.x, at.y), tx))
 }
 
 /// A note's row: its name, where a folder's icon starts at its level, in Text. The active tab's
-/// note is semibold in strong with no background fill: root-level notes (`depth == 0`) carry the
-/// 2 pt left accent tick, while nested notes (`depth > 0`) highlight their curved tree path from
-/// the top folder in `1.0 px` accent color (SB-03, SB-55). Unpinned rows reveal a faint outline
-/// pin icon strictly on hover (`P-SIDE-03`), while pinned rows stay clutter-free at rest and on hover.
+/// note is semibold in strong with the unified selected-element highlight fill, while nested notes
+/// (`depth > 0`) also highlight their curved tree path from the top folder in `1.0 px` accent color
+/// (SB-03, SB-55). Unpinned rows reveal a faint outline pin icon strictly on hover (`P-SIDE-03`)
+/// behind a matching right-edge fade veil, while pinned rows stay clutter-free at rest and on hover.
 fn note_row(v: V, path: &str, depth: usize, on: bool) -> (El, Option<El>) {
     let c = Roles::panel(v.p);
     let key = row_key("file", path);
     let pinned = v.s.is_pinned(path);
     let mut r = shade(v, &key).role("treeitem").label(md::base(path).to_string());
+    if on {
+        r = r.fill(Highlight::active_hover_fill(v.p));
+    }
     if !pinned {
         r = r.hover_group();
     }
@@ -649,9 +694,17 @@ fn note_row(v: V, path: &str, depth: usize, on: bool) -> (El, Option<El>) {
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - INSET))
         .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
+    let pin_right = if locked || conflict { 20.0 } else { 0.0 };
+    let pin_veil = (!pinned).then(|| {
+        let surf = if on {
+            Highlight::active_hover_fill_on(v.p, v.p.side)
+        } else {
+            Highlight::active_fill_on(v.p, v.p.side)
+        };
+        hover_action_veil(surf, pin_right)
+    });
     let pin_btn = (!pinned).then(|| {
         let pin_path = path.to_string();
-        let pin_right = if locked || conflict { 20.0 } else { 0.0 };
         IconButton::new(v.p, row_key("pin-btn", path), &PIN, "Pin note")
             .size(IconButtonSize::Sm)
             .zone(Zone::Panel)
@@ -687,9 +740,10 @@ fn note_row(v: V, path: &str, depth: usize, on: bool) -> (El, Option<El>) {
         r.gap(6.0)
             .child(head)
             .children(note_status_icons(v.p, "tree", path, conflict, locked.then_some(unlocked)))
+            .children(pin_veil)
             .children(pin_btn)
     } else {
-        r.child(head).children(pin_btn)
+        r.child(head).children(pin_veil).children(pin_btn)
     };
     (row_el, canvas_dot)
 }

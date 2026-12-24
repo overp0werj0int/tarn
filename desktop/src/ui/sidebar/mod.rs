@@ -83,6 +83,7 @@ pub fn sidebar(v: V) -> El {
     let s = v.s;
     let overlay = v.left_over();
     let bar_top = v.shell_frame().bar_top();
+    let bar_bottom = v.shell_frame().bar_bottom_edge();
     // Docked, the sidebar sits directly on the unified `p.side` shell with no divider border
     // (`main` carries the inset frame border); in narrow drawer mode it keeps its trailing hairline.
     let mut side = super::focus::pane(col(), crate::focus::Pane::Sidebar)
@@ -97,23 +98,28 @@ pub fn sidebar(v: V) -> El {
         side = side.child(el().key("side-top-edge").w_full().h(bar_top).window_drag());
     }
     let mut side = side.child(header(v));
-    if s.note_mode() {
+    let middle = if s.note_mode() {
         // Note mode has no folder: no search, "+", vault or tags.
-        return side.child(sections::lists(v)).child(foot(v));
-    }
-    if s.search_active() {
-        side = side.child(search_bar(v));
-    }
-    // While the field holds text other than spaces, the results take the room of both lists
-    // (SB-57). The lists' folds, split, scroll and open folders wait as they were.
-    let middle = match s.results() {
-        Some(r) if r.first().is_none() => {
-            col().w_full().grow(1.0).min_h(0.0).pt(12.0).child(results::results(v, &r))
+        sections::lists(v)
+    } else {
+        if s.search_active() {
+            side = side.child(search_bar(v));
         }
-        Some(r) => scroll("results-scroll", results::results(v, &r)),
-        None => sections::lists(v),
+        // While the field holds text other than spaces, the results take the room of both lists
+        // (SB-57). The lists' folds, split, scroll and open folders wait as they were.
+        match s.results() {
+            Some(r) if r.first().is_none() => {
+                col().w_full().grow(1.0).min_h(0.0).pt(12.0).child(results::results(v, &r))
+            }
+            Some(r) => scroll("results-scroll", results::results(v, &r)),
+            None => sections::lists(v),
+        }
     };
-    side.child(middle).child(foot(v))
+    let mut side = side.child(middle).child(foot(v));
+    if !overlay && bar_bottom > 0.0 {
+        side = side.child(el().key("side-bottom-edge").w_full().h(bar_bottom));
+    }
+    side
 }
 
 /// The unified 40 pt sidebar header: reserves `corner-room` for the window corner's toggle,

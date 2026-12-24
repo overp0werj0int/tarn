@@ -157,13 +157,13 @@ fn filter_bar(v: V, boarding: bool, first_key: Option<String>, first_line: Optio
                 }
             },
         );
-    let mut bar = row().key("outline-filter-bar").w_full().px(panel::INSET).center_y();
-    if v.right_over() {
-        bar = bar.pt(space::PX_8).pb(space::PX_4);
-    } else {
-        bar = bar.h(super::titlebar::BAR_H);
-    }
-    bar.child(sf.build(field).grow(1.0).min_w(0.0))
+    row()
+        .key("outline-filter-bar")
+        .w_full()
+        .h(super::titlebar::BAR_H)
+        .px(panel::INSET)
+        .center_y()
+        .child(sf.build(field).grow(1.0).min_w(0.0))
 }
 
 /// Unified Outline top band: renders `CONTENTS` / `COLUMNS` with a ghost magnifier button at rest,
@@ -189,21 +189,16 @@ fn outline_header(
         .on_press(|s: &mut App, tx| s.open_outline_filter(tx));
     // Place the 24 pt filter button at `panel::INSET` (16 pt) from the trailing edge so it mirrors
     // the left sidebar's corner toggle and aligns with the expanded filter input.
-    let mut head = row()
+    row()
         .key("outline-head")
         .w_full()
+        .h(super::titlebar::BAR_H)
         .pl(panel::TEXT_X)
         .pr(panel::INSET)
         .center_y()
         .child(section_header(p, section_title, false))
         .child(el().grow(1.0))
-        .child(search_btn);
-    if v.right_over() {
-        head = head.pt(space::PX_12).pb(panel::CAPTION_GAP);
-    } else {
-        head = head.h(super::titlebar::BAR_H);
-    }
-    head
+        .child(search_btn)
 }
 
 /// Bottom-right Show shortcuts (`?`) button seated in the right sidebar's footer band,
@@ -253,6 +248,7 @@ pub(super) fn outline_shell(v: V, top_bar: Option<El>, body: El, footers: Vec<El
     let c = Roles::panel(v.p);
     let overlay = v.right_over();
     let bar_top = v.shell_frame().bar_top();
+    let bar_bottom = v.shell_frame().bar_bottom_edge();
     let scroll = panel_scroll("outline-scroll", body).grow(1.0);
     let mut pane = super::focus::pane(col(), crate::focus::Pane::Outline)
         .key("outline")
@@ -271,6 +267,9 @@ pub(super) fn outline_shell(v: V, top_bar: Option<El>, body: El, footers: Vec<El
     pane = pane.child(scroll);
     for foot in footers {
         pane = pane.child(foot);
+    }
+    if !overlay && bar_bottom > 0.0 {
+        pane = pane.child(el().key("outline-bottom-edge").w_full().h(bar_bottom));
     }
     pane
 }

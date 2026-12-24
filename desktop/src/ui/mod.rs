@@ -277,6 +277,10 @@ impl ShellFrame {
         self.top + self.borders[0]
     }
 
+    pub fn bar_bottom_edge(self) -> f32 {
+        self.bottom + self.borders[2]
+    }
+
     pub fn corner_left(self) -> f32 {
         if self.left > 0.0 { self.left + self.borders[3] } else { 0.0 }
     }
@@ -521,13 +525,35 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
                 main = main
                     .corners(shell.corners)
                     .clip_corners(shell.corners)
-                    .border_sides(shell.borders, tokens::border::panel(p))
+                    .border_sides(shell.borders, rune::Color::TRANSPARENT)
                     .border_layout();
             }
             if !focus {
                 main = main.child(titlebar::titlebar(v));
             }
             main = main.child(editor::body(v));
+            // Paint the framed main surface's 0.5 pt rounded border in an inert sibling overlay
+            // above `main` so opaque child surfaces (`sheet`, `tab-page`, canvas/map/board) clipped
+            // by `main`'s `clip_corners` never overwrite the bottom-left and bottom-right arcs.
+            let main_surface = if shell.framed {
+                col()
+                    .key("main-shell")
+                    .grow(1.0)
+                    .w_full()
+                    .min_w(0.0)
+                    .min_h(0.0)
+                    .child(main)
+                    .child(
+                        el().key("main-frame")
+                            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                            .corners(shell.corners)
+                            .border(tokens::border::HAIRLINE, tokens::border::panel(p))
+                            .paint_order(1)
+                            .inert(),
+                    )
+            } else {
+                main
+            };
             let mut main_wrap = col().key("main-wrap").grow(1.0).min_w(0.0).h_full().motion(slide);
             if shell.left > 0.0 {
                 main_wrap = main_wrap.pl(shell.left);
@@ -538,7 +564,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             if shell.top > 0.0 {
                 main_wrap = main_wrap.child(el().key("main-top-edge").w_full().h(shell.top).window_drag());
             }
-            main_wrap = main_wrap.child(main);
+            main_wrap = main_wrap.child(main_surface);
             if shell.bottom > 0.0 {
                 main_wrap = main_wrap.child(el().key("main-bottom-edge").w_full().h(shell.bottom));
             }

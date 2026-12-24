@@ -173,8 +173,8 @@ Typeset lists follow classic LaTeX `enumitem` and `amssymb` geometry. Every chec
 
 | Element | Default Mode | Typeset Mode | Convention |
 | --- | --- | --- | --- |
-| Body face | iA Writer Quattro S (`14 pt`) | Latin Modern Roman (`17 pt`) | Optical `1.22×` scale |
-| Leading | `1.60×` (`22 pt`) | `1.46×` (`25 pt`) | Half-baseline rhythm |
+| Body face | iA Writer Quattro S (`14 pt`) | Latin Modern Roman (`15 pt`) | Optical `1.07×` scale |
+| Leading | `1.60×` (`22 pt`) | `1.46×` (`22 pt`) | Half-baseline rhythm |
 | Checkboxes | `11 pt` rounded | `11 pt` square | Flush on baseline |
 | Tables | Subtle row hairlines | Booktabs rules | No vertical rules |
 

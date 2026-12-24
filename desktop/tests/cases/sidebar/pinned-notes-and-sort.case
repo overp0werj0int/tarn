@@ -8,7 +8,7 @@ expect: text:label-pinned: 'PINNED'
 expect: rect:active-pin-bar: None
 expect: rect:shelf: None
 expect: rect:pinned-section: [0.0, 48.5, 248.0, 89.0]
-expect: rect:vault: [0.0, 137.5, 248.0, 622.5]
+expect: rect:vault: [0.0, 137.5, 248.0, 614.0]
 expect: rect:file:Zeta.md: [16.0, 168.5, 216.0, 28.0]
 expect: opacity:unpin-btn:Board.md: 0.0
 expect: opacity:pin-btn:Alpha.md: 0.0

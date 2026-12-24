@@ -232,6 +232,12 @@ impl<'a> Highlight<'a> {
         Roles::panel(p).selected
     }
 
+    /// Opaque sRGB equivalent of [`Self::active_hover_fill`] composited onto `surface`.
+    pub fn active_hover_fill_on(p: &Pal, surface: Color) -> Color {
+        let fill = Self::active_hover_fill(p);
+        crate::roles::mix(surface, fill.alpha(1.0), fill.a)
+    }
+
     /// Unified hairline border for framed active controls.
     pub fn active_border(p: &Pal) -> Color {
         Roles::panel(p).hairline
