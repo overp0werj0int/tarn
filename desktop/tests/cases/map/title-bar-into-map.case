@@ -1,10 +1,8 @@
-The title bar's Map button shows the map and marks itself.
+Selecting Map from the title bar display mode dropdown shows the map and reflects Map on the button.
 note: Trip.md
-events: tap:mode-map@0.3
+events: tap:mode-menu-btn@0.2 tap:mode-map@0.5
 expect: selected: map-node:1
-expect: label:mode-map: 'Map'
-expect: label:mode-source: 'Source'
-expect: label:mode-preview: 'Preview'
+expect: label:mode-menu-btn: 'Display mode: Map'
 --- before
 # Plan
 

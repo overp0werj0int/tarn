@@ -1,8 +1,8 @@
 Ctrl+M is idempotent on the map: pressing it again stays in Map; bare p goes to Preview.
 note: Trip.md
-events: tap:mode-preview@0.3 key:m+cmd@0.9 key:m+cmd@1.5
+events: key:p+cmd@0.3 key:m+cmd@0.9 key:m+cmd@1.5
 expect: focus: note-keys (no ring)
-expect: label:mode-map: 'Map'
+expect: label:mode-menu-btn: 'Display mode: Map'
 --- before
 # Plan
 

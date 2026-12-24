@@ -73,10 +73,7 @@ pub use panel_card::{
 };
 pub use picker_modal::{PICKER_FOOTER_H, PICKER_TOP_FRAC, PickerModal};
 pub use search_field::SearchField;
-pub use segmented::{
-    SegmentedSize, seg, seg_icon, segmented, segmented_sm, segmented_toolbar, segmented_toolbar_width, settings_seg,
-    settings_seg_literal,
-};
+pub use segmented::{SegmentedSize, seg, segmented, segmented_sm, settings_seg, settings_seg_literal};
 pub use selection::{
     BarAction, OVERFLOW_DOTS_H, drop_zone, fold_pill, overflow_dots_badge, overflow_dots_row, selection_bar,
     selection_overlay,

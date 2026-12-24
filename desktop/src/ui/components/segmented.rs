@@ -1,26 +1,17 @@
 //! Unified segmented controls (`SZ-06`, `LK-01`, `LK-14`, `P-MOT-04`).
 //!
-//! Locked to 2 sizes maximum (`SegmentedSize::Sm` 24 pt for compact headers/toolbars such as
-//! titlebar mode switchers, Help mode tabs, and Attachments filters; `SegmentedSize::Md` 28 pt
-//! for Settings). Standalone `segmented` / `segmented_sm` / `settings_seg` groups use a raised
-//! active pill (`p.bg` + `Elevation::Segment`) on a tinted track (`p.side`), while toolbar mode
-//! groups (`segmented_toolbar`) sit flush on the title bar (`p.bg`, inside `main`, with no sunken
-//! track) with the same quiet toggled surface as the sidebar toggle (`raised_on_bar`: `c.hover`
-//! composited opaquely onto `p.bg` in sRGB plus a `1 pt` `c.hairline` border). A
-//! toolbar segment shows its name beside its icon when the bar has the room (`segmented_toolbar_width`),
-//! and is then named by it (disabled too, its reason as the tooltip).
-//! Both variants share the clipped active-ink sweep that glides smoothly on pointer
-//! clicks (`motion::TAB_SLIDE_SPRING`) and snaps instantaneously on keyboard switches (`P-MOT-01`)
-//! or reduced motion.
+//! Locked to 2 sizes maximum (`SegmentedSize::Sm` 24 pt for compact headers such as Help mode
+//! tabs; `SegmentedSize::Md` 28 pt for Settings). Uses a raised active pill (`p.bg` +
+//! `Elevation::Segment`) on a tinted track (`p.side`) with a clipped active-ink sweep gliding on
+//! pointer clicks (`motion::TAB_SLIDE_SPRING`) and snapping instantaneously on keyboard switches
+//! (`P-MOT-01`) or reduced motion.
 
 use rune::{Color, El, Icon, Key, KeyEvent, Mods, TextStyle, Tx, el, icon, row};
 
-use super::icon_button::raised_on_bar;
 use super::{Control, Selectable, label};
 use crate::app::App;
 use crate::theme::Pal;
 use crate::ui::V;
-use crate::ui::focus;
 use crate::ui::styles::{self, fixed_advance, literal};
 use crate::ui::tokens::{Elevation, Zone, motion, radius, size, space, state};
 
@@ -80,25 +71,8 @@ impl Seg {
         self
     }
 
-    /// Shows `text` beside the segment's icon, and names the segment by it.
-    pub fn label(mut self, text: impl Into<String>) -> Self {
-        self.label = text.into();
-        self
-    }
-
     pub fn aria_label(mut self, aria: impl Into<String>) -> Self {
         self.aria_label = Some(aria.into());
-        self
-    }
-
-    pub fn help(mut self, tip: impl Into<String>) -> Self {
-        self.help = Some(tip.into());
-        self
-    }
-
-    /// Disables this segment with an explanatory tooltip reason (e.g. locked note mode buttons).
-    pub fn disabled_reason(mut self, reason: Option<&str>) -> Self {
-        self.disabled_reason = reason.map(String::from);
         self
     }
 
@@ -120,33 +94,6 @@ pub fn seg(label: impl Into<String>, on: bool, run: impl Fn(&mut App, &mut Tx) +
         run: Box::new(run),
         on_enter: None,
     }
-}
-
-/// Icon segment for compact toolbar switchers such as the titlebar mode selector; add
-/// [`Seg::label`] to show its name beside the icon.
-pub fn seg_icon(glyph: &'static Icon, on: bool, run: impl Fn(&mut App, &mut Tx) + 'static) -> Seg {
-    Seg {
-        key: None,
-        label: String::new(),
-        icon: Some(glyph),
-        aria_label: None,
-        help: None,
-        disabled_reason: None,
-        on,
-        run: Box::new(run),
-        on_enter: None,
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum SegBehavior {
-    /// Standalone `role="radiogroup"` with its own `focus_group()` and `role="radio"` items.
-    RadioGroup,
-    /// Toolbar `role="group"` whose items participate in the parent toolbar's `focus_group()`
-    /// as `role="switch"` buttons (Left/Right navigate without auto-switching; Enter/Space/click
-    /// activates), sitting flush on the bar (`track`) with no sunken track and a raised active
-    /// surface.
-    ToolbarGroup,
 }
 
 struct SweepItem {
@@ -205,12 +152,6 @@ fn render_visual(
     }
 }
 
-/// Horizontal padding inside labelled `segmented_toolbar` items (`6 pt`, paired with `2 pt`
-/// gap so adjacent unselected labels sit `14 pt` apart, matching `IconButton` icon-to-icon spacing).
-const TOOLBAR_LABEL_PAD_X: f32 = space::PX_6;
-/// Gap between labelled `segmented_toolbar` items (`2 pt`, matching `RadioGroup` track spacing).
-const TOOLBAR_LABEL_GAP: f32 = space::PAD_TRACK;
-
 #[allow(clippy::too_many_arguments)]
 fn build_segmented(
     p: &Pal,
@@ -221,15 +162,10 @@ fn build_segmented(
     pad_x: f32,
     style: TextStyle,
     track: Color,
-    behavior: SegBehavior,
     source: motion::InputSource,
 ) -> El {
     let h = sz.height();
-    let has_labels = segs.iter().any(|sg| !sg.label.is_empty());
-    let (track_pad, gap) = match behavior {
-        SegBehavior::RadioGroup => (space::PAD_TRACK, space::PAD_TRACK),
-        SegBehavior::ToolbarGroup => (0.0, if has_labels { TOOLBAR_LABEL_GAP } else { space::GAP_TIGHT }),
-    };
+    let (track_pad, gap) = (space::PAD_TRACK, space::PAD_TRACK);
 
     let widths: Vec<f32> = segs.iter().map(|sg| seg_width(sg.icon.is_some(), &sg.label, sz, pad_x, style)).collect();
     let mut xs = Vec::with_capacity(widths.len());
@@ -241,30 +177,19 @@ fn build_segmented(
     let strip_w = if widths.is_empty() { 0.0 } else { (cursor - gap).max(0.0) };
     let active_idx = segs.iter().position(|sg| sg.on && sg.disabled_reason.is_none());
 
-    let mut r = match behavior {
-        SegBehavior::RadioGroup => row()
-            .key(key)
-            .gap(gap)
-            .padding(track_pad)
-            .radius(radius::FIELD)
-            .fill(track)
-            .role("radiogroup")
-            .focus_group(),
-        SegBehavior::ToolbarGroup => row()
-            .key(key)
-            .h(h)
-            .gap(gap)
-            .center_y()
-            .role("group"),
-    };
+    let mut r = row()
+        .key(key)
+        .gap(gap)
+        .padding(track_pad)
+        .radius(radius::FIELD)
+        .fill(track)
+        .role("radiogroup")
+        .focus_group();
     if let Some(lbl) = aria_label {
         r = r.label(lbl);
     }
 
-    let item_rad = match behavior {
-        SegBehavior::RadioGroup => radius::INNER,
-        SegBehavior::ToolbarGroup => radius::CONTROL,
-    };
+    let item_rad = radius::INNER;
     let mut sweep_items = Vec::with_capacity(segs.len());
     for (i, sg) in segs.into_iter().enumerate() {
         let on = sg.on && sg.disabled_reason.is_none();
@@ -280,10 +205,9 @@ fn build_segmented(
         });
 
         if let Some(reason) = sg.disabled_reason {
-            // A segment that shows its name is named by it; the reason describes it.
             let shown = (!sg.label.is_empty()).then(|| sg.label.clone());
             let a11y = sg.aria_label.or(shown).unwrap_or_else(|| reason.clone());
-            let mut b = row()
+            let b = row()
                 .key(seg_key)
                 .size(w, h)
                 .center()
@@ -292,9 +216,6 @@ fn build_segmented(
                 .help(reason)
                 .disabled(true)
                 .child(render_visual(sg.icon, sg.label, sz, style, rest_ink.alpha(state::DISABLED_CONTENT), None));
-            if behavior == SegBehavior::ToolbarGroup {
-                b = b.no_window_drag();
-            }
             r = r.child(b);
             continue;
         }
@@ -303,8 +224,7 @@ fn build_segmented(
             .aria_label
             .or_else(|| sg.help.clone())
             .unwrap_or_else(|| sg.label.clone());
-        let base = if behavior == SegBehavior::ToolbarGroup { focus::stop(row()) } else { row() };
-        let mut b = base
+        let mut b = row()
             .key(seg_key.clone())
             .size(w, h)
             .center()
@@ -316,54 +236,43 @@ fn build_segmented(
         if let Some(tip) = sg.help {
             b = b.help(tip);
         }
-        if behavior == SegBehavior::ToolbarGroup {
-            b = b.keeps_text_selection().no_window_drag();
-        }
         if !on {
             b = b.hover(p.hover);
         }
         b = b.selection(p, Zone::Chrome);
 
-        let item = match behavior {
-            SegBehavior::ToolbarGroup => {
-                let run = sg.run;
-                b.role("switch").checked(on).control(move |s, tx| run(s, tx))
-            }
-            SegBehavior::RadioGroup => {
-                if let Some(on_enter) = sg.on_enter {
-                    let run = std::rc::Rc::new(sg.run);
-                    let run_enter = run.clone();
-                    b.role("radio")
-                        .checked(on)
-                        .focusable(true)
-                        .focus_selected(on)
-                        .on_press(move |s: &mut App, tx: &mut Tx| {
-                            s.touch_activity();
-                            if tx.by_keys() {
-                                tx.instant();
-                            }
-                            run(s, tx);
-                        })
-                        .on_key(move |s: &mut App, ev: &KeyEvent, tx| {
-                            let enter = ev.key == Key::Enter && ev.mods == Mods::default();
-                            if enter {
-                                s.touch_activity();
-                                tx.instant();
-                                run_enter(s, tx);
-                                on_enter(s, tx);
-                            }
-                            enter
-                        })
-                } else {
-                    let run = sg.run;
-                    b.choice(on, move |s, tx| {
-                        if tx.by_keys() {
-                            tx.instant();
-                        }
-                        run(s, tx);
-                    })
+        let item = if let Some(on_enter) = sg.on_enter {
+            let run = std::rc::Rc::new(sg.run);
+            let run_enter = run.clone();
+            b.role("radio")
+                .checked(on)
+                .focusable(true)
+                .focus_selected(on)
+                .on_press(move |s: &mut App, tx: &mut Tx| {
+                    s.touch_activity();
+                    if tx.by_keys() {
+                        tx.instant();
+                    }
+                    run(s, tx);
+                })
+                .on_key(move |s: &mut App, ev: &KeyEvent, tx| {
+                    let enter = ev.key == Key::Enter && ev.mods == Mods::default();
+                    if enter {
+                        s.touch_activity();
+                        tx.instant();
+                        run_enter(s, tx);
+                        on_enter(s, tx);
+                    }
+                    enter
+                })
+        } else {
+            let run = sg.run;
+            b.choice(on, move |s, tx| {
+                if tx.by_keys() {
+                    tx.instant();
                 }
-            }
+                run(s, tx);
+            })
         };
         r = r.child(item);
     }
@@ -411,36 +320,19 @@ fn build_segmented(
             .inert()
             .child(sweep_row);
 
-        let indicator = match behavior {
-            SegBehavior::RadioGroup => Elevation::Segment.apply(
-                el().key(format!("{key}-indicator"))
-                    .pin(Some(track_pad + active_x), Some(track_pad), None, None)
-                    .size(active_w, h)
-                    .radius(item_rad)
-                    .fill(p.bg)
-                    .paint_order(1)
-                    .frame_motion(pill_anim)
-                    .inert()
-                    .child(sweep_clip),
-                p,
-                1.0,
-            ),
-            // The bar's raised surface (`track`), as on its toggles, opaque so the rest-ink glyph
-            // never bleeds under the active-ink sweep.
-            SegBehavior::ToolbarGroup => raised_on_bar(
-                el().key(format!("{key}-indicator"))
-                    .pin(Some(track_pad + active_x), Some(track_pad), None, None)
-                    .size(active_w, h)
-                    .radius(item_rad)
-                    .paint_order(1)
-                    .frame_motion(pill_anim)
-                    .inert()
-                    .child(sweep_clip),
-                p,
-                track,
-                1.0,
-            ),
-        };
+        let indicator = Elevation::Segment.apply(
+            el().key(format!("{key}-indicator"))
+                .pin(Some(track_pad + active_x), Some(track_pad), None, None)
+                .size(active_w, h)
+                .radius(item_rad)
+                .fill(p.bg)
+                .paint_order(1)
+                .frame_motion(pill_anim)
+                .inert()
+                .child(sweep_clip),
+            p,
+            1.0,
+        );
         r = r.child(indicator);
     }
 
@@ -468,13 +360,11 @@ pub fn segmented(
         pad_x,
         style,
         track,
-        SegBehavior::RadioGroup,
         motion::InputSource::Pointer,
     )
 }
 
-/// Compact raised segmented control (24 pt, `SegmentedSize::Sm`) for headers and bars (Help modes,
-/// Attachments filter/sort).
+/// Compact raised segmented control (24 pt, `SegmentedSize::Sm`) for headers and bars (Help modes).
 pub fn segmented_sm(p: &Pal, key: &str, aria_label: &str, segs: Vec<Seg>) -> El {
     segmented(
         p,
@@ -486,42 +376,6 @@ pub fn segmented_sm(p: &Pal, key: &str, aria_label: &str, segs: Vec<Seg>) -> El 
         styles::small(),
         p.side,
     )
-}
-
-/// Compact toolbar mode switcher (`SegmentedSize::Sm`, 24 pt icon buttons, each with its name
-/// beside the icon where [`Seg::label`] gives one; see [`segmented_toolbar_width`]) participating in the
-/// parent toolbar's `focus_group()` (`role="group"` + `role="switch"`), sitting flush on the title
-/// bar (`p.bg`, raised active surface with a hairline, no sunken track) while gliding the indicator
-/// + clipped active-ink sweep on pointer clicks (`TAB_SLIDE_SPRING`) and snapping instantaneously on
-///   keyboard mode switches (`source == InputSource::Keyboard`).
-pub fn segmented_toolbar(
-    p: &Pal,
-    key: &str,
-    aria_label: &str,
-    segs: Vec<Seg>,
-    source: motion::InputSource,
-) -> El {
-    build_segmented(
-        p,
-        key,
-        Some(aria_label),
-        segs,
-        SegmentedSize::Sm,
-        TOOLBAR_LABEL_PAD_X,
-        styles::small(),
-        p.bg,
-        SegBehavior::ToolbarGroup,
-        source,
-    )
-}
-
-/// The width `segmented_toolbar` takes for icon segments named `names`, with each name shown
-/// beside its icon or with the icons alone, so a bar can tell whether the names fit.
-pub fn segmented_toolbar_width(names: &[&str], labels: bool) -> f32 {
-    let sz = SegmentedSize::Sm;
-    let gap = if labels { TOOLBAR_LABEL_GAP } else { space::GAP_TIGHT };
-    let segs = names.iter().map(|name| seg_width(true, if labels { name } else { "" }, sz, TOOLBAR_LABEL_PAD_X, styles::small()));
-    segs.sum::<f32>() + names.len().saturating_sub(1) as f32 * gap
 }
 
 /// Settings segmented control (28 pt tall, `SegmentedSize::Md`, 12 pt Inter Variable).

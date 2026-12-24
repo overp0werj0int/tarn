@@ -15,13 +15,6 @@ use crate::ui::focus;
 use crate::ui::styles::{self, nav};
 use crate::ui::tokens::{FocusRing, Zone, motion, radius, size, space, state};
 
-/// Active surface for toggled controls sitting on the title bar (`segmented_toolbar`'s active
-/// segment and `ToggleKind::Switch(true)` chrome buttons): delegates directly to the app's single
-/// unified active-control highlight (`Highlight::apply_active_control_on`).
-pub(super) fn raised_on_bar(e: El, p: &Pal, bar: Color, k: f32) -> El {
-    Highlight::apply_active_control_on(e, p, bar, k)
-}
-
 /// Coupled target size, glyph size and corner radius — locked to 2 sizes maximum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IconButtonSize {
@@ -56,8 +49,7 @@ impl IconButtonSize {
 pub enum ToggleKind {
     /// Plain push button (`role="button"`).
     Button,
-    /// Chrome/panel toggle (`role="switch"`), ink when active: on chrome the title bar's raised
-    /// surface ([`raised_on_bar`]), on a panel the hover fill and a hairline.
+    /// Chrome/panel toggle (`role="switch"`), ink when active: unified active-control fill and hairline.
     Switch(bool),
     /// Panel push button with open-layer highlight (`role="button"`): panel `selected` fill when active.
     PanelActive(bool),

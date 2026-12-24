@@ -1,6 +1,7 @@
-A note without kanban-plugin front matter hides the Board button and ignores k and Ctrl+Shift+K.
+A note without kanban-plugin front matter omits Board from the display mode dropdown and ignores k and Ctrl+Shift+K.
 state: {"mode": "preview"}
-events: key:k+cmd+shift@0.2 key:k@0.5
+events: key:k+cmd+shift@0.2 key:k@0.5 tap:mode-menu-btn@0.8
+expect: rect:mode-menu: [{any}]
 expect: rect:mode-board: None
 expect: state:mode: "preview"
 --- before

@@ -1,0 +1,18 @@
+Display mode dropdown button sits in the title bar as a single 24x24 icon button reflecting the active mode, opens the radio-checked mode menu, omits Board on regular notes, and switches modes on pick.
+note: Note.md
+state: {"mode": "source"}
+events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 tap:mode-menu-btn@0.8 tap:mode-map@1.1 tap:mode-menu-btn@1.4
+expect: rect:mode-menu-btn: [{any}, {any}, 24.0, 24.0]
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: rect:mode-menu: [{any}]
+expect: rect:mode-source: [{any}]
+expect: rect:mode-edit: [{any}]
+expect: rect:mode-preview: [{any}]
+expect: rect:mode-map: [{any}]
+expect: rect:mode-board: None
+expect: role:mode-map: menuitemradio
+expect: state:mode: "map"
+--- before
+# Hello
+
+Body line.

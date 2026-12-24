@@ -5,7 +5,7 @@
 use rune::{El, Key, KeyEvent, Live, Mods, col, el, row, text, text_input};
 
 use super::components::{
-    Hint, IconButton, IconButtonSize, InputSize, SearchField, TagBadge, TagTone, branch_bar,
+    Hint, IconButton, IconButtonSize, InputSize, SearchField, TagBadge, TagTone, ToggleKind, branch_bar,
     count_pill, count_pill_on, label, name_tip, panel_scroll, section_header,
 };
 use super::editor::group;
@@ -204,6 +204,47 @@ fn outline_header(
         head = head.h(super::titlebar::BAR_H);
     }
     head
+}
+
+/// Bottom-right Show shortcuts (`?`) button seated in the right sidebar's footer band,
+/// mirroring `foot-settings` on the left sidebar and `outline-filter-btn` at the outline's top.
+fn help_button(v: V) -> Option<El> {
+    let layout = v.layout()?;
+    let spec = layout.spec();
+    if !spec.supports_help {
+        return None;
+    }
+    let help_action = layout.help_action()?;
+    let p = v.p;
+    let s = v.s;
+    let help = s.keymap.tip("Show shortcuts", help_action);
+    let on = s.layer_is(crate::layer::Kind::Help);
+    Some(
+        IconButton::new(p, "help", &super::icons::HELP, help)
+            .size(IconButtonSize::Sm)
+            .zone(Zone::Panel)
+            .toggle(ToggleKind::PanelActive(on))
+            .aria_label("Show shortcuts")
+            .focus_stop()
+            .keeps_text_selection()
+            .on_press(|s: &mut App, tx| s.toggle_help(tx)),
+    )
+}
+
+/// Shared 40 pt bottom footer row for every right-sidebar view (`outline`, `attachments_inspector`,
+/// `canvas::panel`), aligning metadata on `PANEL_X` and pinning the `help` button `panel::INSET`
+/// from the right edge so it aligns vertically with `side-foot` and horizontally with `outline-filter-btn`.
+pub(super) fn outline_footer_bar(v: V, key: &'static str, left: El) -> El {
+    row()
+        .key(key)
+        .h(super::tokens::size::FOOTER_H)
+        .w_full()
+        .pl(PANEL_X)
+        .pr(panel::INSET)
+        .gap(space::PX_8)
+        .center_y()
+        .child(left)
+        .children(help_button(v))
 }
 
 /// Shared outer shell for every layout's right Outline / Inspector panel (`PANEL_W`, `p.side`,
@@ -729,21 +770,19 @@ fn attachments_inspector(v: V) -> El {
     let vis = crate::attachments::filter_and_sort(&inv.items, s.attachments.filter, s.attachments.sort);
     let vis_bytes: u64 = vis.iter().map(|i| i.size).sum();
     let summary = crate::attachments::format_summary(vis.len(), vis_bytes);
-    let foot = row()
-        .key("insp-footer")
-        .h(super::tokens::size::FOOTER_H)
-        .w_full()
-        .px(PANEL_X)
-        .center_y()
-        .justify_center()
-        .child(
+    let foot = outline_footer_bar(
+        v,
+        "insp-footer",
+        row().grow(1.0).shrink().min_w(0.0).center_y().child(
             label(
                 summary,
                 styles::nav(panel::BODY_SMALL, false).features(styles::INTER_FEATURES_TNUM),
                 c.faint,
             )
-            .key("att-summary"),
-        );
+            .key("att-summary")
+            .truncate(),
+        ),
+    );
 
     outline_shell(v, Some(head), body, vec![foot])
 }
@@ -770,11 +809,12 @@ fn counts(v: V) -> El {
     } else {
         None
     };
-    let r = row().key("counts").w_full().px(PANEL_X).center_y().justify_center();
-    let mut r = if s.mode == Mode::Board {
+    let inner = row().grow(1.0).shrink().min_w(0.0).center_y().clip_rounded(0.0);
+    let inner = if s.mode == Mode::Board {
         let (t, model) = s.board_model();
         let (done, total) = model.stats(&t);
-        r.child(label(format!("{} {}", group(total), if total == 1 { "task" } else { "tasks" }), style, c.faint).key("task-count"))
+        inner
+            .child(label(format!("{} {}", group(total), if total == 1 { "task" } else { "tasks" }), style, c.faint).key("task-count"))
             .child(label("·", style, c.faint).mx(6.0))
             .child(label(format!("{} open", group(total - done)), style, c.faint).key("open-count"))
     } else {
@@ -784,18 +824,25 @@ fn counts(v: V) -> El {
             None => format!("{} {}", group(wc), if wc == 1 { "word" } else { "words" }),
             Some((a, b)) => format!("{} of {} words", group(crate::writer::count_words_range(doc, a, b)), group(wc)),
         };
-        r.child(label(words, style, c.faint).key("word-count").help(format!("{} characters", group(count.chars))))
+        inner
+            .child(label(words, style, c.faint).key("word-count").help(format!("{} characters", group(count.chars))))
             .child(label("·", style, c.faint).mx(6.0))
             .child(label(format!("{} min read", count.minutes), style, c.faint).key("read-time"))
     };
     if matches!(s.mode, Mode::Source | Mode::Edit) {
-        r = r.py(space::PX_8);
+        row()
+            .key("counts")
+            .w_full()
+            .pl(PANEL_X)
+            .pr(panel::INSET)
+            .py(space::PX_8)
+            .center_y()
+            .child(inner)
     } else {
-        // In preview there is no status footer beneath counts; match side-foot's 40 pt height
-        // so the left and right panels align across the window's foot.
-        r = r.h(super::tokens::size::FOOTER_H);
+        // In preview, map, and board there is no status footer beneath counts; match side-foot's
+        // 40 pt height and pin the Show shortcuts button in the bottom-right corner.
+        outline_footer_bar(v, "counts", inner)
     }
-    r
 }
 
 /// The writer's footer, one line of fixed height: the caret's line and column, or how many
@@ -827,14 +874,12 @@ fn footer(v: V, line_col: Option<(usize, usize)>) -> Option<El> {
     } else {
         format!("{} selected", group(doc[a..b].chars().count()))
     };
-    let mut r = row()
-        .key("status")
-        .h(super::tokens::size::FOOTER_H)
-        .w_full()
+    let mut left = row()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
         .gap(12.0)
-        .px(PANEL_X)
         .center_y()
-        .justify_center()
         .clip_rounded(0.0)
         .child(label(at, style, c.faint).key("caret-pos"));
     match link_at_caret(doc, pos) {
@@ -847,15 +892,15 @@ fn footer(v: V, line_col: Option<(usize, usize)>) -> Option<El> {
             } else {
                 format!("{} to create “{name}”", mod_click())
             };
-            r = r.child(text(label).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
+            left = left.child(text(label).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
         }
         Some(CaretLink::Url(u)) => {
-            r = r.child(text(format!("{} to open {u}", mod_click())).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
+            left = left.child(text(format!("{} to open {u}", mod_click())).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
         }
         Some(CaretLink::Anchor(a)) => {
-            r = r.child(text(format!("{} to jump to “#{a}”", mod_click())).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
+            left = left.child(text(format!("{} to jump to “#{a}”", mod_click())).font(style).color(c.accent_text).truncate().shrink().min_w(0.0));
         }
         None => {}
     }
-    Some(r)
+    Some(outline_footer_bar(v, "status", left))
 }

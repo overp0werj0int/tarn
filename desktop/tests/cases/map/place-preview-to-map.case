@@ -1,6 +1,6 @@
 From Preview the map selects the node at the top of the view.
 note: Long.md
-events: tap:mode-preview@0.2 scroll:-300,700,400@0.8 key:m+cmd@1.6
+events: key:p+cmd@0.2 scroll:-300,700,400@0.8 key:m+cmd@1.6
 expect: selected: map-node:5
 --- before
 # Long

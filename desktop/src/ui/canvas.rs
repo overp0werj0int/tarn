@@ -4927,7 +4927,8 @@ pub(super) fn panel(v: V) -> El {
     } else {
         head = head.h(super::titlebar::BAR_H);
     }
-    super::outline::outline_shell(v, Some(head), body, Vec::new())
+    let foot = super::outline::outline_footer_bar(v, "canvas-panel-foot", el().grow(1.0));
+    super::outline::outline_shell(v, Some(head), body, vec![foot])
 }
 
 impl App {

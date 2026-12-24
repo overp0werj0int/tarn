@@ -277,6 +277,8 @@ pub enum MenuOf {
     Attachment(String),
     /// Top-bar open tabs dropdown under `tabs-menu-btn`.
     OpenTabs,
+    /// Top-bar display mode dropdown under `mode-menu-btn`.
+    DisplayMode,
     /// Right-click context menu on a card inside an open canvas.
     CanvasCard(String),
     /// Right-click context menu on empty canvas table space (world coordinates).
@@ -313,6 +315,7 @@ impl MenuOf {
             Self::AttachmentSort => "att-sort-menu",
             Self::Attachment(_) => "att-menu",
             Self::OpenTabs => "tabs-menu",
+            Self::DisplayMode => "mode-menu",
             Self::CanvasCard(_) => "canvas-card-menu",
             Self::CanvasEmpty(_) => "canvas-empty-menu",
             Self::CanvasEdge(_) => "canvas-edge-menu",
@@ -934,13 +937,20 @@ impl App {
     /// (`RecentVault`) show visible focus on their item right away (`REVEALWEL`).
     pub fn open_menu(&mut self, of: MenuOf, at: (f32, f32), tx: &mut Tx) {
         let mark = tx.by_keys() || matches!(of, MenuOf::RecentVault(_));
-        let focus_target = if matches!(of, MenuOf::OpenTabs) {
-            self.shelved()
+        let focus_target = match of {
+            MenuOf::OpenTabs => self
+                .shelved()
                 .or_else(|| self.shelf().into_iter().next())
                 .map(|t| format!("tabs-item:{}", t.key()))
-                .unwrap_or_else(|| of.key().to_string())
-        } else {
-            of.key().to_string()
+                .unwrap_or_else(|| of.key().to_string()),
+            MenuOf::DisplayMode => match self.mode {
+                Mode::Source => "mode-source".to_string(),
+                Mode::Edit => "mode-edit".to_string(),
+                Mode::Preview => "mode-preview".to_string(),
+                Mode::Map => "mode-map".to_string(),
+                Mode::Board => "mode-board".to_string(),
+            },
+            _ => of.key().to_string(),
         };
         self.open_layer(Layer::Menu(Menu::new(at, of)), tx);
         if mark {

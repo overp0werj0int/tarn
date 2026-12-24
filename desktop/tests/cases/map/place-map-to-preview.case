@@ -1,6 +1,6 @@
 Back in Preview the page lands on the selected node's block.
 note: Long.md
-events: tap:mode-preview@0.2 key:m+cmd@0.8 key:Right@1.2 key:Down@1.4 key:Down@1.6 key:Down@1.8 key:p@2.2
+events: key:p+cmd@0.2 key:m+cmd@0.8 key:Right@1.2 key:Down@1.4 key:Down@1.6 key:Down@1.8 key:p@2.2
 expect: doc-y: -{any}
 --- before
 # Long

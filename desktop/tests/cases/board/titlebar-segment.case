@@ -1,7 +1,8 @@
-Clicking the Board segment in the title bar switches to Board mode on a kanban note.
+Selecting Board from the title bar display mode dropdown switches to Board mode on a kanban note.
 state: {"mode": "source", "right_open": false}
-events: tap:mode-board@0.3
+events: tap:mode-menu-btn@0.2 tap:mode-board@0.5
 expect: state:mode: "board"
+expect: label:mode-menu-btn: 'Display mode: Board'
 expect: rect:board-canvas: [{any}]
 --- before
 ---

@@ -1649,7 +1649,6 @@ impl App {
     /// Preview to source: back where the editor was, unless the preview was scrolled; then
     /// the line at the preview's top goes to the editor's top (WR-112).
     pub fn switch_mode(&mut self, tx: &mut Tx) {
-        self.mode_source = crate::motion::InputSource::from_tx(tx);
         tx.clear_text_selection();
         if self.reader.find.open && self.find_pending() {
             self.reader.find.searched = self.reader.find.q.text.clone();

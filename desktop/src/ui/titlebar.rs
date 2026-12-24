@@ -4,9 +4,9 @@
 use rune::{El, Tx, el, row};
 
 use super::V;
-use super::components::{IconButton, IconButtonSize, ToggleKind, seg_icon, segmented_toolbar, segmented_toolbar_width};
+use super::components::{IconButton, IconButtonSize, ToggleKind};
 use super::icons::{
-    CIRCLE_DASHED, CODE, COPY, DOTS_THREE, EYE, FIT, FOCUS, FONT, HELP, KANBAN, LAYOUT_COLUMNS, LAYOUT_PREVIEW_DEFAULT,
+    CIRCLE_DASHED, CODE, COPY, DOTS_THREE, EYE, FIT, FOCUS, FONT, KANBAN, LAYOUT_COLUMNS, LAYOUT_PREVIEW_DEFAULT,
     LAYOUT_RIGHT, MAP, NARROW, PARAGRAPH, PENCIL, PLUS, ROWS, SEARCH, SIDEBAR_LEFT, SIDEBAR_RIGHT, TAG, TYPEWRITER,
     WIDEN, board_icon_of, icon_of, preview_icon_of,
 };
@@ -216,8 +216,8 @@ fn bar(v: V) -> El {
     )
 }
 
-/// The views a note can switch between, in the bar's order: mode, key, icon and name.
-const MODES: [(Mode, &str, &rune::Icon, &str); 5] = [
+/// The display modes a note can switch between, in menu order: mode, item key, icon and name.
+pub(super) const MODES: [(Mode, &str, &rune::Icon, &str); 5] = [
     (Mode::Source, "mode-source", &CODE, "Source"),
     (Mode::Edit, "mode-edit", &PENCIL, "Edit"),
     (Mode::Preview, "mode-preview", &EYE, "Preview"),
@@ -225,67 +225,59 @@ const MODES: [(Mode, &str, &rune::Icon, &str); 5] = [
     (Mode::Board, "mode-board", &KANBAN, "Board"),
 ];
 
-/// The room the view switch leaves beside it, at least, for the note's name in the bar or for
-/// zen mode's hint: a folder and a name of about 30 letters.
-const TEXT_ROOM: f32 = 240.0;
+pub(super) const MODE_MENU_W: f32 = 220.0;
 
-/// The width of the title bar's buttons in the widest mode (Board on a tagged kanban note) with
-/// the view switch's icons alone: fourteen buttons, two hairline dividers, their gaps and its padding.
-const BAR_ROOM: f32 = 14.0 * (BUTTON + 4.0) + 2.0 * (1.0 + 4.0) + 6.0 + 8.0;
-
-/// How much wider the view switch is with its names.
-fn labels_w() -> f32 {
-    let names = MODES.map(|(.., name)| name);
-    segmented_toolbar_width(&names, true) - segmented_toolbar_width(&names, false)
+fn mode_meta(m: Mode) -> (&'static rune::Icon, &'static str) {
+    MODES
+        .iter()
+        .find(|&&(mode, ..)| mode == m)
+        .map(|&(_, _, glyph, name)| (glyph, name))
+        .unwrap_or((&EYE, "Preview"))
 }
 
-/// Whether the view switch shows its names: only where, with them, the widest set of buttons
-/// still leaves `TEXT_ROOM` beside it, so the names do not come and go with the mode or the note.
-/// Otherwise it shows its icons alone, as in a narrow window or beside the docked sidebar.
-fn labels_fit(v: V) -> bool {
-    let room = if v.focus() {
-        // In zen mode, only expand the floating pill with mode names when the centered hint still
-        // keeps `TEXT_ROOM` clear of both edges (WR-223).
-        v.vw - 2.0 * (PILL_ROOM + labels_w() + 10.0 + 8.0 + v.trailing + 16.0)
-    } else {
-        let shell = v.shell_frame();
-        let lead = if v.left_visible() { crate::page::SIDEBAR_W + 20.0 } else { CORNER_W + 6.0 };
-        let right = if v.right_visible() { crate::page::OUTLINE_W } else { 0.0 };
-        v.vw - v.trailing - lead - right - shell.left - shell.right - shell.borders[1] - shell.borders[3] - 8.0 - BAR_ROOM - labels_w()
-    };
-    room >= TEXT_ROOM
-}
-
-/// Builds Section 2 (the layout switcher) when the active target supports switching between two
-/// or more layouts (e.g. File layouts: Source, Preview, Map, and Board on kanban notes). Targets
-/// with a single layout (such as `FolderLayout::Attachments` today) return `None` cleanly.
+/// Builds Section 2 (the display mode dropdown button) when the active target supports switching
+/// between multiple modes (File layouts: Source, Edit, Preview, Map, and Board on kanban notes).
+/// The button's icon reflects the active mode; clicking opens `MenuOf::DisplayMode`.
 fn layout_switcher(v: V, layout: Layout) -> Option<El> {
     let p = v.p;
     let s = v.s;
-    let tip = |name: &str, id: &str| s.keymap.tip(name, id);
     match layout {
         Layout::File(active_mode) => {
-            let locked = s.active_locked();
-            let is_kanban = s.active_is_kanban();
-            let labels = labels_fit(v);
-            let mut mode_segs = Vec::with_capacity(5);
-            for (m, key, glyph, name) in MODES {
-                if m == Mode::Board && !is_kanban {
-                    continue;
-                }
-                let on = active_mode == m;
-                let disabled_reason = (locked && !on).then_some("Unlock note to switch mode");
-                let seg = seg_icon(glyph, on, act(crate::commands::show(m))).key(key).disabled_reason(disabled_reason);
-                // A segment that shows its name has no tooltip to say it again.
-                mode_segs.push(if labels {
-                    seg.label(name)
-                } else if on {
-                    seg.help(name)
-                } else {
-                    seg.help(tip(crate::commands::show_name(m), crate::commands::mode_action(m)))
-                });
+            let (glyph, name) = mode_meta(active_mode);
+            let aria = format!("Display mode: {name}");
+            if s.active_locked() {
+                return Some(
+                    IconButton::new(p, "mode-menu-btn", glyph, "Unlock note to switch mode")
+                        .size(IconButtonSize::Sm)
+                        .aria_label(aria)
+                        .disabled(true)
+                        .el(),
+                );
             }
-            (mode_segs.len() >= 2).then(|| segmented_toolbar(p, "modes", "Mode", mode_segs, s.mode_source))
+            let menu_open = s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::DisplayMode));
+            let bar_bottom = v.shell_frame().bar_bottom();
+            let btn_rect = rune::Live::new([0.0; 4]);
+            let anchor = btn_rect.clone();
+            Some(
+                IconButton::new(p, "mode-menu-btn", glyph, aria.clone())
+                    .size(IconButtonSize::Sm)
+                    .toggle(ToggleKind::Switch(menu_open))
+                    .expanded(menu_open)
+                    .aria_label(aria)
+                    .focus_stop()
+                    .keeps_text_selection()
+                    .no_window_drag()
+                    .on_press(move |s: &mut App, tx| {
+                        let r = anchor.get();
+                        let pos = if r[2] > 0.0 && r[3] > 0.0 {
+                            (r[0] + r[2] - MODE_MENU_W, r[1] + r[3] + super::tokens::space::PX_4)
+                        } else {
+                            (s.view_w.get() - MODE_MENU_W - 8.0, bar_bottom + super::tokens::space::PX_4)
+                        };
+                        s.toggle_mode_menu(pos, tx);
+                    })
+                    .drawn_rect_into(&btn_rect),
+            )
         }
         Layout::Canvas | Layout::Folder(FolderLayout::Attachments) => None,
     }
@@ -443,7 +435,7 @@ fn actions(v: V, mut r: El) -> El {
         r = r.child(sw).child(topbar_sep(p, "bar-sep-global"));
     }
 
-    // 3. Global all-layout actions (right section: Find, Help, Zen, Outline/Inspector).
+    // 3. Global all-layout actions (right section: Find, Zen, Outline/Inspector).
     if spec.supports_find {
         if layout.is_file() && s.active_locked() {
             r = r.child(bar_button_disabled(p, "find", &SEARCH, "Unlock note to find"));
@@ -451,12 +443,6 @@ fn actions(v: V, mut r: El) -> El {
             let find = tip(spec.find_label, find_action);
             r = r.child(bar_toggle(p, "find", &SEARCH, &find, s.reader.find.open, act(|s, tx| s.toggle_find(tx))));
         }
-    }
-    if spec.supports_help
-        && let Some(help_action) = layout.help_action()
-    {
-        let help = tip("Show shortcuts", help_action);
-        r = r.child(bar_button(p, "help", &HELP, &help, act(|s, tx| s.toggle_help(tx))));
     }
     if spec.supports_zen {
         let help = tip(crate::commands::zen_name(s), if zen && !s.is_canvas_tab() { "app.escape" } else { "app.focus-mode" });
@@ -471,9 +457,9 @@ fn actions(v: V, mut r: El) -> El {
     r
 }
 
-/// The width of zen mode's pill in the widest mode (Board on a tagged kanban note) with the view
-/// switch's icons alone: thirteen buttons (`actions`), two hairline dividers, their gaps and its padding.
-const PILL_ROOM: f32 = 13.0 * (BUTTON + 4.0) + 2.0 * (1.0 + 4.0) + 8.0;
+/// The width of zen mode's pill in the widest mode (Board on a tagged kanban note):
+/// eight buttons (`actions`), two hairline dividers, their gaps and its padding.
+const PILL_ROOM: f32 = 8.0 * (BUTTON + 4.0) + 2.0 * (1.0 + 4.0) + 8.0;
 
 /// Zen mode's bar: the word count and how to leave, centred in the band above the text, so
 /// nothing covers it; the window dots and a button to leave show under the pointer.
@@ -485,11 +471,10 @@ fn focus_bar(v: V) -> El {
     // The hint stays 16 pt clear of the pill and the dots, which show under the pointer. It is
     // centred on the window when that leaves the pill its room, else centred in the room left
     // of the pill. A window too narrow even for that shows only the word count (or hides the hint
-    // in Map/Board where word count is omitted). The room is the widest pill's, Board's, with the
-    // view switch's names when they show, in every mode, so the hint does not move when the mode does.
+    // in Map/Board where word count is omitted). The room is the widest pill's, Board's, in every
+    // mode, so the hint does not move when the mode does.
     // The pill's right margin and the gap before the window's trailing room are 10 and 8.
-    let pill = PILL_ROOM + if labels_fit(v) { labels_w() } else { 0.0 };
-    let right = pill + 10.0 + 8.0 + v.trailing + 16.0;
+    let right = PILL_ROOM + 10.0 + 8.0 + v.trailing + 16.0;
     let left = 14.0 + super::components::DOTS_W + 16.0;
     let leave = if v.s.is_canvas_tab() {
         let key = v

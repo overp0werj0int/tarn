@@ -4,7 +4,7 @@ events: key:m+cmd@0.3
 expect: rect:map-canvas: None
 expect: rect:lock-panel: [{any}]
 expect: rect:map-fit: None
-expect: label:mode-map: 'Map'
+expect: label:mode-menu-btn: 'Display mode: Map'
 --- before
 %QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==
 

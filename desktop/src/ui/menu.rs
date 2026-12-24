@@ -68,6 +68,7 @@ pub(super) fn menu(v: V, m: &Menu, source: motion::InputSource) -> Card {
         MenuOf::AttachmentSort => list(v, key, m.at, 160.0, None, 0.0, attachment_sort_menu(v)),
         MenuOf::Attachment(rel) => list(v, key, m.at, 212.0, None, 0.0, attachment_tile_menu(v, rel)),
         MenuOf::OpenTabs => open_tabs_menu(v, key, m.at),
+        MenuOf::DisplayMode => list(v, key, m.at, super::titlebar::MODE_MENU_W, None, 0.0, display_mode_menu(v)),
         MenuOf::CanvasCard(id) => list(v, key, m.at, 212.0, None, 0.0, canvas_card_menu(v, id)),
         MenuOf::CanvasEmpty(world) => list(v, key, m.at, 200.0, None, 0.0, canvas_empty_menu(*world)),
         MenuOf::CanvasEdge(id) => list(v, key, m.at, 196.0, None, 0.0, canvas_edge_menu(v, id)),
@@ -1321,6 +1322,34 @@ fn note_sort_menu(v: V) -> Vec<Entry> {
             ..item(&icons::ARROW_DOWN, SortDir::Desc.label(), Box::new(|s, _| s.set_note_sort_dir(SortDir::Desc)))
         }),
     ]
+}
+
+fn display_mode_menu(v: V) -> Vec<Entry> {
+    use super::components::MenuCheck;
+    use crate::app::Mode;
+    let s = v.s;
+    let active_mode = s.mode;
+    let is_kanban = s.active_is_kanban();
+    let mut entries = Vec::with_capacity(5);
+    for (m, key, glyph, name) in super::titlebar::MODES {
+        if m == Mode::Board && !is_kanban {
+            continue;
+        }
+        let action_id = if m == Mode::Board && !matches!(active_mode, Mode::Source | Mode::Edit) {
+            let global = s.keymap.label(crate::commands::mode_action(m));
+            if global.is_empty() { "reader.mode-board" } else { crate::commands::mode_action(m) }
+        } else {
+            crate::commands::mode_action(m)
+        };
+        let keys = Some(s.keymap.label(action_id)).filter(|k| !k.is_empty());
+        entries.push(entry(Item {
+            key: Some(key),
+            keys,
+            check: Some(MenuCheck::Radio(active_mode == m)),
+            ..item(glyph, name, Box::new(crate::commands::show(m)))
+        }));
+    }
+    entries
 }
 
 fn attachment_filter_menu(v: V) -> Vec<Entry> {

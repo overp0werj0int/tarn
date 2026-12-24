@@ -2,7 +2,7 @@ Esc on the map with nothing open stays in the map (one-way Esc).
 note: Trip.md
 events: key:m+cmd@0.3 key:Escape@1.0
 expect: focus: note-keys (no ring)
-expect: label:mode-map: 'Map'
+expect: label:mode-menu-btn: 'Display mode: Map'
 --- before
 # Plan
 

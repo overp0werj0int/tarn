@@ -1528,7 +1528,6 @@ impl App {
                 _ => Mode::Source,
             };
             self.mode = back;
-            self.mode_source = crate::motion::InputSource::Keyboard;
             if let Some(tx) = tx {
                 if self.sheet().is_some_and(|sh| sh.card.is_some()) {
                     self.close_layer(tx);
@@ -1559,10 +1558,8 @@ impl App {
             if chosen != self.mode {
                 if let Some(tx) = tx {
                     self.show_mode_inner(chosen, false, tx);
-                    self.mode_source = crate::motion::InputSource::Keyboard;
                 } else {
                     self.mode = chosen;
-                    self.mode_source = crate::motion::InputSource::Keyboard;
                     if chosen == Mode::Board {
                         self.board_ensure_selection();
                     }
@@ -1573,13 +1570,11 @@ impl App {
             if self.mode != Mode::Board {
                 if let Some(tx) = tx {
                     self.enter_board(tx);
-                    self.mode_source = crate::motion::InputSource::Keyboard;
                 } else {
                     if matches!(self.mode, Mode::Source | Mode::Preview) {
                         self.board.back = self.mode;
                     }
                     self.mode = Mode::Board;
-                    self.mode_source = crate::motion::InputSource::Keyboard;
                     self.board_ensure_selection();
                 }
             }
@@ -1609,7 +1604,6 @@ impl App {
         } else {
             None
         };
-        self.mode_source = crate::motion::InputSource::from_tx(tx);
         self.mode = Mode::Board;
         self.board_cancel_hold();
         self.board_clear_drafts();
@@ -1653,7 +1647,6 @@ impl App {
             self.enter_map(tx);
             return;
         }
-        self.mode_source = crate::motion::InputSource::from_tx(tx);
         self.mode = to;
         if to == Mode::Source {
             self.source_jump(line, tx);

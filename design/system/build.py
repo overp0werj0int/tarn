@@ -227,11 +227,8 @@ def components():
          ("On", "button; button-hover under the pointer"), ("Motion", "hover lands at once and fades over spring 0.1"), ("Keys", "Tab stop; Space and Enter toggle; role switch")]))
     c.append(comp("segmented", "Segmented control", "ui/components/segmented.rs SegmentedSize",
         '<span class="q-seg"><span class="is-on">System</span><span>Light</span><span>Dark</span></span>'
-        '<span class="q-seg" style="margin-left:8px"><span class="is-on" style="height:24px;padding:0 8px;font-size:11px">Source</span><span style="height:24px;padding:0 8px;font-size:11px">Preview</span></span>'
-        '<span class="q-seg" style="margin-left:8px;background:none;gap:2px"><span style="height:24px;padding:0 6px;font-size:11px">&lt;/&gt;&nbsp;Source</span><span style="height:24px;padding:0 6px;font-size:11px">◉&nbsp;Preview</span><span class="is-on" style="height:24px;padding:0 6px;font-size:11px;color:var(--q-ink)">▦&nbsp;Board</span></span>'
-        '<span class="q-seg" style="margin-left:8px;background:none;gap:4px"><span style="width:24px;height:24px;padding:0;justify-content:center">&lt;/&gt;</span><span style="width:24px;height:24px;padding:0;justify-content:center">◉</span><span class="is-on" style="width:24px;height:24px;padding:0;justify-content:center;color:var(--q-ink)">▦</span></span>',
+        '<span class="q-seg" style="margin-left:8px"><span class="is-on" style="height:24px;padding:0 8px;font-size:11px">Source</span><span style="height:24px;padding:0 8px;font-size:11px">Preview</span></span>',
         [("Sizes (max 2)", "Sm 24 tall (Help mode tabs via segmented_sm); Md 28 tall (Settings via settings_seg / settings_seg_literal)"),
-         ("Toolbar", "segmented_toolbar: flush on the title bar, raised active surface; seg_icon(..).label(name) shows the name (Inter Variable 11, icon 14, icon-text gap 4, padding 6, item gap 2) beside the icon where segmented_toolbar_width says the bar has room, named by it with no tooltip; otherwise 24 × 24 icons (gap 4) with the name as tooltip"),
          ("Track", "side colour, padding 2 (PAD_TRACK), gap 2, radius 6 (FIELD); inner pill radius 4 (INNER)"),
          ("Chosen", "page colour, ink, Elevation::Segment"), ("Others", "no fill, mute"), ("Text", "Inter Variable 11 (Sm) / 12 (Md); UI monospace 12 for literal names"),
          ("Keys", "one Tab stop on the chosen one; arrows move and choose; role radiogroup")]))

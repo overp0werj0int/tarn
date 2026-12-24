@@ -1,10 +1,11 @@
-In Map mode the title bar has Find, Layout, Fit and Help left of the hairline: Find toggles the bar and Help opens the sheet.
+In Map mode the title bar has Layout, Fit, Display mode and Find, and Help sits in the bottom-right corner of the right sidebar: Find toggles the bar and Help opens the sheet.
 note: Trip.md
-events: key:m+cmd@0.3 tap:find@0.8 type:trip@1.0 tap:find@1.8 tap:help@2.2
+events: key:m+cmd@0.3 tap:find@0.8 type:trip@1.0 tap:find@1.8 tap:toggle-right@2.1 tap:help@2.4
 expect: rect:find: [{any}, {any}, {any}, 24.0]
 expect: rect:map-layout: [{any}, {any}, {any}, 24.0]
 expect: rect:map-fit: [{any}, {any}, {any}, 24.0]
-expect: rect:help: [{any}, {any}, {any}, 24.0]
+expect: rect:mode-menu-btn: [{any}, {any}, 24.0, 24.0]
+expect: rect:help: [1240.0, 768.0, 24.0, 24.0]
 expect: rect:bar-sep: [{any}]
 expect: rect:find-bar: None
 expect: focus: help-search (no ring)

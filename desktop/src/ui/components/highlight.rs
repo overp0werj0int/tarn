@@ -242,11 +242,6 @@ impl<'a> Highlight<'a> {
         e.fill(Self::active_fill(p)).border(border::HAIRLINE * k, Self::active_border(p))
     }
 
-    /// Opaque variant of [`Self::apply_active_control`] composited onto `surface`.
-    pub fn apply_active_control_on(e: El, p: &Pal, surface: Color, k: f32) -> El {
-        e.fill(Self::active_fill_on(p, surface)).border(border::HAIRLINE * k, Self::active_border(p))
-    }
-
     fn from_style(p: &'a Pal, mode: PointerMode, style: SelectionStyle, hover_fill: Option<Color>) -> Self {
         Self {
             p,

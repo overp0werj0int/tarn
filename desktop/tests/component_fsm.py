@@ -178,11 +178,11 @@ def write_temp_note(tmp, name, content):
 def fsm_buttons_inputs_and_toast(tmp, fast, bin_path):
     """Verify Button (Sm 24 / Md 32), InputSize (Panel 28 / Dialog 32), and Toast/Undo FSM."""
     note = write_temp_note(tmp, "alpha.md", "# Alpha\n\nHello world.\n")
-    # 1. Sidebar search input (InputSize::Panel = 28 pt, expanded via side-search-btn) + Copy action in Preview -> Toast pill (30 pt)
+    # 1. Sidebar search input (InputSize::Panel = 28 pt, expanded via side-search-btn) + Copy action in Preview -> Toast pill (32 pt)
     r, _ = run_probe(
-        "tap:side-search-btn@0.15 tap:mode-preview@0.35 tap:copy-all@0.55",
+        "tap:side-search-btn@0.15 tap:mode-menu-btn@0.35 tap:mode-preview@0.55 tap:copy-all@0.75",
         ["rect:search-box", "rect:toast", "text:toast"],
-        ["--note", note, "--at", "0.95"],
+        ["--note", note, "--at", "1.15"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -225,28 +225,29 @@ def fsm_icon_buttons_and_find_toggles(tmp, fast, bin_path):
     note = write_temp_note(tmp, "find.md", "# Find\n\nAlpha alpha ALPHA.\n")
     # Switch to Source mode, open Find & Replace, toggle Match case ('Aa') and Whole word ('W')
     r1, _ = run_probe(
-        "tap:mode-source@0.2 key:h+cmd@0.5",
-        ["rect:mode-source", "rect:fmt-bold", "rect:find-case", "role:find-case", "rect:replace-one"],
+        "key:e+cmd@0.2 key:h+cmd@0.5",
+        ["rect:mode-menu-btn", "label:mode-menu-btn", "rect:fmt-bold", "rect:find-case", "role:find-case", "rect:replace-one"],
         ["--note", note, "--at", "1.0"],
         fast=fast,
         bin_path=bin_path,
     )
-    ms = parse_rect(r1.get("rect:mode-source"))
+    mb = parse_rect(r1.get("rect:mode-menu-btn"))
     fb = parse_rect(r1.get("rect:fmt-bold"))
     fc = parse_rect(r1.get("rect:find-case"))
     rep = parse_rect(r1.get("rect:replace-one"))
-    check(ms is not None and ms[2] > 24.0 and approx(ms[3], 24.0), f"SegmentedSize::Sm mode-source with its name expected 24 pt high and wider than its icon, got {ms}")
-    # Too narrow for the view names beside the docked sidebar: the switch falls back to 24x24 icons.
-    rn, _ = run_probe(
-        "hover:500,400@0.2",
-        ["rect:mode-source", "text:mode-source"],
-        ["--note", note, "--size", "960x700", "--state", '{"mode": "source", "left_open": true}', "--at", "0.6"],
+    check(mb is not None and approx(mb[2], 24.0) and approx(mb[3], 24.0), f"IconButtonSize::Sm mode-menu-btn expected 24x24, got {mb}")
+    check(r1.get("label:mode-menu-btn") == "'Display mode: Source'", f"mode-menu-btn label expected Display mode: Source, got {r1.get('label:mode-menu-btn')}")
+    # Clicking mode-menu-btn opens the DisplayMode radio dropdown and switches modes cleanly.
+    rm, _ = run_probe(
+        "tap:mode-menu-btn@0.2",
+        ["rect:mode-menu", "role:mode-source", "role:mode-preview"],
+        ["--note", note, "--state", '{"mode": "source"}', "--at", "0.6"],
         fast=fast,
         bin_path=bin_path,
     )
-    mn = parse_rect(rn.get("rect:mode-source"))
-    check(mn is not None and approx(mn[2], 24.0) and approx(mn[3], 24.0), f"narrow mode-source expected a 24x24 icon, got {mn}")
-    check(rn.get("text:mode-source") == "None", f"narrow mode-source expected no name, got {rn.get('text:mode-source')}")
+    check(parse_rect(rm.get("rect:mode-menu")) is not None, f"mode-menu dropdown expected visible, got {rm}")
+    check(rm.get("role:mode-source") == "menuitemradio", f"mode-source role expected menuitemradio, got {rm.get('role:mode-source')}")
+    check(rm.get("role:mode-preview") == "menuitemradio", f"mode-preview role expected menuitemradio, got {rm.get('role:mode-preview')}")
     check(fb is not None and approx(fb[2], 28.0) and approx(fb[3], 28.0), f"IconButtonSize::Md fmt-bold expected 28x28, got {fb}")
     check(fc is not None and approx(fc[2], 24.0) and approx(fc[3], 24.0), f"IconButtonSize::Sm find-case expected 24x24, got {fc}")
     check(r1.get("role:find-case") == "switch", f"find-case AccentSwitch role expected switch, got {r1.get('role:find-case')}")
@@ -254,14 +255,14 @@ def fsm_icon_buttons_and_find_toggles(tmp, fast, bin_path):
 
     # State machine: type 'ALPHA', check count before & after toggling case sensitivity
     r_insens, _ = run_probe(
-        "tap:mode-source@0.2 key:f+cmd@0.5 type:ALPHA@0.8",
+        "key:e+cmd@0.2 key:f+cmd@0.5 type:ALPHA@0.8",
         ["text:find-count"],
         ["--note", note, "--at", "1.4"],
         fast=fast,
         bin_path=bin_path,
     )
     r_sens, _ = run_probe(
-        "tap:mode-source@0.2 key:f+cmd@0.5 type:ALPHA@0.8 tap:find-case@1.3",
+        "key:e+cmd@0.2 key:f+cmd@0.5 type:ALPHA@0.8 tap:find-case@1.3",
         ["text:find-count"],
         ["--note", note, "--at", "1.8"],
         fast=fast,
@@ -297,11 +298,11 @@ def fsm_search_fields_and_empty_states(tmp, fast, bin_path):
     check(parse_rect(r2.get("rect:search-clear")) is None, f"search-clear must hide after clearing: {r2}")
     check(parse_rect(r2.get("rect:empty-search")) is None, f"empty-search must hide after clearing: {r2}")
 
-    # 2. Help Sheet SearchField::Header + SegmentedSize::Sm + EmptyState::Sm
+    # 2. Help Sheet SearchField::Header + SegmentedSize::Sm + EmptyState::Sm (opened from right-sidebar help button)
     r3, _ = run_probe(
-        "tap:help@0.2 type:zzznomatch@0.5",
+        "tap:toggle-right@0.15 tap:help@0.4 type:zzznomatch@0.7",
         ["rect:help-search-clear", "rect:help-none", "rect:help-mode-source", "role:help-modes"],
-        ["--note", note, "--at", "1.3"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -417,9 +418,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
 
     # 1b. Menu FSM: Shift+F10 on a Kanban card opens Menu (board-card-menu) with menuitem rows and closes on Esc
     r_menu, _ = run_probe(
-        "tap:mode-board@0.2 key:F10+shift@0.6",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:F10+shift@0.7",
         ["rect:board-card-menu", "role:menu-board-edit"],
-        ["--note", note, "--at", "1.0"],
+        ["--note", note, "--at", "1.1"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -427,9 +428,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
     check(r_menu.get("role:menu-board-edit") == "menuitem", f"Menu item role expected menuitem, got {r_menu.get('role:menu-board-edit')}")
 
     r_menu_close, _ = run_probe(
-        "tap:mode-board@0.2 key:F10+shift@0.6 key:Escape@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:F10+shift@0.7 key:Escape@1.1",
         ["rect:board-card-menu"],
-        ["--note", note, "--at", "1.4"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -453,9 +454,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
         )
 
     r_help_div, _ = run_probe(
-        "tap:help@0.2",
+        "tap:toggle-right@0.15 tap:help@0.4",
         ["rect:help-card", "rect:help-search-row-div"],
-        ["--note", note, "--at", "0.6"],
+        ["--note", note, "--at", "0.8"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -468,9 +469,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
 
     # 2. Board Tag Picker PickerModal + removable TagBadge pill + canonical golden-standard Keycaps
     r3, _ = run_probe(
-        "tap:mode-board@0.2 key:t@0.6",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:t@0.7",
         ["rect:tag-picker", "rect:tag-picker-pill:0", "rect:tag-picker-pill-rm:0", "rect:tag-picker-foot", "text:tag-picker-foot"],
-        ["--note", note, "--at", "1.1"],
+        ["--note", note, "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -482,9 +483,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
         check(bad not in foot_txt, f"Tag Picker footer must render Phosphor keycap icons, never raw '{bad}': {foot_txt!r}")
 
     r4, _ = run_probe(
-        "tap:mode-board@0.2 key:t@0.6 tap:tag-picker-pill-rm:0@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:t@0.7 tap:tag-picker-pill-rm:0@1.1",
         ["rect:tag-picker-pill:0"],
-        ["--note", note, "--at", "1.4"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -496,9 +497,9 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
     note = write_temp_note(tmp, "board.md", KANBAN_NOTE)
     # Open Card Mini-Window in Preview mode (Board mode -> Space), verify StatusToggle (24 pt, role=checkbox)
     r1, _ = run_probe(
-        "tap:mode-board@0.2 type:_@0.6",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7",
         ["rect:card-sheet", "rect:card-sheet-task", "role:card-sheet-task", "text:card-sheet-task"],
-        ["--note", note, "--at", "1.1"],
+        ["--note", note, "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -510,18 +511,18 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
 
     # Toggle Open -> Done via tap on status_toggle, then enter Edit mode via 'e'
     r2, _ = run_probe(
-        "tap:mode-board@0.2 type:_@0.6 tap:card-sheet-task@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7 tap:card-sheet-task@1.1",
         ["text:card-sheet-task"],
-        ["--note", note, "--at", "1.4"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
     check("Done" in r2.get("text:card-sheet-task", ""), f"status_toggle after tap expected Done, got {r2}")
 
     r3, _ = run_probe(
-        "tap:mode-board@0.2 type:_@0.6 key:e@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7 key:e@1.1",
         ["rect:card-sheet-editor", "opacity:card-sheet-task"],
-        ["--note", note, "--at", "1.4"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -531,17 +532,17 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
 
     # Multi-select selection_bar FSM via Shift+Down on board -> Clear button dismisses
     r4, _ = run_probe(
-        "tap:mode-board@0.2 key:Down+shift@0.6",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Down+shift@0.7",
         ["rect:board-multi-bar", "rect:board-multi-clear"],
-        ["--note", note, "--at", "1.1"],
+        ["--note", note, "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
     check(parse_rect(r4.get("rect:board-multi-bar")) is not None, f"selection_bar must appear on multi-select: {r4}")
     r5, _ = run_probe(
-        "tap:mode-board@0.2 key:Down+shift@0.6 tap:board-multi-clear@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Down+shift@0.7 tap:board-multi-clear@1.1",
         ["rect:board-multi-bar"],
-        ["--note", note, "--at", "1.4"],
+        ["--note", note, "--at", "1.5"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -693,9 +694,9 @@ def fsm_inline_draining_undo_row(tmp, fast, bin_path):
     # 2. Board card delete: UndoRowSize::Md (36 pt) in card slot, clicking Undo restores the card
     board_note = write_temp_note(tmp, "undo_board.md", KANBAN_NOTE)
     rb1, _ = run_probe(
-        "tap:mode-board@0.2 key:Delete@0.6",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Delete@0.7",
         ["rect:board-undo-row", "rect:board-undo-btn", "role:board-undo-btn", "rect:board-undo-btn-drain"],
-        ["--note", board_note, "--at", "1.1"],
+        ["--note", board_note, "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -708,9 +709,9 @@ def fsm_inline_draining_undo_row(tmp, fast, bin_path):
     check(bdrain is not None and bdrain[2] > 0.0, f"board draining hairline expected visible: {rb1}")
 
     rb2, _ = run_probe(
-        "tap:mode-board@0.2 key:Delete@0.6 tap:board-undo-btn@1.0",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Delete@0.7 tap:board-undo-btn@1.1",
         ["rect:board-undo-row", "text:board-row", "selected"],
-        ["--note", board_note, "--at", "1.5"],
+        ["--note", board_note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )

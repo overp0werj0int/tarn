@@ -119,15 +119,10 @@ const NOTE_BUTTONS: &[&str] = &[
     "copy-all",
     "preview-layout",
     "wide",
-    "help",
     "paragraph-focus",
     "typewriter",
     "next-font",
-    "mode-source",
-    "mode-edit",
-    "mode-preview",
-    "mode-map",
-    "mode-board",
+    "mode-menu-btn",
     "board-add-column",
     "board-layout",
     "board-radial-add",
@@ -170,6 +165,10 @@ const NOTE_BUTTONS: &[&str] = &[
     "anchor",
     "marker",
 ];
+
+/// Exact keys of focusable buttons living in the right Outline / Inspector panel (exact match
+/// avoids prefix-matching modal dialog keys like `help-search` or `help-close`).
+const OUTLINE_BUTTONS: &[&str] = &["help"];
 
 /// The text fields on the page, outside the note: the search field, find's, the note's name
 /// and a new folder's. While one has focus its own keys edit it, and the writer's chords at
@@ -245,6 +244,9 @@ pub fn stop(key: &str) -> Option<Pane> {
     let base = strip_view_prefix(key);
     if NOTE_BUTTONS.contains(&base) {
         return Some(Pane::Note);
+    }
+    if OUTLINE_BUTTONS.contains(&base) {
+        return Some(Pane::Outline);
     }
     STOPS.iter().find(|(start, _)| base.starts_with(start)).map(|&(_, pane)| pane)
 }
@@ -358,7 +360,7 @@ impl App {
         let shift = ev.mods.shift;
         let into = match from {
             Pane::Note => !shift,
-            Pane::Outline => shift && self.docked().1 && tx.focused().is_some_and(|k| k == "outline-filter" || k == "outline-filter-btn" || k.starts_with("ol-") || !self.outline_stop().starts_with("ol-")),
+            Pane::Outline => shift && self.docked().1 && tx.focused().is_some_and(|k| k != "help" && (k == "outline-filter" || k == "outline-filter-btn" || k.starts_with("ol-") || !self.outline_stop().starts_with("ol-"))),
             Pane::Sidebar => false,
         };
         if into {

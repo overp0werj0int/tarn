@@ -1,6 +1,6 @@
 Tab cycles through the sidebar header (one stop, arrows inside), Vault tree (one note open, so no Open tabs), search, sidebar footer, topbar file path, topbar actions, Preview sections, and Outline sections without modifying the note.
 state: {"mode": "preview", "left_open": true, "right_open": true}
-events: key:F6@0.15 key:Tab@0.25 key:Right@0.35 key:Right@0.45 key:Tab@0.55 key:Tab@0.65 key:Tab@0.75 key:Tab@0.85 key:Right@0.95 key:Tab@1.05 key:Right@1.15 key:Tab@1.25 key:Right@1.35 key:Tab@1.45 key:Down@1.55 key:Tab@1.65 key:Tab@1.75
+events: key:F6@0.15 key:Tab@0.25 key:Tab@0.35 key:Right@0.45 key:Right@0.55 key:Tab@0.65 key:Tab@0.75 key:Tab@0.85 key:Tab@0.95 key:Right@1.05 key:Tab@1.15 key:Right@1.25 key:Tab@1.35 key:Right@1.45 key:Tab@1.55 key:Down@1.65 key:Tab@1.75 key:Tab@1.85
 expect: focus: ol-0 (ring shown)
 --- before
 # First Section

@@ -3,7 +3,7 @@ note: Trip.md
 state: {"mode": "mindmap"}
 events: hover:700,300@0.3
 expect: rect:map-canvas: None
-expect: label:mode-source: 'Source'
+expect: label:mode-menu-btn: 'Display mode: Source'
 --- before
 # Plan
 

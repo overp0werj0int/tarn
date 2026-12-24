@@ -1,6 +1,6 @@
 Map to Preview and back selects the same deep node again, not its section's first one, and centres it.
 note: Long.md
-events: tap:mode-preview@0.2 key:m+cmd@0.6 key:Right@1.0 key:Down@1.2 key:Down@1.4 key:Down@1.6 key:Right@1.8 key:Down@2.0 key:Down@2.2 key:p@2.8 key:m@3.6
+events: key:p+cmd@0.2 key:m+cmd@0.6 key:Right@1.0 key:Down@1.2 key:Down@1.4 key:Down@1.6 key:Right@1.8 key:Down@2.0 key:Down@2.2 key:p@2.8 key:m@3.6
 expect: selected: map-node:40
 expect: focus: note-keys (no ring)
 expect: rect:map-node:40: [{any}]

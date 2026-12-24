@@ -1004,9 +1004,6 @@ pub struct App {
     /// True after an in-tab mode switch (`Source`/`Preview`/`Map`) so mode content plays `WR-109`
     /// `swap()` fade, and false on a tab switch so the sliding page mounts at full 100% opacity.
     pub(crate) mode_swapped: bool,
-    /// Input modality of the latest mode switch (`P-MOT-04`, `P-MOT-01`): pointer clicks glide
-    /// the raised titlebar mode indicator on `TAB_SLIDE_SPRING`; keyboard switches snap instantly.
-    pub(crate) mode_source: crate::motion::InputSource,
     /// User keybinding overrides loaded from `~/.config/tarn/keybindings.json`.
     pub keymap: crate::keymap::Overrides,
     /// Active keybinding capture row in Settings → Shortcuts.
@@ -1301,7 +1298,6 @@ pub fn init() -> App {
         tab_gen: 0,
         tab_slide: 0,
         mode_swapped: false,
-        mode_source: crate::motion::InputSource::Keyboard,
         keymap: crate::keymap::Overrides::load(),
         key_edit: None,
         keys_query: TextEdit::new(""),
@@ -3243,7 +3239,6 @@ impl App {
         self.tab_gen = self.tab_gen.wrapping_add(1);
         self.tab_slide = dir;
         self.mode_swapped = false;
-        self.mode_source = crate::motion::InputSource::Keyboard;
         self.outline_query = TextEdit::new("");
         self.outline_filter_open = false;
     }
@@ -3494,6 +3489,18 @@ impl App {
             self.close_layer(tx);
         } else if !self.shelf().is_empty() {
             self.open_menu(crate::layer::MenuOf::OpenTabs, pos, tx);
+        }
+    }
+
+    /// Opens or toggles the top-bar display mode dropdown anchored at `pos`.
+    pub fn toggle_mode_menu(&mut self, pos: (f32, f32), tx: &mut Tx) {
+        if self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::DisplayMode)) {
+            self.close_layer(tx);
+        } else if self.active_layout().is_some_and(crate::layout::Layout::is_file) && !self.active_locked() {
+            if self.drawer().is_some() {
+                self.close_layers(tx);
+            }
+            self.open_menu(crate::layer::MenuOf::DisplayMode, pos, tx);
         }
     }
 
@@ -4246,7 +4253,6 @@ impl App {
             return;
         }
         self.mode_swapped = true;
-        self.mode_source = crate::motion::InputSource::from_tx(tx);
         let from_mode = self.mode;
         if from_mode == Mode::Edit {
             self.wysiwym_commit_active();

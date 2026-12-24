@@ -1,0 +1,12 @@
+The Show shortcuts button lives in the bottom-right corner of the right sidebar (aligned with outline-filter-btn horizontally and foot-settings vertically) and opens the Help sheet when clicked.
+note: Note.md
+state: {"mode": "preview", "left_open": true, "right_open": true}
+events: hover:500,400@0.2
+expect: rect:outline-filter-btn: [1240.0, 16.5, 24.0, 24.0]
+expect: rect:foot-settings: [208.0, 768.0, 24.0, 24.0]
+expect: rect:help: [1240.0, 768.0, 24.0, 24.0]
+expect: label:help: 'Show shortcuts'
+--- before
+# Hello
+
+Body line.
