@@ -325,8 +325,7 @@ pub fn sync(v: V) -> El {
             .pt(16.0)
             .pb(4.0)
             .center_y()
-            .border_sides([super::tokens::border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
-            .border_layout()
+            .child(super::components::Divider::horizontal(p).md().inset(0.0).pin_top())
             .child(
                 Button::primary(p, "test", if s.sync.testing() { "Working…" } else { "Test connection" })
                     .busy(s.sync.testing())

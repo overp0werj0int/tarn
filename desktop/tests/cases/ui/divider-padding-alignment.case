@@ -1,0 +1,12 @@
+Ctrl+K and Keyboard Help dividers end at card modal padding (16 pt inset on left and right) rather than touching outer card borders.
+note: Note.md
+at: 1.0
+events: key:k+cmd@0.2
+expect: rect:palette-frame: [340.0, 88.0, 600.0, {any}]
+expect: rect:pal-head-div: [356.0, {any}, 568.0, 0.5]
+expect: rect:pal-scopes-div: [356.0, {any}, 568.0, 0.5]
+expect: rect:pal-foot-div: [356.0, {any}, 568.0, 0.5]
+--- before
+# Hello
+
+Body text.

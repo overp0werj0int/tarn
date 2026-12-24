@@ -1380,9 +1380,14 @@ fn corner_top_left(
 
     let card = radial_hud_card(rc, kind, pal, "board-header-card", (0.0, 0.0), card_inner);
 
+    let top_y = if rc.v.is_primary() && rc.v.focus() {
+        super::super::titlebar::BAR_H + space::PX_8
+    } else {
+        20.0
+    };
     let mut stack = col()
         .key(rc.key("board-radial-tl"))
-        .pin(Some(20.0), Some(20.0), None, None)
+        .pin(Some(20.0), Some(top_y), None, None)
         .gap(space::PX_8)
         .paint_order(32)
         .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
@@ -1497,8 +1502,13 @@ fn corner_top_right(
 
     let card = radial_hud_card(rc, kind, pal, "board-legend-card", (1.0, 0.0), card_inner);
 
+    let top_y = if rc.v.is_primary() && rc.v.focus() {
+        super::super::titlebar::BAR_H + space::PX_8
+    } else {
+        20.0
+    };
     el().key(rc.key("board-radial-tr"))
-        .pin(None, Some(20.0), Some(20.0), None)
+        .pin(None, Some(top_y), Some(20.0), None)
         .paint_order(32)
         .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
         .child(card)

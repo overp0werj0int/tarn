@@ -9,31 +9,29 @@
 
 use rune::{Color, El, ScrollSpec, col, el};
 
-use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::panel;
 use crate::ui::styles;
 use crate::ui::tokens::{Elevation, border, radius, space};
 
-/// Border thickness of an elevated panel card (`0.5 pt` Linear hairline).
+/// Border thickness of an elevated panel card (`0.5 pt` unified hairline).
 pub const CARD_BORDER: f32 = border::HAIRLINE;
 
-/// Elevated side-panel card shell (`p.side` fill, `radius::DIALOG`, `1 pt` panel hairline,
-/// rounded inner clip), shared by the docked Open-notes shelf (`Elevation::Card`) and the Zen
-/// floating Open-notes card (`Elevation::Popup`).
+/// Elevated side-panel card shell (`p.side` fill, `radius::DIALOG`, unified `border::panel(p)`
+/// hairline, rounded inner clip), shared by the docked Open-notes shelf (`Elevation::Card`) and
+/// the Zen floating Open-notes card (`Elevation::Popup`).
 pub fn panel_card(p: &Pal, key: impl Into<String>, elevation: Elevation, inner: El) -> El {
-    let c = Roles::panel(p);
     let inner_r = (radius::DIALOG - CARD_BORDER).max(0.0);
-    elevation.apply(
+    elevation.frame_with_border(
         col()
             .key(key.into())
             .min_h(0.0)
             .fill(p.side)
             .radius(radius::DIALOG)
-            .border(CARD_BORDER, c.hairline)
             .border_layout()
             .child(inner.w_full().min_h(0.0).clip_rounded(inner_r)),
         p,
+        border::panel(p),
         1.0,
     )
 }

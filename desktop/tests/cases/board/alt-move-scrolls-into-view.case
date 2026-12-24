@@ -4,7 +4,7 @@ events: key:Down@0.2 key:Right+alt@0.5
 at: 1.0
 expect: selected: board-head:16941853534695688155
 expect: rect:board-selection: [24.0, 103.0, 264.0, 32.0]
-expect: rect:board-card:9297011997816534924: [316.0, 1023.0, 264.0, 36.0]
+expect: rect:board-card:9297011997816534924: [316.0, 1183.0, 264.0, 44.0]
 --- before
 ---
 kanban-plugin: board

@@ -67,9 +67,9 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
 
     let mut head_row = row()
         .w_full()
-        .px(space::PX_8)
-        .pt(space::PX_6)
-        .pb(space::PX_4)
+        .h(size::CONTROL_BAR)
+        .pl(space::PX_8)
+        .pr(0.0)
         .center_y()
         .child(styles::caption("Tags", true, p))
         .child(el().grow(1.0));
@@ -325,9 +325,9 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
     let mut foot = row()
         .key("board-tags-foot")
         .w_full()
-        .px(space::PX_8)
-        .pt(space::PX_6)
-        .pb(space::PX_4)
+        .px(0.0)
+        .pt(space::PX_8)
+        .pb(0.0)
         .gap(space::PX_12)
         .center_y()
         .child(super::super::components::key_hint(p, "Space", "Toggle", p.mute));
@@ -345,13 +345,13 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
         col()
             .key(key)
             .w(menu_w)
-            .padding(space::PX_4)
+            .padding(space::PAD_CARD_COMPACT)
             .radius(radius::DIALOG)
             .role("menu")
             .label("Board tags")
             .focus_group()
             .child(head_row)
-            .child(el().w_full().h(super::super::tokens::border::HAIRLINE).mb(space::PX_4).fill(c.hairline))
+            .child(el().w_full().h(super::super::tokens::border::HAIRLINE).my(space::PX_4).fill(c.hairline))
             .child(list_scroll)
             .child(foot),
         p,

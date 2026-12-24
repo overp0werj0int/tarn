@@ -20,12 +20,12 @@ pub const CAPTION_GAP: f32 = 8.0;
 /// to take focus (RING).
 pub const RING_ROOM: f32 = 5.0;
 /// The row shade's inset from each side of the panel (aligned with sidebar, SP-01).
-pub const INSET: f32 = super::tokens::space::PX_8;
+pub const INSET: f32 = super::tokens::space::PX_16;
 /// A row's text starts here, plus `INDENT` a level (`INSET + 8`, aligned with sidebar, SP-01).
 pub const TEXT_X: f32 = INSET + super::tokens::space::PX_8;
 pub const INDENT: f32 = 12.0;
 /// A row's text ends this far from the panel's right edge.
-pub const RIGHT: f32 = super::tokens::space::PX_16;
+pub const RIGHT: f32 = INSET + super::tokens::space::PX_8;
 const RADIUS: f32 = super::tokens::radius::CONTROL;
 
 /// A row is its text's line plus 12 px.

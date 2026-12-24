@@ -1,8 +1,8 @@
 In Note mode, showing another note while a node's name is being edited writes the name into its note first.
 note: Plan.md
 scene: note
-events: key:m+cmd@0.3 key:Right@0.8 key:Down@1.0 key:Right@1.2 key:Enter+cmd@1.4 tap:120,94@2.0 key:m+cmd@2.4
-events: key:Right@2.9 key:e@3.1 type:Money@3.3 tap:120,130@3.9 key:s+cmd@4.3
+events: key:m+cmd@0.3 key:Right@0.8 key:Down@1.0 key:Right@1.2 key:Enter+cmd@1.4 tap:120,120@2.0 key:m+cmd@2.4
+events: key:Right@2.9 key:e@3.1 type:Money@3.3 tap:120,162@3.9 key:s+cmd@4.3
 expect: text:crumb: 'Other Single file'
 --- before
 ---

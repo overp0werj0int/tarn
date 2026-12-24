@@ -105,7 +105,7 @@ impl<'a> EmptyState<'a> {
                             .radius(radius::FIELD)
                             .fill(tile_bg)
                             .center()
-                            .child(icon(ic, 16.0).color(crate::ui::icons::themed_icon_ink(p, tile_bg, ic, tile_ink, true))),
+                            .child(icon(ic, 16.0).color(tile_ink)),
                     );
                 }
                 box_el = box_el.child(

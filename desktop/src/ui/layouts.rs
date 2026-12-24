@@ -16,7 +16,7 @@ use crate::ui::layer::Card;
 use crate::ui::styles::{sans, scale, weight};
 use crate::ui::tokens::{motion, radius};
 
-const PAD: f32 = 12.0;
+const PAD: f32 = crate::ui::tokens::space::PAD_CARD_MODAL;
 const GAP: f32 = 8.0;
 const TILE_W: f32 = 112.0;
 const TILE_H: f32 = 100.0;

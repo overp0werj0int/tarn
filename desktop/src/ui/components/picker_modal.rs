@@ -8,14 +8,16 @@
 use rune::{El, ScrollSpec, col, el, row};
 
 use super::dialog_frame;
+use super::divider::Divider;
 use crate::theme::Pal;
 use crate::ui::layer::Card;
-use crate::ui::tokens::{border, size, space};
+use crate::ui::tokens::{size, space};
 
 /// Canonical top viewport ratio (`11%`) for all top-anchored picker modals.
 pub const PICKER_TOP_FRAC: f32 = 0.11;
-/// Canonical footer height (`36 pt`) fitting both `key_hint`s and `Button::sm()` (`28 pt`).
-pub const PICKER_FOOTER_H: f32 = 36.0;
+/// Canonical footer height (`52 pt` = `16 pt` top + `20 pt` keycap + `16 pt` bottom) so bottom
+/// corner keycaps and controls sit `16 × 16 pt` from the bottom-left and bottom-right corners.
+pub const PICKER_FOOTER_H: f32 = 52.0;
 /// Native scroll-edge fade band inside picker modal listboxes (`6 pt`).
 pub const PICKER_SCROLL_FADE: f32 = 6.0;
 
@@ -90,11 +92,10 @@ impl<'a> PickerModal<'a> {
             .key(self.footer_key)
             .w_full()
             .h(PICKER_FOOTER_H)
-            .px(space::PX_16)
+            .px(space::PAD_CARD_MODAL)
             .gap(space::PX_12)
             .center_y()
-            .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
-            .border_layout()
+            .child(Divider::horizontal(p).key(format!("{}-div", self.footer_key)).md().pin_top())
             .children(self.footer_left)
             .child(el().grow(1.0));
         if let Some(right) = self.footer_right {

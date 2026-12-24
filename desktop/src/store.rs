@@ -48,52 +48,6 @@ impl LineHeight {
     }
 }
 
-/// Phosphor icon weight/style for UI chrome (`Settings -> Appearance`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum IconStyle {
-    Regular,
-    #[default]
-    Bold,
-    Fill,
-    Duotone,
-}
-
-impl IconStyle {
-    pub const ALL: [IconStyle; 4] = [IconStyle::Regular, IconStyle::Bold, IconStyle::Fill, IconStyle::Duotone];
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            IconStyle::Regular => "Regular",
-            IconStyle::Bold => "Bold",
-            IconStyle::Fill => "Fill",
-            IconStyle::Duotone => "Duotone",
-        }
-    }
-}
-
-/// Icon tinting mode for UI chrome (`Settings -> Appearance`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum IconColor {
-    Neutral,
-    Accent,
-    #[default]
-    Theme,
-}
-
-impl IconColor {
-    pub const ALL: [IconColor; 3] = [IconColor::Neutral, IconColor::Accent, IconColor::Theme];
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            IconColor::Neutral => "Neutral",
-            IconColor::Accent => "Accent",
-            IconColor::Theme => "Theme",
-        }
-    }
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -127,10 +81,6 @@ pub struct Settings {
     pub outline_blur: bool,
     /// Render canvas shapes and drawn lines in a subtle hand-drawn style instead of crisp vectors.
     pub canvas_sketchy: bool,
-    /// Phosphor icon weight/style used across UI chrome (`regular`, `bold`, `fill`, `duotone`).
-    pub icon_style: IconStyle,
-    /// Icon tinting mode (`neutral`, `accent`, or `theme` semantic palette).
-    pub icon_color: IconColor,
     /// The caret line stays at the middle of the view (WR-85).
     pub typewriter_scroll: bool,
     /// The formatting toolbar above the note, in source mode.
@@ -167,8 +117,6 @@ impl Default for Settings {
             quiet_while_typing: true,
             outline_blur: false,
             canvas_sketchy: false,
-            icon_style: IconStyle::Bold,
-            icon_color: IconColor::Theme,
             typewriter_scroll: false,
             toolbar: true,
             update_links: true,
@@ -323,6 +271,9 @@ pub struct Session {
     /// Sidebar note sort order for this folder (`P-SIDE-03`).
     #[serde(default, skip_serializing_if = "crate::sidebar::NoteSort::is_default")]
     pub sort: crate::sidebar::NoteSort,
+    /// Sidebar note sort direction when overridden from `sort.default_dir()`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_dir: Option<crate::sidebar::SortDir>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

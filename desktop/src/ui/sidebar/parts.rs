@@ -8,7 +8,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 
 /// Outer margin of every sidebar row and section label, matching the top bar and footer (SB-07).
-pub(super) const INSET: f32 = super::super::tokens::space::PX_8;
+pub(super) const INSET: f32 = super::super::panel::INSET;
 /// Left and right padding inside a sidebar row or label.
 pub(super) const ROW_PX: f32 = super::super::tokens::space::PX_8;
 /// Where a root row's text or icon starts: outer margin plus row padding.

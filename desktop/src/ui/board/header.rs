@@ -11,13 +11,18 @@ pub(super) fn board_header_el(
     col_gap: f32,
     outer_pad: f32,
 ) -> Option<El> {
+    let header_top = if rc.v.is_primary() && rc.v.focus() {
+        super::super::titlebar::BAR_H + space::PX_8
+    } else {
+        outer_pad
+    };
     let controls = board_controls_el(rc, model);
     let Some(h_node) = model.header else {
         return controls.map(|ctrl| {
             row()
                 .key(rc.key("board-header"))
                 .w_full()
-                .pt(outer_pad)
+                .pt(header_top)
                 .px(outer_pad)
                 .pb(space::PX_4)
                 .center_y()
@@ -161,7 +166,7 @@ pub(super) fn board_header_el(
         col()
             .key(rc.key("board-header"))
             .w_full()
-            .pt(outer_pad)
+            .pt(header_top)
             .px(outer_pad)
             .pb(space::PX_4)
             .child_exit(Transition::none())

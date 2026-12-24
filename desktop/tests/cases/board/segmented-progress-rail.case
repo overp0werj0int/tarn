@@ -13,9 +13,9 @@ expect: rect:board-folded-col:3797247949787526136: [557.0, 104.0, 40.0, 100.0]
 expect: rect:card-sheet-dots: None
 expect: text:card-sheet-subtask-progress: '3 of 7'
 expect: label:card-sheet-subtask-progress: '3 of 7 subtasks done'
-expect: rect:card-sheet-subtask-progress-rail: [874.0, 539.5, 72.0, 2.0]
-expect: rect:card-sheet-subtask-progress-rail-seg:0: [874.0, 539.5, 8.58, 2.0]
-expect: rect:card-sheet-subtask-progress-rail-seg:6: [937.42, 539.5, 8.58, 2.0]
+expect: rect:card-sheet-subtask-progress-rail: [882.0, 539.5, 72.0, 2.0]
+expect: rect:card-sheet-subtask-progress-rail-seg:0: [882.0, 539.5, 8.58, 2.0]
+expect: rect:card-sheet-subtask-progress-rail-seg:6: [945.42, 539.5, 8.58, 2.0]
 --- before
 ---
 kanban-plugin: board

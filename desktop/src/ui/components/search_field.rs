@@ -8,12 +8,12 @@
 
 use rune::{Color, El, Tx, icon, row};
 
-use super::{IconButton, IconButtonSize, InputSize, input_frame};
+use super::{Divider, IconButton, IconButtonSize, InputSize, input_frame};
 use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::icons::{CLOSE, SEARCH};
-use crate::ui::tokens::{FocusRing, Zone, border, size, space};
+use crate::ui::tokens::{FocusRing, Zone, size, space};
 
 /// Style variant of [`SearchField`] — strictly 2 variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,7 +170,7 @@ impl<'a> SearchField<'a> {
                 }
                 let lead = self
                     .leading
-                    .unwrap_or_else(|| icon(&SEARCH, 13.0).color(crate::ui::icons::themed_icon_ink(p, p.side, &SEARCH, search_col, false)));
+                    .unwrap_or_else(|| icon(&SEARCH, 13.0).color(search_col));
                 box_el = box_el.child(lead).child(input_el);
                 if let Some(btn) = clear_btn {
                     box_el = box_el.child(btn);
@@ -181,32 +181,32 @@ impl<'a> SearchField<'a> {
                 box_el
             }
             SearchFieldVariant::Header => {
-                let h = self.min_h.unwrap_or(48.0);
+                let h = self.min_h.unwrap_or(56.0);
+                let div_key = format!("{}-div", self.box_key);
                 let mut r = row()
                     .key(self.box_key)
                     .w_full()
-                    .px(space::PX_16)
+                    .px(space::PAD_CARD_MODAL)
                     .gap(space::PX_8)
-                    .center_y()
-                    .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], p.line)
-                    .border_layout();
+                    .center_y();
                 if self.wrap_leading {
-                    r = r.min_h(h).py(space::PX_8).flex_wrap();
+                    r = r.min_h(h).py(space::PAD_CARD_MODAL).flex_wrap();
                 } else {
                     r = r.h(h);
                 }
                 let lead = self
                     .leading
-                    .unwrap_or_else(|| icon(&SEARCH, size::CONTROL_BAR - 10.0).color(crate::ui::icons::themed_icon_ink(p, p.bg, &SEARCH, search_col, false)));
+                    .unwrap_or_else(|| icon(&SEARCH, size::CONTROL_BAR - 10.0).color(search_col));
                 r = r.child(lead).child(input_el);
                 if let Some(btn) = clear_btn {
-                    // Align the 12 pt × glyph's right ink inside its 24 pt target with the 16 pt right axis.
-                    r = r.child(btn.mr(-space::PX_6));
+                    // Seat the `24 × 24` clear button flush on the `16 pt` right padding axis so
+                    // its top-right corner sits symmetrically at `16 × 16 pt` inside `56 pt` headers.
+                    r = r.child(btn);
                 }
                 if let Some(tail) = self.trailing {
                     r = r.child(tail);
                 }
-                r
+                r.child(Divider::horizontal(p).key(div_key).md().pin_bottom())
             }
         }
     }

@@ -244,7 +244,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
     if !s.note_mode() {
         v.push(cmd("Collapse all folders", "", CmdIcon::Collapse, &["fold", "fold all", "close folders", "tree"], |s, _| s.collapse_all_folders()));
         for (sort, lbl, kw) in [
-            (crate::sidebar::NoteSort::Name, "Sort notes: A–Z", &["sort", "alphabetical", "name", "order", "sidebar"][..]),
+            (crate::sidebar::NoteSort::Name, "Sort notes: Name", &["sort", "alphabetical", "a-z", "name", "order", "sidebar"][..]),
             (crate::sidebar::NoteSort::Modified, "Sort notes: Modified", &["sort", "recent", "updated", "mtime", "order", "sidebar"][..]),
             (crate::sidebar::NoteSort::Created, "Sort notes: Created", &["sort", "newest", "born", "ctime", "order", "sidebar"][..]),
         ] {
@@ -257,6 +257,13 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
                 v.push(cmd(lbl, "", CmdIcon::Sort, kw, run));
             }
         }
+        let dir_lbl = match s.note_sort_dir.flipped() {
+            crate::sidebar::SortDir::Asc => "Sort notes: Ascending",
+            crate::sidebar::SortDir::Desc => "Sort notes: Descending",
+        };
+        v.push(cmd(dir_lbl, "", CmdIcon::Sort, &["sort", "direction", "asc", "desc", "ascending", "descending", "reverse", "order", "sidebar"], |s, _| {
+            s.toggle_note_sort_dir();
+        }));
     }
     if !s.closed_tabs.is_empty() || !s.note_mode() {
         v.push(cmd("Reopen closed tab", "app.reopen-tab", CmdIcon::Reset, &["undo close", "restore tab"], |s, tx| s.reopen_tab(tx)));

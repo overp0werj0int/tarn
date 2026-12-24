@@ -140,10 +140,11 @@ impl Folder {
         notes: impl IntoIterator<Item = &'a String>,
         folders: &[String],
         sort: crate::sidebar::NoteSort,
+        dir: crate::sidebar::SortDir,
         modified: &std::collections::HashMap<String, u128>,
         born: &std::collections::HashMap<String, u128>,
     ) -> Folder {
-        use crate::sidebar::NoteSort;
+        use crate::sidebar::{NoteSort, SortDir};
         #[derive(Default)]
         struct Node {
             folders: std::collections::BTreeMap<String, Node>,
@@ -159,19 +160,21 @@ impl Folder {
             n: Node,
             path: String,
             sort: NoteSort,
+            dir: SortDir,
             modified: &std::collections::HashMap<String, u128>,
             born: &std::collections::HashMap<String, u128>,
         ) -> Folder {
             let mut folders: Vec<Folder> = n
                 .folders
                 .into_iter()
-                .map(|(name, child)| finish(child, md::join(&path, &name), sort, modified, born))
+                .map(|(name, child)| finish(child, md::join(&path, &name), sort, dir, modified, born))
                 .collect();
             folders.sort_by(|a, b| natural(a.name(), b.name()));
             let mut notes = n.notes;
-            match sort {
-                NoteSort::Name => notes.sort_by(|a, b| natural(md::base(a), md::base(b))),
-                NoteSort::Modified => notes.sort_by(|a, b| {
+            match (sort, dir) {
+                (NoteSort::Name, SortDir::Asc) => notes.sort_by(|a, b| natural(md::base(a), md::base(b))),
+                (NoteSort::Name, SortDir::Desc) => notes.sort_by(|a, b| natural(md::base(b), md::base(a))),
+                (NoteSort::Modified, SortDir::Desc) => notes.sort_by(|a, b| {
                     modified
                         .get(b)
                         .copied()
@@ -179,11 +182,26 @@ impl Folder {
                         .cmp(&modified.get(a).copied().unwrap_or(0))
                         .then_with(|| natural(md::base(a), md::base(b)))
                 }),
-                NoteSort::Created => notes.sort_by(|a, b| {
+                (NoteSort::Modified, SortDir::Asc) => notes.sort_by(|a, b| {
+                    modified
+                        .get(a)
+                        .copied()
+                        .unwrap_or(0)
+                        .cmp(&modified.get(b).copied().unwrap_or(0))
+                        .then_with(|| natural(md::base(a), md::base(b)))
+                }),
+                (NoteSort::Created, SortDir::Desc) => notes.sort_by(|a, b| {
                     born.get(b)
                         .copied()
                         .unwrap_or(0)
                         .cmp(&born.get(a).copied().unwrap_or(0))
+                        .then_with(|| natural(md::base(a), md::base(b)))
+                }),
+                (NoteSort::Created, SortDir::Asc) => notes.sort_by(|a, b| {
+                    born.get(a)
+                        .copied()
+                        .unwrap_or(0)
+                        .cmp(&born.get(b).copied().unwrap_or(0))
                         .then_with(|| natural(md::base(a), md::base(b)))
                 }),
             }
@@ -199,7 +217,7 @@ impl Folder {
             let n = if d.is_empty() { &mut root } else { dig(&mut root, d) };
             n.notes.push(p.clone());
         }
-        finish(root, String::new(), sort, modified, born)
+        finish(root, String::new(), sort, dir, modified, born)
     }
 
     /// The folder's own name, the last part of its path.
@@ -263,24 +281,30 @@ pub fn is_special_folder(path: &str) -> bool {
 /// mode changes, or relevant timestamps change, so the view does not re-sort on every frame.
 #[derive(Default)]
 pub struct Tree {
-    at: Option<(u64, u64, u64, Vec<String>, crate::sidebar::NoteSort, u64)>,
+    at: Option<(u64, u64, u64, Vec<String>, crate::sidebar::NoteSort, crate::sidebar::SortDir, u64)>,
     root: std::rc::Rc<Folder>,
 }
 
 impl Tree {
 
-    pub fn of_sorted(&mut self, v: &crate::vault::Vault, sort: crate::sidebar::NoteSort) -> std::rc::Rc<Folder> {
+    pub fn of_sorted(
+        &mut self,
+        v: &crate::vault::Vault,
+        sort: crate::sidebar::NoteSort,
+        dir: crate::sidebar::SortDir,
+    ) -> std::rc::Rc<Folder> {
         let time_gen = match sort {
             crate::sidebar::NoteSort::Name => 0,
             crate::sidebar::NoteSort::Modified => v.modified_gen(),
             crate::sidebar::NoteSort::Created => v.born_gen(),
         };
-        let fresh = self.at.as_ref().is_some_and(|(id, paths, cpaths, folders, s, tg)| {
+        let fresh = self.at.as_ref().is_some_and(|(id, paths, cpaths, folders, s, d, tg)| {
             *id == v.id()
                 && *paths == v.paths()
                 && *cpaths == v.canvas_paths()
                 && *folders == v.folders
                 && *s == sort
+                && *d == dir
                 && *tg == time_gen
         });
         if !fresh {
@@ -295,8 +319,8 @@ impl Tree {
             } else {
                 &v.folders
             };
-            self.root = std::rc::Rc::new(Folder::tree_sorted(v.files().keys(), folder_slice, sort, &v.modified, &v.born));
-            self.at = Some((v.id(), v.paths(), v.canvas_paths(), v.folders.clone(), sort, time_gen));
+            self.root = std::rc::Rc::new(Folder::tree_sorted(v.files().keys(), folder_slice, sort, dir, &v.modified, &v.born));
+            self.at = Some((v.id(), v.paths(), v.canvas_paths(), v.folders.clone(), sort, dir, time_gen));
         }
         self.root.clone()
     }

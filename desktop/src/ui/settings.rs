@@ -58,17 +58,22 @@ pub(super) fn settings(v: V) -> Card {
             ),
         );
     }
-    let nav = col().key("set-nav").w(nav_w(v)).h_full().py(space::PX_20).px(space::PX_12).fill(p.side).child(styles::caption("settings", false, p).px(space::PX_8).pb(space::PX_12)).child(tabs);
+    let nav = col()
+        .key("set-nav")
+        .w(nav_w(v))
+        .h_full()
+        .padding(space::PAD_CARD_MODAL)
+        .fill(p.side)
+        .child(styles::caption("settings", false, p).px(space::PX_8).pb(space::PX_12))
+        .child(tabs);
     let title = SECS.iter().find(|x| x.0 == s.set_sec).map_or("", |x| x.1);
-    // Align the 14 pt × glyph inside its 28 pt target (7 pt right hitbox inset) flush with the
-    // content column's right edge `pad(v)`.
-    let close_pr = (pad(v) - 7.0).max(space::PX_8);
+    // Align the 28 × 28 close button at exact 16 × 16 pt from the top-right corner (`(60 - 28)/2 = 16`).
     let head = row()
         .key("set-head")
-        .h(56.0)
+        .h(60.0)
         .w_full()
         .pl(pad(v))
-        .pr(close_pr)
+        .pr(space::PAD_CARD_MODAL)
         .center_y()
         .justify_between()
         .child(label(title, styles::title(), p.ink))
@@ -88,7 +93,7 @@ pub(super) fn settings(v: V) -> Card {
         .w_full()
         .scroll(ScrollSpec { stick_bottom: false })
         .scroll_margin(SCROLL_FADE)
-        .child(faded("set", v.p.bg, col().key(format!("set-body-{title}")).w_full().px(pad(v)).pb(28.0).child(body)));
+        .child(faded("set", v.p.bg, col().key(format!("set-body-{title}")).w_full().px(pad(v)).pb(pad(v)).child(body)));
     let (set_enter, set_exit) = super::slide_transition_v(s.set_slide);
     let page = col()
         .key(format!("set-page:{}", s.set_gen))
@@ -181,7 +186,7 @@ pub fn pair(v: V, key: &str, left: El, control: El) -> El {
     } else {
         row().gap(space::PX_24).center_y().child(left.grow(1.0).shrink().min_w(0.0)).child(control)
     };
-    r.key(key).w_full().py(space::PX_16).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], v.p.line).border_layout()
+    r.key(key).w_full().py(space::PX_16).child(super::components::Divider::horizontal(v.p).md().inset(0.0).pin_top())
 }
 
 pub fn desc_text(v: V, d: &str) -> El {
@@ -191,7 +196,7 @@ pub fn desc_text(v: V, d: &str) -> El {
 /// A block with a title and description over its own content.
 pub fn block(v: V, key: &str, title: &str, desc: Option<&str>) -> El {
     let p = v.p;
-    let mut c = col().key(key).w_full().py(space::PX_16).border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line).border_layout().child(label(title, super::styles::row_title(), p.ink));
+    let mut c = col().key(key).w_full().py(space::PX_16).child(super::components::Divider::horizontal(p).md().inset(0.0).pin_top()).child(label(title, super::styles::row_title(), p.ink));
     if let Some(d) = desc {
         c = c.child(desc_text(v, d));
     }
@@ -260,42 +265,6 @@ fn appearance(v: V) -> El {
                         s.settings_mut().canvas_sketchy = true;
                     }),
                 ],
-            ),
-        ))
-        .child(row_(
-            v,
-            "icon-style",
-            "Icons",
-            Some("Phosphor icon style used across toolbars, menus, and panels."),
-            settings_seg(
-                v,
-                "icon-style-seg",
-                crate::store::IconStyle::ALL
-                    .into_iter()
-                    .map(|style| {
-                        seg(style.label(), set.icon_style == style, move |s: &mut App, _| {
-                            s.settings_mut().icon_style = style;
-                        })
-                    })
-                    .collect(),
-            ),
-        ))
-        .child(row_(
-            v,
-            "icon-color",
-            "Icon color",
-            Some("Keep icons neutral, tint them with your accent, or follow the theme palette."),
-            settings_seg(
-                v,
-                "icon-color-seg",
-                crate::store::IconColor::ALL
-                    .into_iter()
-                    .map(|mode| {
-                        seg(mode.label(), set.icon_color == mode, move |s: &mut App, _| {
-                            s.settings_mut().icon_color = mode;
-                        })
-                    })
-                    .collect(),
             ),
         ))
 }
@@ -993,8 +962,7 @@ fn keys(v: V) -> El {
                     .py(10.0)
                     .center_y()
                     .justify_between()
-                    .border_sides([1.0, 0.0, 0.0, 0.0], p.line)
-                    .border_layout()
+                    .child(super::components::Divider::horizontal(p).md().inset(0.0).pin_top())
                     .child(left)
                     .child(right),
             );
@@ -1017,8 +985,7 @@ fn keys(v: V) -> El {
                     .py(10.0)
                     .center_y()
                     .justify_between()
-                    .border_sides([1.0, 0.0, 0.0, 0.0], p.line)
-                    .border_layout()
+                    .child(super::components::Divider::horizontal(p).md().inset(0.0).pin_top())
                     .child(label(name, styles::control(), p.ink).wrap().shrink().min_w(0.0))
                     .child(chips),
             );

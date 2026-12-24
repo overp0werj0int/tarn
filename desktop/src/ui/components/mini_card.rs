@@ -19,10 +19,21 @@ use super::mini_bar::{MINI_BAR_H, mini_bar, mini_bar_w};
 use crate::theme::Pal;
 use crate::ui::tokens::{motion, space};
 
+/// Standard corner padding (`16 pt`) shared across all 4 corners of every `MiniCard`.
+pub const MINI_CARD_PAD: f32 = space::PAD_CARD_MODAL;
+/// Equal top & right inset (`14 pt`) for the top-right floating `mini_bar` (`14 pt` + `2 pt`
+/// `MINI_BAR_PX` puts the rightmost `24 × 24` close button at exact `16 × 16 pt` from the corner).
+pub const MINI_CARD_BAR_INSET: f32 = MINI_CARD_PAD - super::mini_bar::MINI_BAR_PX;
+/// Standard header height (`56 pt`) vertically centering a `28 pt` top-right `mini_bar` with
+/// equal `14 pt` top & right bar inset (`16 pt` to its `24 × 24` inner buttons).
+pub const MINI_CARD_HEADER_H: f32 = MINI_BAR_H + 2.0 * MINI_CARD_BAR_INSET;
+/// Standard footer height (`52 pt` = `16 pt` top + `20 pt` keycap + `16 pt` bottom) so bottom-left
+/// and bottom-right footer items sit `16 × 16 pt` from the bottom corners.
+pub const MINI_CARD_FOOTER_H: f32 = 20.0 + 2.0 * MINI_CARD_PAD;
 /// Standard right inset for the top-right floating mini-bar inside a mini-card.
-pub const MINI_CARD_BAR_PR: f32 = space::PX_12;
-/// Standard top inset for the top-right floating mini-bar inside a 48 pt mini-card header.
-pub const MINI_CARD_BAR_PT: f32 = (48.0 - MINI_BAR_H) / 2.0;
+pub const MINI_CARD_BAR_PR: f32 = MINI_CARD_BAR_INSET;
+/// Standard top inset for the top-right floating mini-bar inside a mini-card header.
+pub const MINI_CARD_BAR_PT: f32 = MINI_CARD_BAR_INSET;
 
 /// Builder for a Tarn modal mini-card with shared header/footer hover zones and a top-right
 /// icon-only `mini_bar` whose close/cancel (`×`) icon is structurally guaranteed to sit rightmost.
@@ -35,8 +46,6 @@ pub struct MiniCard<'a> {
     actions_zone_key: String,
     label: String,
     width: Option<f32>,
-    bar_top: f32,
-    bar_right: f32,
     pin_actions: bool,
     leading: Vec<El>,
     close: Option<El>,
@@ -58,8 +67,6 @@ impl<'a> MiniCard<'a> {
             actions_zone_key: "sheet-actions-zone".into(),
             label: label.into(),
             width: None,
-            bar_top: MINI_CARD_BAR_PT,
-            bar_right: MINI_CARD_BAR_PR,
             pin_actions: false,
             leading: Vec::new(),
             close: None,
@@ -83,14 +90,6 @@ impl<'a> MiniCard<'a> {
     /// Fixed width for the inner card column (when callers compute an exact dialog width).
     pub fn width(mut self, w: f32) -> Self {
         self.width = Some(w);
-        self
-    }
-
-    /// Custom top/right inset for the floating mini-bar (defaults to vertically centered in a 48 pt
-    /// header, 12 pt from the right edge).
-    pub fn bar_inset(mut self, top: f32, right: f32) -> Self {
-        self.bar_top = top;
-        self.bar_right = right;
         self
     }
 
@@ -149,7 +148,7 @@ impl<'a> MiniCard<'a> {
 
         let actions_zone = row()
             .key(self.actions_zone_key)
-            .pin(None, Some(self.bar_top), Some(self.bar_right), None)
+            .pin(None, Some(MINI_CARD_BAR_PT), Some(MINI_CARD_BAR_PR), None)
             .hover_group_shared(self.hover_group)
             .hover_motion(hover, hover)
             .child(bar);

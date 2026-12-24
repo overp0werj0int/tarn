@@ -3,7 +3,7 @@ note: Note.md
 state: {"mode": "source"}
 events: key:.+cmd@0.1 hover:4,150@0.25
 at: 0.42
-expect: rect:zen-tabs-wrap: [-103.16, 48.0, 248.0, 85.0]
+expect: rect:zen-tabs-wrap: [-103.16, 48.0, 248.0, 109.0]
 expect: opacity:zen-tabs-wrap: 0.5839999914169312
 --- before
 # Note

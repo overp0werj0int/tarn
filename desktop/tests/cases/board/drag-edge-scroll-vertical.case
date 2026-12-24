@@ -1,6 +1,6 @@
 Holding a dragged card within 36 px of a column's bottom edge auto-scrolls the column so it can land among off-screen cards below.
 state: {"mode": "board", "right_open": false}
-events: drag:board-card:5209191901604015912>0,112,1.2@0.3 key:s+cmd@1.8
+events: drag:board-card:12897763429259017344>0,112,2.0@0.3 key:s+cmd@2.6
 --- before
 ---
 kanban-plugin: board
@@ -55,8 +55,8 @@ Intro
 - [ ] Item 08
 - [ ] Item 09
 - [ ] Item 10
-- [ ] Item 11
 - [ ] Item 12
+- [ ] Item 13
 - [ ] Item 14
 - [ ] Item 15
 - [ ] Item 16
@@ -66,4 +66,4 @@ Intro
 - [ ] Item 20
 - [ ] Item 21
 - [ ] Item 22
-- [ ] Item 13
+- [ ] Item 11

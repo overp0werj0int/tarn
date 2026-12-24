@@ -5,14 +5,16 @@
 
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Elevation, border, radius, space};
+use crate::ui::tokens::{Elevation, radius, space};
 
-/// Builds Tarn's `HelpLook` for the active palette `p`.
+/// Builds Tarn's `HelpLook` for the active palette `p`, reading its hairline border and shadow
+/// directly from `Elevation::Toolbar`.
 pub fn tooltip_look(p: &Pal) -> rune::HelpLook {
+    let (bw, bc) = Elevation::Toolbar.border_spec(p);
     rune::HelpLook::system(p.dark)
         .fill(p.bg)
         .ink(p.ink)
-        .ring(border::HAIRLINE, p.line)
+        .ring(bw, bc)
         .radius(radius::CONTROL)
         .padding(space::PX_8, space::PX_4)
         .font(styles::tooltip())

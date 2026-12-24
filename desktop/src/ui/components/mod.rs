@@ -13,6 +13,7 @@ pub mod chrome;
 pub mod connection_dot;
 pub mod dialog;
 pub mod diff_view;
+pub mod divider;
 pub mod empty_state;
 pub mod highlight;
 pub mod icon_button;
@@ -51,6 +52,7 @@ pub use dialog::{
     bar_edge, bloom_pos, dialog_frame, dialog_plane, faded, popup_frame, popup_max_h, popup_scroll,
 };
 pub use diff_view::{DiffLineKind, DiffRow, DiffView, diff_line_colors};
+pub use divider::Divider;
 pub use empty_state::EmptyState;
 pub use highlight::{GLASS_R, Highlight, Selectable};
 pub use icon_button::{IconButton, IconButtonSize, ToggleKind};
@@ -65,7 +67,7 @@ pub use mini_bar::{
     TOOLBAR_H, TOOLBAR_RADIUS, mini_bar, mini_bar_w, mini_button,
     selection_bar_pos, toolbar_bar, toolbar_bar_w, toolbar_row, toolbar_sep, toolbar_surface,
 };
-pub use mini_card::MiniCard;
+pub use mini_card::{MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard};
 pub use panel_card::{
     CARD_BORDER, active_bar, branch_bar, panel_card, panel_scroll, section_header,
 };

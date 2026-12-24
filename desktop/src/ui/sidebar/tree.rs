@@ -7,9 +7,12 @@ use super::super::V;
 use super::super::lists::{self, Branch};
 use super::super::panel;
 use super::super::styles::{medium, nav};
-use super::super::icons::{CANVAS, FILE_TEXT, FOLDER, FOLDER_OPEN, IMAGE, PEN, PIN, PLUS};
+use super::super::icons::{
+    CANVAS_FILL, CLOSE, FILE_TEXT, FOLDER_FILL, FOLDER_OPEN_FILL, IMAGE_FILL, PEN_FILL, PIN, PLUS,
+    folder_theme_ink,
+};
 use super::super::components::{
-    Hint, Button, EmptyState, IconButton, IconButtonSize, UndoRow, active_bar, drain_remaining, input_focus_ring, label,
+    Hint, Button, EmptyState, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring, label,
     name_tip, note_status_icons, popup_frame,
 };
 use super::super::tokens::Zone;
@@ -50,13 +53,12 @@ pub(super) fn tree(v: V) -> El {
             &vault.folders,
             &s.expanded,
             &s.pinned,
-            s.note_sort,
+            (s.note_sort, s.note_sort_dir),
             time_gen,
             s.active.as_deref(),
             s.attachments.scan_gen,
             v.p as *const crate::theme::Pal as usize,
             &s.settings().panel_font,
-            s.settings().icon_color,
         )
             .hash(&mut h);
         vault.canvas_paths().hash(&mut h);
@@ -116,6 +118,7 @@ struct TreeRow {
     folder_path: Option<String>,
     active: bool,
     el: El,
+    overlay: Option<El>,
 }
 
 /// The rows of `n`'s folders and notes, each with its depth, ancestor paths, active flag, and
@@ -125,7 +128,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
     if let Some(nf) = &s.new_folder
         && nf.parent == n.path
     {
-        rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: new_folder_row(v, depth, &nf.edit) });
+        rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: new_folder_row(v, depth, &nf.edit), overlay: None });
     }
     let parent = (!n.path.is_empty()).then(|| row_key("dir", &n.path));
     for f in &n.folders {
@@ -148,6 +151,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                     el: lists::tree_arrows(r, branch, parent.clone()).on_secondary_press(move |s: &mut App, at, tx| {
                         s.open_menu(MenuOf::Tree(MenuOn::Folder(menu_path.clone())), (at.x, at.y), tx)
                     }),
+                    overlay: None,
                 });
                 if open {
                     ancestors.push(f.path.clone());
@@ -170,6 +174,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                                     s.open_menu(MenuOf::Tree(MenuOn::Canvas(menu_path.clone())), (at.x, at.y), tx)
                                 },
                             ),
+                            overlay: None,
                         });
                     }
                     ancestors.pop();
@@ -189,6 +194,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                     el: r.on_secondary_press(move |s: &mut App, at, tx| {
                         s.open_menu(MenuOf::Tree(MenuOn::Folder(menu_path.clone())), (at.x, at.y), tx)
                     }),
+                    overlay: None,
                 });
             }
             kind @ (FolderKind::Regular | FolderKind::Journal) => {
@@ -198,13 +204,13 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                         .as_deref()
                         .is_some_and(|a| a.starts_with(&format!("{}/", f.path)));
                 if let Some(rf) = s.renaming_folder.as_ref().filter(|rf| rf.path == f.path) {
-                    rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: Some(f.path.clone()), active: holds_active, el: rename_folder_row(v, depth, kind, open, &rf.edit) });
+                    rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: Some(f.path.clone()), active: holds_active, el: rename_folder_row(v, depth, kind, open, &rf.edit), overlay: None });
                 } else {
                     let path = f.path.clone();
                     let drag_path = f.path.clone();
                     let menu_path = f.path.clone();
                     let branch = Branch::Folder { path: f.path.clone(), open, first: first_row(f), special: false };
-                    let r = lists::item(folder_row(v, f, depth, open, holds_active), v.p, false, move |s: &mut App, _| s.toggle_folder(&path));
+                    let r = lists::item(folder_row(v, f, depth, open), v.p, false, move |s: &mut App, _| s.toggle_folder(&path));
                     rows.push(TreeRow {
                         depth,
                         ancestors: ancestors.clone(),
@@ -213,6 +219,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                         el: lists::tree_arrows(r, branch, parent.clone())
                             .on_drag(move |s: &mut App, d: &mut rune::Drag, tx| s.drag_folder(&drag_path, d, tx))
                             .on_secondary_press(move |s: &mut App, at, tx| s.open_menu(MenuOf::Tree(MenuOn::Folder(menu_path.clone())), (at.x, at.y), tx)),
+                        overlay: None,
                     });
                 }
                 if open {
@@ -230,7 +237,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
             && !undo_placed
             && idx == slot.min(n.notes.len())
         {
-            rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: inline_undo_row(v, depth, name, started_at) });
+            rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: inline_undo_row(v, depth, name, started_at), overlay: None });
             undo_placed = true;
         }
         let on = s.active.as_deref() == Some(f.as_str());
@@ -238,7 +245,8 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
         let drag_path = f.clone();
         let menu_path = f.clone();
         let rename_path = f.clone();
-        let r = lists::opener(note_row(v, f, depth, on), v.p, on, move |s: &mut App, tx| s.open_file(&path, None, tx));
+        let (row_el, dot) = note_row(v, f, depth, on);
+        let r = lists::opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&path, None, tx));
         rows.push(TreeRow {
             depth,
             ancestors: ancestors.clone(),
@@ -247,12 +255,13 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
             el: lists::tree_arrows(r, Branch::Note { path: rename_path }, parent.clone())
                 .on_drag(move |s: &mut App, d: &mut rune::Drag, tx| s.drag_note(&drag_path, d, tx))
                 .on_secondary_press(move |s: &mut App, at, tx| s.open_menu(MenuOf::Tree(MenuOn::Note(menu_path.clone())), (at.x, at.y), tx)),
+            overlay: dot,
         });
     }
     if let Some((_, _, name, started_at)) = inline_undo
         && !undo_placed
     {
-        rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: inline_undo_row(v, depth, name, started_at) });
+        rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: inline_undo_row(v, depth, name, started_at), overlay: None });
     }
 }
 
@@ -309,8 +318,6 @@ const GUIDE_ACTIVE_W: f32 = 1.0;
 const GUIDE_BEND_R: f32 = 6.0;
 /// Horizontal reach from a parent folder's icon centre toward its child row.
 const GUIDE_REACH: f32 = 10.5;
-/// Vertical extension above the first child row so its stem tucks cleanly under the parent icon.
-const GUIDE_TOP_EXT: f32 = 2.0;
 
 /// True when the ancestor folder at level `k` still has another direct child below row `i`.
 fn has_next_sibling_at(depths: &[usize], i: usize, k: usize) -> bool {
@@ -380,12 +387,11 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
         .map(|(i, row)| {
             let vis_depth = depths[i];
             if vis_depth == 0 {
-                return row.el;
+                return row.el.children(row.overlay);
             }
             let first_child = i > 0 && depths[i - 1] < vis_depth;
-            let top_ext = if first_child { GUIDE_TOP_EXT } else { 0.0 };
-            let mid_y = top_ext + ROW_H * 0.5;
-            let bottom_y = top_ext + ROW_H + GAP;
+            let mid_y = ROW_H * 0.5;
+            let bottom_y = ROW_H + GAP;
             let guide_w = (lead(vis_depth) - INSET).max(1.0);
             let mut shape = Shape::new();
             for k in 0..vis_depth {
@@ -397,11 +403,13 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
                 if k + 1 < vis_depth {
                     if has_more {
                         let (w, stroke) = if trunk_active { (GUIDE_ACTIVE_W, c.guide_active) } else { (GUIDE_W, c.guide) };
-                        shape = shape.stroke(vec![[x, top_ext], [x, bottom_y]], w, stroke);
+                        shape = shape.stroke(vec![[x, 0.0], [x, bottom_y]], w, stroke);
                     }
                     continue;
                 }
-                let start_y = if first_child { 0.0 } else { top_ext };
+                // For a first child, start inside the row highlight bound so vertical and
+                // horizontal spans of the elbow are equal (`GUIDE_REACH × GUIDE_REACH`).
+                let start_y = if first_child { (mid_y - GUIDE_REACH).max(0.0) } else { 0.0 };
                 if has_more {
                     if trunk_active {
                         shape = shape.stroke(curved_branch(x, mid_y - GUIDE_BEND_R, mid_y, GUIDE_BEND_R, GUIDE_REACH), GUIDE_W, c.guide);
@@ -418,10 +426,10 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
             }
             let canvas = rune::canvas(shape)
                 .key("tree-guides")
-                .pin(Some(0.0), Some(-top_ext), None, Some(-GAP))
+                .pin(Some(0.0), Some(0.0), None, Some(-GAP))
                 .w(guide_w)
                 .inert();
-            row.el.child(canvas)
+            row.el.child(canvas).children(row.overlay)
         })
         .collect()
 }
@@ -429,7 +437,7 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
 /// A folder's row: a neutral folder icon (reserving accent strictly for "you are here"), open or
 /// closed, and its name in strong at medium weight 510 (SB-49, SB-55). The indented icon and name
 /// live in a clipped flex box so deep levels cut cleanly and never overlap the count (SB-129).
-fn folder_row(v: V, f: &Folder, depth: usize, open: bool, holds_active: bool) -> El {
+fn folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
     let p = v.p;
     let c = Roles::panel(p);
     let key = row_key("dir", &f.path);
@@ -438,16 +446,13 @@ fn folder_row(v: V, f: &Folder, depth: usize, open: bool, holds_active: bool) ->
     if target {
         r = r.fill(p.soft).border(1.0, p.acc.alpha(0.45));
     }
-    if holds_active && depth == 0 {
-        r = r.child(active_bar("folder-active-tick", c.accent_text, 8.0));
-    }
     let is_journal = folder_kind(&f.path) == FolderKind::Journal;
     let (glyph, icon_key) = if is_journal {
-        (&PEN, "folder-journal")
+        (&PEN_FILL, "folder-journal")
     } else if open {
-        (&FOLDER_OPEN, "folder-open")
+        (&FOLDER_OPEN_FILL, "folder-open")
     } else {
-        (&FOLDER, "folder-shut")
+        (&FOLDER_FILL, "folder-shut")
     };
     let head = row()
         .key("head")
@@ -458,7 +463,7 @@ fn folder_row(v: V, f: &Folder, depth: usize, open: bool, holds_active: bool) ->
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(glyph, ICON).key(icon_key).color(super::super::icons::themed_icon_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
+        .child(icon(glyph, ICON).key(icon_key).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
     let trailing = if is_journal {
         add_on_hover(
@@ -486,11 +491,7 @@ fn canvases_folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
     let p = v.p;
     let c = Roles::panel(p);
     let key = row_key("dir", &f.path);
-    let holds_active = !open && v.s.is_canvas_tab();
-    let mut r = shade(v, &key).pr(0.0).gap(4.0).hover_group().role("treeitem").label(f.name().to_string()).expanded(open);
-    if holds_active {
-        r = r.child(active_bar("folder-active-tick", c.accent_text, 8.0));
-    }
+    let r = shade(v, &key).pr(0.0).gap(4.0).hover_group().role("treeitem").label(f.name().to_string()).expanded(open);
     let head = row()
         .key("head")
         .grow(1.0)
@@ -500,7 +501,7 @@ fn canvases_folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(&CANVAS, ICON).key("folder-canvases").color(super::super::icons::themed_icon_ink(p, p.side, &CANVAS, if open { c.dim } else { c.faint }, open)))
+        .child(icon(&CANVAS_FILL, ICON).key("folder-canvases").color(folder_theme_ink(p, p.side, &CANVAS_FILL, if open { c.dim } else { c.faint }, open)))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
     r.child(head).child(add_on_hover(
         v,
@@ -516,10 +517,7 @@ fn canvas_row(v: V, path: &str, depth: usize, on: bool) -> El {
     let c = Roles::panel(v.p);
     let key = row_key("canvas", path);
     let title = crate::canvas::canvas_name(path);
-    let mut r = shade(v, &key).role("treeitem").label(title.to_string());
-    if on && depth == 0 {
-        r = r.child(active_bar("active-tree-bar", v.p.acc, 6.0));
-    }
+    let r = shade(v, &key).role("treeitem").label(title.to_string());
     let head = row()
         .grow(1.0)
         .shrink()
@@ -557,12 +555,9 @@ fn add_on_hover(
 fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool) -> El {
     let c = Roles::panel(v.p);
     let key = row_key("dir", &f.path);
-    let mut r = shade(v, &key)
+    let r = shade(v, &key)
         .role("treeitem")
         .label(f.name().to_string());
-    if on {
-        r = r.child(active_bar("active-tree-bar", v.p.acc, 6.0));
-    }
     let head = row()
         .key("head")
         .grow(1.0)
@@ -572,7 +567,7 @@ fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool) -> El {
         .center_y()
         .clip_rounded(0.0)
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(&IMAGE, ICON).key("folder-attachments").color(super::super::icons::themed_icon_ink(v.p, v.p.side, &IMAGE, if on { c.text } else { c.dim }, on)))
+        .child(icon(&IMAGE_FILL, ICON).key("folder-attachments").color(folder_theme_ink(v.p, v.p.side, &IMAGE_FILL, if on { c.text } else { c.dim }, on)))
         .child(name(f.name(), &f.path, if on { nav(ROW_TEXT, true) } else { medium(ROW_TEXT) }, c.text).ml(ICON_GAP));
     r.child(head)
 }
@@ -589,10 +584,7 @@ fn pinned_row(v: V, path: &str) -> El {
     let c = Roles::panel(v.p);
     let on = v.s.active.as_deref() == Some(path);
     let key = row_key("pin", path);
-    let mut r = shade(v, &key).hover_group().role("listitem").label(md::base(path).to_string());
-    if on {
-        r = r.child(active_bar("active-pin-bar", v.p.acc, 6.0));
-    }
+    let r = shade(v, &key).hover_group().role("listitem").label(md::base(path).to_string());
     let locked = v.s.is_locked(path);
     let unlocked = v.s.note_unlocked(path);
     let conflict = md::conflict_origin(path).is_some();
@@ -607,7 +599,7 @@ fn pinned_row(v: V, path: &str) -> El {
         .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
     let unpin_path = path.to_string();
     let unpin_right = if locked || conflict { 20.0 } else { 0.0 };
-    let unpin_btn = IconButton::new(v.p, row_key("unpin-btn", path), &PIN, "Unpin note")
+    let unpin_btn = IconButton::new(v.p, row_key("unpin-btn", path), &CLOSE, "Unpin note")
         .size(IconButtonSize::Sm)
         .zone(Zone::Panel)
         .inner_radius()
@@ -634,16 +626,13 @@ fn pinned_row(v: V, path: &str) -> El {
 /// 2 pt left accent tick, while nested notes (`depth > 0`) highlight their curved tree path from
 /// the top folder in `1.0 px` accent color (SB-03, SB-55). Unpinned rows reveal a faint outline
 /// pin icon strictly on hover (`P-SIDE-03`), while pinned rows stay clutter-free at rest and on hover.
-fn note_row(v: V, path: &str, depth: usize, on: bool) -> El {
+fn note_row(v: V, path: &str, depth: usize, on: bool) -> (El, Option<El>) {
     let c = Roles::panel(v.p);
     let key = row_key("file", path);
     let pinned = v.s.is_pinned(path);
     let mut r = shade(v, &key).role("treeitem").label(md::base(path).to_string());
     if !pinned {
         r = r.hover_group();
-    }
-    if on && depth == 0 {
-        r = r.child(active_bar("active-tree-bar", v.p.acc, 6.0));
     }
     if v.s.dragging.as_ref().is_some_and(|d| d.active && d.path == path) {
         r = r.opacity(0.5);
@@ -679,22 +668,30 @@ fn note_row(v: V, path: &str, depth: usize, on: bool) -> El {
             .as_ref()
             .is_some_and(|d| d.nodes.iter().any(|n| n.file.as_deref() == Some(path)));
     let canvas_dot = on_canvas.then(|| {
+        const DOT: f32 = 5.0;
+        let vis_depth = depth.min(MAX_DEPTH);
+        let cx = if vis_depth > 0 {
+            lead(vis_depth - 1) - ICON_IN + ICON / 2.0 - INSET + GUIDE_REACH
+        } else {
+            (lead(0) - INSET - (STEP - (-ICON_IN + ICON / 2.0 + GUIDE_REACH))).max(DOT * 0.5)
+        };
+        let cy = ROW_H * 0.5;
         el().key(row_key("on-canvas-dot", path))
-            .size(5.0, 5.0)
-            .radius(2.5)
+            .size(DOT, DOT)
+            .radius(DOT * 0.5)
             .fill(c.accent)
-            .mr(4.0)
+            .pin(Some(cx - DOT * 0.5), Some(cy - DOT * 0.5), None, None)
             .inert()
     });
-    if locked || conflict {
+    let row_el = if locked || conflict {
         r.gap(6.0)
             .child(head)
-            .children(canvas_dot)
             .children(note_status_icons(v.p, "tree", path, conflict, locked.then_some(unlocked)))
             .children(pin_btn)
     } else {
-        r.child(head).children(canvas_dot).children(pin_btn)
-    }
+        r.child(head).children(pin_btn)
+    };
+    (row_el, canvas_dot)
 }
 
 /// A row's name, cut at its end. One that shows in full needs no tooltip; one cut short offers
@@ -725,7 +722,7 @@ fn inline_folder_row(
     shade(v, row_key)
         .pl(lead(depth) - ICON_IN - INSET)
         .gap(ICON_GAP - FIELD_PAD)
-        .child(icon(glyph, ICON).color(super::super::icons::themed_icon_ink(p, p.side, glyph, c.dim, false)))
+        .child(icon(glyph, ICON).color(folder_theme_ink(p, p.side, glyph, c.dim, false)))
         .child(
             input_focus_ring(
                 el().key(box_key).grow(1.0).min_w(0.0).px(FIELD_PAD).py(1.0).radius(INNER_RADIUS).fill(c.hover),
@@ -774,7 +771,7 @@ fn new_folder_row(v: V, depth: usize, edit: &rune::TextEdit) -> El {
     inline_folder_row(
         v,
         depth,
-        &FOLDER,
+        &FOLDER_FILL,
         "new-folder-row",
         "new-folder-box",
         "new-folder",
@@ -788,11 +785,11 @@ fn new_folder_row(v: V, depth: usize, edit: &rune::TextEdit) -> El {
 /// The inline input row for renaming an existing folder in the tree (`F2` or folder menu).
 fn rename_folder_row(v: V, depth: usize, kind: FolderKind, open: bool, edit: &rune::TextEdit) -> El {
     let glyph = if kind == FolderKind::Journal {
-        &PEN
+        &PEN_FILL
     } else if open {
-        &FOLDER_OPEN
+        &FOLDER_OPEN_FILL
     } else {
-        &FOLDER
+        &FOLDER_FILL
     };
     inline_folder_row(
         v,

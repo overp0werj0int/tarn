@@ -35,6 +35,7 @@ VERIFIED_COMPONENTS = {
     "components/connection_dot.rs": "fsm_canvas_toolbar_and_overview",
     "components/dialog.rs": "fsm_settings_controls_and_sizes",
     "components/diff_view.rs": "fsm_diff_view_and_panel_card",
+    "components/divider.rs": "fsm_palette_menu_and_tag_badge",
     "components/empty_state.rs": "fsm_search_fields_and_empty_states",
     "components/highlight.rs": "fsm_settings_controls_and_sizes",
     "components/icon_button.rs": "fsm_icon_buttons_and_find_toggles",
@@ -433,6 +434,37 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
         bin_path=bin_path,
     )
     check(parse_rect(r_menu_close.get("rect:board-card-menu")) is None, f"Menu board-card-menu should close on Esc: {r_menu_close}")
+
+    # 1c. Divider padding alignment inside Ctrl+K (PickerModal) and ? (Keyboard Help)
+    r_pal_div, _ = run_probe(
+        "key:k+cmd@0.2",
+        ["rect:palette-frame", "rect:pal-head-div", "rect:pal-scopes-div", "rect:pal-foot-div"],
+        ["--note", note, "--at", "0.6"],
+        fast=fast,
+        bin_path=bin_path,
+    )
+    pf = parse_rect(r_pal_div.get("rect:palette-frame"))
+    check(pf is not None, f"palette-frame expected visible: {r_pal_div}")
+    for div_key in ("rect:pal-head-div", "rect:pal-scopes-div", "rect:pal-foot-div"):
+        dr = parse_rect(r_pal_div.get(div_key))
+        check(
+            dr is not None and approx(dr[0] - pf[0], 16.0) and approx((pf[0] + pf[2]) - (dr[0] + dr[2]), 16.0),
+            f"{div_key} must inset 16 pt from palette-frame edges ({pf}), got {dr}",
+        )
+
+    r_help_div, _ = run_probe(
+        "tap:help@0.2",
+        ["rect:help-card", "rect:help-search-row-div"],
+        ["--note", note, "--at", "0.6"],
+        fast=fast,
+        bin_path=bin_path,
+    )
+    hc = parse_rect(r_help_div.get("rect:help-card"))
+    hd = parse_rect(r_help_div.get("rect:help-search-row-div"))
+    check(
+        hc is not None and hd is not None and approx(hd[0] - hc[0], 16.0) and approx((hc[0] + hc[2]) - (hd[0] + hd[2]), 16.0),
+        f"help-search-row-div must inset 16 pt from help-card edges ({hc}), got {hd}",
+    )
 
     # 2. Board Tag Picker PickerModal + removable TagBadge pill + canonical golden-standard Keycaps
     r3, _ = run_probe(

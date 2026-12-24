@@ -9,7 +9,7 @@ use super::components::{
     settings_seg, settings_seg_literal, status_dot, switch, tag_badge,
 };
 use super::settings::{block, row_};
-use super::tokens::{Zone, border, radius, space, state};
+use super::tokens::{Zone, radius, space, state};
 use crate::app::App;
 use crate::store::{MCP_TOOLS, new_token};
 use super::styles::{self, literal, scale};
@@ -228,8 +228,7 @@ pub fn mcp(v: V) -> El {
             .w_full()
             .pt(16.0)
             .pb(4.0)
-            .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], p.line)
-            .border_layout()
+            .child(super::components::Divider::horizontal(p).md().inset(0.0).pin_top())
             .child(
                 row()
                     .key("client-head")

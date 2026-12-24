@@ -4,18 +4,18 @@ state: {"mode": "source", "left_open": true, "right_open": false}
 events: rtap:file:Board.md@0.25 tap:menu-pin-note@0.55 hover:file:Zeta.md@0.85 tap:pin-btn:Zeta.md@1.15
 events: tap:pin:Zeta.md@1.45 tap:editor@1.70 key:End+cmd@1.85 type:_edited@2.00 key:s+cmd@2.45
 events: tap:notes-sort@2.75 tap:menu-sort-modified@3.05 hover:700,400@3.35
-expect: text:label-pinned: 'PINNED · 2'
+expect: text:label-pinned: 'PINNED'
+expect: rect:active-pin-bar: None
 expect: rect:shelf: None
 expect: rect:pinned-section: [0.0, 48.5, 248.0, 89.0]
 expect: rect:vault: [0.0, 137.5, 248.0, 622.5]
-expect: rect:file:Zeta.md: [8.0, 168.5, 232.0, 28.0]
+expect: rect:file:Zeta.md: [16.0, 168.5, 216.0, 28.0]
 expect: opacity:unpin-btn:Board.md: 0.0
 expect: opacity:pin-btn:Alpha.md: 0.0
 expect: rect:pin-btn:Board.md: None
-expect: text:notes-sort: 'Modified'
-expect: rect:notes-sort-clock: [{any}, {any}, 11.0, 11.0]
-expect: contrast:pinned-section: 3 texts at 4.5:1 or more, 1 marks at 3:1 or more
-expect: contrast:vault-head: 2 texts at 4.5:1 or more, 1 marks at 3:1 or more
+expect: rect:notes-sort: [208.0, 139.5, 24.0, 24.0]
+expect: contrast:pinned-section: 3 texts at 4.5:1 or more, 0 marks at 3:1 or more
+expect: contrast:vault-head: 1 texts at 4.5:1 or more, 1 marks at 3:1 or more
 expect: file:.*: none
 expect: state:sessions: {any}"pinned": ["Board.md", "Zeta.md"]{any}"sort": "modified"{any}
 --- before

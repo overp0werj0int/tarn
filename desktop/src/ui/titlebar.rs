@@ -99,8 +99,11 @@ pub(super) fn act(f: fn(&mut App, &mut Tx)) -> impl Fn(&mut App, &mut Tx) + 'sta
 
 /// The corner's leading padding, gap after the window dots (when shown), and total width.
 const CORNER_PL: f32 = if DOTS_W > 0.0 { 14.0 } else { 8.0 };
+const CORNER_PL_OPEN: f32 = if DOTS_W > 0.0 { 14.0 } else { super::panel::INSET };
+const CORNER_PR_OPEN: f32 = 4.0;
 const CORNER_GAP: f32 = if DOTS_W > 0.0 { 10.0 } else { 0.0 };
 pub(super) const CORNER_W: f32 = CORNER_PL + DOTS_W + CORNER_GAP + BUTTON + 8.0;
+pub(super) const CORNER_W_OPEN: f32 = CORNER_PL_OPEN + DOTS_W + CORNER_GAP + BUTTON + CORNER_PR_OPEN;
 
 /// The window's top-left corner: the window dots and the sidebar toggle. It lies over the
 /// window, outside the sidebar, which leaves room for it at its top, as the title bar does when
@@ -112,6 +115,9 @@ pub fn corner(v: V) -> El {
     let sidebar_tip = v.s.keymap.tip(crate::commands::sidebar_name(v.s), sidebar_action);
     let left_open = v.left_visible() || v.left_over();
     let toggle_zone = if left_open { Zone::Panel } else { Zone::Chrome };
+    let corner_pl = if left_open { CORNER_PL_OPEN } else { CORNER_PL };
+    let corner_pr = if left_open { CORNER_PR_OPEN } else { 8.0 };
+    let corner_w = if left_open { CORNER_W_OPEN } else { CORNER_W };
     let toggle = bar_toggle_in(p, toggle_zone, "toggle-left", &SIDEBAR_LEFT, &sidebar_tip, left_open, |s: &mut App, tx| s.toggle_left(tx)).no_window_drag();
     // With the sidebar docked, the toggle is the first of its header's controls (SB-80).
     let zone = super::sidebar::head_arrows(
@@ -119,11 +125,11 @@ pub fn corner(v: V) -> El {
         row()
             .key("left-zone")
             .pin(Some(v.shell_frame().corner_left()), Some(v.shell_frame().bar_top()), None, None)
-            .w(CORNER_W)
+            .w(corner_w)
             .paint_order(37)
             .h(BAR_H)
-            .pl(CORNER_PL)
-            .pr(8.0)
+            .pl(corner_pl)
+            .pr(corner_pr)
             .gap(CORNER_GAP)
             .center_y()
             .window_drag()

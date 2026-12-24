@@ -16,7 +16,7 @@ use crate::layer::{ExpandedTable, MenuOf};
 use crate::page::{self, line, r};
 use crate::roles::Roles;
 use crate::ui::V;
-use crate::ui::components::{Control, MiniCard, key_hint, mini_button};
+use crate::ui::components::{Control, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, key_hint, mini_button};
 use crate::ui::icons;
 use crate::ui::layer::Card;
 use crate::ui::styles::{self, sans};
@@ -316,9 +316,9 @@ pub(super) fn table(cx: &Cx, t: &Table, tone: Tone, at: usize) -> El {
 
 /// Full-width scrollable expanded table modal inside the shared `MiniCard` (`Layer::Table`, `P-PRV-04`).
 pub(in crate::ui) fn expanded_card(v: V, et: &ExpandedTable) -> Card {
-    const PAD_X: f32 = space::PAD_DIALOG;
-    const HEADER_H: f32 = 48.0;
-    const FOOTER_H: f32 = 44.0;
+    const PAD_X: f32 = MINI_CARD_PAD;
+    const HEADER_H: f32 = MINI_CARD_HEADER_H;
+    const FOOTER_H: f32 = MINI_CARD_FOOTER_H;
 
     let sc = v.scope();
     let doc = v.doc();
@@ -391,7 +391,7 @@ pub(in crate::ui) fn expanded_card(v: V, et: &ExpandedTable) -> Card {
         .w_full()
         .min_h(FOOTER_H)
         .px(PAD_X)
-        .py(space::PX_12)
+        .py(PAD_X)
         .center_y()
         .child(key_hint(v.p, esc_lbl, "Closes", c.faint));
 

@@ -1,100 +1,45 @@
 //! Application UI icons from Phosphor Icons (https://phosphoricons.com, MIT license).
-//! Paths come from `@phosphor-icons/core` on its 256×256 viewBox (Regular weight, with Bold
-//! for small chevrons and checkmarks so their stroke matches at 10–12 pt).
+//! Policy: sidebar folder and special folder icons render in Phosphor Fill weight with semantic
+//! theme colors (`*_FILL` + `folder_theme_ink`); every other icon in the app renders in Phosphor
+//! Bold weight (`init_icon_style` via `rune::text::set_icon_swap`) with neutral chrome ink.
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Once;
 
 use rune::{Color, Icon};
 
 use crate::roles::{Roles, mix};
-use crate::store::{IconColor, IconStyle};
 use crate::theme::Pal;
 
 #[path = "icons_weights.rs"]
 mod weights;
 
-static APPLIED_STYLE: AtomicU8 = AtomicU8::new(0);
-static APPLIED_COLOR: AtomicU8 = AtomicU8::new(0);
+pub use weights::{CANVAS_FILL, FOLDER_FILL, FOLDER_OPEN_FILL, IMAGE_FILL, PEN_FILL};
 
-/// Activates the Phosphor icon weight swap (`Regular`, `Bold`, `Fill`, or `Duotone`) globally via
-/// `rune::text::set_icon_swap`. Cheap no-op when the style has not changed.
-pub fn sync_icon_style(style: IconStyle) {
-    let code = match style {
-        IconStyle::Regular => 0,
-        IconStyle::Bold => 1,
-        IconStyle::Fill => 2,
-        IconStyle::Duotone => 3,
-    };
-    if APPLIED_STYLE.load(Ordering::Relaxed) == code {
-        return;
-    }
-    APPLIED_STYLE.store(code, Ordering::Release);
-    let swap: Option<fn(&Icon) -> Option<&'static Icon>> = match style {
-        IconStyle::Regular => None,
-        IconStyle::Bold => Some(weights::swap_bold),
-        IconStyle::Fill => Some(weights::swap_fill),
-        IconStyle::Duotone => Some(weights::swap_duotone),
-    };
-    rune::text::set_icon_swap(swap);
+static ICON_SWAP_INIT: Once = Once::new();
+
+/// Installs the global Phosphor Bold icon swap once. Sidebar folder `*_FILL` icons are not in
+/// `weights::swap_bold`, so they keep their Fill paths while every other icon renders Bold.
+pub fn init_icon_style() {
+    ICON_SWAP_INIT.call_once(|| {
+        rune::text::set_icon_swap(Some(weights::swap_bold));
+    });
 }
 
-/// Syncs the active icon color mode (`Neutral`, `Accent`, or `Theme`) for the current frame.
-pub fn sync_icon_color(mode: IconColor) {
-    let code = match mode {
-        IconColor::Neutral => 0,
-        IconColor::Accent => 1,
-        IconColor::Theme => 2,
-    };
-    if APPLIED_COLOR.load(Ordering::Relaxed) != code {
-        APPLIED_COLOR.store(code, Ordering::Release);
-    }
-}
-
-/// Returns the active icon color mode for the current frame.
-#[inline]
-pub fn icon_color_mode() -> IconColor {
-    match APPLIED_COLOR.load(Ordering::Relaxed) {
-        1 => IconColor::Accent,
-        2 => IconColor::Theme,
-        _ => IconColor::Neutral,
-    }
-}
-
-/// Picks the theme palette hue for an icon in `IconColor::Theme` mode.
-fn semantic_hue(p: &Pal, icon: &Icon) -> Color {
+/// Picks the theme palette hue for a sidebar folder or special folder icon.
+fn folder_semantic_hue(p: &Pal, icon: &Icon) -> Color {
     let r = Roles::new(p);
     match icon.name {
-        "FOLDER" | "FOLDER_OPEN" | "FOLDER_PLUS" | "LIGHT_BULB" | "CALENDAR" | "CLOCK" | "STICKY" => r.yellow,
-        "CANVAS" | "DIAGRAM" | "LAYERS" | "DRAW_TO_SHAPE" | "MINIMAP" => r.magenta,
-        "KANBAN" | "ROWS" | "LAYOUT_COLUMNS" | "LAYOUT_DITHER" | "LAYOUT_AMOEBA" | "HIGHLIGHTER" | "IMPORTANT" => r.orange,
-        "MAP" | "LAYOUT_RIGHT" | "LAYOUT_LEFT" | "LAYOUT_BOTH" | "LAYOUT_DOWN" | "LAYOUT_UP" | "LINK" | "WIKI" => r.cyan,
-        "IMAGE" | "TASK" | "CHECK" | "CIRCLE_DASHED" | "PLAY" | "PLUS" | "FILE_PLUS" => r.green,
-        "CODE" | "SEARCH" | "EYE" | "PENCIL" | "PEN" | "FILE_TEXT" | "LAYOUT_PREVIEW_DEFAULT" | "LAYOUT_PREVIEW_TYPESET" | "INFO" | "HELP" => r.blue,
-        "TRASH" | "WARNING" | "CAUTION" | "LOCK" | "LOCK_OPEN" | "KEY" => r.red,
+        "FOLDER_FILL" | "FOLDER_OPEN_FILL" => r.yellow,
+        "CANVAS_FILL" => r.magenta,
+        "IMAGE_FILL" => r.green,
+        "PEN_FILL" => r.blue,
         _ => p.acc,
     }
 }
 
-/// Resolves `(rest, hot)` icon colors for `icon` on surface `bg`, returning `(rest_neutral, hot_neutral)`
-/// unchanged when `IconColor::Neutral` is active, and contrast-checked theme hues otherwise.
-pub fn themed_tint(p: &Pal, bg: Color, icon: &Icon, rest_neutral: Color, hot_neutral: Color) -> (Color, Color) {
-    let base = match icon_color_mode() {
-        IconColor::Neutral => return (rest_neutral, hot_neutral),
-        IconColor::Accent => p.acc,
-        IconColor::Theme => semantic_hue(p, icon),
-    };
-    let rest = Roles::readable_on(mix(rest_neutral, base, 0.72), bg, 3.2);
-    let hot = Roles::readable_on(base, bg, 4.5);
-    (rest, hot)
-}
-
-/// Resolves a single static icon color on surface `bg` (`active` lifts to full readable hue).
-pub fn themed_icon_ink(p: &Pal, bg: Color, icon: &Icon, fallback: Color, active: bool) -> Color {
-    let base = match icon_color_mode() {
-        IconColor::Neutral => return fallback,
-        IconColor::Accent => p.acc,
-        IconColor::Theme => semantic_hue(p, icon),
-    };
+/// Resolves a contrast-checked theme color for a sidebar folder or special folder icon on `bg`.
+pub fn folder_theme_ink(p: &Pal, bg: Color, icon: &Icon, fallback: Color, active: bool) -> Color {
+    let base = folder_semantic_hue(p, icon);
     if active {
         Roles::readable_on(base, bg, 4.5)
     } else {
@@ -248,6 +193,10 @@ phosphor!(FILE_PLUS, "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40
 phosphor!(FOLDER_PLUS, "M216,72H130.67L102.93,51.2a16.12,16.12,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V200a16,16,0,0,0,16,16H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Zm0,128H40V64H93.33L123.2,86.4A8,8,0,0,0,128,88h88ZM160,144a8,8,0,0,1-8,8H136v16a8,8,0,0,1-16,0V152H104a8,8,0,0,1,0-16h16V120a8,8,0,0,1,16,0v16h16A8,8,0,0,1,160,144Z");
 // arrow-right (regular)
 phosphor!(ARROW_RIGHT, "M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z");
+// arrow-up (regular)
+phosphor!(ARROW_UP, "M205.66,117.66a8,8,0,0,1-11.32,0L136,59.31V216a8,8,0,0,1-16,0V59.31L61.66,117.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0l72,72A8,8,0,0,1,205.66,117.66Z");
+// arrow-down (regular)
+phosphor!(ARROW_DOWN, "M205.66,149.66l-72,72a8,8,0,0,1-11.32,0l-72-72a8,8,0,0,1,11.32-11.32L120,196.69V40a8,8,0,0,1,16,0V196.69l58.34-58.35a8,8,0,0,1,11.32,11.32Z");
 // lock-simple-open (regular)
 phosphor!(LOCK_OPEN, "M208,80H96V56a32,32,0,0,1,32-32c15.37,0,29.2,11,32.16,25.59a8,8,0,0,0,15.68-3.18C171.32,24.15,151.2,8,128,8A48.05,48.05,0,0,0,80,56V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm0,128H48V96H208V208Z");
 // key (regular)
@@ -270,6 +219,8 @@ pub static FUNNEL: Icon = Icon {
     view: 256.0,
     body: r#"<path d="M40,48 H216 L152,128 V192 L104,216 V128 Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
+// funnel-simple (regular)
+phosphor!(FUNNEL_SIMPLE, "M200,128a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,128Zm32-56H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-80,96H104a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z");
 // clock (regular outline, 16-unit stroke on 256×256)
 pub static CLOCK: Icon = Icon {
     name: "CLOCK",

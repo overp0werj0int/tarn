@@ -7,7 +7,7 @@ expect: label:board-mark:11272628452109983574:code: 'Code'
 expect: label:board-mark:14543180022936656895:diagram: 'Diagram'
 expect: label:board-mark:7580964894283854313:image: 'Image'
 expect: text:board-card-title:7580964894283854313: 'Pricing page rewrite'
-expect: rect:board-card:4043232228282157877: [24.0, 131.0, 264.0, 61.0]
+expect: rect:board-card:4043232228282157877: [24.0, 131.0, 264.0, 69.0]
 expect: text:board-card-body:12834939518437925731: '“I didn’t know I could just point it at a folder.” (interview 3)'
 expect: label:board-mark:12834939518437925731:quote: None
 expect: label:board-mark:1503100502499958608:quote: 'Quote'

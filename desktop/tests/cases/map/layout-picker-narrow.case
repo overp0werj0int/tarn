@@ -2,9 +2,9 @@ In a narrow window the tiles wrap to three and two, and the card stays inside th
 note: Plan.md
 size: 560x600
 events: key:m+cmd@0.3 tap:map-layout@0.8
-expect: rect:layouts: [8.0, 46.0, 376.0, 286.0]
-expect: rect:layout-both: [20.0, 90.0, 112.0, 100.0]
-expect: rect:layout-up: [140.0, 198.0, 112.0, 100.0]
+expect: rect:layouts: [8.0, 46.0, 384.0, 294.0]
+expect: rect:layout-both: [24.0, 94.0, 112.0, 100.0]
+expect: rect:layout-up: [144.0, 202.0, 112.0, 100.0]
 --- before
 # Plan
 

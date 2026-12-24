@@ -63,7 +63,7 @@ pub(super) fn menu(v: V, m: &Menu, source: motion::InputSource) -> Card {
         MenuOf::RecentVault(path) => list(v, key, m.at, 196.0, None, 0.0, recent_vault(path)),
         MenuOf::Tab(t) => list(v, key, m.at, 208.0, None, 0.0, tab_menu(v, t, m.at)),
         MenuOf::TableCopy(line) => list(v, key, m.at, 168.0, None, 0.0, table_copy(*line)),
-        MenuOf::NoteSort => list(v, key, m.at, 160.0, None, 0.0, note_sort_menu(v)),
+        MenuOf::NoteSort => list(v, key, m.at, 168.0, None, 0.0, note_sort_menu(v)),
         MenuOf::AttachmentFilter => list(v, key, m.at, 188.0, None, 0.0, attachment_filter_menu(v)),
         MenuOf::AttachmentSort => list(v, key, m.at, 160.0, None, 0.0, attachment_sort_menu(v)),
         MenuOf::Attachment(rel) => list(v, key, m.at, 212.0, None, 0.0, attachment_tile_menu(v, rel)),
@@ -1286,11 +1286,13 @@ fn table_copy(line: usize) -> Vec<Entry> {
     ]
 }
 
-/// The sidebar note tree sort menu (`P-SIDE-03`): A–Z, Modified, and Created with radio indicators.
+/// The sidebar note tree sort menu (`P-SIDE-03`): Name, Modified, and Created plus Asc/Desc
+/// direction toggle with radio indicators.
 fn note_sort_menu(v: V) -> Vec<Entry> {
     use super::components::MenuCheck;
-    use crate::sidebar::NoteSort;
+    use crate::sidebar::{NoteSort, SortDir};
     let cur = v.s.note_sort;
+    let dir = v.s.note_sort_dir;
     vec![
         entry(Item {
             key: Some("menu-sort-name"),
@@ -1306,6 +1308,17 @@ fn note_sort_menu(v: V) -> Vec<Entry> {
             key: Some("menu-sort-created"),
             check: Some(MenuCheck::Radio(cur == NoteSort::Created)),
             ..item(icons::note_sort_icon_of(NoteSort::Created), NoteSort::Created.label(), Box::new(|s, _| s.set_note_sort(NoteSort::Created)))
+        }),
+        Entry::Sep,
+        entry(Item {
+            key: Some("menu-sort-asc"),
+            check: Some(MenuCheck::Radio(dir == SortDir::Asc)),
+            ..item(&icons::ARROW_UP, SortDir::Asc.label(), Box::new(|s, _| s.set_note_sort_dir(SortDir::Asc)))
+        }),
+        entry(Item {
+            key: Some("menu-sort-desc"),
+            check: Some(MenuCheck::Radio(dir == SortDir::Desc)),
+            ..item(&icons::ARROW_DOWN, SortDir::Desc.label(), Box::new(|s, _| s.set_note_sort_dir(SortDir::Desc)))
         }),
     ]
 }
@@ -2034,7 +2047,7 @@ fn open_tabs_menu(v: V, key: &str, at: (f32, f32)) -> El {
                         .w_full()
                         .h(size::CONTROL_BAR)
                         .pl(space::PX_8)
-                        .pr(space::PX_2)
+                        .pr(0.0)
                         .center_y()
                         .child(styles::caption("Open tabs", true, p))
                         .child(rune::el().grow(1.0))

@@ -1,0 +1,27 @@
+Sidebar folders and special folders use themed Fill icons, while Settings omits icon style/color config and ignores legacy state keys.
+note: Welcome.md
+state: {"settings":{"theme":"dark","dark_theme":"ink","icon_style":"duotone","icon_color":"neutral"}}
+at: 1.0
+events: tap:dir:Projects@0.2 key:,+cmd@0.5 scroll:-1100,720,400@0.7
+expect: color:folder-open: #e3c07aff
+expect: color:folder-canvases: #d6a0dcff
+expect: color:folder-attachments: #b1c290ff
+expect: color:folder-journal: #96afcfff
+expect: rect:icon-style-seg: None
+expect: rect:icon-color-seg: None
+--- before
+# Welcome
+
+Hello.
+--- file Projects/Spec.md
+# Spec
+
+Inside project.
+--- file Journal/2026-12-24.md
+# 2026-12-24
+
+Daily log.
+--- file Canvases/Board.canvas
+{"version":1,"nodes":[],"edges":[]}
+--- file Attachments/pic.png
+png

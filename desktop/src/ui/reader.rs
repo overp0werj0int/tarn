@@ -5,13 +5,13 @@ use rune::{Color, El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text, t
 
 use super::V;
 use super::components::{
-    Hint, Button, Control, EmptyState, Highlight, IconButton, IconButtonSize, MiniCard, SCROLL_FADE, SearchField, ToggleKind,
-    bar_edge, error_line, faded, input_focus_ring_when, kbd, key_hint, mini_button, popup_frame, seg, segmented_sm,
-    status_dot, toast_bar,
+    Hint, Button, Control, EmptyState, Highlight, IconButton, IconButtonSize, MINI_CARD_HEADER_H, MINI_CARD_PAD,
+    MiniCard, SCROLL_FADE, SearchField, ToggleKind, bar_edge, error_line, faded, input_focus_ring_when, kbd, key_hint,
+    mini_button, popup_frame, seg, segmented_sm, status_dot, toast_bar,
 };
 use super::layer::Card;
 use super::styles::{self, caption, sans};
-use super::tokens::{border, radius, size, space};
+use super::tokens::{radius, size, space};
 use super::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CLOSE, GEAR, SEARCH};
 use crate::app::App;
 use crate::keymap::Ctx;
@@ -173,8 +173,7 @@ pub fn find_bar(v: V) -> El {
                 .h(FIND_ERR_H)
                 .px(12.0)
                 .center_y()
-                .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline_soft)
-                .border_layout()
+                .child(super::components::Divider::horizontal(v.p).key("find-error-div").sm().color(c.hairline_soft).pin_top())
                 .child(error_line(v.p, err).key("find-error")),
         );
     }
@@ -224,8 +223,7 @@ pub fn find_bar(v: V) -> El {
                 .pr(8.0)
                 .gap(8.0)
                 .center_y()
-                .border_sides([border::HAIRLINE, 0.0, 0.0, 0.0], c.hairline_soft)
-                .border_layout()
+                .child(super::components::Divider::horizontal(v.p).key("replace-row-div").sm().color(c.hairline_soft).pin_top())
                 .child(rep_field)
                 .child(
                     row()
@@ -280,11 +278,11 @@ pub(super) fn help_sheet(v: V) -> Card {
     let query = !search.q.text.is_empty();
     let cols = if v.vw > 1040.0 { 2 } else { 1 };
     let content = COL_W * cols as f32 + COL_GAP * (cols - 1) as f32;
-    let w = (v.vw - 48.0).min(content + 48.0);
+    let w = (v.vw - 48.0).min(content + 2.0 * MINI_CARD_PAD);
     let narrow_header = v.vw < 600.0;
-    let header_h = if narrow_header { 84.0 } else { 48.0 };
-    let search_h = 40.0;
-    let footer_h = space::PX_24;
+    let header_h = if narrow_header { 96.0 } else { MINI_CARD_HEADER_H };
+    let search_h = 44.0;
+    let footer_h = MINI_CARD_PAD;
     let help_muted = Roles::readable_on(v.p.mute, c.bg, 5.2);
     let layout_item = |l: Layout, key: &'static str, lbl: &'static str| {
         seg(lbl, help_layout == l, move |s: &mut App, tx: &mut Tx| {
@@ -327,14 +325,13 @@ pub(super) fn help_sheet(v: V) -> Card {
             .key("help-header")
             .w(w)
             .h(header_h)
-            .pl(20.0)
-            .pr(20.0)
-            .py(8.0)
-            .gap(6.0)
+            .px(MINI_CARD_PAD)
+            .py(MINI_CARD_PAD)
+            .gap(space::PX_8)
             .child(
                 row()
                     .w_full()
-                    .h(30.0)
+                    .h(28.0)
                     .pr(MiniCard::actions_reserve(2))
                     .center_y()
                     .child(text("Keyboard shortcuts").font(sans(styles::scale::BODY, styles::weight::SEMIBOLD)).color(c.text)),
@@ -342,7 +339,7 @@ pub(super) fn help_sheet(v: V) -> Card {
             .child(
                 row()
                     .w_full()
-                    .h(30.0)
+                    .h(28.0)
                     .center_y()
                     .child(mode_pills),
             )
@@ -351,8 +348,8 @@ pub(super) fn help_sheet(v: V) -> Card {
             .key("help-header")
             .w(w)
             .h(header_h)
-            .pl(24.0)
-            .pr(MiniCard::actions_reserve(2) + space::PX_12)
+            .pl(MINI_CARD_PAD)
+            .pr(MiniCard::actions_reserve(2) + MINI_CARD_PAD)
             .gap(12.0)
             .center_y()
             .child(text("Keyboard shortcuts").font(sans(styles::scale::BODY, styles::weight::SEMIBOLD)).color(c.text))
@@ -391,9 +388,9 @@ pub(super) fn help_sheet(v: V) -> Card {
                 .on_input_key(|s: &mut App, ev: &KeyEvent, tx| s.help_key(ev, tx)),
         )
         .w(w)
-        .px(24.0);
-    let card = col().key("help-body").w(w).px(24.0).py(16.0).gap(16.0);
-    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(COL_W.min(w - 48.0)).gap(16.0)).collect();
+        .px(MINI_CARD_PAD);
+    let card = col().key("help-body").w(w).px(MINI_CARD_PAD).py(MINI_CARD_PAD).gap(16.0);
+    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(COL_W.min(w - 2.0 * MINI_CARD_PAD)).gap(16.0)).collect();
     let scroll_h = (v.vh - space::DIALOG_MARGIN_BOTH - header_h - search_h - footer_h).clamp(80.0, 620.0);
     // With no query each group keeps its column; with one the matches flow from the top-left
     // (WR-163, RD-105), so a few never sit under an empty left half. Rows run in that order too,

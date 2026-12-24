@@ -3,25 +3,25 @@
 //! elevated Open tabs card alone (SB-119); and in Zen mode, the floating left-edge Open tabs
 //! card (`zen_shelf_card`, `P-ZEN-01`).
 
-use rune::{El, Live, col, el, icon, row, text};
+use rune::{El, Live, col, el, row, text};
 
 use super::super::V;
 use super::super::panel;
 use super::super::styles::{INTER_FEATURES_COUNT, medium, nav};
 use super::super::tokens::{Elevation, Zone, border, space};
-use super::super::icons::note_sort_icon_of;
-use super::super::components::{Button, CARD_BORDER, panel_card, panel_scroll, section_header};
-use super::parts::{COUNT_TEXT, END_TEXT, GAP, INSET, LABEL_H, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X, label_row};
+use super::super::icons::FUNNEL_SIMPLE;
+use super::super::components::{CARD_BORDER, IconButton, IconButtonSize, ToggleKind, panel_card, panel_scroll, section_header};
+use super::parts::{COUNT_TEXT, GAP, INSET, LABEL_H, ROW_H, ROW_PX, ROW_TEXT, label_row};
 use super::{shelf, tree};
 use crate::app::App;
 use crate::roles::Roles;
 
 /// Outer top margin above the elevated Open card directly beneath the 40 pt header.
 const CARD_MT: f32 = 4.0;
-/// The card's padding on each side: its text starts at the rows' text edge.
-pub(super) const CARD_PX: f32 = TEXT_X - INSET - CARD_BORDER;
-/// Header height inside the elevated Open card ("Open  4 open", `36 pt` on 4 pt grid).
-const CARD_HEAD_H: f32 = 36.0;
+/// The card's padding on each side (`16 pt` outer corner alignment: `8 pt` list pad + `8 pt` row pad).
+pub(super) const CARD_PX: f32 = space::PAD_CARD_MODAL - CARD_BORDER;
+/// Header height inside the elevated Open card ("Open  4 open", `44 pt` for equal corner alignment).
+const CARD_HEAD_H: f32 = 44.0;
 /// Maximum pinned note rows shown before the `PINNED` section scrolls (`P-SIDE-03`).
 const MAX_AUTO_PINNED: usize = 5;
 /// The room above the vault's label.
@@ -29,10 +29,10 @@ const VAULT_TOP: f32 = 2.0;
 
 /// The elevated card's outer height for inner list content `rows` tall.
 fn shelf_h(rows: f32) -> f32 {
-    2.0 * CARD_BORDER + CARD_HEAD_H + rows
+    2.0 * CARD_BORDER + CARD_HEAD_H + 2.0 * space::PAD_CARD_COMPACT + rows
 }
 
-/// The `PINNED · N` section rendered cleanly above the Notes tree when at least one valid pinned
+/// The `PINNED` section rendered cleanly above the Notes tree when at least one valid pinned
 /// note exists (`P-SIDE-03`).
 fn pinned_el(v: V) -> Option<El> {
     let pinned = v.s.pinned_notes();
@@ -45,7 +45,7 @@ fn pinned_el(v: V) -> Option<El> {
         .mx(INSET)
         .px(ROW_PX)
         .center_y()
-        .child(section_header(v.p, &format!("Pinned · {}", pinned.len()), false));
+        .child(section_header(v.p, "Pinned", false));
     let list = tree::pinned_list(v, &pinned);
     let body = if pinned.len() > MAX_AUTO_PINNED {
         let cap = MAX_AUTO_PINNED as f32 * ROW_H + (MAX_AUTO_PINNED - 1) as f32 * GAP + panel::RING_ROOM;
@@ -98,7 +98,7 @@ fn shelf_el(v: V, n: usize) -> El {
         .child(head)
         .child(panel_scroll("shelf-scroll", shelf::rows(v, false)).grow(1.0));
     panel_card(p, "shelf", Elevation::Card, body)
-        .mx(space::PX_8)
+        .mx(INSET)
         .mt(CARD_MT)
 }
 
@@ -112,7 +112,7 @@ fn card_header(v: V, n: usize) -> El {
         .w_full()
         .h(CARD_HEAD_H)
         .pl(CARD_PX)
-        .pr(END_TEXT - CARD_BORDER)
+        .pr(CARD_PX)
         .gap(space::PX_8)
         .center_y()
         .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], c.hairline)
@@ -122,23 +122,22 @@ fn card_header(v: V, n: usize) -> El {
         .child(el().grow(1.0))
 }
 
-/// Compact right-aligned sort trigger (`A–Z`, `Modified`, `Created`) on the vault caption row
-/// (`P-SIDE-03`). Uses canonical `Button::ghost` and opens `MenuOf::NoteSort` anchored below it.
+/// Compact right-aligned funnel-simple sort trigger on the vault caption row (`P-SIDE-03`).
+/// Uses canonical `IconButton` (`Sm`) and opens `MenuOf::NoteSort` anchored below it.
 fn sort_button(v: V) -> El {
     let p = v.p;
-    let c = Roles::panel(p);
     let sort = v.s.note_sort;
-    let sort_icon = note_sort_icon_of(sort);
+    let dir = v.s.note_sort_dir;
     let menu_open = v.s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::NoteSort));
     let sort_rect = Live::new([0.0; 4]);
     let anchor = sort_rect.clone();
-    Button::ghost(p, "notes-sort", sort.label())
-        .sm()
+    let tip = format!("Sort notes: {} ({})", sort.label(), dir.label());
+    IconButton::new(p, "notes-sort", &FUNNEL_SIMPLE, tip.clone())
+        .size(IconButtonSize::Sm)
         .zone(Zone::Panel)
-        .leading(icon(sort_icon, 11.0).key(format!("notes-sort-{}", sort_icon.name.to_lowercase())).color(c.faint))
+        .toggle(ToggleKind::PanelActive(menu_open))
         .expanded(menu_open)
-        .aria_label(format!("Sort notes: {}", sort.label()))
-        .help(format!("Sort notes: {} (click to change)", sort.label()))
+        .aria_label(tip)
         .focus_stop()
         .keeps_text_selection()
         .on_press(move |s: &mut App, tx| {
@@ -150,9 +149,6 @@ fn sort_button(v: V) -> El {
             };
             s.toggle_note_sort_menu(pos, tx);
         })
-        .px(END_TEXT)
-        .gap(space::GAP_TIGHT)
-        .radius(RADIUS)
         .tab_index(-1)
         .drawn_rect_into(&sort_rect)
 }

@@ -6,7 +6,7 @@ events: tap:canvas:Canvases|Scroll.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0
 expect: rect:canvas-peek: [390.0, 130.5, 740.0, 580.0]
 expect: rect:canvas-card:n1: [560.0, 249.0, 400.0, 275.0]
 expect: rect:cv:n1:pb-822c18bbc8535044-0: [561.25, 85.25, 397.5, 57.5]
-expect: rect:peek:pb-822c18bbc8535044-0: [390.0, -8.5, 740.0, 46.0]
+expect: rect:peek:pb-822c18bbc8535044-0: [390.0, -0.5, 740.0, 46.0]
 --- before
 # Long note
 

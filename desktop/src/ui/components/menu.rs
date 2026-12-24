@@ -20,10 +20,11 @@ use crate::ui::V;
 use crate::ui::icons::{CHECK, CHEVRON_RIGHT};
 use crate::ui::panel;
 use crate::ui::styles::{self, nav};
-use crate::ui::tokens::{Zone, border, motion, radius, size, space, state};
+use crate::ui::tokens::{Zone, motion, radius, size, space, state};
 
-/// Menu panel inner padding (`4 pt`).
-pub const MENU_PAD: f32 = space::PX_4;
+/// Menu panel inner padding (`8 pt` — equal X/Y corner clearance at all 4 corners so `6 pt`
+/// rounded menu rows cleanly clear the `12 pt` outer `radius::DIALOG` corner).
+pub const MENU_PAD: f32 = space::PAD_CARD_COMPACT;
 /// Menu leading icon box (`14 pt`).
 pub const MENU_ICON: f32 = 14.0;
 /// Fixed trailing indicator slot width (`16 pt`) reserved on checkable/radio and submenu menus so
@@ -128,24 +129,18 @@ pub fn push_menu_sep(entries: &mut Vec<MenuEntry>) {
     }
 }
 
-/// Horizontal 0.5 pt hairline menu separator inside an 8 pt slot.
+/// Horizontal 0.5 pt hairline menu separator inside an 8 pt slot, inset to padding with edge fade.
 pub fn menu_sep(p: &Pal) -> El {
-    row()
-        .w_full()
-        .h(MENU_SEP_H)
-        .px(space::PX_8)
-        .center_y()
-        .inert()
-        .child(el().w_full().h(border::HAIRLINE).fill(p.line))
+    super::divider::Divider::horizontal(p).sm().slot(MENU_SEP_H).el()
 }
 
 /// Shared uppercase caption header + hairline divider for lightweight quick-picker popups.
 pub fn picker_head(title: &str, p: &Pal) -> (Option<El>, f32) {
-    let head_h = (14.0 + space::PX_8 + space::PX_4 + MENU_SEP_H).ceil();
+    let head_h = (14.0 + space::PX_4 + space::PX_4 + MENU_SEP_H).ceil();
     let head = Some(
         col()
             .w_full()
-            .child(styles::caption(title, true, p).pt(space::PX_8).px(space::PX_8).pb(space::PX_4))
+            .child(styles::caption(title, true, p).pt(space::PX_4).px(space::PX_8).pb(space::PX_4))
             .child(menu_sep(p)),
     );
     (head, head_h)
@@ -326,12 +321,7 @@ fn render_menu_surface(
                         .justify_start()
                         .child(el().size(3.0, 12.0).radius(1.5).fill(col))
                 } else {
-                    let themed = if it.destructive || is_checked {
-                        ic_ink
-                    } else {
-                        crate::ui::icons::themed_icon_ink(p, p.bg, it.icon, ic_ink, false)
-                    };
-                    icon(it.icon, MENU_ICON).color(themed)
+                    icon(it.icon, MENU_ICON).color(ic_ink)
                 };
 
                 let mut r = row()
@@ -577,14 +567,14 @@ pub fn confirm_popover(
     on_confirm: impl Fn(&mut App, &mut Tx) + 'static,
 ) -> El {
     let p = v.p;
-    let w = 260.0;
-    let h = 104.0;
+    let w = 268.0;
+    let h = 112.0;
     let (x, y) = menu_pos(v.vw, v.vh, at, w, h);
     popup_frame(col(), p)
         .key(key)
         .absolute(x, y)
         .w(w)
-        .padding(space::PX_12)
+        .padding(space::PAD_CARD_MODAL)
         .gap(space::PX_12)
         .radius(radius::DIALOG)
         .role("alertdialog")

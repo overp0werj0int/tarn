@@ -8,7 +8,7 @@
 
 use rune::{Color, El, ScrollFade, ScrollSpec, col, el};
 
-use crate::roles::{Roles, mix};
+use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::tokens::{Elevation, border, radius, size, space};
 
@@ -22,7 +22,7 @@ pub const POPUP_SCROLL_FADE: f32 = space::SCROLL_FADE_PANEL;
 /// Maximum width of an in-place citation/wikilink bloom card (`360 pt`, `P-PRV-05`).
 pub const BLOOM_MAX_W: f32 = 360.0;
 /// Internal padding of a bloom card (`12 pt`, `P-PRV-05`).
-pub const BLOOM_PAD: f32 = space::PX_12;
+pub const BLOOM_PAD: f32 = space::PAD_CARD;
 /// Minimum viewport clearance kept around a bloom card (`12 pt`).
 pub const BLOOM_MARGIN: f32 = space::PX_12;
 
@@ -94,20 +94,17 @@ pub fn popup_scroll(scroll_key: impl Into<String>, max_h: f32, content: El) -> E
         .child(content)
 }
 
-/// Outer modal dialog frame: `radius::DIALOG` (12 pt), page background, 0.5 px hairline border
-/// lifted on dark themes so the card edge separates cleanly from the scrim, and `Elevation::Dialog`.
+/// Outer modal dialog frame: `radius::DIALOG` (12 pt), page background, and unified
+/// `Elevation::Dialog` hairline border + soft shadow from `ui/tokens.rs`.
 pub fn dialog_frame(p: &Pal, key: impl Into<String>, max_w: Option<f32>) -> El {
-    let c = Roles::new(p);
-    let edge = if p.dark { mix(c.bg, c.text, 0.20) } else { c.hairline };
     let mut e = el()
         .key(key.into())
         .radius(radius::DIALOG)
-        .fill(p.bg)
-        .border(border::HAIRLINE, edge);
+        .fill(p.bg);
     if let Some(mw) = max_w {
         e = e.w_full().max_w(mw);
     }
-    Elevation::Dialog.apply(e, p, 1.0)
+    Elevation::Dialog.frame(e, p, 1.0)
 }
 
 /// Centered modal plane with uniform `space::DIALOG_MARGIN` (24 pt) horizontal clearance.
@@ -115,14 +112,13 @@ pub fn dialog_plane() -> El {
     col().center().px(space::DIALOG_MARGIN)
 }
 
-/// Lightweight popup backing (menus, find bar, layout picker): page background, 0.5 px hairline
-/// border, and theme-aware `Elevation::Popup`.
+/// Lightweight popup backing (menus, find bar, layout picker): page background and unified
+/// `Elevation::Popup` hairline border + soft shadow from `ui/tokens.rs`.
 pub fn popup_frame(e: El, p: &Pal) -> El {
-    let c = Roles::new(p);
-    Elevation::Popup.apply(e.fill(c.bg).border(border::HAIRLINE, c.hairline), p, 1.0)
+    Elevation::Popup.frame(e.fill(p.bg), p, 1.0)
 }
 
-/// Floating bar corner radius and 0.5 px hairline (formatting toolbar and find bar).
+/// Floating bar corner radius and unified 0.5 px hairline (formatting toolbar and find bar).
 pub fn bar_edge(e: El, c: &Roles) -> El {
     e.radius(radius::CONTROL).border(border::HAIRLINE, c.hairline)
 }

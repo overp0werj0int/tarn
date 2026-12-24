@@ -1209,7 +1209,7 @@ fn peek_overlay(v: V, pv: &crate::canvas_app::CanvasSideView, sw: f32, sh: f32) 
     let c = Roles::new(p);
     let pw = (sw - 64.0).clamp(360.0, 740.0);
     let ph = (sh - 64.0).clamp(280.0, 580.0);
-    let body_h = (ph - 40.0).max(160.0);
+    let body_h = (ph - 48.0).max(160.0);
     let mut spec = NoteViewSpec::peek(pv.file.clone(), pv.mode, pv.layout, [pw, body_h]);
     if pv.mode != Mode::Map
         && !matches!(pv.layout, Some(crate::note_view::ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba)))
@@ -1248,8 +1248,8 @@ fn peek_overlay(v: V, pv: &crate::canvas_app::CanvasSideView, sw: f32, sh: f32) 
     let header = row()
         .key("canvas-peek-header")
         .w_full()
-        .h(40.0)
-        .px(space::PX_12)
+        .h(48.0)
+        .px(space::PAD_CARD)
         .gap(space::PX_8)
         .center_y()
         .child(
@@ -3717,8 +3717,7 @@ fn fmt_popout(p: &crate::theme::Pal, label: impl Into<String>) -> El {
         .key("canvas-format-subbar")
         .label(label)
         .w(FMT_POPOUT_W)
-        .px(space::PX_12)
-        .py(space::PX_12)
+        .padding(space::PAD_CARD)
         .gap(space::PX_12)
         .radius(radius::DIALOG)
         .on_press(|_: &mut App| {})

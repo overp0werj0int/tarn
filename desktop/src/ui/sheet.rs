@@ -11,8 +11,9 @@ use rune::{El, Key, KeyEvent, ScrollFade, ScrollSpec, TextHighlight, Tx, col, el
 
 use super::V;
 use super::components::{
-    Button, Control, MAX_SUBTASK_DOTS, MiniCard, ProgressRailSize, TagBadge, branch_bar, dots, error_line, key_hint,
-    mini_button, progress_summary, status_toggle, subtask_progress,
+    Button, Control, MAX_SUBTASK_DOTS, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard,
+    ProgressRailSize, TagBadge, branch_bar, dots, error_line, key_hint, mini_button, progress_summary, status_toggle,
+    subtask_progress,
 };
 use super::icons;
 use super::layer::Card;
@@ -31,11 +32,11 @@ use crate::roles::Roles;
 use crate::sheet::{CardView, EDITOR, Scope, Sheet};
 use crate::theme;
 
-const PAD_X: f32 = space::PAD_DIALOG;
-const HEADER_H: f32 = 48.0;
-const BODY_PY: f32 = space::PX_24;
+const PAD_X: f32 = MINI_CARD_PAD;
+const HEADER_H: f32 = MINI_CARD_HEADER_H;
+const BODY_PY: f32 = space::PX_20;
 const BODY_GAP: f32 = space::GAP_SECTION;
-const FOOTER_H: f32 = 44.0;
+const FOOTER_H: f32 = MINI_CARD_FOOTER_H;
 const FADE: f32 = space::SCROLL_FADE_DIALOG;
 /// Matches the 20 pt height of the footer's `kbd` key caps.
 const KEY_ROW: f32 = 20.0;
@@ -531,7 +532,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
         .key("card-sheet-header")
         .w_full()
         .px(PAD_X)
-        .pt(space::PX_16)
+        .pt(PAD_X)
         .pb(space::PX_8)
         .gap(space::PX_12)
         .child(meta)
@@ -648,7 +649,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
         .w_full()
         .min_h(FOOTER_H)
         .px(PAD_X)
-        .py(space::PX_12)
+        .py(PAD_X)
         .gap(space::PX_12)
         .center_y()
         .child(foot)
@@ -664,7 +665,6 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     let mut frame = MiniCard::new(v.p, "sheet-pop", "sheet-chrome", aria)
         .card_key("card-sheet")
         .width(w)
-        .bar_inset(space::PX_16 - 2.0, space::PX_12)
         .pin_actions(card.editing && (armed || sh.problem.is_some()))
         .anchor(focus_anchor)
         .action(leading_btn)
@@ -774,7 +774,7 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
         .w_full()
         .min_h(FOOTER_H)
         .px(PAD_X)
-        .py(space::PX_12)
+        .py(PAD_X)
         .center_y()
         .child(foot);
 

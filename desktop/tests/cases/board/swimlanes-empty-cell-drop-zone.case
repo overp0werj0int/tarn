@@ -2,7 +2,7 @@ A card held over an empty swimlane cell shows the drop zone there while it is ov
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: tap:board-swimlanes@0.2 drag:board-card:2124323401153587256>0,130,2.0@0.6
 at: 2.2
-expect: rect:board-lane-drop:10856064137881781609:tag:docs: [308.0, 310.0, 280.0, 56.0]
+expect: rect:board-lane-drop:10856064137881781609:tag:docs: [308.0, 318.0, 280.0, 60.0]
 expect: rect:board-lane-add:10856064137881781609:tag:docs: None
 --- before
 ---

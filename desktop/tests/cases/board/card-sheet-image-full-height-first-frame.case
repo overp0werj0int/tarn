@@ -4,7 +4,7 @@ file: attachments/wide.png ../map/fixtures/wide.png
 events: key:Down@1.0 type:_@2.0
 at: 2.02
 expect: rect:sheet-pop: [310.0, 136.5, 660.0, 527.0]
-expect: rect:page-img:8: [334.0, 223.5, 612.0, 382.5]
+expect: rect:page-img:8: [326.0, 223.5, 628.0, 392.5]
 --- before
 ---
 kanban-plugin: board

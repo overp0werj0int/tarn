@@ -614,15 +614,16 @@ fn surfaces_and_elevation_section(v: V) -> El {
         col()
             .key("gallery-popup-demo")
             .w(240.0)
-            .padding(space::PX_12)
+            .padding(space::PAD_CARD)
             .gap(space::PX_4)
+            .radius(radius::DIALOG)
             .child(label("popup_frame", styles::control_medium(), p.ink))
-            .child(text("Popover surface with Elevation::Popup and radius::FIELD.").font(styles::desc()).color(p.mute).wrap()),
+            .child(text("Popover surface with Elevation::Popup and radius::DIALOG.").font(styles::desc()).color(p.mute).wrap()),
         p,
     );
 
     let dialog_demo = dialog_frame(p, "gallery-dialog-demo", Some(280.0))
-        .padding(space::PX_16)
+        .padding(space::PAD_CARD_MODAL)
         .gap(space::PX_6)
         .child(label("dialog_frame", styles::row_title(), p.ink))
         .child(text("Modal card surface with Elevation::Dialog and radius::DIALOG.").font(styles::desc()).color(p.mute).wrap());
@@ -638,14 +639,15 @@ fn surfaces_and_elevation_section(v: V) -> El {
                 .child(
                     row()
                         .w_full()
-                        .px(space::PX_16)
-                        .py(space::PX_10)
+                        .h(super::components::MINI_CARD_HEADER_H)
+                        .px(super::components::MINI_CARD_PAD)
+                        .center_y()
                         .child(label("MiniCard header", styles::control_medium(), p.ink)),
                 )
                 .child(el().w_full().h(1.0).fill(p.line)),
             col()
                 .w_full()
-                .padding(space::PX_16)
+                .padding(super::components::MINI_CARD_PAD)
                 .child(text("Shared header / body / footer modal frame with top-right mini_bar.").font(styles::desc()).color(p.mute).wrap()),
             col()
                 .w_full()
@@ -653,8 +655,10 @@ fn surfaces_and_elevation_section(v: V) -> El {
                 .child(
                     row()
                         .w_full()
-                        .px(space::PX_16)
-                        .py(space::PX_8)
+                        .min_h(super::components::MINI_CARD_FOOTER_H)
+                        .px(super::components::MINI_CARD_PAD)
+                        .py(super::components::MINI_CARD_PAD)
+                        .center_y()
                         .child(key_hint(p, "Esc", "Close", p.mute)),
                 ),
         );

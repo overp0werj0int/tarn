@@ -315,11 +315,7 @@ impl<'a> IconButton<'a> {
                 Zone::Panel => c.text,
                 Zone::Chrome | Zone::Page => p.ink,
             };
-            let rest = self.zone.icon_rest(p);
-            match &self.glyph {
-                GlyphContent::Icon(ic) => crate::ui::icons::themed_tint(p, self.zone.bg(p), ic, rest, hot),
-                GlyphContent::Text(_) => (rest, hot),
-            }
+            (self.zone.icon_rest(p), hot)
         });
 
         let key = self.key.clone();

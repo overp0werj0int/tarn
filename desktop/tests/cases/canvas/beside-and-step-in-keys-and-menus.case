@@ -3,7 +3,7 @@ note: Long.md
 state: {"left_open": true}
 at: 5.0
 events: tap:canvas:Canvases|Keys.canvas@0.2 tap:canvas-card:m@0.5 key:Enter@0.8 key:Tab@1.1 type:Child@1.4 key:Enter@1.8 type:_@2.1 key:Escape@2.4 key:Escape@2.6 tap:canvas-card:p@2.85 type:l@3.1 key:Escape@3.35 key:Enter+cmd@3.6 tap:canvas-beside-mode-map@3.85 tap:beside:map-node:5@4.05 key:Delete@4.25 key:s+cmd@4.45 rtap:beside:map-node:1@4.65
-expect: rect:node-menu: [1048.0, 471.42, 224.0, 248.0]
+expect: rect:node-menu: [1041.0, 471.42, 231.0, 256.0]
 expect: file:Canvases/Keys.canvas: Canvases/Keys.canvas (263 bytes)
 --- before
 # Root

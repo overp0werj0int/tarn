@@ -5,26 +5,26 @@ use crate::roles::Roles;
 use rune::{Color, Key, KeyEvent, Span, Tx, col, el, icon, rich, row, text, text_input};
 
 use super::V;
-use super::components::{Hint, TagBadge, TagTone, kbd, key_hint, label, tag_badge};
+use super::components::{Divider, Hint, TagBadge, TagTone, kbd, key_hint, label, tag_badge};
 use super::icons::{self, LOCK, WARNING};
 use super::layer::Card;
 use super::styles::{self, nav};
-use super::tokens::{Zone, border, motion, radius, size, space};
+use super::tokens::{Zone, motion, radius, size, space};
 use crate::app::{App, PalMode, Palette};
 use crate::commands::{self, CmdIcon, PalSection, pal_data};
 use crate::keymap::Ctx;
 
-const HEAD_H: f32 = 48.0;
+const HEAD_H: f32 = 56.0;
 const PILL_H: f32 = size::CONTROL_BAR;
 const SCOPE_BAR_H: f32 = 36.0;
 const SEC_HDR_H: f32 = 24.0;
 const SEC_TOP_GAP: f32 = space::PX_4;
 const LAYER_BOTTOM: f32 = 20.0;
-/// Match regular in-app menus (`ui/menu.rs`): 30 pt row height, 4 pt list padding, 1 pt row gap,
-/// 14 pt leading Phosphor icon, and `styles::nav(scale::CONTROL, false)` labels.
+/// Match regular in-app menus (`ui/menu.rs`): 28 pt row height, 8 pt list corner padding, 1 pt
+/// row gap, 14 pt leading Phosphor icon, and `styles::nav(scale::CONTROL, false)` labels.
 const ROW_H: f32 = size::MENU_ROW;
 const ROW_GAP: f32 = space::GAP_MICRO;
-const LIST_PAD: f32 = space::PX_4;
+const LIST_PAD: f32 = space::PAD_CARD_COMPACT;
 const MENU_ICON: f32 = 14.0;
 /// Cap for dimmed directory prefixes before a note name so the note name keeps most of the row.
 const PREFIX_MAX_W: f32 = 180.0;
@@ -114,7 +114,7 @@ fn section_hdr(p: &crate::theme::Pal, sec: PalSection, count: usize, first: bool
     let mut r = row()
         .key(sec.key())
         .w_full()
-        .px(space::PX_12)
+        .px(space::PX_8)
         .center_y()
         .transition(rune::Transition::none())
         .child(text(section_title(sec, count, empty_all)).font(cap_font).color(ink));
@@ -207,10 +207,9 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
             .px(space::PX_16)
             .gap(space::PX_8)
             .center_y()
-            .border_sides([0.0, 0.0, border::HAIRLINE, 0.0], p.line)
-            .border_layout()
             .role("tablist")
-            .label("Palette scope");
+            .label("Palette scope")
+            .child(Divider::horizontal(p).key("pal-scopes-div").md().pin_bottom());
         for scope in PalMode::SCOPES {
             let on = d.mode == scope;
             let mut pill = TagBadge::new(p, scope.label())
@@ -312,7 +311,7 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
         } else if it.done {
             p.mute
         } else {
-            super::icons::themed_icon_ink(p, p.bg, glyph, icon_rest, false)
+            icon_rest
         };
         let lead_icon = icon(glyph, MENU_ICON).color(ic_ink);
         let lock_badge = (it.locked || it.unlocked).then(|| {
@@ -395,7 +394,7 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
                         .h(ROW_H)
                         .w_full()
                         .gap(space::GAP_CONTROL)
-                        .px(space::PX_12)
+                        .px(space::PX_8)
                         .center_y()
                         .radius(radius::CONTROL)
                         .transition(rune::Transition::none())

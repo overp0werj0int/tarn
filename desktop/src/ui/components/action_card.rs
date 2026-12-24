@@ -32,7 +32,7 @@ pub fn action_card(
         .center_y()
         .radius(radius::DIALOG)
         .fill(p.bg)
-        .border(border::HAIRLINE, p.line)
+        .border(border::HAIRLINE, border::surface(p))
         .border_layout()
         .role("button")
         .label(title_str.clone());

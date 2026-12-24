@@ -17,7 +17,7 @@ use crate::roles::Roles;
 
 const ROW_H: f32 = size::MENU_ROW;
 const ROW_GAP: f32 = space::GAP_MICRO;
-const LIST_PAD: f32 = space::PX_4;
+const LIST_PAD: f32 = space::PAD_CARD_COMPACT;
 const LAYER_BOTTOM: f32 = 20.0;
 
 pub(super) fn tag_picker(v: V, tp: &TagPicker) -> Card {
@@ -136,7 +136,7 @@ fn section_hdr(p: &crate::theme::Pal, key: &'static str, title: &'static str) ->
         .key(key)
         .w_full()
         .h(size::CONTROL_BAR)
-        .px(space::PX_12)
+        .px(space::PX_8)
         .center_y()
         .child(styles::caption(title, true, p))
 }
@@ -154,7 +154,7 @@ fn tag_row(
         .key(format!("tag-picker-row:{i}"))
         .w_full()
         .h(ROW_H)
-        .px(space::PX_12)
+        .px(space::PX_8)
         .gap(space::GAP_CONTROL)
         .center_y()
         .radius(radius::CONTROL)

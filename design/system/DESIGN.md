@@ -78,7 +78,12 @@ radius vocabulary, and hairline border system (while preserving all 15 Tarn colo
 
 - Spacing grid: 4 pt base unit (`4, 8, 12, 16, 20, 24, 28, 32`) plus `1` and `2` micro steps,
   `8 pt` element gap (`GAP_FIELD` / `GAP_CONTROL`), `12 pt` input/button padding (`16 pt` for
-  primary Md buttons), and `24 pt` modal/card padding (`PAD_DIALOG`).
+  primary Md buttons), symmetric 4-corner card padding (`PAD_CARD_COMPACT` = `8 pt` for popup
+  menus, dropdowns, autocomplete, panel-card lists, and board columns; `PAD_CARD` = `12 pt` for
+  board task cards, bloom previews, canvas peek header, and canvas formatting popout;
+  `PAD_CARD_MODAL` = `16 pt` for `MiniCard` sheets, `PickerModal` Command Palette & Tag Picker,
+  Settings, Layout Picker, confirmation popovers, and Welcome action cards, matching the
+  sidebar's `16 × 16 pt` corner alignment), and `24 pt` form dialog padding (`PAD_DIALOG`).
 - Linear radius vocabulary (`2 / 4 / 6 / 12 / 9999`): `SMALL` (2) for micro indicators, `INNER`
   (4) for badges, tags, key caps, checkboxes, and inner pills inside `6 pt` tracks, `CONTROL` /
   `FIELD` (6) for all buttons (primary, outline, ghost, icon), inputs (panel & dialog), list/menu
@@ -97,7 +102,7 @@ radius vocabulary, and hairline border system (while preserving all 15 Tarn colo
   behind both full-height sidebars and frames the main surface `MAIN_TOP` (8) from the top edge
   with `DIALOG` (12) rounded top corners beside each open sidebar and a `0.5 pt`
   `Roles::panel(p).hairline` border, returning to full-bleed `p.bg` when both sidebars close or
-  Zen mode is active; side-panel rows share 28 with 8 inset and text at 16.
+  Zen mode is active; side-panel rows share 28 with 16 inset and text at 24.
 - Icon sizes couple to button size: 12 in 24 pt mini-bars and find bar, 14 in 24 pt title bar
   and 28 pt panel or dialog close buttons, 16 in the 28 pt formatting toolbar, 10 for fold
   chevrons.
@@ -107,24 +112,24 @@ radius vocabulary, and hairline border system (while preserving all 15 Tarn colo
 
 ## Elevation
 
-`tokens::Elevation` implements Linear's hairline-first elevation hierarchy using neutral black
-shadows calibrated for light and dark themes across every Tarn colourscheme: `Toolbar`
-(`--shadow-sm`, `0 2px 4px`, for mini-bars, formatting toolbar, zen pill, toasts, tooltips,
-canvas HUDs), `Card` (`--shadow-subtle`, inset `1px` hairline border with zero outer drop shadow
-for embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`--shadow-subtle-4`,
-inset top edge highlight on dark + `1px` ring + compact `0 4px 12px` drop shadow for menus, find
-bar, layout picker, Zen floating tabs card, top-bar Open tabs dropdown), `Dialog` (`--shadow-xl`,
-inset top edge highlight on dark + `1px` ring + `0 4px 32px` shadow for Settings, Lock, Trash,
-Palette, Help, Edit sheet, Lightbox), `Segment` (`0 1px 2px` + `1px` ring for raised active
-segments and primary CTA buttons), `Knob` (switch knob), and `SelectionGlass` (`--shadow-sm`,
-`0 2px 4px`). Docked side panels sit seamlessly on `p.side` with no shadow or panel divider border
-(the framed main surface's `0.5 pt` `Roles::panel(p).hairline` supplies the edge, while
-narrow-window overlay drawers keep compact `drawer_shadow` and a `0.5 pt` hairline). Floating
-minibars apply `group_opacity` directly on the pill rather than on a clipped ancestor wrapper so
-opacity fades never clip their shadow into a rectangle. Scrollable board columns and swimlanes
-use native alpha fades (`El::scroll_fade`) rather than painted opaque gradient slabs, while
-click-to-reveal overflowing Board cards and Map nodes/cards clip cleanly and signal overflow with
-the shared triple-dots indicator (`overflow_dots_row` / `overflow_dots_badge`).
+`tokens::Elevation` and `tokens::border` (`border::surface`, `border::panel`, `Elevation::border_spec`,
+`Elevation::shadows`, `Elevation::frame`) are the single source of truth for all surface hairline
+borders and neutral drop shadows across every light and dark Tarn colourscheme (with no hard outer
+black ring shadows): `Toolbar` (`0 2px 4px`, for mini-bars, formatting toolbar, zen pill, toasts,
+tooltips, canvas HUDs), `Card` (`0.5 pt` `border::panel` hairline with zero outer drop shadow for
+embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`0.5 pt` `border::surface`
+hairline + `0 4px 12px` drop shadow for menus, find bar, layout picker, Zen floating tabs card,
+top-bar Open tabs dropdown, autocomplete, bloom cards), `Dialog` (`0.5 pt` `border::surface`
+hairline + `0 4px 32px` shadow for Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox,
+Peek), `Segment` (`0 1px 2px` for raised active segments and primary CTA buttons), `Knob` (switch
+knob), and `SelectionGlass` (`0 2px 4px`). Docked side panels sit seamlessly on `p.side` with no
+shadow or panel divider border (the framed main surface's `0.5 pt` `border::panel` supplies the
+edge, while narrow-window overlay drawers keep compact `drawer_shadow` and a `0.5 pt` hairline).
+Floating minibars apply `group_opacity` directly on the pill rather than on a clipped ancestor
+wrapper so opacity fades never clip their shadow into a rectangle. Scrollable board columns and
+swimlanes use native alpha fades (`El::scroll_fade`) rather than painted opaque gradient slabs,
+while click-to-reveal overflowing Board cards and Map nodes/cards clip cleanly and signal overflow
+with the shared triple-dots indicator (`overflow_dots_row` / `overflow_dots_badge`).
 
 ## Motion
 
@@ -174,7 +179,7 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/button.rs` | `Button`, `ButtonSize::{Sm(24), Md(32)}`, `ButtonVariant::{Primary, Outline, AccentOutline, Ghost, GhostAccent, Pill, PillError, Destructive, ArmedDestructive}` | All text buttons, inline ghost actions ("Show all", Undo/Dismiss, vault switcher), and status pills ("Single file", sync status). |
 | `components/icon_button.rs` | `IconButton`, `IconButtonSize::{Sm(24), Md(28)}`, `ToggleKind::{Switch, PanelActive, AccentSwitch, Radio}` | All icon buttons, text micro-toggles (`Aa`/`W`/`−`/`+`/zoom), hover-only inline row buttons (`on_press_pointer`), and rotating disclosure chevrons (`IconButton::disclosure`). Every active toggle across sidebar, topbar, find bar, mini-bars, and panels shares the single unified active-control surface in `Highlight::apply_active_control` (`Highlight::active_fill` + `1 pt` `Highlight::active_border`), matching `segmented_toolbar`'s active segment (`Highlight::apply_active_control_on`). |
 | `components/mini_bar.rs` | `mini_bar`, `mini_bar_at`, `mini_button`, `mini_button_at`, `toolbar_surface` | Floating pill action bars delegating buttons to `IconButton` (zoom-scalable on Map). |
-| `components/mini_card.rs` | `MiniCard` | Modal mini-cards with shared header/footer hover zone and top-right `mini_bar` (`×` always rightmost): Edit sheet, Card mini-window, Help sheet, Lightbox. |
+| `components/mini_card.rs` | `MiniCard`, `MINI_CARD_PAD`, `MINI_CARD_HEADER_H`, `MINI_CARD_FOOTER_H` | Modal mini-cards with symmetric `16 × 16 pt` 4-corner alignment (`56 pt` header, `52 pt` footer, top-right `mini_bar` inset `14 × 14 pt` so `×` sits `16 × 16 pt` from the corner, `×` always rightmost): Edit sheet, Card mini-window, Help sheet, Lightbox, Expanded Table, Expanded Mermaid. |
 | `components/input.rs` | `InputSize::{Panel(28), Dialog(32)}`, `input_frame`, `password_field`, `literal_field`, `secret_display`, `area_frame`, `mono_box`, `Hint` | All bordered inputs, password fields with reveal toggle, read-only monospace URL/endpoint boxes, and multiline areas. Every text field's placeholder is set with `Hint::hint`, which leads it with a four-per-em space so the focused caret never sits on its first letter (`field_placeholders_clear_the_caret`). |
 | `components/search_field.rs` | `SearchField`, `SearchFieldVariant::{Framed(InputSize), Header}` | Unified search/filter input with leading icon/chips, inline clear `IconButton(Sm)`, and optional trailing `<kbd>` hint (Sidebar, Settings, Palette, Tag Picker, Help). |
 | `components/choice.rs` | `CHECKBOX_STROKE_W` (1 pt), `CheckboxSize::{Sm(14), Md(16)}`, `checkbox_box`, `checkbox_box_sized`, `checkbox_control`, `choice_card`, `choice_pill` | All square checkboxes (Board Tags menu, Tag Picker, MCP tools, Board subtasks, Preview prose tasks, Map task boxes; `checkbox_box` uses `Sm` 14 × 14, every size shares a fixed `1 pt` border stroke with no scale multiplier, and an open box's outline is `p.mark` lifted to `3.2:1` on `p.bg` and `p.side`, since the outline is the control), radio choice cards (Settings, Map Layout Picker), and selectable pills (Settings accent/sync/MCP). |
@@ -186,7 +191,7 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/kbd.rs` | `Keycap`, `kbd`, `kbd_spacer`, `kbd_measure_w`, `key_hint`, `normalize_label` (single `Ctrl+K` golden size) | All `<kbd>` badges and `key + caption` hints across Ctrl-K Palette, Tag Picker, Keyboard Help, Settings → Shortcuts, menus, sidebar, sheets, lightbox, layouts, toasts, and autocomplete. |
 | `components/badge.rs` | `TagBadge`, `TagTone::{Accent, Neutral, Tinted}`, `TagBadge::inline` (the chip as a span inside wrapping text), `tag_badge`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `progress_summary`, `subtask_progress`, `subtask_progress_measure_w`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified borderless tag chips (`radius::INNER`; accent and tinted washes are the page `14%` toward the colour in dark themes, `12%` in light, with ink lifted to `4.8:1` on the chip) across Preview frontmatter, Board cards/swimlanes/tags, map node labels and card text (`TagBadge::inline`, MAP-053), Tag Picker, Palette mode dropdown, and Settings; tabular counts, status dots, `2 pt` segmented hairline progress rails (`p.ink` done / `c.faint` pending, `2 pt` gaps up to 24 items collapsing to continuous hairline past 24), drag stack pill, lock/conflict icons, and WCAG error lines. |
 | `components/menu.rs` | `menu_list`, `menu_row`, `menu_item`, `menu_sep`, `picker_head`, `confirm_popover`, `submenu_pos`, `MenuCheck`, `MenuEntry`, `MenuItem`, `MenuSubmenu`, `MENU_TRAILING_SLOT` | All popup menus (`menuitem`, `menuitemradio`, `menuitemcheckbox` with reserved `16 pt` trailing slots, trigger-aligned submenus with `ArrowRight`/`ArrowLeft` and hover-intent triangle grace, and `vh - 32` `scroll_fade` vertical scroll), quick-move pickers, Palette mode dropdown, and anchored confirmation popovers. |
-| `components/picker_modal.rs` | `PickerModal`, `PICKER_TOP_FRAC`, `PICKER_FOOTER_H`, `PICKER_SCROLL_FADE` | Top-anchored (11% offset) modal picker frame with `SearchField::header`, native scroll fade, and 36 pt `key_hint` footer (Command Palette and Tag Picker). |
+| `components/picker_modal.rs` | `PickerModal`, `PICKER_TOP_FRAC`, `PICKER_FOOTER_H`, `PICKER_SCROLL_FADE` | Top-anchored (11% offset) modal picker frame with `56 pt` `SearchField::header`, `8 pt`-padded listbox with native scroll fade, and `52 pt` `key_hint` footer aligning all 4 corners to `16 × 16 pt` (Command Palette and Tag Picker). |
 | `components/empty_state.rs` | `EmptyState`, `EmptyStateSize::{Sm, Md}` | Unified empty states (`Sm` compact caption for Help/Settings/Trash/Tag Picker; `Md` 32 × 32 icon tile + title + subtitle + CTA for Sidebar & Main empty vault and the board with no columns). |
 | `components/diff_view.rs` | `DiffView`, `DiffRow`, `DiffLineKind`, `diff_line_colors` | Unified code/conflict diff block (Preview diff fences and Editor sync-conflict comparison). |
 | `components/selection.rs` | `selection_bar`, `selection_overlay`, `drop_zone`, `fold_pill`, `task_hover_bar` | Shared spatial Board & Map chrome: floating multi-select bar (`BarAction`s: labelled ones as ghost `Button` with glyph, name and `kbd` keycap, then after a divider quiet ones such as Delete as icon `mini_button`s, then Clear), accent border-only selection overlay, dashed drop-zone slot, branch fold pill, and card/node hover action bar (on Board led by a `PX_24` fade into the card's own surface, so the first line dissolves under the buttons). |
@@ -196,6 +201,7 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/connection_dot.rs` | `ConnectionDot`, `ConnectionDotSize::{Sm(8), Md(12)}` | Circular drag-to-connect port handle mounted on the four sides of a selected canvas card or group (`1.5 pt` accent border, accent fill when connecting). |
 | `components/panel_card.rs` | `panel_card`, `panel_scroll`, `section_header`, `active_bar`, `branch_bar`, `CARD_BORDER` | Elevated side-panel card (`shelf` & Zen tabs card), panel scroll with fade, uppercase section headers, 2 pt active edge bar, and 3 pt branch-colour bar. |
 | `components/dialog.rs` | `dialog_frame`, `dialog_plane`, `popup_frame`, `popup_max_h`, `popup_scroll`, `bar_edge`, `faded`, `faded_h`, `SCROLL_FADE`, `POPUP_SCROLL_FADE`, `POPUP_VIEWPORT_MARGIN` | Modal dialog frame (`Elevation::Dialog`), popup frame (`Elevation::Popup`), `vh - 32` capped `El::scroll_fade` popup scroller, bar edge chrome, and scroll-fade overlays. |
+| `components/divider.rs` | `Divider`, `DividerSize::{Sm(8/48), Md(16/96)}`, `DividerOrientation::{Horizontal, Vertical}`, `DividerFade::{None, Smooth, Linear, Ends}` | Canonical quiet hairline divider (`0.5 pt`, `border::divider(p)` matching the main-area topbar seam) ending cleanly at card padding (`PAD_CARD_COMPACT` 8 pt for `Sm` menus/popups/find, `PAD_CARD_MODAL` 16 pt for `Md` `Ctrl+K`/Help/Tag Picker/Settings) with slow parameterized edge fading (`DIVIDER_FADE_SM` 48 pt / `DIVIDER_FADE_MD` 96 pt) down to `state::DIVIDER_EDGE_ALPHA` (`0.28`, never 0), plus vertical toolbar/rail separators (`bar_sep`). |
 | `components/highlight.rs` | `Selectable`, `Highlight`, `GLASS_R` | Single unified Fey/Linear-inspired accent selection codepath (`Selectable::selection`, `selection_outset`, `selection_menu`, `selection_when`, `selection_input`, `Highlight::spatial`) completely independent of pointer hover across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles. |
 | `components/tooltip.rs` | `tooltip_look` | Floating pill tooltip surface (opaque `p.bg`, `1 pt` `p.line`, `Elevation::Toolbar`). |
 | `components/chrome.rs` | `Control`, `label`, `padded`, `bar_sep`, `dots`, `name_tip`, `MARK`, `MARK_ON_INK` | Shared button/choice keyboard activation (`Control`), text label helper, vertical bar separator, window dots, and brand mark. |
@@ -371,12 +377,15 @@ enforced by `ui_guardrails` in `desktop/tests/lint.py`):
   - **Launcher rows** (Command Palette / Quick Switcher): `size::PALETTE_ROW` (`36 pt`) height,
     `space::PX_12` (`12 pt`) horizontal padding, `14 pt` (`styles::scale::ROW_TITLE`) primary text,
     `11 pt` secondary path, compact `<kbd>` badge for command shortcuts.
-- **Context menu frame (`ui/menu.rs`)**: `popup_frame` (`Elevation::Popup`), `radius::FIELD`
-  (`8 pt`), `space::PX_4` (`4 pt`) outer padding, `space::GAP_MICRO` (`1 pt`) row gap, clamped
+- **Context menu frame (`ui/menu.rs`)**: `popup_frame` (`Elevation::Popup`), `radius::DIALOG`
+  (`12 pt`), `space::PAD_CARD_COMPACT` (`8 pt`) outer padding at all 4 corners so `6 pt` rounded
+  rows cleanly clear the `12 pt` outer corner, `space::GAP_MICRO` (`1 pt`) row gap, clamped
   `space::PX_8` (`8 pt`) inside window edges. Width grows from its minimum (`196–228 pt`) to the
   measured width of its longest row (icon + label + keycap badge).
-  - **Leading icon**: `14 pt` Phosphor Regular (`ui/icons.rs`), `Zone::Chrome.icon_rest(p)` at rest
-    (`styles::error_ink(p)` for destructive items).
+  - **Leading icon**: `14 pt` Phosphor Bold (`ui/icons.rs`), `Zone::Chrome.icon_rest(p)` at rest
+    (`styles::error_ink(p)` for destructive items). Sidebar folders and special folders
+    (`Canvases`, `Attachments`, `Journal`) are the sole exception, using Phosphor Fill icons with
+    contrast-checked semantic theme hues (`folder_theme_ink`).
   - **Shortcuts**: right-aligned compact `<kbd>` badges (`components::kbd(p, k, true)`) with at
     least `space::GAP_SECTION` (`16 pt`) clearance from the label.
   - **Grouping**: related actions are grouped by `1 pt` `p.line` horizontal dividers (`4 pt`

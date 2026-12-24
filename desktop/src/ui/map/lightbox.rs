@@ -12,18 +12,15 @@ use crate::layer::Lightbox;
 use crate::page::r;
 use crate::roles::Roles;
 use crate::ui::V;
-use crate::ui::components::{Control, MiniCard, mini_button};
+use crate::ui::components::{Control, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, mini_button};
 use crate::ui::icons;
 use crate::ui::layer::Card;
 use crate::ui::preview::{Cx, LOADING, Pic};
 use crate::ui::styles::{self, sans};
 use crate::ui::tokens::space;
 
-/// The card's padding, the gap around the image, and the header and footer bar heights.
-const PAD: f32 = 12.0;
-const GAP: f32 = 8.0;
-const HEAD_H: f32 = 28.0;
-const BAR_H: f32 = 28.0;
+/// The card's padding (`16 pt` on all 4 corners) and minimum content width.
+const PAD: f32 = MINI_CARD_PAD;
 /// Minimum card content width so the header title and mini-bar stay well separated.
 const MIN_W: f32 = 360.0;
 
@@ -42,7 +39,7 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     let c = Roles::new(v.p);
     let img = lb.current();
     let multi = lb.images.len() > 1;
-    let room = [v.vw * 0.9 - 2.0 * PAD, v.vh * 0.9 - 2.0 * PAD - 2.0 * GAP - HEAD_H - BAR_H];
+    let room = [v.vw * 0.9 - 2.0 * PAD, v.vh * 0.9 - MINI_CARD_HEADER_H - MINI_CARD_FOOTER_H];
     let natural = match cx.pic(img) {
         Pic::Ready(im) => im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|[w, h]| (im, [w as f32, h as f32])).ok_or_else(|| LOADING.to_string()),
         Pic::Loading => Err(LOADING.to_string()),
@@ -71,9 +68,7 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     let mut header = row()
         .key("lightbox-header")
         .w_full()
-        .h(PAD + HEAD_H + GAP)
-        .pt(PAD)
-        .pb(GAP)
+        .h(MINI_CARD_HEADER_H)
         .pl(PAD)
         .pr(PAD + MiniCard::actions_reserve(total_btns))
         .gap(space::PX_8)
@@ -117,9 +112,8 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     let footer = row()
         .key("lightbox-bar")
         .w_full()
-        .h(GAP + BAR_H + PAD)
-        .pt(GAP)
-        .pb(PAD)
+        .min_h(MINI_CARD_FOOTER_H)
+        .py(PAD)
         .px(PAD)
         .gap(space::PX_8)
         .center_y()
@@ -129,8 +123,7 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     let mut card = MiniCard::new(v.p, "lightbox", "lightbox-chrome", title)
         .card_key("lightbox-card")
         .actions_keys("lightbox-actions", "lightbox-actions-zone")
-        .width(w + 2.0 * PAD)
-        .bar_inset(PAD, PAD);
+        .width(w + 2.0 * PAD);
     if multi {
         let prev_btn = mini_button(v.p, "lightbox-prev", &icons::CHEVRON_LEFT, "Previous", None)
             .control(|s: &mut App, _| s.lightbox_step(-1));

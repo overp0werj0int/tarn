@@ -43,10 +43,10 @@ pub fn mini_bar_w(n: usize) -> f32 {
 }
 
 /// Shared floating toolbar backing (mini-bars, formatting toolbar, toasts, notices and canvas
-/// HUD): the opaque page background, so nothing under a bar reads through its buttons, a 0.5 pt
-/// hairline border, and `Elevation::Toolbar` scaled by `k`.
+/// HUD): the opaque page background, unified `Elevation::Toolbar` hairline border and soft shadow
+/// scaled by `k`.
 pub fn toolbar_surface(e: El, p: &Pal, k: f32) -> El {
-    Elevation::Toolbar.apply(e.fill(p.bg).border(border::HAIRLINE * k, p.line), p, k)
+    Elevation::Toolbar.frame(e.fill(p.bg), p, k)
 }
 
 /// Shared primary 40 pt toolbar row (without surface backing, for bars whose backing reveals on

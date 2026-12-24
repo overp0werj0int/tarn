@@ -1,0 +1,18 @@
+In Zen mode, the kanban board's top H1 expansion chevron sits clear of the floating Zen title bar and unfolds the preamble when clicked.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:.+cmd@0.2 tap:board-title-fold@0.6
+at: 1.2
+expect: rect:board-title-fold: [{any}, 49.0, 24.0, 24.0]
+expect: rect:board-title-body: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+# Product Roadmap
+
+Preamble notes that should unfold when clicking the header chevron in Zen mode.
+
+## Todo
+
+- [ ] Task A

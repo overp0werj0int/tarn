@@ -4,10 +4,10 @@ state: {"left_open": true}
 file: Canvases/Board.canvas base64:eyJub2RlcyI6W10sImVkZ2VzIjpbXX0=
 events: tap:dir:Canvases@0.3 tap:dir:Canvases@0.7 hover:dir:Canvases@1.0 tap:new-canvas@1.2 type:Roadmap@1.6 key:Enter@2.2 tap:new-note@2.7 type:FromCanvas@3.1 key:Enter@3.7
 expect: rect:canvases-section: None
-expect: rect:folder-canvases: [13.0, 86.5, 14.0, 14.0]
-expect: rect:dir:Canvases: [8.0, 79.5, 232.0, 28.0]
-expect: rect:canvas:Canvases|Board.canvas: [8.0, 108.5, 232.0, 28.0]
-expect: rect:canvas:Canvases|Roadmap.canvas: [8.0, 137.5, 232.0, 28.0]
+expect: rect:folder-canvases: [21.0, 86.5, 14.0, 14.0]
+expect: rect:dir:Canvases: [16.0, 79.5, 216.0, 28.0]
+expect: rect:canvas:Canvases|Board.canvas: [16.0, 108.5, 216.0, 28.0]
+expect: rect:canvas:Canvases|Roadmap.canvas: [16.0, 137.5, 216.0, 28.0]
 expect: file:Canvases/Roadmap.canvas: Canvases/Roadmap.canvas (46 bytes)
 expect: file:FromCanvas.md: FromCanvas.md (0 bytes)
 expect: file:Canvases/*.md: none

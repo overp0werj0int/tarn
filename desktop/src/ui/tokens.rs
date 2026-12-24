@@ -9,16 +9,44 @@ use rune::{Anim, Color, Curve, Edge, Effect, El, Shadow, Spring, SpringPair, Tra
 use crate::roles::Roles;
 use crate::theme::Pal;
 
-/// Hairline and control border thicknesses from Linear's precision border system:
+/// Hairline and control border thicknesses and unified surface border colours:
 /// `0.5 pt` hairlines separate surfaces and panels; `1.0 pt` outlines frame interactive controls;
 /// `1.5 pt` strokes mark active selection and focus rings.
+///
+/// Change [`border::surface`] or [`border::panel`] here to update every elevated surface border
+/// (menus, popups, dialogs, mini-cards, toolbars, tooltips, panel cards, and shell frames) in one
+/// place.
 pub mod border {
+    use super::{Color, Pal, Roles};
+
     /// Structural surface frames, dialogs, popups, panels, floating bars, tooltips, dividers, keycaps.
     pub const HAIRLINE: f32 = 0.5;
     /// Interactive control outlines (outline/destructive/pill buttons, text inputs, checkboxes, choice cards/pills).
     pub const CONTROL: f32 = 1.0;
     /// Active selection and focus accent rings (`Highlight`, `FocusRing`, selected cards, drop zones).
     pub const ACTIVE: f32 = 1.5;
+
+    /// Unified hairline border colour for elevated surfaces on `p.bg` (menus, popups, dialogs,
+    /// mini-cards, toolbars, tooltips, find bar, action cards).
+    pub fn surface(p: &Pal) -> Color {
+        Roles::new(p).hairline
+    }
+
+    /// Unified hairline border colour for surfaces sitting on `p.side` (`panel_card`, inset `main`
+    /// shell frame, narrow overlay drawers).
+    pub fn panel(p: &Pal) -> Color {
+        Roles::panel(p).hairline
+    }
+
+    /// Unified quiet hairline divider colour matching the main area's subtle topbar seam:
+    /// softer than outer `border::surface(p)` frames so internal dividers never compete with card edges.
+    pub fn divider(p: &Pal) -> Color {
+        if p.dark {
+            crate::roles::mix(p.bg, Roles::panel(p).hairline, 0.72)
+        } else {
+            Roles::new(p).hairline_soft
+        }
+    }
 }
 
 /// Spacing and distancing scale: Linear's 4 pt base grid (`4..32`) plus `1` and `2` micro steps
@@ -56,6 +84,18 @@ pub mod space {
     pub const PAD_INPUT_X: f32 = PX_12;
     /// Horizontal padding inside text buttons (`12 pt` outline/ghost; `16 pt` primary Md).
     pub const PAD_BUTTON_X: f32 = PX_12;
+    /// Compact card corner padding (`8 pt`): equal X/Y inset at all 4 corners of popup menus,
+    /// dropdown lists, autocomplete popovers, panel-card lists, and board columns (`8 pt` +
+    /// `radius::CONTROL` `6 pt` cleanly clears `radius::DIALOG` / `radius::COLUMN` `12 pt`).
+    pub const PAD_CARD_COMPACT: f32 = PX_8;
+    /// Standard card corner padding (`12 pt`): equal X/Y inset at all 4 corners of medium cards
+    /// (board task cards, bloom preview cards, canvas peek header, canvas formatting popout).
+    pub const PAD_CARD: f32 = PX_12;
+    /// Modal card corner padding (`16 pt`): equal X/Y inset at all 4 corners of modal cards
+    /// (`MiniCard` sheets, `PickerModal` Command Palette & Tag Picker, Settings, Layout Picker,
+    /// confirmation popovers, Welcome action cards), matching the sidebar's `16 × 16 pt` corner
+    /// alignment.
+    pub const PAD_CARD_MODAL: f32 = PX_16;
     /// Padding inside modal dialogs (`24 pt` card padding).
     pub const PAD_DIALOG: f32 = PX_24;
     /// Wide body padding in Settings.
@@ -73,6 +113,10 @@ pub mod space {
     pub const MAIN_EDGE_FADE: f32 = PX_24;
     /// Edge fade height for scrolling modal sheets (Settings, Help; `28 pt` on 4 pt grid).
     pub const SCROLL_FADE_DIALOG: f32 = PX_28;
+    /// Default edge fade distance for compact dividers (`DividerSize::Sm`: menus, popups, find bar).
+    pub const DIVIDER_FADE_SM: f32 = 48.0;
+    /// Default edge fade distance for modal dividers (`DividerSize::Md`: `Ctrl+K`, `?` Help, Settings).
+    pub const DIVIDER_FADE_MD: f32 = 96.0;
 }
 
 /// Linear's strict five-step corner radius vocabulary (`2 / 4 / 6 / 12 / 9999`).
@@ -168,6 +212,8 @@ pub mod state {
     pub const DISABLED_BORDERED: f32 = 0.45;
     /// Active async busy buttons (`Unlocking…`, `Locking…`, `Working…`).
     pub const BUSY: f32 = 0.65;
+    /// Residual divider opacity at faded padding ends (soft whisper, never completely 0).
+    pub const DIVIDER_EDGE_ALPHA: f32 = 0.28;
 }
 
 /// Named motion durations and springs.
@@ -399,134 +445,74 @@ pub mod motion {
     }
 }
 
-/// Linear-aligned elevation system: hairline borders + inset edges for embedded cards
-/// (`--shadow-subtle`), compact `--shadow-sm` (`0 2px 4px`) for floating toolbars/controls,
-/// `--shadow-subtle-4` for popups, and `--shadow-xl` (`0 4px 32px`) for modal dialogs — neutral
-/// across every light and dark colourscheme.
+/// Unified elevation and surface-framing system: one place to configure every elevated surface's
+/// hairline border (`border_spec` / `frame`) and neutral drop shadow (`shadows` / `apply`) across
+/// all light and dark themes, with zero extra hard outer ring shadows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elevation {
-    /// Floating mini-bars, formatting toolbar, toasts, tooltips and canvas HUDs (`--shadow-sm`).
+    /// Floating mini-bars, formatting toolbar, toasts, tooltips and canvas HUDs.
     Toolbar,
-    /// Embedded panel cards separated by inset hairline rather than outer drop shadow (`--shadow-subtle`).
+    /// Embedded panel cards separated by a hairline border with zero outer drop shadow.
     Card,
-    /// Menus, find bar and lightweight popups (`--shadow-subtle-4`).
+    /// Menus, find bar, layout picker, autocomplete, bloom cards, and lightweight popups.
     Popup,
-    /// Modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet and Lightbox (`--shadow-xl`).
+    /// Modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox, Peek.
     Dialog,
-    /// Raised active segment inside a segmented track (`--shadow-subtle-3` / `--shadow-sm`).
+    /// Raised active segment inside a segmented track and primary CTA buttons.
     Segment,
     /// Switch knob.
     Knob,
-    /// Tight lift shadow (`--shadow-sm`).
+    /// Tight lift shadow.
     SelectionGlass,
 }
 
 impl Elevation {
+    /// Unified hairline border `(width, color)` for this elevation tier.
+    pub fn border_spec(self, p: &Pal) -> (f32, Color) {
+        let color = match self {
+            Elevation::Card => border::panel(p),
+            _ => border::surface(p),
+        };
+        (border::HAIRLINE, color)
+    }
+
+    /// Unified neutral drop shadows for this elevation tier (pure soft shadows; borders are drawn
+    /// once via [`Self::border_spec`] / [`Self::frame`], never duplicated as 0-blur black rings).
     pub fn shadows(self, p: &Pal, k: f32) -> Vec<Shadow> {
-        let ring = Color::BLACK.alpha(if p.dark { 0.50 } else { 0.08 });
-        let panel_line = Roles::panel(p).hairline;
         match self {
             Elevation::Toolbar => vec![Shadow {
                 x: 0.0,
                 y: 2.0 * k,
                 blur: 4.0 * k,
                 spread: 0.0,
-                color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
+                color: Color::BLACK.alpha(if p.dark { 0.32 } else { 0.10 }),
                 inset: false,
             }],
-            Elevation::Card => {
-                let mut out = vec![Shadow {
-                    x: 0.0,
-                    y: 0.0,
-                    blur: 0.0,
-                    spread: 1.0 * k,
-                    color: panel_line,
-                    inset: true,
-                }];
-                if p.dark {
-                    out.push(Shadow {
-                        x: 0.0,
-                        y: 1.0 * k,
-                        blur: 0.0,
-                        spread: 0.0,
-                        color: Color::WHITE.alpha(0.04),
-                        inset: true,
-                    });
-                }
-                out
-            }
-            Elevation::Popup => {
-                let mut out = Vec::with_capacity(4);
-                if p.dark {
-                    out.push(Shadow {
-                        x: 0.0,
-                        y: 0.0,
-                        blur: 0.0,
-                        spread: 1.0 * k,
-                        color: Color::WHITE.alpha(0.03),
-                        inset: true,
-                    });
-                    out.push(Shadow {
-                        x: 0.0,
-                        y: 1.0 * k,
-                        blur: 0.0,
-                        spread: 0.0,
-                        color: Color::WHITE.alpha(0.04),
-                        inset: true,
-                    });
-                }
-                out.push(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false });
-                out.push(Shadow {
-                    x: 0.0,
-                    y: 4.0 * k,
-                    blur: 12.0 * k,
-                    spread: 0.0,
-                    color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
-                    inset: false,
-                });
-                out
-            }
-            Elevation::Dialog => {
-                let mut out = Vec::with_capacity(3);
-                if p.dark {
-                    out.push(Shadow {
-                        x: 0.0,
-                        y: 1.0 * k,
-                        blur: 0.0,
-                        spread: 0.0,
-                        color: Color::WHITE.alpha(0.04),
-                        inset: true,
-                    });
-                }
-                out.push(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 1.0 * k, color: ring, inset: false });
-                out.push(Shadow {
-                    x: 0.0,
-                    y: 4.0 * k,
-                    blur: 32.0 * k,
-                    spread: 0.0,
-                    color: Color::BLACK.alpha(if p.dark { 0.60 } else { 0.20 }),
-                    inset: false,
-                });
-                out
-            }
-            Elevation::Segment => vec![
-                Shadow {
-                    x: 0.0,
-                    y: 1.0 * k,
-                    blur: 2.0 * k,
-                    spread: 0.0,
-                    color: Color::BLACK.alpha(if p.dark { 0.35 } else { 0.10 }),
-                    inset: false,
-                },
-                Shadow {
-                    x: 0.0,
-                    y: 0.0,
-                    blur: 0.0,
-                    spread: 1.0 * k,
-                    color: Color::BLACK.alpha(if p.dark { 0.20 } else { 0.06 }),
-                    inset: false,
-                },
-            ],
+            Elevation::Card => Vec::new(),
+            Elevation::Popup => vec![Shadow {
+                x: 0.0,
+                y: 4.0 * k,
+                blur: 12.0 * k,
+                spread: 0.0,
+                color: Color::BLACK.alpha(if p.dark { 0.36 } else { 0.12 }),
+                inset: false,
+            }],
+            Elevation::Dialog => vec![Shadow {
+                x: 0.0,
+                y: 4.0 * k,
+                blur: 32.0 * k,
+                spread: 0.0,
+                color: Color::BLACK.alpha(if p.dark { 0.50 } else { 0.18 }),
+                inset: false,
+            }],
+            Elevation::Segment => vec![Shadow {
+                x: 0.0,
+                y: 1.0 * k,
+                blur: 2.0 * k,
+                spread: 0.0,
+                color: Color::BLACK.alpha(if p.dark { 0.30 } else { 0.10 }),
+                inset: false,
+            }],
             Elevation::Knob => vec![Shadow {
                 x: 0.0,
                 y: 1.0 * k,
@@ -540,17 +526,30 @@ impl Elevation {
                 y: 2.0 * k,
                 blur: 4.0 * k,
                 spread: 0.0,
-                color: Color::BLACK.alpha(if p.dark { 0.40 } else { 0.12 }),
+                color: Color::BLACK.alpha(if p.dark { 0.32 } else { 0.10 }),
                 inset: false,
             }],
         }
     }
 
+    /// Applies this elevation tier's shadows alone.
     pub fn apply(self, mut e: El, p: &Pal, k: f32) -> El {
         for sh in self.shadows(p, k) {
             e = e.box_shadow(sh);
         }
         e
+    }
+
+    /// Applies this elevation tier's unified hairline border and shadows in one call.
+    pub fn frame(self, e: El, p: &Pal, k: f32) -> El {
+        let (bw, bc) = self.border_spec(p);
+        self.apply(e.border(bw * k, bc), p, k)
+    }
+
+    /// Like [`Self::frame`], with an explicit border colour (for example `border::panel(p)` on a
+    /// floating `panel_card` over `p.side`).
+    pub fn frame_with_border(self, e: El, p: &Pal, border_color: Color, k: f32) -> El {
+        self.apply(e.border(border::HAIRLINE * k, border_color), p, k)
     }
 }
 

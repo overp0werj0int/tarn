@@ -818,6 +818,8 @@ pub struct App {
     pub pinned: Vec<String>,
     /// Active sidebar tree sort mode for the active folder vault (`P-SIDE-03`).
     pub note_sort: crate::sidebar::NoteSort,
+    /// Active sidebar tree sort direction (`Asc` / `Desc`, `P-SIDE-03`).
+    pub note_sort_dir: crate::sidebar::SortDir,
     pub mode: Mode,
     pub query: TextEdit,
     /// Whether the collapsible sidebar note search field is expanded.
@@ -1204,6 +1206,7 @@ pub fn init() -> App {
         expanded: BTreeSet::new(),
         pinned: Vec::new(),
         note_sort: crate::sidebar::NoteSort::Name,
+        note_sort_dir: crate::sidebar::SortDir::Asc,
         mode: Mode::Source,
         query: TextEdit::new(""),
         search_open: false,
@@ -1633,6 +1636,7 @@ impl App {
             note_modes,
             pinned: self.pinned.iter().filter(|p| self.files().contains_key(p.as_str())).cloned().collect(),
             sort: self.note_sort,
+            sort_dir: (self.note_sort_dir != self.note_sort.default_dir()).then_some(self.note_sort_dir),
         }
     }
 
@@ -2859,8 +2863,10 @@ impl App {
                 }
             }
             self.note_sort = ses.sort;
+            self.note_sort_dir = ses.sort_dir.unwrap_or_else(|| self.note_sort.default_dir());
         } else {
             self.note_sort = crate::sidebar::NoteSort::Name;
+            self.note_sort_dir = crate::sidebar::SortDir::Asc;
         }
         self.board.expanded.clear();
         self.wysiwym_clear();
@@ -4785,7 +4791,7 @@ impl App {
 
     /// The vault's tree, folders and notes in the active sort order, with each folder's count.
     pub fn vault_tree(&self) -> Option<std::rc::Rc<crate::folders::Folder>> {
-        self.vault.as_ref().map(|v| self.tree.borrow_mut().of_sorted(v, self.note_sort))
+        self.vault.as_ref().map(|v| self.tree.borrow_mut().of_sorted(v, self.note_sort, self.note_sort_dir))
     }
 
     /// Whether `path` is currently pinned in the active folder vault (`P-SIDE-03`).
@@ -4813,14 +4819,30 @@ impl App {
         }
     }
 
-    /// Changes the sidebar note tree sort order (`A–Z`, `Modified`, `Created`) and persists it to
-    /// `state.json` (`P-SIDE-03`).
+    /// Changes the sidebar note tree sort order (`Name`, `Modified`, `Created`), resetting
+    /// direction to that key's natural default, and persists to `state.json` (`P-SIDE-03`).
     pub fn set_note_sort(&mut self, sort: crate::sidebar::NoteSort) {
         if self.refuse_in_note_mode() || self.note_sort == sort {
             return;
         }
         self.note_sort = sort;
+        self.note_sort_dir = sort.default_dir();
         self.persist_later();
+    }
+
+    /// Changes the sidebar note tree sort direction (`Asc` / `Desc`) and persists to `state.json`.
+    pub fn set_note_sort_dir(&mut self, dir: crate::sidebar::SortDir) {
+        if self.refuse_in_note_mode() || self.note_sort_dir == dir {
+            return;
+        }
+        self.note_sort_dir = dir;
+        self.persist_later();
+    }
+
+    /// Flips the sidebar note tree sort direction between `Asc` and `Desc`.
+    pub fn toggle_note_sort_dir(&mut self) {
+        let next = self.note_sort_dir.flipped();
+        self.set_note_sort_dir(next);
     }
 
     /// Opens or toggles the compact sidebar note sort picker menu anchored at `pos`.

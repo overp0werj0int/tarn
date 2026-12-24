@@ -1516,12 +1516,13 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
     let (trig, items, active_idx, total) = v.s.ac_state_for(target)?;
     let p = v.p;
     let quiet = Roles::panel(p);
-    const POP_W: f32 = 264.0;
+    const POP_W: f32 = 272.0;
     const ROW_H: f32 = 28.0;
-    const HEAD_H: f32 = 22.0;
+    const HEAD_H: f32 = 24.0;
     const FOOT_H: f32 = 20.0;
+    const PAD: f32 = super::tokens::space::PAD_CARD_COMPACT;
     let extra = total.saturating_sub(items.len());
-    let pop_h = HEAD_H + items.len() as f32 * ROW_H + if extra > 0 { FOOT_H } else { 0.0 } + 10.0;
+    let pop_h = HEAD_H + items.len() as f32 * ROW_H + if extra > 0 { FOOT_H } else { 0.0 } + 2.0 * PAD + 2.0;
     let doc_w = doc_width(v).max(POP_W + 24.0);
     let (x, y) = match (v.caret, v.caret_view) {
         (Some(cr), Some(vr)) if vr[2] > 0.0 && vr[3] > 0.0 => {
@@ -1564,7 +1565,8 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
             row()
                 .w_full()
                 .h(HEAD_H)
-                .px(8.0)
+                .pl(8.0)
+                .pr(0.0)
                 .center_y()
                 .justify_between()
                 .child(super::components::section_header(p, heading, false))
@@ -1622,7 +1624,7 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
             .key("ac-pop")
             .pin(Some(x), Some(y), None, None)
             .w(POP_W)
-            .padding(4.0)
+            .padding(PAD)
             .paint_order(60)
             .preserve_focus_on_press(true)
             .keeps_text_selection()

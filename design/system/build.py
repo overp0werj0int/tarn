@@ -211,6 +211,16 @@ def components():
          ("Buttons", "All actions are icon-only mini_buttons (24 × 24, 12 pt icon, plain action tooltip); no text Buttons, no standalone close ×"),
          ("Order", "× (Close / Cancel / Discard) is always the rightmost icon (e.g. [✓] [×], [✎] [×], [←] [→] [↗] [✎] [×])"),
          ("Used by", "Edit sheet, Kanban card preview/edit mini-window, Help sheet, Map image lightbox")]))
+    c.append(comp("divider", "Hairline divider", "ui/components/divider.rs Divider / DividerSize / DividerFade",
+        '<span style="display:flex;flex-direction:column;gap:10px;width:220px">'
+        '<span style="display:block;height:1px;margin:0 8px;background:linear-gradient(90deg,color-mix(in srgb,var(--q-line) 28%,transparent),var(--q-line) 48px,var(--q-line) calc(100% - 48px),color-mix(in srgb,var(--q-line) 28%,transparent))"></span>'
+        '<span style="display:block;height:1px;margin:0 16px;background:linear-gradient(90deg,color-mix(in srgb,var(--q-line) 28%,transparent),var(--q-line) 96px,var(--q-line) calc(100% - 96px),color-mix(in srgb,var(--q-line) 28%,transparent))"></span>'
+        '</span>',
+        [("Sizes (max 2)", "Sm (8 pt PAD_CARD_COMPACT inset, 48 pt DIVIDER_FADE_SM fade for menus/popups/find); Md (16 pt PAD_CARD_MODAL inset, 96 pt DIVIDER_FADE_MD fade for Ctrl+K, Help, Tag Picker, Settings)"),
+         ("Color", "Quiet border::divider(p) matching the main-area topbar seam so dividers stay softer than outer card borders"),
+         ("Fading", "Parameterized via DividerFade::{None, Smooth(px), Linear(px), Ends { start, end, linear }} and .edge_alpha(0.28) so ends taper slowly into padding without dropping to 0"),
+         ("Orientations", "Horizontal (flow or pin_top/pin_bottom) and Vertical (flow or pin_left/pin_right, powering bar_sep / toolbar_sep)"),
+         ("Placement", "Always stops at container padding instead of touching outer card borders")]))
     c.append(comp("switch", "Switch", "ui/components/switch.rs switch",
         '<span class="q-switch"><i></i></span><span class="q-switch is-on"><i></i></span><span class="q-switch is-on is-focus"><i></i></span>',
         [("Track", "48 × 28 (4 pt grid), fully round"), ("Knob", "24, white, 2 from the edge, Elevation::Knob"), ("Off", "mark; 20% toward ink under the pointer"),

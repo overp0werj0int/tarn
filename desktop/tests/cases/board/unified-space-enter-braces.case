@@ -1,7 +1,7 @@
 In Board mode, Space previews a card or column header, Enter opens mini-edit, and [ / ] fold and unfold columns and subtasks.
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: key:Up@0.2 type:_@0.5 key:Escape@0.9 type:[@1.2 key:Tab@1.4 type:]@1.6 key:Down@1.9 key:Enter@2.2
-expect: rect:card-sheet-editor: [310.0, 345.0, 660.0, 114.0]
+expect: rect:card-sheet-editor: [310.0, 341.0, 660.0, 114.0]
 --- before
 ---
 kanban-plugin: board

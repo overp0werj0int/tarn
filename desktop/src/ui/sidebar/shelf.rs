@@ -136,6 +136,8 @@ pub(super) fn fit_capped(v: V, max_tabs: usize) -> f32 {
         }
         total += h;
     }
+    let shown = shelf.len().min(max_tabs);
+    total += shown.saturating_sub(1) as f32 * GAP;
     if shelf.len() > max_tabs && !active_in_head && has_single_in_head && !heads.is_empty() {
         total += TAB_H - SINGLE_TAB_H;
     }
@@ -167,7 +169,14 @@ pub(super) fn rows(v: V, folded: bool) -> El {
     let heads = sections(v);
     let out = is_out(v, heads.len());
     let at = shelf.iter().position(|t| on.as_ref() == Some(t));
-    let mut list = lists::list(col().key("open-notes").w_full().gap(0.0), "list");
+    let mut list = lists::list(
+        col()
+            .key("open-notes")
+            .w_full()
+            .padding(super::super::tokens::space::PAD_CARD_COMPACT)
+            .gap(GAP),
+        "list",
+    );
     let visible_len = if folded { 1 } else { shelf.len() };
     let mut shown_idx = 0usize;
     for (i, t) in shelf.iter().enumerate() {
@@ -247,14 +256,14 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             .w_full()
             .gap(6.0)
             .center_y()
-            .child(icon(&IMAGE, 13.0).color(super::super::icons::themed_icon_ink(v.p, v.p.side, &IMAGE, if on { c.text } else { c.dim }, on)))
+            .child(icon(&IMAGE, 13.0).color(if on { c.text } else { c.dim }))
             .child(title_text.shrink().min_w(0.0))
     } else if matches!(t, Shelved::Canvas(_)) {
         row()
             .w_full()
             .gap(6.0)
             .center_y()
-            .child(icon(&CANVAS, 13.0).color(super::super::icons::themed_icon_ink(v.p, v.p.side, &CANVAS, if on { c.text } else { c.dim }, on)))
+            .child(icon(&CANVAS, 13.0).color(if on { c.text } else { c.dim }))
             .child(title_text.shrink().min_w(0.0))
     } else if let Some(sp) = status_path {
         row()
@@ -308,10 +317,11 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
         .key(t.key())
         .w_full()
         .h(row_h)
-        .pl(super::sections::CARD_PX)
-        .pr(0.0)
+        .pl(super::super::tokens::space::PX_8)
+        .pr(super::super::tokens::space::PX_4)
         .gap(4.0)
         .center_y()
+        .radius(RADIUS)
         .hover_group()
         .role("listitem")
         .checked(on)

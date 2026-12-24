@@ -27,14 +27,13 @@ use crate::roles::Roles;
 /// The sidebar's width, docked or in its drawer.
 pub(super) const W: f32 = crate::page::SIDEBAR_W;
 
-/// The folder switcher's padding: its name starts on the grid's second column (56 pt), where a
-/// nested folder's name starts.
-const SWITCHER_PX: f32 = parts::TEXT_X + 2.0 * parts::COL - (super::titlebar::CORNER_W + 6.0);
+/// The folder switcher's horizontal padding inside its ghost button.
+const SWITCHER_PX: f32 = super::tokens::space::PX_8;
 /// The search field's left padding inside its 1 pt border: its 13 pt magnifier sits on the icon
 /// axis and the text after it starts in the name column.
 const SEARCH_PL: f32 = parts::TEXT_X - parts::ICON_IN - BAR_PAD - 1.0 + (ICON - 13.0) / 2.0;
 /// The top bar's and the footer's padding.
-const BAR_PAD: f32 = 8.0;
+const BAR_PAD: f32 = parts::INSET;
 /// The sidebar's icons (SB-07).
 pub(super) const ICON: f32 = 14.0;
 
@@ -129,10 +128,10 @@ fn header(v: V) -> El {
         .w_full()
         .h(super::titlebar::BAR_H)
         .pr(BAR_PAD)
-        .gap(8.0)
+        .gap(4.0)
         .center_y()
         .window_drag()
-        .child(super::titlebar::corner_room().w(super::titlebar::CORNER_W));
+        .child(super::titlebar::corner_room().w(super::titlebar::CORNER_W_OPEN));
     if s.note_mode() {
         return head.child(
             text("Notes")

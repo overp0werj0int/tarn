@@ -23,13 +23,45 @@ pub enum NoteSort {
     Created,
 }
 
-impl NoteSort {
-    /// Display label used in the compact sidebar sort trigger and sort menu.
+/// Sort direction for notes inside each folder of the sidebar tree (`P-SIDE-03`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SortDir {
+    Asc,
+    Desc,
+}
+
+impl SortDir {
     pub const fn label(self) -> &'static str {
         match self {
-            NoteSort::Name => "A–Z",
+            SortDir::Asc => "Ascending",
+            SortDir::Desc => "Descending",
+        }
+    }
+
+    pub const fn flipped(self) -> Self {
+        match self {
+            SortDir::Asc => SortDir::Desc,
+            SortDir::Desc => SortDir::Asc,
+        }
+    }
+}
+
+impl NoteSort {
+    /// Display label used in the sidebar sort menu and tooltips.
+    pub const fn label(self) -> &'static str {
+        match self {
+            NoteSort::Name => "Name",
             NoteSort::Modified => "Modified",
             NoteSort::Created => "Created",
+        }
+    }
+
+    /// Natural default direction for each sort key (`Name` A–Z, timestamps newest first).
+    pub const fn default_dir(self) -> SortDir {
+        match self {
+            NoteSort::Name => SortDir::Asc,
+            NoteSort::Modified | NoteSort::Created => SortDir::Desc,
         }
     }
 

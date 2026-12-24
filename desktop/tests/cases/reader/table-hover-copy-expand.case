@@ -5,9 +5,9 @@ at: 2.2
 expect: focus: table-modal-focus (ring shown)
 expect: rect:table-frame:2: [351.0, 134.0, 579.0, 394.0]
 expect: rect:table-actions:2: None
-expect: rect:table-modal-card: [176.5, 87.0, 927.0, 626.0]
-expect: rect:table-modal-frame: [200.5, 143.0, 879.0, 518.0]
-expect: rect:table-modal-head: [201.5, 144.0, 877.0, 30.0]
+expect: rect:table-modal-card: [184.5, 87.0, 911.0, 626.0]
+expect: rect:table-modal-frame: [200.5, 151.0, 879.0, 502.0]
+expect: rect:table-modal-head: [201.5, 152.0, 877.0, 30.0]
 expect: text:table-modal-dims: '7 columns · 16 rows'
 expect: text:toast-row: 'Copied table as CSV'
 --- before

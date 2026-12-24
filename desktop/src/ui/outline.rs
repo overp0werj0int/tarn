@@ -19,7 +19,7 @@ use crate::writer::{CaretLink, link_at_caret};
 
 /// The panel's width, and the side padding of its counts and footer.
 pub(super) const PANEL_W: f32 = super::tokens::size::OUTLINE_W;
-const PANEL_X: f32 = 16.0;
+const PANEL_X: f32 = panel::TEXT_X;
 /// Scale factor for `IconButton::disclosure` (`12 pt` base glyph -> `10 pt` chevron, `20 pt` target).
 const CHEVRON_SCALE: f32 = 10.0 / 12.0;
 const CHEVRON_W: f32 = super::tokens::size::CONTROL_BAR * CHEVRON_SCALE;
@@ -187,13 +187,13 @@ fn outline_header(
         .focus_stop()
         .keeps_text_selection()
         .on_press(|s: &mut App, tx| s.open_outline_filter(tx));
-    // Align the 13 pt magnifier glyph inside its 24 pt target (5.5 pt right hitbox inset) flush
-    // with row count pills at `panel::RIGHT` (16 pt from panel edge).
+    // Place the 24 pt filter button at `panel::INSET` (16 pt) from the trailing edge so it mirrors
+    // the left sidebar's corner toggle and aligns with the expanded filter input.
     let mut head = row()
         .key("outline-head")
         .w_full()
         .pl(panel::TEXT_X)
-        .pr((panel::RIGHT - 5.5).max(panel::INSET))
+        .pr(panel::INSET)
         .center_y()
         .child(section_header(p, section_title, false))
         .child(el().grow(1.0))

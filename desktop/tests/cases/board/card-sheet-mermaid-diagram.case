@@ -3,7 +3,7 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 events: type:_@0.2
 expect: rect:code-body:9: None
 expect: rect:mermaid-actions:9: None
-expect: rect:mermaid-drawing:9: [439.31, 358.0, 401.39, 111.0]
+expect: rect:mermaid-drawing:9: [439.31, 354.0, 401.39, 111.0]
 --- before
 ---
 kanban-plugin: list

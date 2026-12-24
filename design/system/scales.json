@@ -41,6 +41,9 @@
     ["sp-input-x", 12, "ui/tokens.rs", "horizontal padding inside single-line inputs (4 pt grid)"],
     ["sp-button-x", 12, "ui/tokens.rs", "horizontal padding inside outline/ghost buttons (16 pt for primary Md) and form-group gaps"],
     ["sp-section", 16, "ui/tokens.rs", "panel text start and section gaps inside dialogs"],
+    ["sp-card-compact", 8, "ui/tokens.rs", "equal 4-corner padding for popup menus, dropdown lists, autocomplete popovers, panel-card lists, and board columns"],
+    ["sp-card", 12, "ui/tokens.rs", "equal 4-corner padding for medium cards (board cards, bloom previews, canvas peek header, formatting popout)"],
+    ["sp-card-modal", 16, "ui/tokens.rs", "equal 4-corner padding for modal cards (MiniCard sheets, PickerModal Command Palette & Tag Picker, Settings, Layout Picker, confirmation popovers, Welcome action cards)"],
     ["sp-dialog", 24, "ui/tokens.rs", "modal dialog padding and minimum window margin per side (Linear 24 pt card padding)"],
     ["sp-dialog-wide", 32, "ui/tokens.rs", "wide body padding in Settings"],
     ["scroll-fade-panel", 16, "ui/tokens.rs", "edge fade height for scrolling side panels (4 pt grid)"],
@@ -86,12 +89,12 @@
     ["ring-inset", "2 wide, 2 inside, ink", "ui/tokens.rs", "controls seated inside a bordered input box"]
   ],
   "shadow": [
-    ["sh-toolbar", "0 2px 4px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-sm for floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (Elevation::Toolbar; alpha .40 on dark themes)"],
-    ["sh-card", "inset 0 0 0 1px var(--q-line)", "ui/tokens.rs", "Linear --shadow-subtle inset hairline border for embedded panel cards with no outer drop shadow (Elevation::Card; adds inset 0 1px 0 rgba(255,255,255,.04) on dark themes)"],
-    ["sh-popup", "0 0 0 1px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-subtle-4 for menus, find bar, layout picker, Zen floating card (Elevation::Popup; dark themes use inset top sheen + .50/.40 black)"],
-    ["sh-dialog", "0 0 0 1px rgba(0,0,0,.08), 0 4px 32px rgba(0,0,0,.20)", "ui/tokens.rs", "Linear --shadow-xl for all modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox (Elevation::Dialog; dark themes use inset top sheen + .50/.60 black)"],
-    ["sh-seg", "0 1px 2px rgba(0,0,0,.10), 0 0 0 1px rgba(0,0,0,.06)", "ui/tokens.rs", "raised active segment and primary CTA tactile micro-shadow (Elevation::Segment; dark themes use .35/.20 black)"],
+    ["sh-toolbar", "0 2px 4px rgba(0,0,0,.10)", "ui/tokens.rs", "Unified Elevation::Toolbar shadow for floating mini-bars, formatting toolbar, toasts, tooltips, canvas HUDs (alpha .32 on dark themes); paired with 0.5 pt border::surface"],
+    ["sh-card", "none", "ui/tokens.rs", "Unified Elevation::Card uses 0.5 pt border::panel hairline alone with zero outer or inset drop shadow"],
+    ["sh-popup", "0 4px 12px rgba(0,0,0,.12)", "ui/tokens.rs", "Unified Elevation::Popup soft shadow for menus, find bar, layout picker, Zen floating card, autocomplete, bloom cards (alpha .36 on dark themes); paired with 0.5 pt border::surface (no outer black ring)"],
+    ["sh-dialog", "0 4px 32px rgba(0,0,0,.18)", "ui/tokens.rs", "Unified Elevation::Dialog soft shadow for modal dialogs: Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox, Peek (alpha .50 on dark themes); paired with 0.5 pt border::surface (no outer black ring)"],
+    ["sh-seg", "0 1px 2px rgba(0,0,0,.10)", "ui/tokens.rs", "Unified Elevation::Segment soft shadow for raised active segments and primary CTA buttons (alpha .30 on dark themes)"],
     ["sh-knob", "0 1px 2px rgba(0,0,0,.25)", "ui/tokens.rs", "switch knob (Elevation::Knob)"],
-    ["sh-selection-glass", "0 2px 4px rgba(0,0,0,.12)", "ui/tokens.rs", "Linear --shadow-sm lift shadow (Elevation::SelectionGlass; alpha .40 on dark themes)"]
+    ["sh-selection-glass", "0 2px 4px rgba(0,0,0,.10)", "ui/tokens.rs", "Unified Elevation::SelectionGlass lift shadow (alpha .32 on dark themes)"]
   ]
 }
