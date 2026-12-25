@@ -106,6 +106,10 @@ pub mod space {
     /// Total horizontal or vertical window clearance (`2 * DIALOG_MARGIN`).
     pub const DIALOG_MARGIN_BOTH: f32 = DIALOG_MARGIN * 2.0;
 
+    /// Unified edge/corner margin for floating HUDs, bars, minimaps, selection bars, and find
+    /// bars across all modes (`12 pt`, matching `map-zoom-hud` on the 4 pt grid).
+    pub const FLOAT_EDGE: f32 = PX_12;
+
     /// Edge fade height for scrolling side panels (`16 pt` on 4 pt grid).
     pub const SCROLL_FADE_PANEL: f32 = PX_16;
     /// Edge fade/blur zone width on all four sides (top, bottom, left, right) of every main-area
@@ -182,26 +186,6 @@ pub mod size {
     pub const SWITCH_H: f32 = CONTROL_PANEL;
     pub const KNOB_INSET: f32 = super::space::PAD_TRACK;
     pub const KNOB: f32 = SWITCH_H - 2.0 * KNOB_INSET;
-
-    /// Zen-mode edge hover hot band width (`14 pt`, `P-ZEN-01`).
-    pub const ZEN_EDGE_W: f32 = 14.0;
-    /// Vertical clearance between the Zen title bar and the edge hot band (`8 pt`).
-    pub const ZEN_EDGE_TOP_GAP: f32 = super::space::PX_8;
-    /// Minimum vertical span of a Zen edge hot band (`140 pt`).
-    pub const ZEN_EDGE_MIN_H: f32 = 140.0;
-    /// Maximum vertical span of a Zen edge hot band (`360 pt`).
-    pub const ZEN_EDGE_MAX_H: f32 = 360.0;
-    /// Fraction of remaining viewport height covered by a Zen edge hot band (`45%`).
-    pub const ZEN_EDGE_H_RATIO: f32 = 0.45;
-
-    /// Vertical `(top, height)` span of Zen edge hot bands (`P-ZEN-01`), anchored at
-    /// `TITLEBAR_H + 8` down to top `45%` of remaining window height (clamped `140..360 pt`)
-    /// so hot bands never collide with the top-right `zen-actions` pill.
-    pub fn zen_edge_band(vh: f32) -> (f32, f32) {
-        let top = TITLEBAR_H + ZEN_EDGE_TOP_GAP;
-        let h = ((vh - top) * ZEN_EDGE_H_RATIO).clamp(ZEN_EDGE_MIN_H, ZEN_EDGE_MAX_H);
-        (top, h)
-    }
 }
 
 /// Interaction state opacities: disabled is distinct from busy.
@@ -240,12 +224,6 @@ pub mod motion {
     pub const LAYOUT_GLIDE_SPRING: f32 = crate::motion::LAYOUT_GLIDE_SPRING_SECS;
     /// Zen bar and HUD reveal spring (250 ms).
     pub const ZEN_REVEAL_SPRING: f32 = 0.25;
-    /// Zen edge hot-band hover dwell before opening a floating edge panel (120 ms, `P-ZEN-01`).
-    pub const ZEN_EDGE_DWELL_SECS: f64 = 0.12;
-    /// Zen edge leave grace before closing after leaving both hot band and panel (160 ms, `P-ZEN-01`).
-    pub const ZEN_EDGE_LEAVE_GRACE_SECS: f64 = 0.16;
-    /// Post-keystroke suppression window blocking Zen edge opens while typing (600 ms, `P-ZEN-01`).
-    pub const ZEN_TYPING_LOCK_SECS: f64 = 0.60;
     /// Active typing duration before non-focused chrome fades to `0%` opacity (800 ms, `P-ZEN-04`).
     pub const QUIET_TYPING_DELAY_SECS: f64 = 0.80;
     /// Cumulative pointer travel in points required to wake receded chrome (`> 12 px`, `P-ZEN-04`).
@@ -399,16 +377,6 @@ pub mod motion {
             return (Transition::none(), Transition::none());
         }
         slide_pair(travel, spring)
-    }
-
-    /// Reversible slide transition for a Zen-mode floating edge panel (`P-ZEN-01`, `P-MOT-01`):
-    /// `Travel::Right` on the left edge, `Travel::Left` on the right edge, using `drawer_spring()`.
-    pub fn zen_edge_slide(edge: crate::app::ZenEdge, source: InputSource) -> Transition {
-        let travel = match edge {
-            crate::app::ZenEdge::Left => Travel::Right,
-            crate::app::ZenEdge::Right => Travel::Left,
-        };
-        overlay_slide(travel, drawer_spring(), true, source)
     }
 
     /// Sliding indicator animation for segmented controls and mode switchers (`P-MOT-04`,

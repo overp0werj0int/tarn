@@ -1381,13 +1381,13 @@ fn corner_top_left(
     let card = radial_hud_card(rc, kind, pal, "board-header-card", (0.0, 0.0), card_inner);
 
     let top_y = if rc.v.is_primary() && rc.v.focus() {
-        super::super::titlebar::BAR_H + space::PX_8
+        space::FLOAT_EDGE + super::super::tokens::size::CONTROL_DIALOG + space::PX_8
     } else {
-        20.0
+        space::FLOAT_EDGE
     };
     let mut stack = col()
         .key(rc.key("board-radial-tl"))
-        .pin(Some(20.0), Some(top_y), None, None)
+        .pin(Some(space::FLOAT_EDGE), Some(top_y), None, None)
         .gap(space::PX_8)
         .paint_order(32)
         .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
@@ -1503,12 +1503,12 @@ fn corner_top_right(
     let card = radial_hud_card(rc, kind, pal, "board-legend-card", (1.0, 0.0), card_inner);
 
     let top_y = if rc.v.is_primary() && rc.v.focus() {
-        super::super::titlebar::BAR_H + space::PX_8
+        space::FLOAT_EDGE + super::super::tokens::size::CONTROL_DIALOG + space::PX_8
     } else {
-        20.0
+        space::FLOAT_EDGE
     };
     el().key(rc.key("board-radial-tr"))
-        .pin(None, Some(top_y), Some(20.0), None)
+        .pin(None, Some(top_y), Some(space::FLOAT_EDGE), None)
         .paint_order(32)
         .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
         .child(card)
@@ -1576,7 +1576,7 @@ fn corner_bottom_left(
         let card = radial_hud_card(rc, kind, pal, "board-radial-add-card", (0.0, 1.0), inner);
         return Some(
             el().key(rc.key("board-radial-bl"))
-                .pin(Some(20.0), None, None, Some(20.0))
+                .pin(Some(space::FLOAT_EDGE), None, None, Some(space::FLOAT_EDGE))
                 .paint_order(32)
                 .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
                 .child(card),
@@ -1609,7 +1609,7 @@ fn corner_bottom_left(
         let card = radial_hud_card(rc, kind, pal, "board-radial-add-card", (0.0, 1.0), inner);
         return Some(
             el().key(rc.key("board-radial-bl"))
-                .pin(Some(20.0), None, None, Some(20.0))
+                .pin(Some(space::FLOAT_EDGE), None, None, Some(space::FLOAT_EDGE))
                 .paint_order(32)
                 .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
                 .child(card),
@@ -1654,7 +1654,7 @@ fn corner_bottom_left(
         let card = radial_hud_card(rc, kind, pal, "board-radial-add-card", (0.0, 1.0), add_row);
         return Some(
             el().key(rc.key("board-radial-bl"))
-                .pin(Some(20.0), None, None, Some(20.0))
+                .pin(Some(space::FLOAT_EDGE), None, None, Some(space::FLOAT_EDGE))
                 .paint_order(32)
                 .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
                 .child(card),
@@ -1673,7 +1673,7 @@ fn corner_bottom_right(
     if let Some(undo) = &board.inline_undo {
         return el()
             .key(rc.key("board-radial-br"))
-            .pin(None, None, Some(20.0), Some(20.0))
+            .pin(None, None, Some(space::FLOAT_EDGE), Some(space::FLOAT_EDGE))
             .w(280.0)
             .paint_order(32)
             .child(board_undo_row_el(rc, undo, false));
@@ -1715,7 +1715,7 @@ fn corner_bottom_right(
         );
     let card = radial_hud_card(rc, kind, pal, "board-radial-zoom", (1.0, 1.0), zoom_row);
     el().key(rc.key("board-radial-br"))
-        .pin(None, None, Some(20.0), Some(20.0))
+        .pin(None, None, Some(space::FLOAT_EDGE), Some(space::FLOAT_EDGE))
         .paint_order(32)
         .on_drag(|_: &mut App, _: &mut Drag, _: &mut Tx| {})
         .child(card)

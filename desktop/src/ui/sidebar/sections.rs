@@ -1,7 +1,6 @@
 //! Sidebar lists: in Folder mode, the optional `PINNED · N` section above the vault tree
-//! (open-tab switching lives in the top bar's `tabs-menu-btn` dropdown); in Note mode, the
-//! elevated Open tabs card alone (SB-119); and in Zen mode, the floating left-edge Open tabs
-//! card (`zen_shelf_card`, `P-ZEN-01`).
+//! (open-tab switching lives in the top bar's `tabs-menu-btn` dropdown and Zen mode's top-left
+//! floating bar); in Note mode, the elevated Open tabs card alone (SB-119).
 
 use rune::{El, Live, col, el, row, text};
 
@@ -26,11 +25,6 @@ const CARD_HEAD_H: f32 = 44.0;
 const MAX_AUTO_PINNED: usize = 5;
 /// The room above the vault's label.
 const VAULT_TOP: f32 = 2.0;
-
-/// The elevated card's outer height for inner list content `rows` tall.
-fn shelf_h(rows: f32) -> f32 {
-    2.0 * CARD_BORDER + CARD_HEAD_H + 2.0 * space::PAD_CARD_COMPACT + rows
-}
 
 /// The `PINNED` section rendered cleanly above the Notes tree when at least one valid pinned
 /// note exists (`P-SIDE-03`).
@@ -66,26 +60,6 @@ pub(super) fn lists(v: V) -> El {
         return out.child(shelf_el(v, n).grow(1.0).mb(space::PX_8));
     }
     out.children(pinned_el(v)).child(vault_el(v))
-}
-
-/// Floating Open tabs card revealed on left-edge hover in Zen mode: reuses the exact elevated
-/// Open tabs widget without the full sidebar, vault tree, search bar, or footer, capped at
-/// `max_h` (up to one-third of the window height) with smooth scrolling for additional tabs.
-pub(super) fn zen_shelf_card(v: V, max_h: f32) -> El {
-    let p = v.p;
-    let n = shelf::count(v);
-    let head = card_header(v, n);
-    let rows_h = shelf::fit_capped(v, n.max(1));
-    let natural_h = shelf_h(rows_h);
-    let h = natural_h.min(max_h).max(shelf_h(shelf::first_row_h(v)).min(max_h));
-    let body = col()
-        .grow(1.0)
-        .child(head)
-        .child(panel_scroll("zen-shelf-scroll", shelf::rows(v, false)).grow(1.0));
-    panel_card(p, "zen-tabs-card", Elevation::Popup, body)
-        .w(super::W - 2.0 * space::PX_8)
-        .h(h)
-        .on_background_press(|s: &mut App, tx: &mut rune::Tx| s.zen_panel_focus(crate::app::ZenEdge::Left, tx))
 }
 
 /// The elevated Open card (Note mode): shares the flat sidebar background (`p.side`), inset `8 pt`

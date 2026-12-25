@@ -1542,7 +1542,7 @@ pub(super) fn zoom_hud(v: V) -> Option<El> {
         .child(icon_btn("zoom-fit", &super::icons::FIT, "Fit to view", tip("Fit to view", "map.fit"), false, |s, tx| s.map_fit(tx)));
     if v.focus() {
         // In zen mode, bottom controls reveal on hover (and keyboard focus), matching the top
-        // zen floating pill in `titlebar::focus_bar`.
+        // zen floating bars in `titlebar::focus_bar`.
         let hover = motion::hover(motion::zen_spring());
         return Some(
             rune::row()
@@ -1550,14 +1550,14 @@ pub(super) fn zoom_hud(v: V) -> Option<El> {
                 .pin(None, None, Some(0.0), Some(0.0))
                 .pt(20.0)
                 .pl(20.0)
-                .pr(12.0)
-                .pb(12.0)
+                .pr(super::tokens::space::FLOAT_EDGE)
+                .pb(super::tokens::space::FLOAT_EDGE)
                 .hover_group()
                 .hover_motion(hover, hover)
                 .child(hud.group_opacity(if s.map.zoom_edit.is_some() { 1.0 } else { 0.0 }, 1.0)),
         );
     }
-    Some(hud.pin(None, None, Some(12.0), Some(12.0)))
+    Some(hud.pin(None, None, Some(super::tokens::space::FLOAT_EDGE), Some(super::tokens::space::FLOAT_EDGE)))
 }
 
 fn color_bits(c: Color) -> [u32; 4] {

@@ -838,7 +838,6 @@ impl App {
         if !matches!(layer, Layer::Drawer(Drawer::Sidebar)) {
             self.search_opened_sidebar = false;
         }
-        self.zen_hover.clear_active();
         self.quiet_typing.wake(false);
         self.reader.bloom.reset();
         self.board_cancel_hold();
@@ -965,7 +964,6 @@ impl App {
             self.cancel_lock_job();
         }
         self.layers.clear();
-        self.zen_hover.clear_active();
         self.quiet_typing.wake(false);
         self.reader.bloom.reset();
         self.board_cancel_hold();

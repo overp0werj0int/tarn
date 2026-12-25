@@ -103,50 +103,6 @@ fn tab_row_h(t: &Shelved, on: bool, active_sections: usize, dup_counts: &HashMap
     if show_sec || show_dir { TAB_H } else { SINGLE_TAB_H }
 }
 
-/// Height of the first tab row (minimum card body height).
-pub(super) fn first_row_h(v: V) -> f32 {
-    let shelf = v.s.shelf();
-    let Some(first) = shelf.first() else { return SINGLE_TAB_H };
-    let on = v.s.shelved().as_ref() == Some(first);
-    let secs = if on { sections(v).len() } else { 0 };
-    let dups = base_counts(&shelf);
-    tab_row_h(first, on, secs, &dups)
-}
-
-/// Height of up to `max_tabs` open tabs (plus the active tab's expanded outline if open).
-/// When more than `max_tabs` tabs are open, the card stays capped at `max_tabs` and scrolls,
-/// keeping a steady viewport height even when the active tab lies past slot `max_tabs`.
-pub(super) fn fit_capped(v: V, max_tabs: usize) -> f32 {
-    let shelf = v.s.shelf();
-    let on = v.s.shelved();
-    let heads = sections(v);
-    let out = is_out(v, heads.len());
-    let dups = base_counts(&shelf);
-    let mut total = 0.0;
-    let mut active_in_head = false;
-    let mut has_single_in_head = false;
-    for t in shelf.iter().take(max_tabs) {
-        let active = on.as_ref() == Some(t);
-        if active {
-            active_in_head = true;
-        }
-        let h = tab_row_h(t, active, if active { heads.len() } else { 0 }, &dups);
-        if h == SINGLE_TAB_H {
-            has_single_in_head = true;
-        }
-        total += h;
-    }
-    let shown = shelf.len().min(max_tabs);
-    total += shown.saturating_sub(1) as f32 * GAP;
-    if shelf.len() > max_tabs && !active_in_head && has_single_in_head && !heads.is_empty() {
-        total += TAB_H - SINGLE_TAB_H;
-    }
-    if out {
-        total += outline_h(heads.len());
-    }
-    total
-}
-
 /// The height an outline of `n` entries adds under its tab inside the card.
 fn outline_h(n: usize) -> f32 {
     2.0 * OUTLINE_PY + n as f32 * ENTRY_H + n.saturating_sub(1) as f32 * GAP

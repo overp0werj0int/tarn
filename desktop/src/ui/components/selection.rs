@@ -109,7 +109,7 @@ pub fn selection_bar(
         mini_button(p, &clear_k, &CLOSE, "Clear selection (Esc)", None).control(on_clear),
     );
     row()
-        .pin(Some(0.0), None, Some(0.0), Some(space::PX_16))
+        .pin(Some(0.0), None, Some(0.0), Some(space::FLOAT_EDGE))
         .justify_center()
         .paint_order(30)
         .child(toolbar_surface(bar, p, 1.0))

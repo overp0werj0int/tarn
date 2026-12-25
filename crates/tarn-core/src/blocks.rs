@@ -2624,7 +2624,10 @@ fn front_matter_block(f: &crate::front_matter::Split) -> Block {
 /// Machine-owned front-matter keys hidden from Preview's collapsed metadata line (`P-PRV-01`),
 /// while still counted in `· N more`.
 pub fn is_machine_front_matter_key(key: &str) -> bool {
-    matches!(key.to_ascii_lowercase().as_str(), "kanban-plugin" | "markmap")
+    matches!(
+        key.to_ascii_lowercase().as_str(),
+        "kanban-plugin" | "kanban-layout" | "kanban-done" | "markmap"
+    )
 }
 
 /// Whether `v` is an ISO `YYYY-MM-DD` date, optionally followed by a space/`T` and time (`BLK-95`).

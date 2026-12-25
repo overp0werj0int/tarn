@@ -31,7 +31,6 @@ pub(super) fn list(el: El, role: &'static str) -> El {
             return false;
         }
         if !s.esc_takes_notice() {
-            s.dismiss_zen_edge(tx);
             s.keys_to_note(tx);
         }
         true

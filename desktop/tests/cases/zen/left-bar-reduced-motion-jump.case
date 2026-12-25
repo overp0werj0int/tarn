@@ -1,0 +1,13 @@
+With reduced motion hovering the top-left corner in Zen mode reveals zen-left-bar at once at [12, 12] while keeping zen-actions hidden until the top-right corner is hovered.
+note: Note.md
+state: {"mode": "source"}
+env: TARN_REDUCED_MOTION=1
+events: key:.+cmd@0.1 hover:24,24@0.4
+at: 0.45
+expect: rect:zen-left-bar: [12.0, 12.0, {any}, 32.0]
+expect: opacity:zen-left-bar: 1.0
+expect: opacity:zen-actions: 0.0
+--- before
+# Note
+
+Body text.

@@ -677,7 +677,7 @@ pub(super) fn doc_width(v: V) -> f32 {
 /// vertically (`NARROWFIND`, `FINDPOLISH`).
 pub(super) const NARROW_FIND_MAX: f32 = crate::app::SIDEBAR_DOCK_W;
 pub(super) const FIND_NARROW_H: f32 = crate::page::FIND_NARROW_H;
-pub(super) const FIND_NARROW_X: f32 = 12.0;
+pub(super) const FIND_NARROW_X: f32 = super::tokens::space::FLOAT_EDGE;
 
 pub(super) fn narrow_find(v: V) -> bool {
     doc_width(v) <= NARROW_FIND_MAX
@@ -908,11 +908,20 @@ pub(super) fn crumb(v: V) -> El {
     let tabs_w = 24.0 + 12.0;
     let lock_w = if locked { 24.0 + 6.0 } else { 0.0 };
     let note_pill_w = if note_mode { 84.0 + 6.0 } else { 0.0 };
-    let fit = s.renaming.is_none().then(|| rune::memo::layout_size("title")).flatten().map(|[w, _]| {
-        let pad = if v.left_visible() { 20.0 } else { 6.0 } + 8.0;
+    let fit = if s.renaming.is_some() {
+        None
+    } else if v.focus() {
+        let pad = if super::components::DOTS_W > 0.0 { 10.0 + super::components::DOTS_W + 6.0 } else { 6.0 } + 4.0;
         let mark = if reloaded { 6.0 + super::reader::reloaded_w() } else { 0.0 };
-        crumb_fit(&dir, &name, (w - pad - mark - copy_w - tabs_w - lock_w - note_pill_w).max(0.0), style)
-    });
+        let w = super::titlebar::zen_left_max_w(v);
+        Some(crumb_fit(&dir, &name, (w - pad - mark - copy_w - tabs_w - lock_w - note_pill_w).max(0.0), style))
+    } else {
+        rune::memo::layout_size("title").map(|[w, _]| {
+            let pad = if v.left_visible() { 20.0 } else { 6.0 } + 8.0;
+            let mark = if reloaded { 6.0 + super::reader::reloaded_w() } else { 0.0 };
+            crumb_fit(&dir, &name, (w - pad - mark - copy_w - tabs_w - lock_w - note_pill_w).max(0.0), style)
+        })
+    };
     let copy_btn = super::components::IconButton::new(p, "copy-path", &super::icons::COPY, "Copy full path")
         .size(super::components::IconButtonSize::Sm)
         .aria_label("Copy file path")
@@ -1646,9 +1655,6 @@ fn on_editor_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     // typewriter scrolling follows keyboard caret moves (`App::poll_writer`).
     s.key_moved = true;
     s.wstate.follow = true;
-    if !matches!(ev.key, Key::Escape) && !crate::focus::chord(ev) {
-        s.zen_record_keystroke();
-    }
     if is_typing_key(ev) {
         s.quiet_record_typing(tx);
     }

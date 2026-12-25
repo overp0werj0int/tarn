@@ -810,9 +810,6 @@ impl App {
         if self.escape_prompts(tx) {
             return true;
         }
-        if self.dismiss_zen_edge(tx) {
-            return true;
-        }
         if self.dismiss_selection_bar(tx) {
             return true;
         }

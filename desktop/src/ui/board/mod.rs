@@ -152,6 +152,7 @@ pub(super) struct RenderCtx<'a> {
     filters: board::BoardFilters<'a>,
     target_lane: Option<Option<String>>,
     editable: bool,
+    done_col_heading: Option<NodeId>,
 }
 
 impl RenderCtx<'_> {
@@ -256,6 +257,8 @@ pub(super) fn board(v: V) -> El {
         _ => [col_w, 40.0],
     };
     let reduced = crate::motion::reduced();
+    let done_col_heading = board::done_column_index(v.text(), &t, &model)
+        .map(|ci| model.columns[ci].key_id(&t));
     let rc = RenderCtx {
         v,
         cx: &cx,
@@ -273,6 +276,7 @@ pub(super) fn board(v: V) -> El {
         filters,
         target_lane,
         editable,
+        done_col_heading,
     };
 
     if model.has_headings()

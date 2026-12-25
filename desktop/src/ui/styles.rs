@@ -154,24 +154,8 @@ pub fn medium(size: f32) -> TextStyle {
     panel(size, weight::MEDIUM)
 }
 
-/// The UI monospace typeface: `Berkeley Mono` when installed locally, else bundled `JetBrains Mono`.
-pub fn ui_mono_name() -> &'static str {
-    static F: OnceLock<&'static str> = OnceLock::new();
-    F.get_or_init(|| {
-        let matched = std::process::Command::new("fc-match")
-            .args(["-f", "%{family[0]}", "Berkeley Mono"])
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .is_some_and(|s| s.trim().eq_ignore_ascii_case("Berkeley Mono"));
-        if matched { "Berkeley Mono" } else { "JetBrains Mono" }
-    })
-}
-
-/// The UI monospace `Family` (`Berkeley Mono` if installed locally, else bundled `JetBrains Mono`).
-pub fn ui_mono_family() -> Family {
-    Family::Named(ui_mono_name())
-}
+/// The UI monospace typeface and `Family`, shared with `theme`.
+pub use crate::theme::{ui_mono_family, ui_mono_name};
 
 /// Default line height for UI monospace (`1.45×`, centered inside Linear's `1.40–1.71` band).
 pub fn mono_line(size: f32) -> f32 {
@@ -238,16 +222,7 @@ pub fn sans(size: f32, weight: f32) -> TextStyle {
 
 /// Canvas node text style for Excalidraw-style font selection (`Hand` / Excalifont, `Sans`, `Serif`, `Mono`).
 pub fn canvas_text(font: crate::canvas_app::CanvasFont, size: f32, wt: f32) -> TextStyle {
-    match font {
-        crate::canvas_app::CanvasFont::Hand => {
-            TextStyle::new(size, wt).family(crate::theme::EXCALIFONT).lh((size * 1.25).round())
-        }
-        crate::canvas_app::CanvasFont::Sans => sans(size, wt),
-        crate::canvas_app::CanvasFont::Serif => {
-            TextStyle::new(size, wt).family(crate::theme::SERIF).lh(normal_lh(crate::theme::SERIF, size))
-        }
-        crate::canvas_app::CanvasFont::Mono => mono_weight(size, wt, mono_line(size)),
-    }
+    crate::canvas_app::canvas_text_style(font, size, wt)
 }
 
 /// A popup's message (RD-98): the toast, its Undo and the notice. Menus are navigation and

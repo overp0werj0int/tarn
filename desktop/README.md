@@ -124,7 +124,9 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 - To see what the app does with a click or a key, without opening a window, run `tests/probe.py` (`tests/probe.py --help`). It replays input headless and prints focus, an element's place, the page's scroll position or the saved notes, once or sampled over time.
 - To see every screen at once, run `./dev app`, then `tests/screens.py`. It screenshots the views, menus, dialogs, settings and themes, one variant per line of the script, on the demo folder in `tests/fixtures/screens`, into `target/screens` with an `index.html` and contact sheets. A variant whose click missed is reported as a failure. `tests/screens.py --help` says how to add one.
 - Shared desktop UI tokens, text styles and components live in `src/ui/tokens.rs`, `src/ui/styles.rs` and `src/ui/components/` (documented in `../design/system/`).
-- Check first. Run `./dev check` after each edit, `./dev test` with a filter for what you changed, and the full suite and `./dev app` only for the last pass.
+- Check first. Run `./dev check` after each edit, `./dev test` with a filter while iterating, and the full `./dev test` and `./dev app` only once at the very end.
+- `./dev test` automatically rebuilds `target/fast/tarn` when sources are newer (`TARN_NO_REBUILD=1` skips).
+- Linked git worktrees automatically share the main repo's `desktop/target` via `CARGO_TARGET_DIR` when unset.
 - `./dev` compiles this crate unoptimized with the Cranelift backend on a nightly toolchain, in its own profile (`fast`) and its own folder (`target/fast`). Dependencies stay on LLVM. Install the toolchain once:
 
   ```sh
@@ -134,7 +136,7 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 - Plain `cargo build` and release builds still use the pinned stable toolchain. They work as before and need no nightly.
 - All tests live outside Rust and drive the single compiled `tarn` binary through its public CLI, MCP, and headless `--script`/`--tree` interfaces (`tests/run.py`, `tests/lint.py`, `tests/component_fsm.py`, `tests/cases.py`, `../tools/agent-eval/check.py`). Each run uses an isolated temporary home and vault directory and executes in parallel (`-j` / `TARN_TEST_JOBS`, default 4). `tests/probe.py` enforces a 45 s per-run timeout (`TARN_PROBE_TIMEOUT`).
 - The fast binary runs this crate's code unoptimized, so its timings are not the app's. Use it for behaviour. Measure timing on `./dev app` or a release build.
-- Every `./dev` build command runs at the lowest CPU and disk priority, under a 2.4 GB memory cap, with two build jobs. `TARN_DEV_MEM` and `CARGO_BUILD_JOBS` change the limits.
+- Every `./dev` build command runs at the lowest CPU and disk priority under a memory cap: Cranelift `./dev` commands (`check`, `clippy`, `build`, `run`) default to 3.6 GB max, 2 GB swap, and 2 build jobs (`TARN_DEV_MEM`, `TARN_DEV_MEM_HIGH`, `TARN_DEV_SWAP`, `CARGO_BUILD_JOBS`), while stable LLVM `./dev app` defaults to 5.5 GB max, 4 GB swap, and 1 build job (`TARN_APP_MEM`, `TARN_APP_MEM_HIGH`, `TARN_APP_SWAP`, `CARGO_BUILD_JOBS`).
 
 ```sh
 python3 tests/run.py --fast                              # full external suite on target/fast/tarn

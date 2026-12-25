@@ -818,6 +818,13 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
 
     let multi_selected = rc.v.s.board_is_multi_selected_of(rc.v.view, id) && !rc.holding;
     let sc_hl = rc.scope();
+    let is_done_col = rc.done_col_heading == Some(key_id);
+    let done_mark = is_done_col.then(|| {
+        el().key(rc.key(&format!("board-done-mark:{id}")))
+            .center()
+            .help("Completed column")
+            .child(icon(&icons::CHECK, 12.0).color(bar_col))
+    });
     let mut head_row = row()
         .key(h_key)
         .w_full()
@@ -832,6 +839,7 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(key_id, r, tx)))
         .child(bar)
         .child(title)
+        .children(done_mark)
         .child(count_el);
 
     if !rc.holding {

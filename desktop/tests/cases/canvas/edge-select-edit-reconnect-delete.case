@@ -1,0 +1,29 @@
+Clicking, double-clicking, and right-clicking anywhere along a connecting line selects, edits, reverses, reconnects via endpoint handles, and deletes it.
+note: Note.md
+state: {"left_open": true}
+at: 3.4
+events: tap:canvas:Canvases|Lines.canvas@0.2 tap:685.0,261.5@0.6 tap:685.0,261.5@0.7 type:connects@1.0 key:Enter@1.25 drag:canvas-edge-to:e1>100,250,0.3@1.5 rtap:700.0,320.0@2.0 tap:canvas-edge-menu-reverse@2.25 tap:685.0,511.5@2.55 key:Delete@2.8 key:s+cmd@3.1
+expect: text:canvas-edge-label:e1: 'connects'
+expect: rect:canvas-edge-label:e2: None
+expect: filehas:Canvases/Lines.canvas="label":"connects": true
+expect: filehas:Canvases/Lines.canvas="from":"n3": true
+expect: filehas:Canvases/Lines.canvas="to":"n1": true
+expect: filehas:Canvases/Lines.canvas="id":"e2": false
+--- before
+# Note
+--- file Canvases/Lines.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"n1","type":"text","props":{"text":"Alpha"},"x":80,"y":120,"width":160,"height":80},
+  {"id":"n2","type":"text","props":{"text":"Beta"},"x":480,"y":120,"width":160,"height":80},
+  {"id":"n3","type":"text","props":{"text":"Gamma"},"x":480,"y":320,"width":160,"height":80},
+  {"id":"n4","type":"text","props":{"text":"Delta"},"x":80,"y":320,"width":160,"height":80}
+ ],
+ "edges": [
+  {"id":"e1","from":"n1","to":"n2"},
+  {"id":"e2","from":"n4","to":"n3"}
+ ]
+}
+--- after
+# Note

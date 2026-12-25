@@ -572,7 +572,6 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             if focus {
                 root.child(frame)
                     .child(titlebar::titlebar(v).pin(Some(0.0), Some(0.0), Some(0.0), None))
-                    .children(sidebar::zen_open_tabs(v))
                     .children(editor::progress(v))
             } else {
                 // Mount the pinned corner (`toggle-left`, `paint_order(37)`) before `frame` so

@@ -19,7 +19,7 @@ use rune::{El, Icon};
 
 use super::V;
 use super::components::{
-    MenuAction as Run, MenuEntry as Entry, MenuItem as Item, MenuSubmenu as Submenu,
+    MenuAction as Run, MenuCheck, MenuEntry as Entry, MenuItem as Item, MenuSubmenu as Submenu,
     menu_item as item, menu_row as entry, push_menu_sep as push_sep,
 };
 use super::icons;
@@ -1831,9 +1831,11 @@ fn board_card(v: V, id: crate::map::NodeId) -> Vec<Entry> {
 fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
     let (t, model) = v.s.board_model_of(v.view);
     let Some(i) = t.find(id) else { return Vec::new() };
-    if !model.columns.iter().any(|c| c.heading == i) {
+    let Some(col_idx) = model.columns.iter().position(|c| c.heading == i) else {
         return Vec::new();
-    }
+    };
+    let col_title = t.nodes[i].label.trim().to_string();
+    let is_done_col = crate::board::done_column_index(v.text(), &t, &model) == Some(col_idx);
     let b = v.board();
     let folded = v.s.board_is_col_folded_of(v.view, id);
     let in_multi = b.multi_sel.contains(&id);
@@ -1883,6 +1885,18 @@ fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
                     } else {
                         s.board_toggle_fold_column(id, tx);
                     }
+                }),
+            )
+        }),
+        entry(Item {
+            key: Some("menu-board-col-done"),
+            check: Some(MenuCheck::Checkbox(is_done_col)),
+            ..item(
+                &icons::CHECK,
+                "Completed column",
+                Box::new(move |s, tx| {
+                    let next = (!is_done_col).then(|| col_title.clone());
+                    s.board_set_done_column(next, tx);
                 }),
             )
         }),

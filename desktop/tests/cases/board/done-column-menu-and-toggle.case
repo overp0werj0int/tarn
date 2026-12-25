@@ -1,0 +1,36 @@
+Designating a completed column from a column's right-click menu writes kanban-done to front matter, pressing x on a top-level task completes and moves it to that column in one undo step, and Ctrl+Z restores both its state and original column.
+state: {"mode": "board", "right_open": false}
+events: rtap:board-head:3797247949787526136@0.2 tap:menu-board-col-done@0.5 key:ArrowLeft@0.8 key:ArrowDown@1.0 key:x@1.2 key:z+cmd@1.5 key:x@1.8 key:s+cmd@2.1
+at: 2.3
+expect: rect:board-done-mark:3797247949787526136: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Ship feature
+- [ ] Write docs
+
+## Done
+
+- [x] Old task
+--- after
+---
+kanban-plugin: board
+kanban-done: Done
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Write docs
+
+## Done
+
+- [x] Old task
+- [x] Ship feature

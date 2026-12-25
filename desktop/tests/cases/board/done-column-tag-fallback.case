@@ -1,0 +1,32 @@
+Pressing x on a task moves it to a column tagged #done in one atomic undo step, and Ctrl+Z restores both its unchecked state and original column.
+state: {"mode": "board", "right_open": false}
+events: key:ArrowDown@0.2 key:x@0.5 key:z+cmd@0.8 key:x@1.1 key:s+cmd@1.4
+at: 1.6
+expect: rect:board-done-mark:14466554686573164835: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+# Sprint
+
+## Todo
+
+- [ ] First task
+
+## Completed #done
+
+- [x] Earlier
+--- after
+---
+kanban-plugin: board
+---
+
+# Sprint
+
+## Todo
+
+## Completed #done
+
+- [x] Earlier
+- [x] First task

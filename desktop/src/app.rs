@@ -401,297 +401,6 @@ pub fn project_outline_rows(
     out
 }
 
-/// Which screen edge hosts a floating Zen-mode hover panel (`P-ZEN-01`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ZenEdge {
-    Left,
-    #[allow(dead_code)]
-    Right,
-}
-
-/// Returns whether window point `(x, y)` lies inside `edge`'s `14 pt` vertical hot band
-/// (`titlebar_h + 8` down to top `45%` of remaining viewport height, clamped `140..360 pt`).
-pub fn point_in_zen_band(edge: ZenEdge, (x, y): (f32, f32), vw: f32, vh: f32) -> bool {
-    let (top, h) = crate::ui::tokens::size::zen_edge_band(vh);
-    if y < top || y > top + h {
-        return false;
-    }
-    let w = crate::ui::tokens::size::ZEN_EDGE_W;
-    match edge {
-        ZenEdge::Left => x >= 0.0 && x <= w,
-        ZenEdge::Right => x >= (vw - w).max(0.0) && x <= vw,
-    }
-}
-
-/// Finite state machine governing Zen-mode edge hover zones (`P-ZEN-01`):
-/// - `120 ms` dwell inside a `14 pt` edge hot band before opening
-/// - `600 ms` post-keystroke suppression window (typing lock)
-/// - Suppression while any mouse button is held or any modal/menu layer is open
-/// - `160 ms` leave grace once the pointer exits both the hot band and the open panel
-/// - Mutual exclusion across `zen-actions`, `ZenEdge::Left`, and `ZenEdge::Right`
-/// - `Esc` dismissal suppresses immediate re-open until the pointer leaves the hot band
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ZenHover {
-    /// Currently open floating edge panel (at most one — enforces Left/Right mutual exclusion).
-    pub open: Option<ZenEdge>,
-    /// Hot band currently containing the pointer, if any.
-    pub in_band: Option<ZenEdge>,
-    /// Open floating panel currently containing the pointer, if any.
-    pub in_panel: Option<ZenEdge>,
-    /// Pending dwell start `(edge, started_at)` while pointer rests inside a hot band.
-    pub dwell: Option<(ZenEdge, f64)>,
-    /// Timestamp when the pointer left both the open edge's hot band and its panel.
-    pub leave_since: Option<f64>,
-    /// Timestamp of the last typed keystroke (for the `600 ms` typing lock).
-    pub last_key_at: Option<f64>,
-    /// Whether any mouse button is currently held down anywhere in the window.
-    pub pressing: bool,
-    /// Last observed window pointer position.
-    pub pointer: Option<(f32, f32)>,
-    /// Whether the top Zen titlebar (`zen-actions`) is hovered.
-    pub actions_hovered: bool,
-    /// Whether keyboard focus is inside the top Zen titlebar (`zen-actions`).
-    pub actions_focused: bool,
-    /// Edge dismissed via `Esc`; stays suppressed until the pointer leaves its hot band.
-    pub suppressed: Option<ZenEdge>,
-}
-
-impl ZenHover {
-    const EPS: f64 = 1e-6;
-    const WAKE_PAD: f64 = 0.005;
-
-    pub fn is_open(&self) -> bool {
-        self.open.is_some()
-    }
-
-    pub fn actions_active(&self) -> bool {
-        self.actions_hovered || self.actions_focused
-    }
-
-    pub fn typing_locked(&self, now: f64) -> bool {
-        let lock = crate::ui::tokens::motion::ZEN_TYPING_LOCK_SECS;
-        self.last_key_at.is_some_and(|t| now >= t && (now - t) + Self::EPS < lock)
-    }
-
-    /// Resets all Zen edge state (e.g. when leaving Zen mode). Returns true if a panel closed.
-    pub fn reset(&mut self) -> bool {
-        let was_open = self.open.is_some();
-        *self = Self::default();
-        was_open
-    }
-
-    /// Closes any open edge panel and cancels pending timers (e.g. when a modal/menu layer opens).
-    pub fn clear_active(&mut self) -> bool {
-        self.dwell = None;
-        self.leave_since = None;
-        self.in_panel = None;
-        self.open.take().is_some()
-    }
-
-    /// Records a typed keystroke, arming the `600 ms` typing lock and cancelling pending dwell.
-    pub fn on_keystroke(&mut self, now: f64) {
-        self.last_key_at = Some(now);
-        self.dwell = None;
-    }
-
-    /// Records a mouse button press anywhere in the window, cancelling pending dwell.
-    pub fn on_press(&mut self) {
-        self.pressing = true;
-        self.dwell = None;
-    }
-
-    /// Updates pointer coordinates and mouse-button state; arms dwell if the pointer intentionally
-    /// moves inside a hot band after a button release or after the typing lock expires.
-    #[allow(clippy::too_many_arguments)]
-    pub fn on_pointer_move(
-        &mut self,
-        pos: (f32, f32),
-        pressing: bool,
-        now: f64,
-        vw: f32,
-        vh: f32,
-        blocked: bool,
-        can_open: impl Fn(ZenEdge) -> bool,
-    ) -> Option<f64> {
-        self.pointer = Some(pos);
-        self.pressing = pressing;
-        if let Some(edge) = self.suppressed
-            && !point_in_zen_band(edge, pos, vw, vh)
-        {
-            self.suppressed = None;
-        }
-        if pressing {
-            self.dwell = None;
-            return None;
-        }
-        if !blocked
-            && !self.actions_active()
-            && let Some(edge) = self.in_band
-            && self.open != Some(edge)
-            && self.dwell.is_none()
-            && self.suppressed != Some(edge)
-            && !self.typing_locked(now)
-            && can_open(edge)
-        {
-            self.dwell = Some((edge, now));
-            return Some(crate::ui::tokens::motion::ZEN_EDGE_DWELL_SECS + Self::WAKE_PAD);
-        }
-        None
-    }
-
-    /// Handles pointer enter/leave on `edge`'s `14 pt` hot band.
-    pub fn on_band_hover(&mut self, edge: ZenEdge, inside: bool, now: f64, blocked: bool, can_open: bool) -> Option<f64> {
-        if inside {
-            self.in_band = Some(edge);
-            if self.open == Some(edge) {
-                self.leave_since = None;
-                return None;
-            }
-            if !blocked && can_open && !self.pressing && !self.actions_active() && self.suppressed != Some(edge) && !self.typing_locked(now) {
-                self.dwell = Some((edge, now));
-                return Some(crate::ui::tokens::motion::ZEN_EDGE_DWELL_SECS + Self::WAKE_PAD);
-            }
-            if self.dwell.is_some_and(|(e, _)| e == edge) {
-                self.dwell = None;
-            }
-            None
-        } else {
-            if self.in_band == Some(edge) {
-                self.in_band = None;
-            }
-            if self.suppressed == Some(edge) {
-                self.suppressed = None;
-            }
-            if self.dwell.is_some_and(|(e, _)| e == edge) {
-                self.dwell = None;
-            }
-            if self.open == Some(edge) && self.in_panel != Some(edge) && self.leave_since.is_none() {
-                self.leave_since = Some(now);
-                return Some(crate::ui::tokens::motion::ZEN_EDGE_LEAVE_GRACE_SECS + Self::WAKE_PAD);
-            }
-            None
-        }
-    }
-
-    /// Handles pointer enter/leave on `edge`'s open floating panel.
-    pub fn on_panel_hover(&mut self, edge: ZenEdge, inside: bool, now: f64) -> Option<f64> {
-        if inside {
-            self.in_panel = Some(edge);
-            if self.open == Some(edge) {
-                self.leave_since = None;
-            }
-            None
-        } else {
-            if self.in_panel == Some(edge) {
-                self.in_panel = None;
-            }
-            if self.open == Some(edge) && self.in_band != Some(edge) && self.leave_since.is_none() {
-                self.leave_since = Some(now);
-                return Some(crate::ui::tokens::motion::ZEN_EDGE_LEAVE_GRACE_SECS + Self::WAKE_PAD);
-            }
-            None
-        }
-    }
-
-    /// Enforces mutual exclusion when the top-right `zen-actions` pill is hovered.
-    pub fn on_actions_hover(&mut self, inside: bool) -> bool {
-        self.actions_hovered = inside;
-        if inside { self.clear_active() } else { false }
-    }
-
-    /// Enforces mutual exclusion when keyboard focus enters `zen-actions`.
-    pub fn on_actions_focus(&mut self, focused: bool) -> bool {
-        self.actions_focused = focused;
-        if focused { self.clear_active() } else { false }
-    }
-
-    /// Dismisses the open edge panel via `Esc` and suppresses immediate re-open while the pointer
-    /// remains inside that edge's hot band.
-    pub fn dismiss(&mut self, vw: f32, vh: f32) -> bool {
-        self.dwell = None;
-        self.leave_since = None;
-        self.in_panel = None;
-        let Some(edge) = self.open.take() else {
-            return false;
-        };
-        if self.in_band == Some(edge) || self.pointer.is_some_and(|p| point_in_zen_band(edge, p, vw, vh)) {
-            self.suppressed = Some(edge);
-        }
-        true
-    }
-
-    fn next_wake(&self, now: f64) -> Option<f64> {
-        let mut soonest: Option<f64> = None;
-        let mut push = |rem: f64| {
-            let clamped = rem.max(Self::WAKE_PAD);
-            soonest = Some(soonest.map_or(clamped, |cur| cur.min(clamped)));
-        };
-        if let Some((_, since)) = self.dwell {
-            push(crate::ui::tokens::motion::ZEN_EDGE_DWELL_SECS - (now - since));
-        }
-        if let Some(since) = self.leave_since {
-            push(crate::ui::tokens::motion::ZEN_EDGE_LEAVE_GRACE_SECS - (now - since));
-        }
-        soonest
-    }
-
-    /// Advances dwell and leave-grace timers on each frame poll. Returns `(changed, timed,
-    /// wake_in)`, where `timed` says the dwell or the leave grace ran out and opened or closed a
-    /// panel: a pointer's doing, which slides.
-    pub fn poll(
-        &mut self,
-        now: f64,
-        active_zen: bool,
-        blocked: bool,
-        panel_focused: bool,
-        can_open: impl Fn(ZenEdge) -> bool,
-    ) -> (bool, bool, Option<f64>) {
-        if !active_zen {
-            return (self.reset(), false, None);
-        }
-        if blocked || self.actions_active() {
-            return (self.clear_active(), false, None);
-        }
-        let mut changed = false;
-        let mut timed = false;
-        if let Some(open_edge) = self.open {
-            if !can_open(open_edge) {
-                self.open = None;
-                self.leave_since = None;
-                self.in_panel = None;
-                changed = true;
-            } else if self.in_band == Some(open_edge) || self.in_panel == Some(open_edge) || panel_focused {
-                self.leave_since = None;
-            } else if let Some(since) = self.leave_since {
-                if (now - since) + Self::EPS >= crate::ui::tokens::motion::ZEN_EDGE_LEAVE_GRACE_SECS {
-                    self.open = None;
-                    self.leave_since = None;
-                    self.in_panel = None;
-                    changed = true;
-                    timed = true;
-                }
-            } else {
-                self.leave_since = Some(now);
-            }
-        }
-        if let Some((edge, since)) = self.dwell {
-            if self.in_band != Some(edge) || self.pressing || self.typing_locked(now) || self.suppressed == Some(edge) || !can_open(edge) {
-                self.dwell = None;
-            } else if (now - since) + Self::EPS >= crate::ui::tokens::motion::ZEN_EDGE_DWELL_SECS {
-                self.dwell = None;
-                self.leave_since = None;
-                self.in_panel = None;
-                if self.open != Some(edge) {
-                    self.open = Some(edge);
-                    changed = true;
-                    timed = true;
-                }
-            }
-        }
-        (changed, timed, self.next_wake(now))
-    }
-}
-
 /// Finite state machine governing opacity-only chrome recession while typing (`P-ZEN-04`):
 /// - Arms when typing begins in an eligible context (Zen mode or Paragraph Focus with
 ///   `settings.quiet_while_typing` enabled, editor focused, no modal/menu layer open).
@@ -871,8 +580,6 @@ pub struct App {
     /// Vertical slide direction for settings section switches (`+1` down, `-1` up, `0` none).
     pub(crate) set_slide: i8,
     pub focus: bool,
-    /// Hardened Zen-mode edge hover state machine (`P-ZEN-01`).
-    pub zen_hover: ZenHover,
     /// Opacity-only chrome recession while typing state machine (`P-ZEN-04`).
     pub quiet_typing: QuietTyping,
     pub renaming: Option<TextEdit>,
@@ -1228,7 +935,6 @@ pub fn init() -> App {
         set_gen: 0,
         set_slide: 0,
         focus: false,
-        zen_hover: ZenHover::default(),
         quiet_typing: QuietTyping::default(),
         renaming: None,
         creating: None,
@@ -1662,7 +1368,6 @@ impl App {
         self.now.set(t);
         let now = Instant::now();
         let mut changed = false;
-        changed |= self.poll_zen_hover(t, tx);
         changed |= self.poll_quiet_typing(t, tx);
         changed |= self.poll_bloom(t, tx);
         changed |= self.poll_selection_bar(tx);
@@ -2226,7 +1931,7 @@ impl App {
 
     /// Writes the active hold's tilt state to `TARN_PROBE_STATE` during headless probe runs (B3).
     pub(crate) fn write_probe_state(&self) {
-        if !rune::is_headless() {
+        if !crate::is_headless() {
             return;
         }
         let Some(path) = std::env::var_os("TARN_PROBE_STATE") else { return };
@@ -3108,7 +2813,6 @@ impl App {
 
     pub fn after_edit(&mut self) {
         self.touch_activity();
-        self.zen_record_keystroke();
         self.wstate.follow = true;
         let writing_with_foot = self.writing() && self.foot_shows();
         let typewriter = self.settings().typewriter_scroll;
@@ -3575,7 +3279,7 @@ impl App {
         let Some(i) = self.shelf().iter().position(|x| x == t) else { return };
         self.close_shelved(t);
         let shelf = self.shelf();
-        match crate::sidebar::next_active(i, shelf.len()).filter(|_| self.shelf_shows() || self.zen_tabs_open()) {
+        match crate::sidebar::next_active(i, shelf.len()).filter(|_| self.shelf_shows()) {
             Some(n) => tx.focus(shelf[n].key(), true),
             None => self.keys_to_note(tx),
         }
@@ -4315,33 +4019,6 @@ impl App {
         }
     }
 
-    fn zen_edge_available(&self, edge: ZenEdge) -> bool {
-        match edge {
-            ZenEdge::Left => !self.shelf().is_empty(),
-            ZenEdge::Right => false,
-        }
-    }
-
-    /// Currently visible Zen-mode floating edge panel, enforcing mutual exclusion with layers
-    /// and the top-right `zen-actions` pill (`P-ZEN-01`).
-    pub fn zen_edge_open(&self) -> Option<ZenEdge> {
-        if !self.focus || self.screen != Screen::Vault || self.active.is_none() || self.layer().is_some() || self.zen_hover.actions_active() {
-            return None;
-        }
-        self.zen_hover.open.filter(|&edge| self.zen_edge_available(edge))
-    }
-
-    pub fn zen_tabs_open(&self) -> bool {
-        self.zen_edge_open() == Some(ZenEdge::Left)
-    }
-
-    /// Records a typed keystroke to enforce the `600 ms` Zen edge typing lock (`P-ZEN-01`).
-    pub fn zen_record_keystroke(&mut self) {
-        if self.focus {
-            self.zen_hover.on_keystroke(self.now.get());
-        }
-    }
-
     /// Whether opacity-only chrome recession while typing is active for the current mode and
     /// settings (`P-ZEN-04`): default on in Zen mode and Paragraph Focus when
     /// `settings.quiet_while_typing` is enabled.
@@ -4355,7 +4032,6 @@ impl App {
             && self.quiet_typing_enabled()
             && self.writing_note()
             && self.layer().is_none()
-            && self.zen_edge_open().is_none()
     }
 
     /// Target opacity (`0.0` when receded, `1.0` otherwise) for non-focused chrome (`P-ZEN-04`).
@@ -4383,7 +4059,6 @@ impl App {
         let eligible = self.quiet_typing_enabled()
             && self.writing_note()
             && self.layer().is_none()
-            && self.zen_edge_open().is_none()
             && tx.focused() == Some("editor");
         let (changed, wake) = self.quiet_typing.poll(t, eligible);
         if let Some(secs) = wake {
@@ -4392,32 +4067,16 @@ impl App {
         changed
     }
 
-    /// Passive pointer button-down observer in Zen / quiet-typing modes (`P-ZEN-01`, `P-ZEN-04`).
+    /// Passive pointer button-down observer in Zen / quiet-typing modes (`P-ZEN-04`).
     pub fn zen_pointer_press(&mut self, x: f32, y: f32, tx: &mut Tx) {
-        if self.focus {
-            self.zen_hover.on_press();
-        }
         self.quiet_typing.seed_pointer((x, y));
         tx.live_only();
     }
 
-    /// Passive pointer move observer in Zen / quiet-typing modes: tracks Zen edge hover and
-    /// `> 12 px` cumulative pointer travel to wake receded chrome without unnecessary view
-    /// rebuilds (`P-ZEN-01`, `P-ZEN-04`).
-    pub fn zen_pointer_move(&mut self, x: f32, y: f32, pressing: bool, tx: &mut Tx) {
+    /// Passive pointer move observer in Zen / quiet-typing modes: tracks `> 12 px` cumulative
+    /// pointer travel to wake receded chrome without unnecessary view rebuilds (`P-ZEN-04`).
+    pub fn zen_pointer_move(&mut self, x: f32, y: f32, _pressing: bool, tx: &mut Tx) {
         let mut needs_view = false;
-        if self.focus {
-            let now = self.now.get();
-            let blocked = self.layer().is_some();
-            let has_left = !self.shelf().is_empty();
-            let (vw, vh) = (self.view_w.get(), self.view_h.get());
-            if let Some(wake) = self.zen_hover.on_pointer_move((x, y), pressing, now, vw, vh, blocked, |edge| match edge {
-                ZenEdge::Left => has_left,
-                ZenEdge::Right => false,
-            }) {
-                tx.wake_after(Duration::from_secs_f64(wake));
-            }
-        }
         if self.quiet_typing_enabled() || self.quiet_typing.is_receded() {
             needs_view |= self.quiet_typing.on_pointer_move((x, y));
         }
@@ -4426,90 +4085,11 @@ impl App {
         }
     }
 
-    /// Pointer enter/leave on a `14 pt` Zen edge hot band (`P-ZEN-01`).
-    pub fn zen_edge_hover(&mut self, edge: ZenEdge, inside: bool, tx: &mut Tx) {
-        let now = self.now.get();
-        let blocked = !self.focus || self.layer().is_some();
-        let can_open = self.zen_edge_available(edge);
-        if let Some(wake) = self.zen_hover.on_band_hover(edge, inside, now, blocked, can_open) {
-            tx.wake_after(Duration::from_secs_f64(wake));
-        }
-        tx.live_only();
-    }
-
-    /// Pointer enter/leave on an open floating Zen edge panel (`P-ZEN-01`).
-    pub fn zen_panel_hover(&mut self, edge: ZenEdge, inside: bool, tx: &mut Tx) {
-        if let Some(wake) = self.zen_hover.on_panel_hover(edge, inside, self.now.get()) {
-            tx.wake_after(Duration::from_secs_f64(wake));
-        }
-        tx.live_only();
-    }
-
-    /// Mutual exclusion when the pointer enters/leaves the top Zen titlebar (`zen-actions`).
-    pub fn zen_actions_hover(&mut self, inside: bool, tx: &mut Tx) {
-        if !self.zen_hover.on_actions_hover(inside) {
-            tx.live_only();
-        }
-    }
-
-    /// Mutual exclusion when keyboard focus enters/leaves the top Zen titlebar (`zen-actions`).
-    pub fn zen_actions_focus(&mut self, focused: bool, tx: &mut Tx) {
-        if !self.zen_hover.on_actions_focus(focused) {
-            tx.live_only();
-        }
-    }
-
-    /// Explicit click inside an open Zen floating panel takes keyboard focus into it (`P-ZEN-01`).
-    pub fn zen_panel_focus(&mut self, edge: ZenEdge, tx: &mut Tx) {
-        if self.zen_edge_open() != Some(edge) {
-            return;
-        }
-        if edge == ZenEdge::Left {
-            let target = self.shelved().map(|t| t.key()).unwrap_or_else(|| "open-notes".into());
-            tx.focus(target, false);
-        }
-    }
-
-    /// Dismisses any open Zen floating edge panel immediately (`P-ZEN-01`, `P-MOT-01`).
-    pub fn dismiss_zen_edge(&mut self, tx: &mut Tx) -> bool {
-        if !self.zen_hover.dismiss(self.view_w.get(), self.view_h.get()) {
-            return false;
-        }
-        self.layer_swap = true;
-        self.layer_swap_shown.set(false);
-        if tx.focus_within("zen-tabs-wrap") {
-            self.keys_to_note(tx);
-        }
-        true
-    }
-
-    fn poll_zen_hover(&mut self, t: f64, tx: &mut Tx) -> bool {
-        let active_zen = self.focus && self.screen == Screen::Vault && self.active.is_some();
-        let blocked = self.layer().is_some();
-        let panel_focused = tx.focus_within("zen-tabs-wrap");
-        let has_left = !self.shelf().is_empty();
-        let (changed, timed, wake) = self.zen_hover.poll(t, active_zen, blocked, panel_focused, |edge| match edge {
-            ZenEdge::Left => has_left,
-            ZenEdge::Right => false,
-        });
-        // Rune applies a commit no input caused at once, so the panel's slide needs asking for.
-        if timed {
-            tx.animated();
-        }
-        if let Some(secs) = wake {
-            tx.wake_after(Duration::from_secs_f64(secs));
-        }
-        changed
-    }
-
     pub fn toggle_focus(&mut self, tx: &mut Tx) {
         if !self.layout_supports_zen() {
             return;
         }
         self.focus = !self.focus;
-        if !self.focus {
-            self.zen_hover.reset();
-        }
         if !self.quiet_typing_enabled() {
             self.quiet_typing.wake(false);
         }
@@ -5271,9 +4851,6 @@ impl App {
             return true;
         }
         if self.escape_prompts(tx) {
-            return true;
-        }
-        if self.dismiss_zen_edge(tx) {
             return true;
         }
         if self.is_canvas_tab() {

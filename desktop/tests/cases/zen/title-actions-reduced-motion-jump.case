@@ -5,7 +5,8 @@ env: TARN_REDUCED_MOTION=1
 events: key:.+cmd@0.1 hover:1100,16@0.5
 at: 0.534
 expect: opacity:zen-actions: 1.0
-expect: opacity:dots: 1.0
+expect: opacity:focus-hint-pill: 1.0
+expect: opacity:zen-left-bar: 0.0
 --- before
 # Note
 

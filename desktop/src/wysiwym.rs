@@ -517,7 +517,6 @@ impl App {
     /// `App.edits[rel]`'s undo stack cleanly until commit.
     pub fn wysiwym_sync_from_edit(&mut self, tx: &mut Tx) {
         self.touch_activity();
-        self.zen_record_keystroke();
         self.wstate.follow = true;
         let writing_with_foot = self.writing() && self.foot_shows();
         let typewriter = self.settings().typewriter_scroll;

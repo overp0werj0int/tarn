@@ -118,7 +118,7 @@ borders and neutral drop shadows across every light and dark Tarn colourscheme (
 black ring shadows): `Toolbar` (`0 2px 4px`, for mini-bars, formatting toolbar, zen pill, toasts,
 tooltips, canvas HUDs), `Card` (`0.5 pt` `border::panel` hairline with zero outer drop shadow for
 embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`0.5 pt` `border::surface`
-hairline + `0 4px 12px` drop shadow for menus, find bar, layout picker, Zen floating tabs card,
+hairline + `0 4px 12px` drop shadow for menus, find bar, layout picker,
 top-bar Open tabs dropdown, autocomplete, bloom cards), `Dialog` (`0.5 pt` `border::surface`
 hairline + `0 4px 32px` shadow for Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox,
 Peek), `Segment` (`0 1px 2px` for raised active segments and primary CTA buttons), `Knob` (switch
@@ -199,7 +199,7 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/undo_row.rs` | `UndoRow`, `UndoRowSize::{Sm(28), Md(36)}`, `DRAIN_H`, `drain_fraction`, `drain_remaining` | Inline no-hole draining-Undo row (`4 s` draining hairline under `Button::ghost_accent(Sm)`, static under reduced motion) for Sidebar note delete (`Sm`), Trash restore/delete (`Md`), and Board card delete (`Md`). |
 | `components/canvas_overview.rs` | `CanvasOverview`, `CanvasOverviewSize::{Sm(148×96), Md(184×118)}`, `OverviewItem` | Bottom-left bird's-eye Canvas Mode overview minimap showing scaled card/group silhouettes and an interactive accent viewport frame (`popup_frame`). |
 | `components/connection_dot.rs` | `ConnectionDot`, `ConnectionDotSize::{Sm(8), Md(12)}` | Circular drag-to-connect port handle mounted on the four sides of a selected canvas card or group (`1.5 pt` accent border, accent fill when connecting). |
-| `components/panel_card.rs` | `panel_card`, `panel_scroll`, `section_header`, `active_bar`, `branch_bar`, `CARD_BORDER` | Elevated side-panel card (`shelf` & Zen tabs card), panel scroll with fade, uppercase section headers, 2 pt active edge bar, and 3 pt branch-colour bar. |
+| `components/panel_card.rs` | `panel_card`, `panel_scroll`, `section_header`, `active_bar`, `branch_bar`, `CARD_BORDER` | Elevated side-panel card (`shelf`), panel scroll with fade, uppercase section headers, 2 pt active edge bar, and 3 pt branch-colour bar. |
 | `components/dialog.rs` | `dialog_frame`, `dialog_plane`, `popup_frame`, `popup_max_h`, `popup_scroll`, `bar_edge`, `faded`, `faded_h`, `SCROLL_FADE`, `POPUP_SCROLL_FADE`, `POPUP_VIEWPORT_MARGIN` | Modal dialog frame (`Elevation::Dialog`), popup frame (`Elevation::Popup`), `vh - 32` capped `El::scroll_fade` popup scroller, bar edge chrome, and scroll-fade overlays. |
 | `components/divider.rs` | `Divider`, `DividerSize::{Sm(8/48), Md(16/96)}`, `DividerOrientation::{Horizontal, Vertical}`, `DividerFade::{None, Smooth, Linear, Ends}` | Canonical quiet hairline divider (`0.5 pt`, `border::divider(p)` matching the main-area topbar seam) ending cleanly at card padding (`PAD_CARD_COMPACT` 8 pt for `Sm` menus/popups/find, `PAD_CARD_MODAL` 16 pt for `Md` `Ctrl+K`/Help/Tag Picker/Settings) with slow parameterized edge fading (`DIVIDER_FADE_SM` 48 pt / `DIVIDER_FADE_MD` 96 pt) down to `state::DIVIDER_EDGE_ALPHA` (`0.28`, never 0), plus vertical toolbar/rail separators (`bar_sep`). |
 | `components/highlight.rs` | `Selectable`, `Highlight`, `GLASS_R` | Single unified Fey/Linear-inspired accent selection codepath (`Selectable::selection`, `selection_outset`, `selection_menu`, `selection_when`, `selection_input`, `Highlight::spatial`) completely independent of pointer hover across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles. |
@@ -235,7 +235,9 @@ buttons lapse after 2 s in both the edit sheet and Trash.
   dropdown (`mode-menu-btn`, whose icon reflects the active mode and opens `MenuOf::DisplayMode`)] |
   [global all-mode actions (Find, Zen, Outline)]`. Both the display mode button and global actions
   keep identical pixel coordinates across Source, Edit, Preview, Map, and Board, and fold cleanly
-  into the hover-revealed `zen-actions` pill in Zen mode. The `Show shortcuts` (`help`) `IconButton`
+  into the corner-aligned hover-revealed `zen-actions` pill in Zen mode (mirrored on the top-left
+  corner by `zen-left-bar` reusing the same breadcrumb + Open tabs dropdown switcher, both inset by
+  `space::FLOAT_EDGE` = `12 pt` along with all floating HUDs, find bars, and toolbars). The `Show shortcuts` (`help`) `IconButton`
   sits in the bottom-right corner of the right sidebar footer (`outline_footer_bar`), mirroring
   `foot-settings` in the left sidebar footer.
 - **Board top-bar controls, Tags dropdown & horizontal swimlanes**: Board's mode-specific top-bar

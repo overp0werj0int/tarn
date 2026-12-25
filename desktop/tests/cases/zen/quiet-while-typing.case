@@ -4,9 +4,12 @@ state: {"mode": "source"}
 events: key:.+cmd@0.1 hover:640,400@0.15 type:hello@0.25 type:_world@0.65 hover:645,400@1.55 hover:645,405@1.60 key:s+cmd@1.65
 at: 1.75
 expect: focus: editor (no ring)
-expect: rect:titlebar: [0.0, 0.0, 1280.0, 40.0]
-expect: rect:focus-hint: [0.0, 0.0, 1280.0, 40.0]
-expect: opacity:focus-hint: 0.0
+expect: rect:zen-left-bar: [12.0, 12.0, {any}, 32.0]
+expect: rect:zen-actions: [{any}, 12.0, {any}, 32.0]
+expect: rect:focus-hint-pill: [{any}, 16.0, {any}, 24.0]
+expect: opacity:focus-hint-pill: 0.0
+expect: opacity:zen-left-bar: 0.0
+expect: opacity:zen-actions: 0.0
 expect: opacity:progress: 0.0
 --- before
 

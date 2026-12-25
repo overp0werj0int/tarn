@@ -314,9 +314,66 @@ impl Rich {
                 ..Span::default()
             };
             if run.code {
-                if look.typeset {
+                // Preserve enclosing inline emphasis (`**`code`**`, `*`code`*`, `~~`code`~~`,
+                // `==`code`==`) and links (`[`code`](url)`) on inline code spans.
+                let code_weight = run.b.then_some(700.0);
+                let (code_color, code_underline, link_target) = match &run.link {
+                    Some(Link::Wiki(target)) => {
+                        let (name, _) = crate::md::wiki_parts(target);
+                        let ok = name.is_empty() || cx.v.s.names.resolve(&name).is_some();
+                        let col = if look.typeset {
+                            if ok { c.text } else { c.readable_dim() }
+                        } else if ok {
+                            c.readable_link()
+                        } else {
+                            c.readable_dim()
+                        };
+                        (col, if ok { rest_line() } else { Some(c.faint) }, Some(format!("wiki:{}", target.trim())))
+                    }
+                    Some(Link::Url(u)) if run.img.is_none() => {
+                        let col = if look.typeset { c.text } else { c.readable_link() };
+                        (col, rest_line(), Some(format!("url:{u}")))
+                    }
+                    Some(Link::Anchor(an)) => {
+                        let col = if look.typeset { c.text } else { c.readable_link() };
+                        let tgt = if cx.doc.is_none() {
+                            Some(format!("anchor:{an}"))
+                        } else {
+                            cx.anchor_line(an).map(|l| format!("line:{l}"))
+                        };
+                        (col, rest_line(), tgt)
+                    }
+                    _ => {
+                        let col = if run.s {
+                            c.dim
+                        } else if look.typeset || run.b {
+                            match mark_surf {
+                                Some(ms) => Roles::readable_on(c.strong, ms, 4.8),
+                                None => c.strong,
+                            }
+                        } else {
+                            match mark_surf {
+                                Some(ms) => Roles::readable_on(c.code_text, ms, 4.8),
+                                None => c.code_text,
+                            }
+                        };
+                        (col, None, None)
+                    }
+                };
+                let code_span = Span {
+                    mono: true,
+                    size: Some(code),
+                    weight: code_weight,
+                    italic: run.i,
+                    color: Some(code_color),
+                    underline: code_underline,
+                    bg: run.mark.then_some(mark_wash),
+                    bg_pad: if run.mark { 1.5 } else { 0.0 },
+                    ..Span::default()
+                };
+                let (text_a, text_b) = if look.typeset {
                     let start = self.text.len();
-                    self.push(&run.t, Span { mono: true, size: Some(code), color: Some(c.strong), ..Span::default() });
+                    self.push(&run.t, code_span);
                     let end = self.text.len();
                     if start < end {
                         self.span_styles.push(
@@ -327,10 +384,19 @@ impl Rich {
                                 .feature(*b"lnum", 1),
                         );
                     }
+                    (start, end)
                 } else if look.inline_code_marks {
-                    self.code_corners(&run.t, code, tone.size, look, Some(c.code_text));
+                    self.code_corners(&run.t, code, tone.size, look, code_span)
                 } else {
-                    self.push(&run.t, Span { mono: true, size: Some(code), color: Some(c.code_text), ..Span::default() });
+                    let start = self.text.len();
+                    self.push(&run.t, code_span);
+                    (start, self.text.len())
+                };
+                if let Some(target) = link_target {
+                    self.links.push((a..self.text.len(), target, code_color));
+                }
+                if run.s && text_a < text_b {
+                    self.strikes.push((text_a, text_b, Some(c.dim)));
                 }
                 prev_char = run.t.chars().last().unwrap_or(prev_char);
                 lead_done = true;
@@ -566,7 +632,8 @@ impl Rich {
 
     /// Inline code framed by diagonal opposing L-corners (`┌` top-left, `┘` bottom-right)
     /// with no background highlight, symmetric horizontal padding, and optical vertical centering.
-    fn code_corners(&mut self, t: &str, size: f32, around: f32, look: &Look, color: Option<Color>) {
+    /// Returns the `(start, end)` byte range of the inner code text inside `self.text`.
+    fn code_corners(&mut self, t: &str, size: f32, around: f32, look: &Look, style: Span) -> (usize, usize) {
         // Reserve symmetric horizontal room on both sides with no-break spaces (skipping copy),
         // keeping a subtle outer inset (`pad_x = -0.5`) so trailing punctuation (`.` / `,`)
         // clears the closing corner cleanly while inner clearance stays symmetric on all 4 sides.
@@ -579,11 +646,12 @@ impl Rich {
         self.text.push('\u{a0}');
         let d = self.text.len();
         self.spans.push(Span { mono: true, size: Some(side), ..Span::new(a, b) });
-        self.spans.push(Span { mono: true, size: Some(size), color, ..Span::new(b, c) });
+        self.spans.push(Span { start: b as u32, end: c as u32, mono: true, size: Some(size), ..style });
         self.spans.push(Span { mono: true, size: Some(side), ..Span::new(c, d) });
         self.corners.push(inline_code_corner(&look.c, a, d, size, -0.5));
         self.uncopied.push(a..b);
         self.uncopied.push(c..d);
+        (b, c)
     }
 
     /// Inline code / tag chip (PAGE-75, PAGE-76): mono, a quarter em of room each side, the chip
@@ -827,6 +895,36 @@ pub(super) fn look(v: V) -> Look {
     look_for(v, column(v).width, layout)
 }
 
+/// Converts soft line breaks (`Event::SoftBreak`) into hard line breaks inside a standalone
+/// Markdown block tree so single-newline multiline text in canvas text cards preserves every line
+/// break identically to the inline `text_input`.
+fn promote_soft_breaks_runs(runs: &mut [Run]) {
+    for run in runs {
+        if run.soft {
+            run.soft = false;
+            run.br = true;
+            run.t = "\n".into();
+        }
+    }
+}
+
+fn promote_soft_breaks_blocks(blocks: &mut [Block]) {
+    for bl in blocks {
+        match &mut bl.kind {
+            Kind::Paragraph { runs } | Kind::Heading { runs, .. } => promote_soft_breaks_runs(runs),
+            Kind::Quote { blocks } | Kind::Alert { blocks, .. } | Kind::Details { blocks, .. } => {
+                promote_soft_breaks_blocks(blocks);
+            }
+            Kind::List(list) => {
+                for it in &mut list.items {
+                    promote_soft_breaks_blocks(&mut it.blocks);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Renders a short standalone Markdown string (such as a canvas `text` card) using Tarn's real
 /// block renderer (`blocks::build` + `Cx::top_block`) with optional font, size, and ink overrides.
 pub(super) fn render_markdown_styled(
@@ -838,8 +936,9 @@ pub(super) fn render_markdown_styled(
     font_size: f32,
     ink_override: Option<Color>,
 ) -> El {
-    let doc = crate::blocks::build(src);
-    let mut look = look_for(v, width.max(80.0), crate::front_matter::PreviewLayout::Default);
+    let mut doc = crate::blocks::build(src);
+    promote_soft_breaks_blocks(&mut doc.blocks);
+    let mut look = look_for(v, width.max(24.0), crate::front_matter::PreviewLayout::Default);
     look.family = match font {
         crate::canvas_app::CanvasFont::Hand => theme::EXCALIFONT,
         crate::canvas_app::CanvasFont::Sans => theme::SANS,
@@ -851,9 +950,8 @@ pub(super) fn render_markdown_styled(
     look.desc = desc;
     look.xh = page::x_height(look.family);
     look.b = font_size;
-    if font == crate::canvas_app::CanvasFont::Hand {
-        look.lead = 1.25;
-    }
+    let edit_lh = super::styles::canvas_text(font, font_size, super::styles::weight::REGULAR).line_px();
+    look.lead = (edit_lh / font_size.max(1.0)).max(1.1);
     if let Some(ink) = ink_override {
         look.c.text = ink;
         look.c.strong = ink;

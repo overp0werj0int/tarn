@@ -22,7 +22,7 @@ pub const FIND_H: f32 = crate::page::FIND_H;
 pub const FIND_REPLACE_H: f32 = crate::page::FIND_REPLACE_H;
 pub const FIND_ERR_H: f32 = crate::page::FIND_ERR_H;
 pub const FIND_W: f32 = 380.0;
-pub const FIND_RIGHT: f32 = 16.0;
+pub const FIND_RIGHT: f32 = space::FLOAT_EDGE;
 
 /// Total height of the top Find header slot for a given note-area width when Find is open
 /// without a formatting toolbar (`FINDMODEL`, `FINDSTATE`).
@@ -528,8 +528,12 @@ pub fn toast(v: V, msg: &str) -> El {
     let c = Roles::new(v.p);
     let left = if v.left_over() { super::sidebar::W } else { 0.0 };
     let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
-    // Clear the floating bottom canvas tool bar (`bottom: 14, height: 36`) when a canvas is open.
-    let lift = if v.s.is_canvas_tab() { 62.0 } else { TOAST_LIFT };
+    // Clear the floating bottom canvas tool bar (`bottom: FLOAT_EDGE, height: TOOLBAR_H`) when a canvas is open.
+    let lift = if v.s.is_canvas_tab() {
+        space::FLOAT_EDGE + super::components::TOOLBAR_H + space::PX_8
+    } else {
+        TOAST_LIFT
+    };
     toast_bar(
         v.p,
         "toast-row",
@@ -683,7 +687,11 @@ pub fn undo_toast(v: V, d: &crate::folders::Deleted) -> El {
     let undo = undo_btn.on_press(|s: &mut App, tx| s.undo_delete(tx));
     let left = if v.left_over() { super::sidebar::W } else { 0.0 };
     let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
-    let lift = if v.s.is_canvas_tab() { 62.0 } else { TOAST_LIFT };
+    let lift = if v.s.is_canvas_tab() {
+        space::FLOAT_EDGE + super::components::TOOLBAR_H + space::PX_8
+    } else {
+        TOAST_LIFT
+    };
     toast_bar(
         v.p,
         "toast-row",

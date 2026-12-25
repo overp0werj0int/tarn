@@ -12,6 +12,25 @@ pub const LATIN_MODERN_CAPS: Family = Family::Named("Latin Modern Roman Caps");
 pub const LATIN_MODERN_MONO: Family = Family::Named("Latin Modern Mono");
 pub const UI_MONO_FALLBACK: Family = Family::Named("JetBrains Mono");
 
+/// The UI monospace typeface: `Berkeley Mono` when installed locally, else bundled `JetBrains Mono`.
+pub fn ui_mono_name() -> &'static str {
+    static F: OnceLock<&'static str> = OnceLock::new();
+    F.get_or_init(|| {
+        let matched = std::process::Command::new("fc-match")
+            .args(["-f", "%{family[0]}", "Berkeley Mono"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("Berkeley Mono"));
+        if matched { "Berkeley Mono" } else { "JetBrains Mono" }
+    })
+}
+
+/// The UI monospace `Family` (`Berkeley Mono` if installed locally, else bundled `JetBrains Mono`).
+pub fn ui_mono_family() -> Family {
+    Family::Named(ui_mono_name())
+}
+
 
 /// The bundled font files, as shipped. `fonts()` is what the app registers.
 const FONT_FILES: &[&[u8]] = &[

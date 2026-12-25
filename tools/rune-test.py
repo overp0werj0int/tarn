@@ -64,15 +64,16 @@ def find_real_cargo():
     return shutil.which("cargo") or "cargo"
 
 
-def make_env(target_dir=None, extra=None):
+def make_env(target_dir=None, extra=None, incremental=True):
     env = os.environ.copy()
     env["CARGO_BUILD_JOBS"] = "1"
     env["RUST_TEST_THREADS"] = "1"
     env["RAYON_NUM_THREADS"] = "1"
     env["TOKIO_WORKER_THREADS"] = "1"
     # Incremental compilation retains the full dep-graph in rustc RAM and pushes
-    # `rune` compiles past desktop memory limits.
-    env["CARGO_INCREMENTAL"] = "0"
+    # `rune` compiles past desktop memory limits; keep it enabled for smaller crates.
+    if not incremental:
+        env["CARGO_INCREMENTAL"] = "0"
     # Do not forward rustc outside our systemd-run cgroup via kache/sccache wrappers.
     env.pop("RUSTC_WRAPPER", None)
     env.pop("RUSTC_WORKSPACE_WRAPPER", None)
@@ -96,28 +97,45 @@ def has_systemd_scope():
     return r.returncode == 0
 
 
-def wrap_low_priority(cmd, mem_limit, use_systemd):
+def _memory_high(mem_limit):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMGkmg])", str(mem_limit).strip())
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2).upper()
+    scale = {"K": 1 / 1024.0, "M": 1.0, "G": 1024.0}[unit]
+    mb = int(val * scale * 0.75)
+    return f"{mb}M" if mb > 0 else None
+
+
+def wrap_low_priority(cmd, mem_limit, use_systemd, swap_limit="2G"):
     wrapped = list(cmd)
     if shutil.which("nice"):
         wrapped = ["nice", "-n", "19"] + wrapped
     if shutil.which("ionice"):
         wrapped = ["ionice", "-c", "3"] + wrapped
     if use_systemd and mem_limit and mem_limit != "0":
-        wrapped = [
+        systemd_cmd = [
             "systemd-run",
             "--user",
             "--scope",
             "--quiet",
             "-p",
             f"MemoryMax={mem_limit}",
-            "-p",
-            "MemorySwapMax=0",
+        ]
+        mem_high = _memory_high(mem_limit)
+        if mem_high:
+            systemd_cmd.extend(["-p", f"MemoryHigh={mem_high}"])
+        if swap_limit is not None and str(swap_limit) != "":
+            systemd_cmd.extend(["-p", f"MemorySwapMax={swap_limit}"])
+        systemd_cmd.extend([
             "-p",
             "CPUWeight=20",
             "-p",
             "IOWeight=20",
             "--",
-        ] + wrapped
+        ])
+        wrapped = systemd_cmd + wrapped
     return wrapped
 
 
@@ -276,11 +294,11 @@ def has_cranelift_toolchain(toolchain):
     return r.returncode == 0
 
 
-def cranelift_cargo_args(profile):
-    """Extra cargo args to compile `rune` and test binaries with Cranelift (far lower RAM than
-    LLVM on the 608k-LOC `rune` crate) while keeping dependencies on LLVM. Forces
-    `codegen-units=1` so rustc never holds multiple parallel CGUs in RAM simultaneously."""
-    return [
+def cranelift_cargo_args(profile, pkg="rune"):
+    """Extra cargo args to compile `pkg` (and `rune`) with Cranelift (far lower RAM and faster
+    than LLVM) while keeping third-party dependencies on LLVM. Forces `codegen-units=1` so
+    rustc never holds multiple parallel CGUs in RAM simultaneously."""
+    args = [
         f"+{DEFAULT_CRANELIFT_TOOLCHAIN}",
         "--config",
         "unstable.codegen-backend=true",
@@ -292,9 +310,19 @@ def cranelift_cargo_args(profile):
         f'profile.{profile}.package.rune.codegen-backend="cranelift"',
         "--config",
         f"profile.{profile}.package.rune.codegen-units=1",
+    ]
+    if pkg and pkg != "rune":
+        args.extend([
+            "--config",
+            f'profile.{profile}.package.{pkg}.codegen-backend="cranelift"',
+            "--config",
+            f"profile.{profile}.package.{pkg}.codegen-units=1",
+        ])
+    args.extend([
         "--config",
         'build.rustflags=["-Clink-arg=-fuse-ld=lld", "-Cunsafe-allow-abi-mismatch=target-feature"]',
-    ]
+    ])
+    return args
 
 
 def build_test_binary(
@@ -307,12 +335,15 @@ def build_test_binary(
     use_systemd,
     max_secs,
     use_cranelift=False,
+    swap_limit="2G",
 ):
     """Build a single test target with -j 1 and return its executable path."""
     build_env = env.copy()
+    if pkg == "rune":
+        build_env["CARGO_INCREMENTAL"] = "0"
     extra_cargo = []
     if use_cranelift:
-        extra_cargo = cranelift_cargo_args(profile)
+        extra_cargo = cranelift_cargo_args(profile, pkg)
         base_target = build_env.get("CARGO_TARGET_DIR")
         if base_target:
             build_env["CARGO_TARGET_DIR"] = str(Path(base_target) / "cranelift")
@@ -334,7 +365,7 @@ def build_test_binary(
         ]
         + list(target_args)
     )
-    full_cmd = wrap_low_priority(cmd, mem_limit, use_systemd)
+    full_cmd = wrap_low_priority(cmd, mem_limit, use_systemd, swap_limit=swap_limit)
     print(f"[build] {' '.join(cmd)}", flush=True)
 
     start = time.monotonic()
@@ -492,10 +523,11 @@ def run_module_batch(
     use_systemd,
     stall_secs,
     file_timeout,
+    swap_limit="2G",
 ):
     """Run one file/module's tests in a single dedicated, single-threaded OS process."""
     cmd = [exe_path, "--test-threads=1", "--exact"] + list(test_names)
-    full_cmd = wrap_low_priority(cmd, mem_limit, use_systemd)
+    full_cmd = wrap_low_priority(cmd, mem_limit, use_systemd, swap_limit=swap_limit)
     print(f"\n[run] {mod_label} ({len(test_names)} test(s))", flush=True)
     rc, elapsed, rss_mb, lines = run_bounded(
         full_cmd,
@@ -711,15 +743,18 @@ def cmd_check(args, rune_dir, env, use_systemd):
     pkgs = args.packages or ["rune-text", "rune-gpu", "rune"]
     targets = args.target or ["--lib"]
     for pkg in pkgs:
+        check_env = env.copy()
+        if pkg == "rune":
+            check_env["CARGO_INCREMENTAL"] = "0"
         for tgt in targets:
             tgt_args = tgt.split()
             cmd = [find_real_cargo(), "check", "-j", "1", "-p", pkg] + tgt_args
-            full_cmd = wrap_low_priority(cmd, args.mem, use_systemd)
+            full_cmd = wrap_low_priority(cmd, args.mem, use_systemd, swap_limit=args.swap)
             print(f"[check] {' '.join(cmd)}", flush=True)
             rc, elapsed, rss_mb, _ = run_bounded(
                 full_cmd,
                 cwd=rune_dir,
-                env=env,
+                env=check_env,
                 stall_secs=args.stall_secs,
                 max_secs=args.build_timeout,
                 stream=True,
@@ -783,8 +818,7 @@ def run_grouped_target(
     exact_module_prefix=False,
 ):
     use_cranelift = (
-        pkg == "rune"
-        and not getattr(args, "llvm", False)
+        not getattr(args, "llvm", False)
         and has_cranelift_toolchain(DEFAULT_CRANELIFT_TOOLCHAIN)
     )
     exe_path, rc, _, _ = build_test_binary(
@@ -797,6 +831,7 @@ def run_grouped_target(
         use_systemd,
         args.build_timeout,
         use_cranelift=use_cranelift,
+        swap_limit=args.swap,
     )
     if rc != 0 or not exe_path:
         return rc or 1, []
@@ -862,6 +897,7 @@ def run_grouped_target(
             use_systemd,
             args.stall_secs,
             args.file_timeout,
+            swap_limit=args.swap,
         )
         results.append(res)
         if res["rc"] != 0:
@@ -878,7 +914,7 @@ def run_rune_unit_sharded(rune_dir, filters, args, use_systemd):
     rune_src = rune_dir / "crates" / "rune" / "src"
     matched_leaves, matched_non_leaf = match_rune_leaf_files(rune_src, filters)
     stage_target = rune_dir / "target"
-    stage_env = make_env(target_dir=stage_target)
+    stage_env = make_env(target_dir=stage_target, incremental=False)
 
     # Shard leaf files sequentially (default shard_size=1 for targeted runs, or args.shard_size).
     shard_size = max(1, args.shard_size)
@@ -1009,8 +1045,13 @@ def main():
     )
     parser.add_argument(
         "--mem",
-        default=os.environ.get("RUNE_TEST_MEM", "3000M"),
-        help="systemd-run MemoryMax cap with MemorySwapMax=0 (default: 3000M)",
+        default=os.environ.get("RUNE_TEST_MEM", "4200M"),
+        help="systemd-run MemoryMax cap (default: 4200M, env RUNE_TEST_MEM)",
+    )
+    parser.add_argument(
+        "--swap",
+        default=os.environ.get("RUNE_TEST_SWAP", "2G"),
+        help="systemd-run MemorySwapMax cap (default: 2G, env RUNE_TEST_SWAP)",
     )
     parser.add_argument(
         "--shard-size",
@@ -1044,7 +1085,7 @@ def main():
     parser.add_argument(
         "--llvm",
         action="store_true",
-        help="Force LLVM backend instead of Cranelift for `rune` test builds",
+        help="Force LLVM backend instead of Cranelift for test builds",
     )
 
     sub = parser.add_subparsers(dest="cmd", required=True)

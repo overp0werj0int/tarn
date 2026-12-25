@@ -844,14 +844,30 @@ impl App {
         committed
     }
 
+    /// Live screen-to-local zoom factor for the currently executing view (`1.0` for `Primary` /
+    /// `Peek` / `Beside`, and live `canvas.live_zoom` for a mounted canvas card so mid-glide
+    /// layout and pointer math never divide by a stale view-rebuild zoom).
+    pub(crate) fn effective_view_zoom(&self) -> f32 {
+        match self.active_view {
+            crate::note_view::ViewId::Card(_) => self.canvas.live_zoom.get().max(0.05),
+            _ => self.active_view_zoom.max(0.05),
+        }
+    }
+
     /// A wheel or touchpad scroll over the canvas pans or zooms the camera through the shared
     /// 2D viewport base (`viewport.rs`), throwing on finger lift.
     pub fn map_wheel(&mut self, e: &rune::WheelEvent, tx: &mut Tx) {
         let extent = self.map_size();
-        let scale = self.active_view_zoom;
+        let scale = self.effective_view_zoom();
         match self.map.viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
             crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.map_zoom_about(x, y, factor, tx),
             crate::viewport::WheelOutcome::Pan([dx, dy]) => {
+                if self.active_view != crate::note_view::ViewId::Primary
+                    && (dx != 0.0 || dy != 0.0)
+                    && let Some(v) = self.map_view_mut()
+                {
+                    v.user_zoomed = true;
+                }
                 let ([px, py], z) = self.map_camera();
                 self.map_move_inner([px + dx, py + dy], z, tx);
             }
@@ -1076,6 +1092,11 @@ impl App {
 
     pub fn map_fit(&mut self, tx: &mut Tx) {
         self.map.drawer_return_pan = None;
+        if self.active_view != crate::note_view::ViewId::Primary
+            && let Some(v) = self.map_view_mut()
+        {
+            v.user_zoomed = true;
+        }
         let [x0, y0, x1, y1] = self.map_extent();
         let [fx0, fy0, fx1, fy1] = self.map_free();
         let (w, h) = (fx1 - fx0, fy1 - fy0);
@@ -1099,6 +1120,11 @@ impl App {
     /// `c`: the selected node to the middle at the current zoom (MAP-036).
     pub fn map_center(&mut self, tx: &mut Tx) {
         self.map.drawer_return_pan = None;
+        if self.active_view != crate::note_view::ViewId::Primary
+            && let Some(v) = self.map_view_mut()
+        {
+            v.user_zoomed = true;
+        }
         let cam = self.centred_on(self.map_selected(), self.map_camera().1);
         self.map_glide(cam, tx);
     }
@@ -1121,6 +1147,11 @@ impl App {
         let cam = self.map_camera();
         let kept = self.kept_in(i, cam);
         if kept.0 != cam.0 {
+            if self.active_view != crate::note_view::ViewId::Primary
+                && let Some(v) = self.map_view_mut()
+            {
+                v.user_zoomed = true;
+            }
             self.map_glide(kept, tx);
         }
     }
@@ -1920,7 +1951,7 @@ impl App {
     /// newly docked sidebar/outline now covers it), and the camera's first place once known.
     pub fn map_laid_out(&mut self, [x, y, w, h]: [f32; 4], tx: &mut Tx) {
         if self.active_view != crate::note_view::ViewId::Primary {
-            let cz = self.active_view_zoom.max(0.05);
+            let cz = self.effective_view_zoom();
             let local = [(w / cz).max(1.0), (h / cz).max(1.0)];
             let old_size = self.map.size.get();
             self.map.origin.set([x, y]);

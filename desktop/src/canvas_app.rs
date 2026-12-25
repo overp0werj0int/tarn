@@ -1102,6 +1102,13 @@ pub struct SnapGuide {
 }
 
 /// Active pointer drag gesture on the canvas.
+/// Which endpoint of a connecting line (`CanvasEdge`) is being dragged to reconnect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EdgeEnd {
+    From,
+    To,
+}
+
 #[derive(Clone, Debug)]
 pub enum CanvasDrag {
     Pan {
@@ -1133,6 +1140,16 @@ pub enum CanvasDrag {
         from_world: [f32; 2],
         cur_world: [f32; 2],
         hover_target: Option<String>,
+    },
+    /// Dragging either endpoint (`From` or `To`) of a selected connecting line to reconnect it.
+    ReconnectEdge {
+        edge_id: String,
+        end: EdgeEnd,
+        fixed_node: String,
+        anchor_world: [f32; 2],
+        cur_world: [f32; 2],
+        hover_target: Option<String>,
+        before: CanvasDoc,
     },
     Pen {
         points: Vec<[f32; 2]>,
@@ -1332,8 +1349,12 @@ pub struct CanvasState {
     pub autofit: bool,
     /// Selected node IDs (in selection order; last is primary).
     pub selected: Vec<String>,
-    /// Selected drawn edge ID (when clicking a line label/midpoint).
+    /// Selected drawn edge ID (when clicking anywhere along a connecting line or its label).
     pub selected_edge: Option<String>,
+    /// Drawn edge currently under the pointer (for cursor and hover feedback).
+    pub hovered_edge: Option<String>,
+    /// Last pointer window coordinates on the canvas stage (used by stage double-click hit-test).
+    pub last_pointer: Option<[f32; 2]>,
     /// First picked card when using `CanvasTool::Connect` (`C`).
     pub connect_from: Option<String>,
     /// Pending source node ID when dragging a line into empty space and picking "Insert existing note…".
@@ -1452,6 +1473,8 @@ impl Default for CanvasState {
             autofit: false,
             selected: Vec::new(),
             selected_edge: None,
+            hovered_edge: None,
+            last_pointer: None,
             connect_from: None,
             pending_connect_from: None,
             pending_insert_world: None,
@@ -1509,6 +1532,8 @@ impl CanvasState {
         self.parse_error = None;
         self.selected.clear();
         self.selected_edge = None;
+        self.hovered_edge = None;
+        self.last_pointer = None;
         self.format_sub = None;
         self.fmt_anchor.set(None);
         self.live_fmt_pos.set([-10000.0, -10000.0]);
@@ -1581,6 +1606,124 @@ pub fn set_node_view_and_layout(node: &mut CanvasNode, mode: Mode, layout: Optio
     }
 }
 
+/// Consistent symmetric padding `(pad_x, pad_y)` enclosing canvas `type: "text"` boxes,
+/// shared identically by measurement, auto-grow, resize, and rendering.
+pub fn canvas_text_padding(font_px: f32) -> (f32, f32) {
+    let pad = (font_px * 0.5).clamp(8.0, 24.0).round();
+    (pad, pad)
+}
+
+/// Shared `TextStyle` for canvas text nodes (`Hand` / Excalifont, `Sans`, `Serif`, `Mono`),
+/// keeping `canvas_app` independent of `ui::` while guaranteeing 1:1 measurement/render parity.
+pub fn canvas_text_style(font: CanvasFont, size: f32, wt: f32) -> rune::TextStyle {
+    let inter_em = if size >= 48.0 {
+        -0.022
+    } else if size >= 20.0 {
+        -0.012
+    } else if (size - 15.0).abs() < 0.5 {
+        -0.011
+    } else if size >= 13.0 {
+        -0.010
+    } else {
+        0.0
+    };
+    match font {
+        CanvasFont::Hand => rune::TextStyle::new(size, wt)
+            .family(crate::theme::EXCALIFONT)
+            .lh((size * 1.25).round()),
+        CanvasFont::Sans => rune::TextStyle::new(size, wt)
+            .family(crate::theme::SANS)
+            .lh(crate::theme::normal_lh(crate::theme::SANS, size))
+            .tracking(inter_em * size)
+            .features("'cv01' 1, 'ss03' 1, 'zero' 1"),
+        CanvasFont::Serif => rune::TextStyle::new(size, wt)
+            .family(crate::theme::SERIF)
+            .lh(crate::theme::normal_lh(crate::theme::SERIF, size)),
+        CanvasFont::Mono => rune::TextStyle::new(size, wt)
+            .family(crate::theme::ui_mono_family())
+            .lh(crate::theme::px(size * 1.45))
+            .tracking(-0.013 * size)
+            .features("'cv01' 1, 'ss03' 1"),
+    }
+}
+
+/// Measures the exact enclosing `(width, height)` for a canvas `type: "text"` card given its
+/// Markdown text, font family, and font size so the box encloses single-line and multiline text
+/// with symmetric paddings (`canvas_text_padding`) and grows cleanly as text changes or scales.
+pub fn canvas_measure_text_box(raw: &str, font: CanvasFont, font_px: f32, max_content_w: Option<f32>) -> (f32, f32) {
+    let ts = canvas_text_style(font, font_px, 400.0);
+    let lh = ts.line_px().max(font_px);
+    let (pad_x, pad_y) = canvas_text_padding(font_px);
+    let wrap_cap = max_content_w.unwrap_or_else(|| (font_px * 32.0).max(480.0));
+    if raw.is_empty() {
+        let ph_w = rune::text::measure("Write something…", &[], ts, None).0.ceil();
+        let w = (ph_w + 6.0 + 2.0 * pad_x).ceil().max((font_px * 8.0 + 2.0 * pad_x).ceil());
+        let h = (lh + 2.0 * pad_y).ceil();
+        return (w, h);
+    }
+    let mut content_w: f32 = 0.0;
+    let mut content_h: f32 = 0.0;
+    for line in raw.split('\n') {
+        if line.is_empty() {
+            content_h += lh;
+            continue;
+        }
+        // Account for ATX heading size boost so Markdown headings in canvas text cards never clip.
+        let line_ts = {
+            let trimmed = line.trim_start();
+            let hashes = trimmed.bytes().take_while(|&b| b == b'#').count();
+            if (1..=6).contains(&hashes) && trimmed.as_bytes().get(hashes) == Some(&b' ') {
+                let h_px = crate::page::heading_type(font_px, hashes).0;
+                canvas_text_style(font, h_px, 590.0)
+            } else {
+                ts
+            }
+        };
+        let line_lh = line_ts.line_px().max(line_ts.size);
+        let (lw, lh_m) = rune::text::measure(line, &[], line_ts, Some(wrap_cap));
+        content_w = content_w.max(lw.ceil());
+        content_h += lh_m.max(line_lh).ceil();
+    }
+    let min_w = (font_px * 3.0 + 2.0 * pad_x).ceil();
+    let w = (content_w + 6.0 + 2.0 * pad_x).ceil().max(min_w);
+    let h = (content_h.max(lh) + 2.0 * pad_y).ceil();
+    (w, h)
+}
+
+/// Refits a `type: "text"` node's `(width, height)` around its text with consistent paddings.
+/// Plain text cards fit tightly in both axes (respecting `textAlign` horizontal anchor); sticky
+/// notes preserve their manual size while growing vertically if multiline text overflows.
+pub fn canvas_fit_text_node(node: &mut CanvasNode) {
+    if node.kind != "text" {
+        return;
+    }
+    let style = CanvasNodeStyle::from_node(node);
+    let raw = node_text(node).to_string();
+    let is_sticky = node.prop_bool("sticky") == Some(true);
+    if is_sticky {
+        let (pad_x, _) = canvas_text_padding(style.font_size_px);
+        let avail_w = (node.width as f32 - 2.0 * pad_x).max(48.0);
+        let (_, need_h) = canvas_measure_text_box(&raw, style.font, style.font_size_px, Some(avail_w));
+        if (need_h as f64) > node.height {
+            node.height = need_h as f64;
+        }
+        return;
+    }
+    let (new_w, new_h) = canvas_measure_text_box(&raw, style.font, style.font_size_px, None);
+    let old_w = node.width as f32;
+    match style.text_align {
+        CanvasTextAlign::Left => {}
+        CanvasTextAlign::Center => {
+            node.x = (node.x + ((old_w - new_w) * 0.5) as f64).round();
+        }
+        CanvasTextAlign::Right => {
+            node.x = (node.x + (old_w - new_w) as f64).round();
+        }
+    }
+    node.width = new_w as f64;
+    node.height = new_h as f64;
+}
+
 /// Reads the Markdown body text of a `type: "text"` (or sticky) node from `props["text"]`.
 pub fn node_text(node: &CanvasNode) -> &str {
     node.props.get("text").and_then(|v| v.as_str()).unwrap_or("")
@@ -1616,6 +1759,71 @@ pub fn next_edge_id(doc: &CanvasDoc) -> String {
             return cand;
         }
         k += 1;
+    }
+}
+
+/// Visual height of `n` (a folded group shrinks to a 36 pt pill, `N12`).
+pub fn effective_node_height(n: &CanvasNode) -> f32 {
+    if n.kind == "group" && n.prop_bool("folded") == Some(true) {
+        36.0
+    } else {
+        n.height as f32
+    }
+}
+
+/// Computes nearest port anchors `(from_pt, to_pt, ctrl1, ctrl2)` between two boxes in world space,
+/// shared verbatim by edge rendering (`ui/canvas.rs`) and full-curve edge hit-testing.
+pub fn route_edge_bezier(a: &CanvasNode, b: &CanvasNode) -> ([f32; 2], [f32; 2], [f32; 2], [f32; 2]) {
+    let ah = effective_node_height(a);
+    let bh = effective_node_height(b);
+    let ac = [(a.x + a.width * 0.5) as f32, a.y as f32 + ah * 0.5];
+    let bc = [(b.x + b.width * 0.5) as f32, b.y as f32 + bh * 0.5];
+    let dx = bc[0] - ac[0];
+    let dy = bc[1] - ac[1];
+    let (p0, dir0, p1, dir1) = if dx.abs() >= dy.abs() {
+        if dx >= 0.0 {
+            ([(a.x + a.width) as f32, ac[1]], [1.0, 0.0], [b.x as f32, bc[1]], [-1.0, 0.0])
+        } else {
+            ([a.x as f32, ac[1]], [-1.0, 0.0], [(b.x + b.width) as f32, bc[1]], [1.0, 0.0])
+        }
+    } else if dy >= 0.0 {
+        ([ac[0], a.y as f32 + ah], [0.0, 1.0], [bc[0], b.y as f32], [0.0, -1.0])
+    } else {
+        ([ac[0], a.y as f32], [0.0, -1.0], [bc[0], b.y as f32 + bh], [0.0, 1.0])
+    };
+    let dist = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
+    let pull = (dist * 0.35).clamp(28.0, 120.0);
+    let c0 = [p0[0] + dir0[0] * pull, p0[1] + dir0[1] * pull];
+    let c1 = [p1[0] + dir1[0] * pull, p1[1] + dir1[1] * pull];
+    (p0, p1, c0, c1)
+}
+
+/// Samples a connecting edge's world-space polyline according to its [`CanvasArrowType`].
+pub fn sample_edge_polyline(a: &CanvasNode, b: &CanvasNode, arrow_type: CanvasArrowType) -> Vec<[f32; 2]> {
+    let (p0, p1, c0, c1) = route_edge_bezier(a, b);
+    match arrow_type {
+        CanvasArrowType::Sharp => vec![p0, p1],
+        CanvasArrowType::Elbow => {
+            let mx = (p0[0] + p1[0]) * 0.5;
+            let my = (p0[1] + p1[1]) * 0.5;
+            if (p1[0] - p0[0]).abs() >= (p1[1] - p0[1]).abs() {
+                vec![p0, [mx, p0[1]], [mx, p1[1]], p1]
+            } else {
+                vec![p0, [p0[0], my], [p1[0], my], p1]
+            }
+        }
+        CanvasArrowType::Curved => {
+            const STEPS: usize = 24;
+            let mut out = Vec::with_capacity(STEPS + 1);
+            for i in 0..=STEPS {
+                let t = i as f32 / STEPS as f32;
+                let u = 1.0 - t;
+                let x = u * u * u * p0[0] + 3.0 * u * u * t * c0[0] + 3.0 * u * t * t * c1[0] + t * t * t * p1[0];
+                let y = u * u * u * p0[1] + 3.0 * u * u * t * c0[1] + 3.0 * u * t * t * c1[1] + t * t * t * p1[1];
+                out.push([x, y]);
+            }
+            out
+        }
     }
 }
 
@@ -2760,6 +2968,7 @@ impl App {
         let wp = d.window_point();
         match d.phase {
             Phase::Down => {
+                self.canvas.last_pointer = Some(wp);
                 let was_in_element = self.canvas.stepped_in.is_some()
                     || self.canvas.editing_text.is_some()
                     || self.canvas.lifted_edit_session.is_some();
@@ -2768,11 +2977,21 @@ impl App {
                 self.canvas_commit_group_edit();
                 self.canvas_commit_line_edit();
                 self.canvas_commit_lifted_edit();
-                self.canvas.selected_edge = None;
                 self.canvas.format_sub = None;
                 self.canvas.connect_from = None;
                 self.canvas.stepped_in = None;
                 let pan_mode = middle || self.canvas.space_held || self.canvas.tool == CanvasTool::Hand;
+                if !pan_mode && self.canvas.tool == CanvasTool::Select {
+                    let world = self.canvas_win_to_world(wp);
+                    if let Some(eid) = self.canvas_hit_edge_at_world(world) {
+                        self.canvas_select_edge(&eid, tx);
+                        if was_in_element {
+                            self.canvas_restore_step_in_camera(tx);
+                        }
+                        return;
+                    }
+                }
+                self.canvas.selected_edge = None;
                 if pan_mode {
                     self.canvas.step_in_return_cam = None;
                     self.canvas.drag = Some(CanvasDrag::Pan { last: wp });
@@ -3360,33 +3579,58 @@ impl App {
                 let sy = h / orig[3].max(1.0);
                 if let Some(doc) = &mut self.canvas.doc {
                     if let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id) {
-                        n.x = x.round() as f64;
-                        n.y = y.round() as f64;
-                        n.width = w.round() as f64;
-                        n.height = h.round() as f64;
-                        // Excalidraw-style proportional zoom on corner resize for textboxes,
-                        // sticky notes, and shapes: font scales smoothly with box size.
-                        if is_corner
-                            && let Some(base_px) = orig_font_px
-                        {
+                        let is_plain_text = n.kind == "text" && n.prop_bool("sticky") != Some(true);
+                        if is_plain_text && is_corner && let Some(base_px) = orig_font_px {
+                            // Scale plain text boxes proportionally by font size and refit the box
+                            // tightly around the text with consistent paddings (single & multiline).
                             let scale = (sx * sy).sqrt();
                             let scaled = (base_px * scale).clamp(10.0, 144.0);
                             let rounded = ((scaled as f64) * 10.0).round() / 10.0;
                             n.props.insert("fontSizePx".into(), serde_json::json!(rounded));
-                        }
-                        // Freehand ink strokes scale their point coordinates with the resized box.
-                        if let Some(ref pts) = orig_points
-                            && !pts.is_empty()
-                        {
-                            let scaled_pts: Vec<serde_json::Value> = pts
-                                .iter()
-                                .map(|p| {
-                                    let px = (((p[0] * sx) as f64) * 10.0).round() / 10.0;
-                                    let py = (((p[1] * sy) as f64) * 10.0).round() / 10.0;
-                                    serde_json::json!([px, py])
-                                })
-                                .collect();
-                            n.props.insert("points".into(), serde_json::Value::Array(scaled_pts));
+                            let style = CanvasNodeStyle::from_node(n);
+                            let (fit_w, fit_h) =
+                                canvas_measure_text_box(node_text(n), style.font, style.font_size_px, None);
+                            let nx = match handle {
+                                ResizeHandle::Ne | ResizeHandle::Se => orig[0],
+                                ResizeHandle::Nw | ResizeHandle::Sw => orig[0] + orig[2] - fit_w,
+                            };
+                            let ny = match handle {
+                                ResizeHandle::Se | ResizeHandle::Sw => orig[1],
+                                ResizeHandle::Ne | ResizeHandle::Nw => orig[1] + orig[3] - fit_h,
+                            };
+                            n.x = nx.round() as f64;
+                            n.y = ny.round() as f64;
+                            n.width = fit_w.round() as f64;
+                            n.height = fit_h.round() as f64;
+                        } else {
+                            n.x = x.round() as f64;
+                            n.y = y.round() as f64;
+                            n.width = w.round() as f64;
+                            n.height = h.round() as f64;
+                            // Excalidraw-style proportional zoom on corner resize for sticky notes
+                            // and shapes: font scales smoothly with box size.
+                            if is_corner
+                                && let Some(base_px) = orig_font_px
+                            {
+                                let scale = (sx * sy).sqrt();
+                                let scaled = (base_px * scale).clamp(10.0, 144.0);
+                                let rounded = ((scaled as f64) * 10.0).round() / 10.0;
+                                n.props.insert("fontSizePx".into(), serde_json::json!(rounded));
+                            }
+                            // Freehand ink strokes scale their point coordinates with the resized box.
+                            if let Some(ref pts) = orig_points
+                                && !pts.is_empty()
+                            {
+                                let scaled_pts: Vec<serde_json::Value> = pts
+                                    .iter()
+                                    .map(|p| {
+                                        let px = (((p[0] * sx) as f64) * 10.0).round() / 10.0;
+                                        let py = (((p[1] * sy) as f64) * 10.0).round() / 10.0;
+                                        serde_json::json!([px, py])
+                                    })
+                                    .collect();
+                                n.props.insert("points".into(), serde_json::Value::Array(scaled_pts));
+                            }
                         }
                     }
                     refit_groups(doc);
@@ -3692,7 +3936,13 @@ impl App {
         }
         let before = self.canvas.doc.clone()?;
         let id = next_node_id(&before, "t");
-        let (w, h) = (260.0f64, 140.0f64);
+        let (fw, fh) = canvas_measure_text_box(
+            initial,
+            CanvasFont::Hand,
+            CanvasFontSize::Md.px(),
+            None,
+        );
+        let (w, h) = (fw as f64, fh as f64);
         let mut props = BTreeMap::new();
         props.insert("text".into(), serde_json::Value::String(initial.to_string()));
         let node = CanvasNode {
@@ -3756,6 +4006,8 @@ impl App {
             && let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id)
         {
             set_node_text(n, txt);
+            canvas_fit_text_node(n);
+            refit_groups(doc);
         }
     }
 
@@ -3772,6 +4024,8 @@ impl App {
             && let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id)
         {
             set_node_text(n, ed.text.clone());
+            canvas_fit_text_node(n);
+            refit_groups(doc);
         }
         if changed {
             self.push_canvas_undo(before);
@@ -4688,6 +4942,195 @@ impl App {
                     self.canvas_add_edge_with_blocks(&from, &target, "", false, None, to_block, tx);
                 } else {
                     self.open_menu(MenuOf::CanvasConnectDrop { from, world: cur_world }, (wp[0], wp[1]), tx);
+                }
+            }
+        }
+    }
+
+    /// Hit-tests all visible user-drawn connecting lines at `world`, returning the closest edge ID
+    /// within a zoom-compensated ~10 screen-pixel tolerance along the full curve/polyline.
+    pub fn canvas_hit_edge_at_world(&self, world: [f32; 2]) -> Option<String> {
+        if !self.canvas.show.drawn_lines {
+            return None;
+        }
+        let doc = self.canvas.doc.as_ref()?;
+        let zoom = self.canvas_camera().zoom.max(0.25);
+        let tol = (10.0 / zoom).clamp(8.0, 28.0);
+        let sketchy = self.settings().canvas_sketchy;
+        let mut folded_hidden: HashSet<String> = HashSet::new();
+        for n in &doc.nodes {
+            if n.kind == "group" && n.prop_bool("folded") == Some(true) {
+                for m in group_descendants(doc, &n.id) {
+                    folded_hidden.insert(m);
+                }
+            }
+        }
+        let mut best: Option<(String, f32)> = None;
+        for edge in &doc.edges {
+            if folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to) {
+                continue;
+            }
+            let (Some(a), Some(b)) = (
+                doc.nodes.iter().find(|n| n.id == edge.from),
+                doc.nodes.iter().find(|n| n.id == edge.to),
+            ) else {
+                continue;
+            };
+            let estyle = CanvasEdgeStyle::from_edge(edge, sketchy);
+            let pts = sample_edge_polyline(a, b, estyle.arrow_type);
+            let mut min_d = f32::INFINITY;
+            for seg in pts.windows(2) {
+                min_d = min_d.min(pt_to_seg_dist(world, seg[0], seg[1]));
+            }
+            if min_d <= tol && best.as_ref().is_none_or(|(_, bd)| min_d < *bd) {
+                best = Some((edge.id.clone(), min_d));
+            }
+        }
+        best.map(|(id, _)| id)
+    }
+
+    /// Double-clicking anywhere along a connecting line on the stage opens inline label editing.
+    pub fn canvas_stage_double_press(&mut self, tx: &mut Tx) {
+        if self.canvas.parse_error.is_some()
+            || self.canvas.tool != CanvasTool::Select
+            || self.canvas.stepped_in.is_some()
+        {
+            return;
+        }
+        let Some(wp) = self.canvas.last_pointer else { return };
+        let world = self.canvas_win_to_world(wp);
+        if let Some(eid) = self.canvas_hit_edge_at_world(world) {
+            self.canvas_start_edge_edit(&eid, tx);
+        }
+    }
+
+    fn canvas_connect_target_at(&self, fixed_node: &str, world: [f32; 2]) -> Option<String> {
+        self.canvas.doc.as_ref().and_then(|doc| {
+            doc.nodes
+                .iter()
+                .rev()
+                .find(|n| {
+                    n.id != fixed_node
+                        && world[0] >= n.x as f32
+                        && world[0] <= (n.x + n.width) as f32
+                        && world[1] >= n.y as f32
+                        && world[1] <= (n.y + effective_node_height(n) as f64) as f32
+                })
+                .map(|n| {
+                    enclosing_group_outside_scope(doc, &n.id, &self.canvas.group_scope)
+                        .unwrap_or_else(|| n.id.clone())
+                })
+                .filter(|tid| tid != fixed_node)
+        })
+    }
+
+    /// Drags either endpoint (`From` or `To`) of a selected connecting line to reconnect it onto
+    /// another card in one undo step (dropping on empty space cancels and keeps the line).
+    pub fn canvas_edge_end_drag(&mut self, edge_id: &str, end: EdgeEnd, d: &Drag, tx: &mut Tx) {
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let wp = d.window_point();
+        let world = self.canvas_win_to_world(wp);
+        match d.phase {
+            Phase::Down => {
+                self.canvas_commit_text_edit();
+                self.canvas_commit_edge_edit();
+                self.canvas_commit_group_edit();
+                let Some(before) = self.canvas.doc.clone() else { return };
+                let Some(edge) = before.edges.iter().find(|e| e.id == edge_id) else { return };
+                let (Some(a), Some(b)) = (
+                    before.nodes.iter().find(|n| n.id == edge.from),
+                    before.nodes.iter().find(|n| n.id == edge.to),
+                ) else {
+                    return;
+                };
+                let (p0, p1, _, _) = route_edge_bezier(a, b);
+                let (fixed_node, anchor_world) = match end {
+                    EdgeEnd::From => (edge.to.clone(), p1),
+                    EdgeEnd::To => (edge.from.clone(), p0),
+                };
+                self.canvas.selected.clear();
+                self.canvas.selected_edge = Some(edge_id.to_string());
+                self.canvas.drag = Some(CanvasDrag::ReconnectEdge {
+                    edge_id: edge_id.to_string(),
+                    end,
+                    fixed_node,
+                    anchor_world,
+                    cur_world: world,
+                    hover_target: None,
+                    before,
+                });
+            }
+            Phase::Move => {
+                let Some(CanvasDrag::ReconnectEdge {
+                    edge_id,
+                    end,
+                    fixed_node,
+                    anchor_world,
+                    before,
+                    ..
+                }) = self.canvas.drag.clone()
+                else {
+                    return;
+                };
+                let hover = self.canvas_connect_target_at(&fixed_node, world);
+                self.canvas.drag = Some(CanvasDrag::ReconnectEdge {
+                    edge_id,
+                    end,
+                    fixed_node,
+                    anchor_world,
+                    cur_world: world,
+                    hover_target: hover,
+                    before,
+                });
+            }
+            Phase::Up => {
+                let Some(CanvasDrag::ReconnectEdge {
+                    edge_id,
+                    end,
+                    fixed_node,
+                    hover_target,
+                    before,
+                    ..
+                }) = self.canvas.drag.take()
+                else {
+                    return;
+                };
+                let target = self
+                    .canvas_connect_target_at(&fixed_node, world)
+                    .or(hover_target)
+                    .filter(|t| t != &fixed_node);
+                let Some(target) = target else {
+                    return;
+                };
+                let changed = self.canvas.doc.as_mut().is_some_and(|doc| {
+                    let Some(e) = doc.edges.iter_mut().find(|e| e.id == edge_id) else {
+                        return false;
+                    };
+                    match end {
+                        EdgeEnd::From => {
+                            if e.from == target {
+                                return false;
+                            }
+                            e.from = target;
+                            e.props.remove("fromBlock");
+                        }
+                        EdgeEnd::To => {
+                            if e.to == target {
+                                return false;
+                            }
+                            e.to = target;
+                            e.props.remove("toBlock");
+                        }
+                    }
+                    true
+                });
+                if changed {
+                    self.push_canvas_undo(before);
+                    self.save_active_canvas();
+                    self.canvas.selected_edge = Some(edge_id);
+                    self.keys_to_note(tx);
                 }
             }
         }
@@ -5846,6 +6289,7 @@ impl App {
                 }
                 CanvasDrag::Pan { .. }
                 | CanvasDrag::Connect { .. }
+                | CanvasDrag::ReconnectEdge { .. }
                 | CanvasDrag::Pen { .. }
                 | CanvasDrag::AutoShape { .. }
                 | CanvasDrag::Shape { .. }
@@ -5903,9 +6347,6 @@ impl App {
             return true;
         }
         if self.escape_prompts(tx) {
-            return true;
-        }
-        if self.dismiss_zen_edge(tx) {
             return true;
         }
         if self.canvas.format_sub.take().is_some() {
@@ -6324,6 +6765,15 @@ impl App {
 
     pub fn canvas_open_empty_menu(&mut self, at: (f32, f32), tx: &mut Tx) {
         let w = self.canvas_win_to_world([at.0, at.1]);
+        if let Some(eid) = self.canvas_hit_edge_at_world(w) {
+            self.canvas_commit_text_edit();
+            self.canvas_commit_edge_edit();
+            self.canvas_commit_group_edit();
+            self.canvas.selected.clear();
+            self.canvas.selected_edge = Some(eid.clone());
+            self.open_menu(MenuOf::CanvasEdge(eid), at, tx);
+            return;
+        }
         self.open_menu(MenuOf::CanvasEmpty(w), at, tx);
     }
 
@@ -7560,24 +8010,45 @@ impl App {
     }
 
     /// Updates live rubber-band preview & start-vertex close-snapping while hovering between clicks
-    /// in `CanvasTool::Line`.
+    /// in `CanvasTool::Line`, and tracks connecting-line hover feedback in `CanvasTool::Select`.
     pub fn canvas_stage_pointer_move(&mut self, wx: f32, wy: f32, pressing: bool, tx: &mut Tx) {
-        if pressing || self.canvas.line_draft.is_none() {
+        self.canvas.last_pointer = Some([wx, wy]);
+        if pressing {
+            tx.live_only();
             return;
         }
         let world = self.canvas_win_to_world([wx, wy]);
-        let zoom = self.canvas_camera().zoom.max(0.1);
-        let shift = tx.mods().shift;
-        let Some(draft) = self.canvas.line_draft.as_mut() else {
+        if self.canvas.line_draft.is_some() {
+            let zoom = self.canvas_camera().zoom.max(0.1);
+            let shift = tx.mods().shift;
+            let Some(draft) = self.canvas.line_draft.as_mut() else {
+                return;
+            };
+            if draft.points.len() >= 3 && pt_dist(world, draft.points[0]) * zoom <= 14.0 {
+                draft.snap_close = true;
+                draft.cursor = draft.points[0];
+            } else {
+                draft.snap_close = false;
+                let anchor = *draft.points.last().unwrap_or(&world);
+                draft.cursor = snapped_line_point(anchor, world, shift);
+            }
             return;
-        };
-        if draft.points.len() >= 3 && pt_dist(world, draft.points[0]) * zoom <= 14.0 {
-            draft.snap_close = true;
-            draft.cursor = draft.points[0];
+        }
+        let next_hover = if self.canvas.tool == CanvasTool::Select
+            && self.canvas.drag.is_none()
+            && self.canvas.stepped_in.is_none()
+            && self.canvas.editing_text.is_none()
+            && self.canvas.editing_edge.is_none()
+            && self.canvas.peek.is_none()
+        {
+            self.canvas_hit_edge_at_world(world)
         } else {
-            draft.snap_close = false;
-            let anchor = *draft.points.last().unwrap_or(&world);
-            draft.cursor = snapped_line_point(anchor, world, shift);
+            None
+        };
+        if self.canvas.hovered_edge != next_hover {
+            self.canvas.hovered_edge = next_hover;
+        } else {
+            tx.live_only();
         }
     }
 
@@ -8065,7 +8536,11 @@ impl App {
     pub fn canvas_format_selected_font(&mut self, font: CanvasFont) {
         self.canvas_mutate_selected_style(|n| {
             let is_default = font == CanvasFont::default_for_node(n);
-            n.kind != "ink" && Self::set_str_prop(&mut n.props, "font", (!is_default).then_some(font.id()))
+            let changed = n.kind != "ink" && Self::set_str_prop(&mut n.props, "font", (!is_default).then_some(font.id()));
+            if changed && n.kind == "text" {
+                canvas_fit_text_node(n);
+            }
+            changed
         });
     }
 
@@ -8075,7 +8550,11 @@ impl App {
                 return false;
             }
             let had_custom = n.props.remove("fontSizePx").is_some();
-            Self::set_str_prop(&mut n.props, "fontSize", (sz != CanvasFontSize::Md).then_some(sz.id())) || had_custom
+            let changed = Self::set_str_prop(&mut n.props, "fontSize", (sz != CanvasFontSize::Md).then_some(sz.id())) || had_custom;
+            if changed && n.kind == "text" {
+                canvas_fit_text_node(n);
+            }
+            changed
         });
     }
 

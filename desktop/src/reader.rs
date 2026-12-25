@@ -2605,9 +2605,6 @@ impl App {
             self.close_find(tx);
             return true;
         }
-        if primary && self.dismiss_zen_edge(tx) {
-            return true;
-        }
         if tx.text_selection().is_some() {
             let had_bar = self.selection_bar_mode() == Some(SelBarMode::Preview);
             tx.clear_text_selection();
@@ -2657,7 +2654,7 @@ impl App {
         if self.screen != crate::app::Screen::Vault {
             return None;
         }
-        if !self.layers.is_empty() || self.zen_hover.is_open() || self.zen_edge_open().is_some() {
+        if !self.layers.is_empty() {
             return None;
         }
         if self.reader.bloom.open.is_some() || self.ac_active() || self.reader.sel_bar.pressing {

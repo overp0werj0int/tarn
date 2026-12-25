@@ -100,16 +100,87 @@ fn fenced_front_end(lines: &[&str]) -> Option<usize> {
     lines.iter().skip(1).position(|l| *l == "---" || *l == "...").map(|i| i + 1)
 }
 
-/// Produces the minimal line splice that sets `kanban-layout` in `src`'s front matter.
-///
-/// `Layout::Columns` is the default, so setting it removes any `kanban-layout:` line(s) while
-/// leaving `kanban-plugin:` and every other field intact. Returns `Err(None)` when the note
-/// already resolves to `layout`.
-pub fn layout_splice(src: &str, layout: Layout) -> Result<map::Splice, Refused> {
-    const BOM: char = '\u{feff}';
-    if layout_of(src) == layout {
-        return Err(None);
+/// Formats a YAML scalar value safely (double-quoting when special YAML syntax characters or
+/// leading/trailing whitespace are present).
+fn yaml_scalar(val: &str) -> String {
+    let trimmed = val.trim();
+    let needs_quote = trimmed.is_empty()
+        || trimmed != val
+        || trimmed.contains([':', '#', '"', '\'', '\n', '\r'])
+        || trimmed.starts_with(['-', '?', '[', ']', '{', '}', ',', '&', '*', '!', '|', '>', '%', '@', '`']);
+    if !needs_quote {
+        return trimmed.to_string();
     }
+    let escaped = trimmed.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
+/// Unquotes a single- or double-quoted YAML scalar value.
+fn unquote_yaml(raw: &str) -> String {
+    let s = raw.trim();
+    if s.len() >= 2 && s.starts_with('"') && s.ends_with('"') {
+        s[1..s.len() - 1].replace("\\\"", "\"").replace("\\\\", "\\")
+    } else if s.len() >= 2 && s.starts_with('\'') && s.ends_with('\'') {
+        s[1..s.len() - 1].replace("''", "'")
+    } else {
+        s.to_string()
+    }
+}
+
+/// Reads the designated completed column name from `kanban-done` in front matter.
+pub fn done_column_of(src: &str) -> Option<String> {
+    let raw = crate::front_matter::raw(src)?;
+    let val = crate::front_matter::parse(&raw)
+        .into_iter()
+        .find(|f| f.key.eq_ignore_ascii_case("kanban-done"))?
+        .value;
+    let clean = unquote_yaml(&val).trim().to_string();
+    (!clean.is_empty()).then_some(clean)
+}
+
+/// True when a column heading carries a `#done` tag (in its parsed runs or label text).
+pub fn heading_has_done_tag(t: &Tree, heading_idx: usize) -> bool {
+    let n = &t.nodes[heading_idx];
+    if let map::Body::Runs(runs) = &n.body
+        && runs.iter().any(|r| matches!(&r.link, Some(Link::Tag(tag)) if tag.eq_ignore_ascii_case("done")))
+    {
+        return true;
+    }
+    n.label
+        .split_whitespace()
+        .any(|tok| tok.eq_ignore_ascii_case("#done"))
+}
+
+/// Normalizes a column heading title for matching against `kanban-done`, stripping any `#done`
+/// tag token.
+pub fn column_match_name(label: &str) -> String {
+    label
+        .split_whitespace()
+        .filter(|tok| !tok.eq_ignore_ascii_case("#done"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Resolves the designated completed column index in `board`:
+/// 1. Explicit `kanban-done: <Column>` in front matter (case-insensitive match against column heading).
+/// 2. Fallback: first column whose heading carries a `#done` tag.
+pub fn done_column_index(src: &str, t: &Tree, board: &Board) -> Option<usize> {
+    if let Some(want) = done_column_of(src) {
+        let want_norm = column_match_name(&want);
+        return board.columns.iter().position(|c| {
+            let lbl = t.nodes[c.heading].label.trim();
+            lbl.eq_ignore_ascii_case(&want) || column_match_name(lbl).eq_ignore_ascii_case(&want_norm)
+        });
+    }
+    board
+        .columns
+        .iter()
+        .position(|c| heading_has_done_tag(t, c.heading))
+}
+
+/// Shared minimal front-matter line splice setting or removing `key` in `src`'s front matter.
+fn front_matter_key_splice(src: &str, key: &str, value: Option<&str>) -> Result<map::Splice, Refused> {
+    const BOM: char = '\u{feff}';
     let old: Vec<&str> = src.split('\n').collect();
     let eol = if old.first().is_some_and(|l| l.ends_with('\r')) { "\r" } else { "" };
     let mut new: Vec<String> = old.iter().map(|l| (*l).to_string()).collect();
@@ -125,38 +196,50 @@ pub fn layout_splice(src: &str, layout: Layout) -> Result<map::Splice, Refused> 
         } else if let Some(bare_n) = crate::front_matter::bare_len(&clean) {
             (true, 0usize, bare_n)
         } else {
+            if value.is_none() {
+                return Err(None);
+            }
             new.insert(0, format!("---{eol}"));
             new.insert(1, format!("---{eol}"));
             (false, 1usize, 1usize)
         }
     };
 
-    let layout_lines: Vec<usize> = (inner_start..inner_end)
-        .filter(|&i| front_matter_key(&new[i]).is_some_and(|k| k.eq_ignore_ascii_case("kanban-layout")))
+    let key_lines: Vec<usize> = (inner_start..inner_end)
+        .filter(|&i| front_matter_key(&new[i]).is_some_and(|k| k.eq_ignore_ascii_case(key)))
         .collect();
-    let mut gone = layout_lines.clone();
+    let mut gone = key_lines.clone();
 
-    if layout == Layout::Columns {
-        let remaining_keys = (inner_start..inner_end)
-            .filter(|i| !gone.contains(i) && front_matter_key(&new[*i]).is_some())
-            .count();
-        new = new.into_iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, l)| l).collect();
-        if is_bare && remaining_keys < 2 {
-            let kept = inner_end - gone.len();
-            new.insert(kept, format!("---{eol}"));
-            new.insert(0, format!("---{eol}"));
-        }
-    } else {
-        let replacement = format!("kanban-layout: {}{eol}", layout.word());
-        if let Some(&first) = layout_lines.first() {
-            new[first] = replacement;
-            gone.remove(0);
+    match value {
+        None => {
+            if gone.is_empty() {
+                return Err(None);
+            }
+            let remaining_keys = (inner_start..inner_end)
+                .filter(|i| !gone.contains(i) && front_matter_key(&new[*i]).is_some())
+                .count();
             new = new.into_iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, l)| l).collect();
-        } else {
-            let plugin_line = (inner_start..inner_end)
-                .find(|&i| front_matter_key(&new[i]).is_some_and(|k| k.eq_ignore_ascii_case("kanban-plugin")));
-            let insert_at = plugin_line.map_or(inner_end, |i| i + 1);
-            new.insert(insert_at, replacement);
+            if is_bare && remaining_keys < 2 {
+                let kept = inner_end - gone.len();
+                new.insert(kept, format!("---{eol}"));
+                new.insert(0, format!("---{eol}"));
+            }
+        }
+        Some(val) => {
+            let replacement = format!("{key}: {val}{eol}");
+            if let Some(&first) = key_lines.first() {
+                new[first] = replacement;
+                gone.remove(0);
+                new = new.into_iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, l)| l).collect();
+            } else {
+                let anchor = (inner_start..inner_end).rfind(|&i| {
+                    front_matter_key(&new[i]).is_some_and(|k| {
+                        k.eq_ignore_ascii_case("kanban-layout") || k.eq_ignore_ascii_case("kanban-plugin")
+                    })
+                });
+                let insert_at = anchor.map_or(inner_end, |i| i + 1);
+                new.insert(insert_at, replacement);
+            }
         }
     }
 
@@ -167,12 +250,39 @@ pub fn layout_splice(src: &str, layout: Layout) -> Result<map::Splice, Refused> 
     let pre = old.iter().zip(&new).take_while(|(a, b)| **a == b.as_str()).count();
     let room = old.len().min(new.len()) - pre;
     let post = old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| **a == b.as_str()).count();
+    if pre + post == old.len() && old.len() == new.len() {
+        return Err(None);
+    }
     Ok(map::Splice {
         lines: pre..old.len() - post,
         with: new[pre..new.len() - post].to_vec(),
         focus: None,
         moved: None,
     })
+}
+
+/// Produces the minimal line splice that sets `kanban-layout` in `src`'s front matter.
+///
+/// `Layout::Columns` is the default, so setting it removes any `kanban-layout:` line(s) while
+/// leaving `kanban-plugin:` and every other field intact. Returns `Err(None)` when the note
+/// already resolves to `layout`.
+pub fn layout_splice(src: &str, layout: Layout) -> Result<map::Splice, Refused> {
+    if layout_of(src) == layout {
+        return Err(None);
+    }
+    let val = (layout != Layout::Columns).then(|| layout.word());
+    front_matter_key_splice(src, "kanban-layout", val)
+}
+
+/// Produces the minimal line splice that sets or clears `kanban-done` in `src`'s front matter.
+pub fn done_column_splice(src: &str, col_name: Option<&str>) -> Result<map::Splice, Refused> {
+    let clean = col_name.map(str::trim).filter(|s| !s.is_empty());
+    let cur = done_column_of(src);
+    if cur.as_deref() == clean {
+        return Err(None);
+    }
+    let formatted = clean.map(yaml_scalar);
+    front_matter_key_splice(src, "kanban-done", formatted.as_deref())
 }
 
 /// True when tree node `i` is a task list item (`- [ ]` or `- [x]`).
@@ -789,6 +899,88 @@ pub fn move_cards_to_slot_in_lane(
         focus,
         moved: None,
     })
+}
+
+/// Toggles task state on `cards` and, when a completed column is designated (`kanban-done` in
+/// front matter or a `#done` column heading), atomically moves any newly-completed top-level
+/// cards from other columns to the end of that column in one undoable `Splice`.
+/// Returns `(splice, moved_top_level_nodes)`.
+pub fn toggle_and_move_tasks(
+    src: &str,
+    t: &Tree,
+    board: &Board,
+    cards: &[usize],
+) -> Option<(map::Splice, Vec<usize>)> {
+    if cards.is_empty() {
+        return None;
+    }
+    let toggle_sp = if cards.len() == 1 {
+        map::toggle_task(src, t, cards[0])?
+    } else {
+        map::toggle_tasks_many(src, t, cards)?
+    };
+    let Some(done_ci) = done_column_index(src, t, board) else {
+        return Some((toggle_sp, Vec::new()));
+    };
+    // Only move top-level cards transitioning Todo -> Done that are not already in `done_ci`.
+    // Subtasks stay inside their parent card.
+    let to_move: Vec<usize> = map::top_level_selection(t, cards)
+        .into_iter()
+        .filter(|&idx| {
+            task_state(t, idx) == Some(Task::Todo)
+                && matches!(board.find_card_slot(idx), Some((SlotParent::Column(ci), _)) if ci != done_ci)
+        })
+        .collect();
+    if to_move.is_empty() {
+        return Some((toggle_sp, Vec::new()));
+    }
+    let toggled_src = toggle_sp.apply(src);
+    let t2 = map::build(&crate::blocks::build(&toggled_src), &toggled_src, "");
+    let b2 = build(&t2);
+    let Some(target_col) = b2.columns.get(done_ci) else {
+        return Some((toggle_sp, Vec::new()));
+    };
+    let move_lines: Vec<usize> = to_move.iter().map(|&idx| t.nodes[idx].own.start).collect();
+    let roots2: Vec<usize> = move_lines
+        .iter()
+        .filter_map(|&li| t2.nodes.iter().position(|n| n.own.start == li))
+        .collect();
+    if roots2.is_empty() {
+        return Some((toggle_sp, Vec::new()));
+    }
+    let slot = Slot {
+        parent: SlotParent::Column(done_ci),
+        index: target_col.cards.len(),
+    };
+    let move_sp = match move_cards_to_slot(&toggled_src, &t2, &b2, &roots2, slot) {
+        Ok(sp) => sp,
+        Err(_) => return Some((toggle_sp, Vec::new())),
+    };
+    let final_src = move_sp.apply(&toggled_src);
+    let orig_lines: Vec<&str> = src.split('\n').collect();
+    let final_lines: Vec<String> = final_src.split('\n').map(String::from).collect();
+    let pre = orig_lines
+        .iter()
+        .zip(&final_lines)
+        .take_while(|(a, b)| **a == b.as_str())
+        .count();
+    let room = orig_lines.len().min(final_lines.len()) - pre;
+    let post = orig_lines
+        .iter()
+        .rev()
+        .zip(final_lines.iter().rev())
+        .take(room)
+        .take_while(|(a, b)| **a == b.as_str())
+        .count();
+    Some((
+        map::Splice {
+            lines: pre..orig_lines.len() - post,
+            with: final_lines[pre..final_lines.len() - post].to_vec(),
+            focus: move_sp.focus,
+            moved: move_sp.moved,
+        },
+        to_move,
+    ))
 }
 
 /// Computes a single atomic `Splice` moving multiple selected columns together to `target_slot`

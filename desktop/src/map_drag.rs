@@ -63,7 +63,7 @@ impl App {
     fn map_point(&self, d: &Drag) -> [f32; 2] {
         let [x, y] = d.window_point();
         let [ox, oy] = self.map.origin.get();
-        let cz = self.active_view_zoom.max(0.05);
+        let cz = self.effective_view_zoom();
         [(x - ox) / cz, (y - oy) / cz]
     }
 
@@ -137,7 +137,13 @@ impl App {
                     return;
                 }
                 if let Some([x, y]) = self.map.drag_from {
-                    let cz = self.active_view_zoom.max(0.05);
+                    let cz = self.effective_view_zoom();
+                    if self.active_view != crate::note_view::ViewId::Primary
+                        && (d.dx != 0.0 || d.dy != 0.0)
+                        && let Some(v) = self.map_view_mut()
+                    {
+                        v.user_zoomed = true;
+                    }
                     self.map_move([x + d.dx / cz, y + d.dy / cz], z, tx);
                 }
             }

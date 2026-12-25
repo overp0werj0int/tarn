@@ -1,0 +1,52 @@
+Entering a Map card on a zoomed-out canvas, panning inside the map, and exiting preserves the exact map pan and zoom position across auto-zoom restore without snapping back to fit.
+note: MapNote.md
+state: {"mode": "preview", "left_open": true}
+at: 3.8
+events: tap:canvas:Canvases|Test.canvas@0.2 tap:canvas-zoom-out@0.5 tap:canvas-zoom-out@0.7 tap:canvas-zoom-out@0.9 tap:canvas-zoom-out@1.1 tap:canvas-zoom-out@1.3 tap:canvas-card:m1@1.6 key:Enter@1.9 drag:580,300>80,50@2.5 key:Escape@3.0
+expect: rect:canvas-card:m1: [654.5, 331.48, 210.98, 150.7]
+expect: rect:cv:m1:map-canvas: [655.0, 346.05, 209.98, 135.64]
+expect: rect:cv:m1:map-node:1: [763.75, 422.23, 11.83, 6.02]
+--- before
+# Root
+
+## Branch A
+
+- [ ] Task A1
+  Details here
+- [ ] Task A2
+
+## Branch B
+
+- Item B1
+- Item B2
+
+## Branch C
+
+- Item C1
+- Item C2
+--- file Canvases/Test.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"m1","type":"file","file":"MapNote.md","x":100,"y":100,"width":420,"height":300,"props":{"view":"map"}}
+ ],
+ "edges": []
+}
+--- after
+# Root
+
+## Branch A
+
+- [ ] Task A1
+  Details here
+- [ ] Task A2
+
+## Branch B
+
+- Item B1
+- Item B2
+
+## Branch C
+
+- Item C1
+- Item C2

@@ -151,6 +151,26 @@ pub fn titlebar(v: V) -> El {
     if v.focus() { focus_bar(v) } else { bar(v) }.transition(super::swap())
 }
 
+/// Shared left-side breadcrumb + open-tabs dropdown trigger used verbatim by both the normal-mode
+/// main-area top bar (`bar`) and Zen mode's top-left floating bar (`focus_bar`).
+fn title_crumb_and_tabs(v: V, r: El) -> El {
+    match v.layout() {
+        Some(Layout::File(_)) => r.child(super::editor::crumb(v)).child(tabs_menu_button(v)),
+        Some(Layout::Canvas) => r.child(super::canvas::crumb(v)).child(tabs_menu_button(v)),
+        Some(Layout::Folder(FolderLayout::Attachments)) => {
+            r.child(super::attachments::crumb(v)).child(tabs_menu_button(v))
+        }
+        None => r,
+    }
+}
+
+/// Maximum width of Zen mode's top-left floating breadcrumb/tab-switcher bar (`zen-left-bar`).
+pub(super) fn zen_left_max_w(v: V) -> f32 {
+    let edge = super::tokens::space::FLOAT_EDGE;
+    let avail = (v.vw - 2.0 * edge - PILL_ROOM - v.trailing - 24.0).max(160.0);
+    (avail * 0.55).clamp(160.0, 380.0)
+}
+
 fn bar(v: V) -> El {
     let left_visible = v.left_visible();
     // The note's folder and name start where the page does: after the sidebar, or after the
@@ -168,19 +188,8 @@ fn bar(v: V) -> El {
         .clip_rounded(0.0);
     // Hide the crumb while the narrow overlay sidebar drawer covers the left half of the bar
     // (`FINDMODEL`), so the drawer edge never slices the note path mid-character.
-    if !v.left_over() {
-        match v.layout() {
-            Some(Layout::File(_)) => {
-                title = title.child(super::editor::crumb(v)).child(tabs_menu_button(v)).child(el().grow(1.0));
-            }
-            Some(Layout::Canvas) => {
-                title = title.child(super::canvas::crumb(v)).child(tabs_menu_button(v)).child(el().grow(1.0));
-            }
-            Some(Layout::Folder(FolderLayout::Attachments)) => {
-                title = title.child(super::attachments::crumb(v)).child(tabs_menu_button(v)).child(el().grow(1.0));
-            }
-            None => {}
-        }
+    if !v.left_over() && v.layout().is_some() {
+        title = title_crumb_and_tabs(v, title).child(el().grow(1.0));
     }
 
     let right = actions(
@@ -461,24 +470,118 @@ fn actions(v: V, mut r: El) -> El {
 /// eight buttons (`actions`), two hairline dividers, their gaps and its padding.
 const PILL_ROOM: f32 = 8.0 * (BUTTON + 4.0) + 2.0 * (1.0 + 4.0) + 8.0;
 
-/// Zen mode's bar: the word count and how to leave, centred in the band above the text, so
-/// nothing covers it; the window dots and a button to leave show under the pointer.
+/// Zen mode's corner-aligned floating bar grid:
+/// - Top-left corner (`zen-left-zone` -> `zen-left-bar`): floating pill inset `FLOAT_EDGE`
+///   (`12 pt`) from the top-left corner holding the exact same breadcrumb + `tabs-menu-btn`
+///   open-tabs switcher used in the normal-mode main-area top bar (plus macOS window dots when
+///   present).
+/// - Top-center (`focus-hint`): quiet word-count / exit-hint pill vertically centered with the
+///   corner bars at `FLOAT_EDGE` from the top edge.
+/// - Top-right corner (`zen-right-zone` -> `zen-actions`): floating pill inset `FLOAT_EDGE`
+///   (`12 pt`) from the top-right corner holding the 3-section view controls.
+///
+/// Mirrors bottom-right `map-zoom-hud-zone`: no full-width 40 pt normal-mode top bar occupies
+/// the top strip, so clicks outside the corner zones reach the content beneath.
 fn focus_bar(v: V) -> El {
     let p = v.p;
+    let s = v.s;
+    let edge = super::tokens::space::FLOAT_EDGE;
+    let bar_h = super::tokens::size::CONTROL_DIALOG;
+    let hover = super::tokens::motion::hover(super::tokens::motion::zen_spring());
+    let receded = s.chrome_receded();
+    let pill_shown = if receded { 0.0 } else { 1.0 };
+
+    // Top-left floating bar: normal-mode topbar crumb + `tabs-menu-btn` open-tabs switcher.
+    let left_pinned = s.renaming.is_some()
+        || s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
+    let mut left_pill = super::components::toolbar_surface(
+        row()
+            .key("zen-left-bar")
+            .h(bar_h)
+            .pl(if DOTS_W > 0.0 { 10.0 } else { 6.0 })
+            .pr(4.0)
+            .gap(6.0)
+            .max_w(zen_left_max_w(v))
+            .center_y()
+            .radius(super::tokens::radius::FIELD),
+        p,
+        1.0,
+    )
+    .children((DOTS_W > 0.0).then(|| dots(p)))
+    .no_window_drag();
+    if v.layout().is_some() {
+        left_pill = title_crumb_and_tabs(v, left_pill);
+    }
+    let left_pill = if left_pinned {
+        left_pill.opacity(1.0)
+    } else {
+        left_pill.group_opacity(0.0, pill_shown).group_focus_within("zen-left-zone")
+    };
+    let left_zone = row()
+        .key("zen-left-zone")
+        .pin(Some(0.0), Some(0.0), None, None)
+        .pt(edge)
+        .pl(edge)
+        .pr(20.0)
+        .pb(20.0)
+        .preserve_focus_on_press(true)
+        .hover_group()
+        .hover_motion(hover, hover)
+        .child(left_pill);
+
+    // Top-right floating bar: 3-section view controls (`zen-actions`).
+    let right_pinned = s.menu().is_some_and(|m| {
+        matches!(
+            m.of,
+            crate::layer::MenuOf::DisplayMode
+                | crate::layer::MenuOf::BoardTags
+                | crate::layer::MenuOf::AttachmentFilter
+                | crate::layer::MenuOf::AttachmentSort
+        )
+    }) || s.layer_is(Kind::Layouts);
+    let right_pill_base = actions(
+        v,
+        super::components::toolbar_surface(
+            row()
+                .key("zen-actions")
+                .h(bar_h)
+                .px(4.0)
+                .gap(4.0)
+                .center_y()
+                .radius(super::tokens::radius::FIELD)
+                .role("toolbar")
+                .label("View controls")
+                .focus_group(),
+            p,
+            1.0,
+        )
+        .no_window_drag(),
+    );
+    let right_pill = if right_pinned {
+        right_pill_base.opacity(1.0)
+    } else {
+        right_pill_base.group_opacity(0.0, pill_shown).group_focus_within("zen-right-zone")
+    };
+    let right_zone = row()
+        .key("zen-right-zone")
+        .pin(None, Some(0.0), Some(0.0), None)
+        .pt(edge)
+        .pr(edge + v.trailing)
+        .pl(20.0)
+        .pb(20.0)
+        .preserve_focus_on_press(true)
+        .hover_group_shared("zen-top-right")
+        .hover_motion(hover, hover)
+        .child(right_pill);
+
+    // Top-center word count / exit hint pill aligned with the top corner bars.
     let show_words = v.layout().is_some_and(|l| l.spec().zen_word_count);
-    let wc = v.s.word_count().words;
+    let wc = s.word_count().words;
     let count = format!("{} {}", super::editor::group(wc), if wc == 1 { "word" } else { "words" });
-    // The hint stays 16 pt clear of the pill and the dots, which show under the pointer. It is
-    // centred on the window when that leaves the pill its room, else centred in the room left
-    // of the pill. A window too narrow even for that shows only the word count (or hides the hint
-    // in Map/Board where word count is omitted). The room is the widest pill's, Board's, in every
-    // mode, so the hint does not move when the mode does.
-    // The pill's right margin and the gap before the window's trailing room are 10 and 8.
-    let right = PILL_ROOM + 10.0 + 8.0 + v.trailing + 16.0;
-    let left = 14.0 + super::components::DOTS_W + 16.0;
-    let leave = if v.s.is_canvas_tab() {
-        let key = v
-            .s
+    let right_room = PILL_ROOM + edge + v.trailing + 16.0;
+    let left_room = zen_left_max_w(v) + edge + 16.0;
+    let leave = if s.is_canvas_tab() {
+        let key = s
             .keymap
             .chords("app.focus-mode")
             .first()
@@ -488,21 +591,21 @@ fn focus_bar(v: V) -> El {
     } else {
         "Esc to leave zen mode".to_string()
     };
-    let full = if show_words {
-        format!("{count} · {leave}")
-    } else {
-        leave
-    };
+    let full = if show_words { format!("{count} · {leave}") } else { leave };
     let fallback = if show_words { count } else { String::new() };
-    let w = rune::text::measure(&full, &[], sans(12.0, 400.0), None).0;
-    let (words, left) = if w <= v.vw - 2.0 * right {
-        (full, right)
+    let full_w = rune::text::measure(&full, &[], sans(12.0, 400.0), None).0;
+    let words = if full_w <= v.vw - 2.0 * right_room.max(left_room) || full_w <= v.vw - left_room - right_room {
+        full
     } else {
-        (if w <= v.vw - left - right { full } else { fallback }, left)
+        fallback
     };
-    let pill_shown = if v.s.chrome_receded() || v.s.zen_edge_open().is_some() { 0.0 } else { 1.0 };
-    let hint_pill = (!words.is_empty()).then(|| {
-        super::components::toolbar_surface(
+    let hint = (!words.is_empty()).then(|| {
+        let text_w = rune::text::measure(&words, &[], sans(12.0, 400.0), None).0;
+        let pill_w = text_w + 2.0 * super::tokens::space::PX_12 + 2.0;
+        let zone_px = 16.0;
+        let zone_w = pill_w + 2.0 * zone_px;
+        let zone_x = ((v.vw - zone_w) * 0.5).max(0.0);
+        let pill = super::components::toolbar_surface(
             row()
                 .key("focus-hint-pill")
                 .h(super::tokens::size::CONTROL_BAR)
@@ -512,66 +615,26 @@ fn focus_bar(v: V) -> El {
             p,
             1.0,
         )
-        .child(label(words, sans(12.0, 400.0), p.mute))
-    });
-    let hint = row()
-        .key("focus-hint")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .pl(left)
-        .pr(right)
-        .justify_center()
-        .center_y()
         .inert()
-        .group_opacity(0.0, pill_shown)
-        .children(hint_pill);
-    let inner = row()
-        .key("focus-inner")
-        .h(BAR_H)
-        .w_full()
-        .pl(14.0)
-        .gap(8.0)
-        .center_y()
-        .child(dots(p).group_opacity(0.0, pill_shown))
-        .child(el().grow(1.0))
-        .child(
-            // The title bar's buttons on a floating pill in the top-right corner. Apply
-            // `group_opacity` directly on the pill rather than on `focus-inner` (`h = 40`) so
-            // its shadow is never clipped to a rectangular band during opacity transitions.
-            // Mutually exclusive with Zen floating edge panels (`P-ZEN-01`).
-            actions(
-                v,
-                super::components::toolbar_surface(
-                    row()
-                        .key("zen-actions")
-                        .h(super::tokens::size::CONTROL_DIALOG)
-                        .px(4.0)
-                        .gap(4.0)
-                        .center_y()
-                        .radius(super::tokens::radius::FIELD)
-                        .role("toolbar")
-                        .label("View controls")
-                        .focus_group(),
-                    p,
-                    1.0,
-                )
-                .group_opacity(0.0, pill_shown)
-                .group_focus_within("titlebar")
-                .mr(8.0)
-                .no_window_drag(),
-            ),
-        )
-        .child(el().w(v.trailing));
-    let hover = super::tokens::motion::hover(super::tokens::motion::zen_spring());
+        .child(label(words, sans(12.0, 400.0), p.mute))
+        .group_opacity(0.0, pill_shown);
+        row()
+            .key("focus-hint")
+            .pin(Some(zone_x), Some(0.0), None, None)
+            .w(zone_w)
+            .pt(edge + (bar_h - super::tokens::size::CONTROL_BAR) * 0.5)
+            .pb(12.0)
+            .justify_center()
+            .hover_group_shared("zen-top-right")
+            .hover_motion(hover, hover)
+            .child(pill)
+    });
+
     el().key("titlebar")
-        .h(BAR_H)
         .w_full()
+        .h(0.0)
         .paint_order(37)
-        .window_drag()
-        .preserve_focus_on_press(true)
-        .hover_group()
-        .hover_motion(hover, hover)
-        .on_hover_change(|s: &mut App, inside, tx| s.zen_actions_hover(inside, tx))
-        .on_focus_within_change(|s: &mut App, focused, tx| s.zen_actions_focus(focused, tx))
-        .child(hint)
-        .child(inner)
+        .children(hint)
+        .child(left_zone)
+        .child(right_zone)
 }

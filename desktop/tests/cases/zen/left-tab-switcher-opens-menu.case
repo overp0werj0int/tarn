@@ -1,0 +1,19 @@
+Zen mode mounts corner-aligned floating bars inset 12 pt from the corners (zen-left-bar with normal-mode topbar crumb and tabs-menu-btn on top-left, zen-actions on top-right) and clicking tabs-menu-btn opens the Open tabs dropdown directly below it.
+note: Note.md
+state: {"mode": "source"}
+events: key:.+cmd@0.1 hover:24,24@0.35 tap:tabs-menu-btn@0.75
+at: 1.05
+expect: rect:zen-left-bar: [12.0, 12.0, {any}, 32.0]
+expect: rect:zen-actions: [{any}, 12.0, {any}, 32.0]
+expect: rect:tabs-menu-btn: [{any}, 16.0, 24.0, 24.0]
+expect: rect:tabs-menu: [{any}, 44.0, {any}, {any}]
+expect: opacity:zen-left-bar: 1.0
+expect: opacity:zen-actions: 0.0
+--- before
+# Note
+
+Body text.
+--- file Second.md
+# Second
+
+Another note.

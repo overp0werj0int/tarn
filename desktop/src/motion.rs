@@ -40,9 +40,13 @@ impl InputSource {
     }
 }
 
-/// Tarn's own reasons, read once: `TARN_REDUCED_MOTION=1`, or Hyprland with
+/// Tarn's own reasons, read once in windowed runs (or per call in headless workers so
+/// `TARN_REDUCED_MOTION` can vary across cases): `TARN_REDUCED_MOTION=1`, or Hyprland with
 /// `animations:enabled` off. The system setting comes from Rune, per frame.
 pub fn forced() -> bool {
+    if crate::is_headless() {
+        return env_says(std::env::var("TARN_REDUCED_MOTION").ok().as_deref());
+    }
     static F: OnceLock<bool> = OnceLock::new();
     *F.get_or_init(|| env_says(std::env::var("TARN_REDUCED_MOTION").ok().as_deref()) || hyprland_off())
 }

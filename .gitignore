@@ -1,2 +1,6 @@
 # Rust
 desktop/target/
+
+# Python
+__pycache__/
+*.pyc

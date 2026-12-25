@@ -4,18 +4,21 @@ element sits, how far the page has scrolled, what is on disk. No window opens.
 
     tests/probe.py EVENTS [--print WHAT[,WHAT...]] [--at T] [--series T0:T1:STEP]
                    [--size WxH] [--scale N] [--theme light|dark] [--note FILE.md]
-                   [--snap OUT.png] [--fast | --bin PATH]
+                   [--snap OUT.png] [--fast | --debug | --bin PATH]
 
-Run it from `desktop/`. It drives the binary `./dev app` (or `cargo build`) makes,
-target/debug/tarn; `--fast` picks the one `./dev build` makes, target/fast/tarn.
+Run it from anywhere. Without `--fast`, `--debug`, or `--bin`, it picks whichever of
+target/fast/tarn (`./dev build`) and target/debug/tarn (`./dev app`) was built more recently.
+Linked git worktrees automatically check the main repo's `desktop/target`.
 
 EVENTS is a JSON file of script events, or `-` for stdin, or a short form:
 
     tests/probe.py "tap:editor@0.1 key:End+cmd@0.4 type:hello_there@0.8 key:s+cmd@1.6"
 
     tap:KEY@T         a click on the element keyed KEY          tap:700,300@T   a click at a point
-    rtap:KEY@T        a right-click, the same way
-    hover:KEY@T       move the pointer over KEY                 hover:700,300@T move to a point
+    rtap:KEY@T        a right-click (alias `right:KEY@T`)
+    dbl:KEY@T         a double-click (alias `dbltap:KEY@T`, taps at T and T+0.05)
+    hover:KEY@T       move the pointer over KEY (alias `move:KEY@T`)
+                      Quote tokens containing spaces (e.g. `'tap:file:A B.md@0.2'`) or use `%20`.
     key:NAME[+cmd][+shift][+alt]@T                               type:TEXT@T     (use _ for a space)
     scroll:DY,X,Y@T   a wheel turn (positive DY moves towards the note's top)
     drag:FROM>DX,DY[,DUR][+MOD]@T   a press at FROM (a KEY or X,Y), moved by DX,DY over DUR
@@ -86,18 +89,41 @@ file of its own.
 Every run gets a fresh, empty home folder in the system's temporary folder, so it never reads
 or changes your own notes and settings. Run one probe at a time: each is a whole copy of the
 app.
+
+Python library API:
+    probe.parse(events_dsl)              parse a short-form string / path into event dicts
+    probe.run(events, prints=..., ...)   run a headless replay in a temp dir and return
+                                         {"elements": [...], "answers": {what: reading}}
+    probe.query(els, home, what)         evaluate one reading string or a list/tuple of them
+                                         (alias: probe.ask)
 """
 import argparse
+import atexit
+import collections
 import json
 import os
 import re
+import selectors
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 DESKTOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(DESKTOP)
+
+_VALID_VERBS = (
+    "tap, rtap, dbl, hover, key, keyup, type, scroll, drag, wheel, pinch, "
+    "swipe, drop, pick, paste, pastepng, pastehtml, write, delete"
+)
+
+_WORKER_ENABLED = False
+_WORKER_LOCK = threading.Lock()
+_UNSUPPORTED_BINARIES = set()
+_LIVE_WORKERS = set()
+_THREAD_LOCAL = threading.local()
 
 
 def resolve_path(f):
@@ -108,12 +134,105 @@ def resolve_path(f):
     return cand if os.path.exists(cand) else os.path.abspath(f)
 
 
+def resolve_target_dir():
+    """Resolve Cargo target dir, sharing the main repo's `desktop/target` in linked worktrees."""
+    env_dir = os.environ.get("CARGO_TARGET_DIR")
+    if env_dir:
+        return os.path.abspath(os.path.expanduser(env_dir))
+    dot_git = os.path.join(ROOT, ".git")
+    if os.path.isfile(dot_git):
+        try:
+            lines = open(dot_git, encoding="utf-8").read().splitlines()
+        except OSError:
+            lines = []
+        if lines and lines[0].strip().startswith("gitdir:"):
+            raw = lines[0].split(":", 1)[1].strip()
+            gitdir = raw if os.path.isabs(raw) else os.path.join(ROOT, raw)
+            gitdir = os.path.realpath(gitdir)
+            parent = os.path.dirname(gitdir)
+            grandparent = os.path.dirname(parent)
+            if os.path.basename(parent) == "worktrees" and os.path.basename(grandparent) == ".git":
+                main_target = os.path.join(os.path.dirname(grandparent), "desktop", "target")
+                if os.path.isdir(main_target):
+                    return main_target
+    return os.path.join(DESKTOP, "target")
+
+
+def default_binary(fast=None, bin_path=None):
+    """Pick the Tarn binary: explicit `bin_path`, fast/debug if requested, or newer mtime."""
+    if bin_path:
+        return resolve_path(os.path.expanduser(bin_path))
+    target_dir = resolve_target_dir()
+    fast_bin = os.path.join(target_dir, "fast", "tarn")
+    debug_bin = os.path.join(target_dir, "debug", "tarn")
+    if fast is True:
+        return fast_bin
+    if fast is False:
+        return debug_bin
+    has_fast = os.path.exists(fast_bin)
+    has_debug = os.path.exists(debug_bin)
+    if has_fast and has_debug:
+        return fast_bin if os.path.getmtime(fast_bin) >= os.path.getmtime(debug_bin) else debug_bin
+    if has_fast:
+        return fast_bin
+    return debug_bin
+
+
 def at(where):
-    """A short form's place: X,Y in points, or an element's key."""
+    """A short form's place: X,Y in points, or an element's key (`%20` decodes to a space)."""
     if re.fullmatch(r"[0-9.]+,[0-9.]+", where):
         x, y = where.split(",")
         return {"x": float(x), "y": float(y)}
-    return {"key": where}
+    return {"key": where.replace("%20", " ")}
+
+
+def _split_event_tokens(arg):
+    """Split an event DSL string on whitespace, preserving spaces inside quoted tokens
+    like `'tap:file:Boards|Release roadmap.md@0.2'` without mangling backslashes or
+    literal quotes in `type:` / `paste:` / `pastehtml:` payloads."""
+    tokens = []
+    i, n = 0, len(arg)
+    while i < n:
+        while i < n and arg[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        if arg[i] in ("'", '"'):
+            q = arg[i]
+            j = i + 1
+            while j < n and arg[j] != q:
+                j += 1
+            if j >= n:
+                return arg.split()
+            buf = [arg[i + 1:j]]
+            j += 1
+            while j < n and not arg[j].isspace():
+                buf.append(arg[j])
+                j += 1
+            tokens.append("".join(buf))
+            i = j
+            continue
+        buf = []
+        colon = arg.find(":", i)
+        verb = arg[i:colon] if colon != -1 else ""
+        preserve_quotes = verb in ("type", "paste", "pastehtml")
+        j = i
+        while j < n and not arg[j].isspace():
+            if not preserve_quotes and arg[j] in ("'", '"'):
+                q = arg[j]
+                k = j + 1
+                while k < n and arg[k] != q:
+                    k += 1
+                if k >= n:
+                    return arg.split()
+                buf.append(arg[j + 1:k])
+                j = k + 1
+            else:
+                buf.append(arg[j])
+                j += 1
+        tokens.append("".join(buf))
+        i = j
+    return tokens
 
 
 def parse_events(arg):
@@ -123,12 +242,26 @@ def parse_events(arg):
         d = json.load(open(arg))
         return d["events"] if isinstance(d, dict) else d
     events = []
-    for tok in arg.split():
-        m = re.fullmatch(r"(tap|rtap|hover|key|keyup|type|pastepng|pastehtml|paste|pick|scroll|drag|wheel|pinch|swipe|drop|write|delete):(.*)@([0-9.]+)", tok)
+    for tok in _split_event_tokens(arg):
+        m = re.fullmatch(
+            r"(tap|rtap|right|dbl|dbltap|hover|move|key|keyup|type|pastepng|pastehtml|paste|pick|scroll|drag|wheel|pinch|swipe|drop|write|delete):(.*)@([0-9.]+)",
+            tok,
+        )
         if not m:
-            raise SystemExit("probe: cannot read %r (see --help)" % tok)
+            raise SystemExit(
+                "probe: cannot read %r (valid verbs: %s; quote tokens containing spaces, or see --help)"
+                % (tok, _VALID_VERBS)
+            )
         kind, body, t = m.group(1), m.group(2), float(m.group(3))
-        if kind in ("tap", "rtap", "hover"):
+        if kind == "move":
+            kind = "hover"
+        elif kind == "right":
+            kind = "rtap"
+        if kind in ("dbl", "dbltap"):
+            place = at(body)
+            events.append(dict({"t": t, "type": "tap"}, **place))
+            events.append(dict({"t": round(t + 0.05, 4), "type": "tap"}, **place))
+        elif kind in ("tap", "rtap", "hover"):
             events.append(dict({"t": t, "type": {"tap": "tap", "rtap": "secondary-click", "hover": "move"}[kind]}, **at(body)))
         elif kind in ("key", "keyup"):
             if body == "+":
@@ -205,6 +338,185 @@ def parse_events(arg):
     return events
 
 
+parse = parse_events
+
+
+class ProbeWorker:
+    """Persistent `tarn probe-worker` child process for fast headless replay."""
+
+    def __init__(self, binary):
+        self.binary = binary
+        self.closed = False
+        self._err_lines = collections.deque(maxlen=200)
+        self.proc = subprocess.Popen(
+            [binary, "probe-worker", "--tree", os.devnull],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+        )
+        self._err_thread = threading.Thread(target=self._drain_stderr, daemon=True)
+        self._err_thread.start()
+        with _WORKER_LOCK:
+            _LIVE_WORKERS.add(self)
+
+    def _drain_stderr(self):
+        try:
+            for line in self.proc.stderr:
+                self._err_lines.append(line.rstrip("\n"))
+        except Exception:
+            pass
+
+    def wait_ready(self, timeout=15.0):
+        sel = selectors.DefaultSelector()
+        sel.register(self.proc.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                wait = max(0.0, deadline - time.monotonic())
+                if wait <= 0.0:
+                    return False
+                if not sel.select(timeout=wait):
+                    return False
+                line = self.proc.stdout.readline()
+                if not line:
+                    return False
+                if line.startswith("TARN-WORKER-READY:"):
+                    return True
+        finally:
+            sel.close()
+
+    def run(self, argv, env_overrides, timeout=None):
+        self._err_lines.clear()
+        req = json.dumps({"argv": argv, "env": env_overrides}) + "\n"
+        self.proc.stdin.write(req)
+        self.proc.stdin.flush()
+        sel = selectors.DefaultSelector()
+        sel.register(self.proc.stdout, selectors.EVENT_READ)
+        deadline = (time.monotonic() + timeout) if timeout else None
+        try:
+            while True:
+                wait = None if deadline is None else max(0.0, deadline - time.monotonic())
+                if deadline is not None and wait <= 0.0:
+                    raise TimeoutError("timed out")
+                if not sel.select(timeout=wait):
+                    raise TimeoutError("timed out")
+                line = self.proc.stdout.readline()
+                if not line:
+                    err = "\n".join(self._err_lines) or "probe-worker exited unexpectedly"
+                    raise EOFError(err)
+                if line.startswith("TARN-WORKER-RES:"):
+                    res = json.loads(line[len("TARN-WORKER-RES:"):])
+                    if res.get("ok"):
+                        return subprocess.CompletedProcess([self.binary] + argv, 0, "", "")
+                    err = res.get("error") or "\n".join(self._err_lines) or "probe-worker failed"
+                    return subprocess.CompletedProcess([self.binary] + argv, 1, "", err)
+        finally:
+            sel.close()
+
+    def close(self, force=False):
+        if self.closed:
+            return
+        self.closed = True
+        with _WORKER_LOCK:
+            _LIVE_WORKERS.discard(self)
+        try:
+            if self.proc.stdin and not self.proc.stdin.closed:
+                self.proc.stdin.close()
+        except Exception:
+            pass
+        if force:
+            self._kill_pg()
+        else:
+            try:
+                self.proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                self._kill_pg()
+        for pipe in (self.proc.stdout, self.proc.stderr):
+            try:
+                if pipe and not pipe.closed:
+                    pipe.close()
+            except Exception:
+                pass
+
+    def _kill_pg(self):
+        try:
+            os.killpg(os.getpgid(self.proc.pid), 9)
+        except (ProcessLookupError, OSError):
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+        try:
+            self.proc.wait(timeout=2.0)
+        except Exception:
+            pass
+
+
+def enable_worker_pool(enabled=True):
+    """Enable or disable the persistent `tarn probe-worker` pool for `replay()`."""
+    global _WORKER_ENABLED
+    _WORKER_ENABLED = bool(enabled)
+
+
+def shutdown_workers():
+    """Cleanly shut down all live `ProbeWorker` instances."""
+    with _WORKER_LOCK:
+        workers = list(_LIVE_WORKERS)
+        _LIVE_WORKERS.clear()
+    for w in workers:
+        w.close()
+
+
+atexit.register(shutdown_workers)
+
+
+def _get_worker(binary):
+    with _WORKER_LOCK:
+        if binary in _UNSUPPORTED_BINARIES:
+            return None
+    w = getattr(_THREAD_LOCAL, "worker", None)
+    if w is not None and (w.closed or w.binary != binary or w.proc.poll() is not None):
+        w.close(force=True)
+        _THREAD_LOCAL.worker = None
+        w = None
+    if w is None:
+        w = ProbeWorker(binary)
+        if not w.wait_ready(15.0):
+            w.close(force=True)
+            with _WORKER_LOCK:
+                _UNSUPPORTED_BINARIES.add(binary)
+            return None
+        _THREAD_LOCAL.worker = w
+    return w
+
+
+def _run_via_worker(binary, argv, env_overrides, timeout=None):
+    for attempt in range(2):
+        w = _get_worker(binary)
+        if w is None:
+            return None
+        try:
+            return w.run(argv, env_overrides, timeout=timeout)
+        except (BrokenPipeError, OSError) as e:
+            w.close(force=True)
+            _THREAD_LOCAL.worker = None
+            if attempt == 0:
+                continue
+            return subprocess.CompletedProcess([binary] + argv, 1, "", str(e))
+        except EOFError as e:
+            w.close(force=True)
+            _THREAD_LOCAL.worker = None
+            return subprocess.CompletedProcess([binary] + argv, 1, "", str(e))
+        except TimeoutError:
+            w.close(force=True)
+            _THREAD_LOCAL.worker = None
+            raise SystemExit("probe: timed out after %.0fs" % timeout)
+    return None
+
+
 def probe_timeout(extra=0.0):
     raw = os.environ.get("TARN_PROBE_TIMEOUT", "45")
     base = max(0.0, float(raw))
@@ -264,7 +576,7 @@ def run_outside(cmd, env, notes, outside, timeout=None):
         return subprocess.CompletedProcess(cmd, p.returncode, "", err.read())
 
 
-def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, folder=None, open_note=None, state=None, env_add=None, extra=None, outside=None, scene=None):
+def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, folder=None, open_note=None, state=None, env_add=None, extra=None, outside=None, scene=None, use_worker=None):
     """One headless run; returns the element tree (a list of dicts) and the home folder.
     `extra` maps paths in the notes folder, or in the home folder for one starting `~/`, to the
     bytes written there beside `note`; `outside` maps them to the bytes a `write` event writes
@@ -299,15 +611,14 @@ def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, f
     for attempt in range(6):
         shutil.rmtree(home, ignore_errors=True)
         os.makedirs(home)
-        env = dict(
-            os.environ,
-            HOME=home,
-            XDG_CONFIG_HOME=home + "/.config",
-            XDG_DATA_HOME=home + "/.local/share",
-            TARN_PROBE_STATE=os.path.join(work, "probe-state.json"),
-            RUNE_PERF_WARN="0",
-        )
-        env.update(env_add or {})
+        env_overrides = {
+            "HOME": home,
+            "XDG_CONFIG_HOME": home + "/.config",
+            "XDG_DATA_HOME": home + "/.local/share",
+            "TARN_PROBE_STATE": os.path.join(work, "probe-state.json"),
+            "RUNE_PERF_WARN": "0",
+        }
+        env_overrides.update(env_add or {})
         if note:
             notes = os.path.join(work, "notes")
             shutil.rmtree(notes, ignore_errors=True)
@@ -318,36 +629,44 @@ def replay(binary, events, at, size, scale, theme, work, snap=None, note=None, f
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "wb") as f:
                     f.write(data)
-            env.update(TARN_FOLDER=notes, TARN_NOTE=os.path.basename(note))
+            env_overrides.update(TARN_FOLDER=notes, TARN_NOTE=os.path.basename(note))
         elif folder:
             name = os.path.basename(os.path.normpath(folder)) or "notes"
             notes = os.path.join(work, name)
             shutil.rmtree(notes, ignore_errors=True)
             shutil.copytree(folder, notes)
-            env.update(TARN_FOLDER=notes)
+            env_overrides.update(TARN_FOLDER=notes)
             if open_note:
-                env.update(TARN_NOTE=open_note)
+                env_overrides.update(TARN_NOTE=open_note)
         if state:
             with open(os.path.join(work, "state.json"), "w") as f:
                 f.write(state)
-            env.update(TARN_STATE=os.path.join(work, "state.json"))
+            env_overrides.update(TARN_STATE=os.path.join(work, "state.json"))
+        env = dict(os.environ, **env_overrides)
         timed = any(e.get("type") == "mark" and e.get("name", "").startswith(("probe-write:", "probe-delete:")) for e in events)
         if timed and not (note or folder):
             raise SystemExit("probe: write and delete need --note or --folder")
         limit = probe_timeout(extra=at if timed else 0.0)
+        want_worker = _WORKER_ENABLED if use_worker is None else bool(use_worker)
         if timed:
             r = run_outside(cmd, env, notes, outside or {}, timeout=limit)
         else:
-            try:
-                r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=limit)
-            except subprocess.TimeoutExpired:
-                raise SystemExit("probe: timed out after %.0fs" % limit)
+            r = _run_via_worker(binary, cmd[1:], env_overrides, timeout=limit) if want_worker else None
+            if r is None:
+                try:
+                    r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=limit)
+                except subprocess.TimeoutExpired:
+                    raise SystemExit("probe: timed out after %.0fs" % limit)
         if not r.returncode:
             return json.load(open(tree))["elements"], home
         if "Out of Memory" not in r.stderr:  # the GPU's memory runs out now and then: retry that, nothing else
             break
         time.sleep(1.0 + attempt * 0.5)
-    raise SystemExit("probe: the run failed: %s" % (r.stderr.strip().splitlines() or ["?"])[-1])
+    full_err = r.stderr.strip()
+    err_msg = (full_err.splitlines() or ["?"])[-1]
+    if "no element with key" in full_err or "is not shown" in full_err:
+        err_msg += " (tip: run with --print keys to list live element keys)"
+    raise SystemExit("probe: the run failed: %s" % err_msg)
 
 
 def luminance(c):
@@ -591,6 +910,74 @@ def answer(what, els, home):
     raise SystemExit("probe: don't know %r (see --help)" % what)
 
 
+def query(els, home, *whats):
+    """Evaluate one or more probe readings on `(els, home)`.
+    Pass a single reading string to get one answer string, or a list/tuple (or multiple
+    positional reading strings) to get `{what: answer}`."""
+    if len(whats) == 1:
+        w = whats[0]
+        if isinstance(w, (list, tuple)):
+            return {item: answer(item, els, home) for item in w}
+        return answer(w, els, home)
+    return {item: answer(item, els, home) for item in whats}
+
+
+ask = query
+
+
+def run(
+    events,
+    prints=("focus", "doc-y"),
+    *,
+    at=None,
+    size="1280x800",
+    scale=1,
+    theme=None,
+    snap=None,
+    note=None,
+    folder=None,
+    open_note=None,
+    state=None,
+    env_add=None,
+    extra=None,
+    outside=None,
+    scene=None,
+    binary=None,
+    fast=None,
+):
+    """Run one headless Tarn replay in an isolated temporary directory.
+    Accepts `events` as a DSL string or list of event dicts, evaluates `prints`, cleans up,
+    and returns `{"elements": els, "answers": {w: answer(w, els, home)}}`."""
+    parsed = parse_events(events) if isinstance(events, str) else list(events)
+    print_list = [w for w in prints.split(",") if w] if isinstance(prints, str) else list(prints)
+    resolved_bin = default_binary(fast=fast, bin_path=binary)
+    resolved_note = resolve_path(note) if note else None
+    resolved_folder = resolve_path(folder) if folder else None
+    work = tempfile.mkdtemp(prefix="tarn-probe-run-")
+    try:
+        els, home = replay(
+            resolved_bin,
+            parsed,
+            at,
+            size,
+            scale,
+            theme,
+            work,
+            snap=snap,
+            note=resolved_note,
+            folder=resolved_folder,
+            open_note=open_note,
+            state=state,
+            env_add=env_add,
+            extra=extra,
+            outside=outside,
+            scene=scene,
+        )
+        return {"elements": els, "answers": {w: answer(w, els, home) for w in print_list}}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("events")
@@ -599,7 +986,9 @@ def main():
     ap.add_argument("--scale", default="1")
     ap.add_argument("--theme")
     ap.add_argument("--bin", default=os.environ.get("TARN_BIN"))
-    ap.add_argument("--fast", action="store_true")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--fast", action="store_true")
+    mode.add_argument("--debug", action="store_true")
     ap.add_argument("--print", dest="what", default="focus,doc-y")
     ap.add_argument("--series")
     ap.add_argument("--snap")
@@ -613,10 +1002,15 @@ def main():
     outside = {}
     for spec in a.outside:
         name, _, path = spec.partition("=")
-        outside[name] = open(path, "rb").read()
-    a.bin = a.bin or os.path.join(DESKTOP, "target", "fast" if a.fast else "debug", "tarn")
+        outside[name] = open(resolve_path(path), "rb").read()
+    if a.note:
+        a.note = resolve_path(a.note)
+    if a.folder:
+        a.folder = resolve_path(a.folder)
+    fast_opt = True if a.fast else (False if a.debug else None)
+    a.bin = default_binary(fast=fast_opt, bin_path=a.bin)
     if not os.path.exists(a.bin):
-        raise SystemExit("probe: no binary at %s. Build it with `./dev %s`." % (a.bin, "build" if a.fast else "app"))
+        raise SystemExit("probe: no binary at %s. Build it with `./dev %s`." % (a.bin, "build" if fast_opt is not False else "app"))
     a.work = tempfile.mkdtemp(prefix="tarn-probe-")
     events = parse_events(a.events)
     whats = [w for w in a.what.split(",") if w]

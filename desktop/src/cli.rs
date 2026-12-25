@@ -219,7 +219,7 @@ pub fn start_target(known: &[PathBuf], last: Option<&Path>) -> Option<Start> {
     if let Some(pending) = PENDING_START.get() {
         return Some(pending.clone());
     }
-    if rune::is_headless() {
+    if crate::is_headless() {
         let env_folder = std::env::var_os("TARN_FOLDER").map(PathBuf::from);
         if let Some(uri) = rune::extra_args().iter().find(|a| is_deep_link(a)) {
             if let Ok(link) = parse_deep_link(uri)

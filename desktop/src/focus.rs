@@ -322,7 +322,6 @@ impl App {
                     }
                 }
                 if !self.esc_takes_notice() && !self.dismiss_bloom(tx) {
-                    self.dismiss_zen_edge(tx);
                     self.dismiss_selection_bar(tx);
                     self.keys_to_note(tx);
                 }

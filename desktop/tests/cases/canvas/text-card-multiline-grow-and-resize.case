@@ -1,0 +1,18 @@
+Canvas text cards enclose multiline text with symmetric padding on all 4 sides, grow dynamically as lines are typed with Enter, keep identical geometry across edit and view modes, and scale proportionally on corner resize without clipping.
+note: Note.md
+state: {"left_open": true}
+at: 3.9
+events: tap:canvas:Canvases|Text.canvas@0.2 key:t@0.5 type:Line_one@0.7 key:Enter@1.2 type:Line_two_is_wider@1.4 key:Enter@2.2 type:Line_three@2.4 key:Escape@3.0 drag:canvas-resize-t1-se>100,60,0.25@3.3
+expect: rect:canvas-card:t1: [663.0, 398.0, 297.0, 152.0]
+expect: rect:canvas-text-md:t1: [679.0, 414.0, 265.0, 120.0]
+expect: text:canvas-text-md:t1: 'Line one\nLine two is wider\nLine three'
+--- before
+# Note
+--- file Canvases/Text.canvas
+{
+ "version": 1,
+ "nodes": [],
+ "edges": []
+}
+--- after
+# Note

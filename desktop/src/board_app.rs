@@ -2594,15 +2594,50 @@ impl App {
         }
     }
 
-    /// Toggles task state on node `id`, finding it again in the current tree (BRD-011, BRD-027, A6).
-    pub fn board_toggle_task(&mut self, id: NodeId, tx: &mut Tx) {
+    /// Designates (or clears) the Kanban completed column in front matter (`kanban-done`) in one
+    /// undo step. When set, completing a top-level task with `x` moves it into that column.
+    pub fn board_set_done_column(&mut self, col_name: Option<String>, tx: &mut Tx) {
         if !self.board_editable() {
             return;
         }
         let t = self.map_tree();
+        match board::done_column_splice(self.active_text(), col_name.as_deref()) {
+            Ok(sp) => {
+                self.board_apply(&t, &sp, tx);
+                match col_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    Some(name) => self.toast(&format!("Completed column set to {name}"), tx),
+                    None => self.toast("Cleared completed column", tx),
+                }
+            }
+            Err(Some(why)) => self.toast(why, tx),
+            Err(None) => {}
+        }
+    }
+
+    /// Toggles task state on node `id`, finding it again in the current tree (BRD-011, BRD-027, A6).
+    /// When a completed column is designated (`kanban-done` or `#done`), completing a top-level
+    /// card from another column moves it into the completed column in one atomic undo step.
+    pub fn board_toggle_task(&mut self, id: NodeId, tx: &mut Tx) {
+        if !self.board_editable() {
+            return;
+        }
+        let (t, model) = self.board_model();
         let Some(i) = t.find(id) else { return };
-        if let Some(s) = map::toggle_task(self.active_text(), &t, i) {
-            self.board_apply(&t, &s, tx);
+        let stay_id = if self.sheet().is_none() {
+            model
+                .find_card_column(i)
+                .and_then(|ci| self.board_source_stay_target(&t, &model, ci, &[i]))
+        } else {
+            None
+        };
+        if let Some((sp, moved)) = board::toggle_and_move_tasks(self.active_text(), &t, &model, &[i]) {
+            self.board_apply(&t, &sp, tx);
+            if !moved.is_empty() && self.sheet().is_none() {
+                let new_t = self.map_tree();
+                if let Some(stay_next) = stay_id.and_then(|sid| map::follow(&t, &new_t, &sp, sid)) {
+                    self.board_select(stay_next);
+                }
+            }
         }
     }
 
@@ -3509,7 +3544,8 @@ impl App {
         }
     }
 
-    /// `x` (BRD-027, decision 0016): toggles task checkbox on the currently selected card(s).
+    /// `x` (BRD-027, decision 0016): toggles task checkbox on the currently selected card(s),
+    /// moving newly-completed top-level cards to the designated completed column when configured.
     pub fn board_toggle_selected_task(&mut self, tx: &mut Tx) {
         if !self.board_editable() {
             return;
@@ -3520,8 +3556,22 @@ impl App {
             return;
         }
         if cards.len() > 1 {
-            if let Some(sp) = map::toggle_tasks_many(self.active_text(), &t, &cards) {
+            let anchor_card = self
+                .board_selected_index(&t)
+                .filter(|cur| cards.contains(cur))
+                .unwrap_or(cards[0]);
+            let stay_id = model
+                .find_card_column(anchor_card)
+                .and_then(|ci| self.board_source_stay_target(&t, &model, ci, &cards));
+            if let Some((sp, moved)) = board::toggle_and_move_tasks(self.active_text(), &t, &model, &cards) {
                 self.board_apply(&t, &sp, tx);
+                if !moved.is_empty() {
+                    self.board_clear_multi();
+                    let new_t = self.map_tree();
+                    if let Some(stay_next) = stay_id.and_then(|sid| map::follow(&t, &new_t, &sp, sid)) {
+                        self.board_select(stay_next);
+                    }
+                }
             }
             return;
         }

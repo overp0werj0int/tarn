@@ -21,6 +21,25 @@ DESKTOP = Path(__file__).resolve().parents[1]
 ROOT = DESKTOP.parent
 
 
+def resolve_target_dir() -> Path:
+    if env_dir := os.environ.get("CARGO_TARGET_DIR"):
+        return Path(env_dir).expanduser().resolve()
+    dot_git = ROOT / ".git"
+    if dot_git.is_file():
+        lines = dot_git.read_text(encoding="utf-8").splitlines()
+        if lines and lines[0].strip().startswith("gitdir:"):
+            raw = lines[0].split(":", 1)[1].strip()
+            gitdir = Path(raw)
+            if not gitdir.is_absolute():
+                gitdir = ROOT / gitdir
+            gitdir = gitdir.resolve()
+            if gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
+                main_target = gitdir.parent.parent.parent / "desktop" / "target"
+                if main_target.is_dir():
+                    return main_target
+    return DESKTOP / "target"
+
+
 def run_step(label: str, cmd: list[str], cwd: Path) -> tuple[bool, float]:
     t0 = time.monotonic()
     print(f"=== {label} ===", flush=True)
@@ -40,11 +59,14 @@ def main() -> int:
     ap.add_argument("-v", "--verbose", action="store_true", help="Print every passing behavior case")
     a = ap.parse_args()
 
-    binary = Path(a.bin_path).expanduser().resolve() if a.bin_path else (DESKTOP / "target" / ("fast" if a.fast else "debug") / "tarn")
+    target_dir = resolve_target_dir()
+    binary = Path(a.bin_path).expanduser().resolve() if a.bin_path else (target_dir / ("fast" if a.fast else "debug") / "tarn")
     if not binary.is_file():
         raise SystemExit(
             f"run.py: no binary at {binary}. Build it once with `cd desktop && ./dev {'build' if a.fast else 'app'}`."
         )
+    mtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(binary.stat().st_mtime))
+    print(f"Using binary: {binary} (built {mtime})", flush=True)
 
     py = sys.executable
     t_total = time.monotonic()

@@ -550,6 +550,7 @@ fn wysiwym_block_styling(
             sp.start += at as u32;
             sp.end += at as u32;
             if !is_fence_line
+                && sp.mono
                 && code_ranges.iter().any(|&(cs, ce)| local_start >= cs && local_end <= ce)
             {
                 sp.bg = None;
@@ -851,9 +852,6 @@ fn is_motion_or_edit_key(ev: &KeyEvent) -> bool {
 fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     s.key_moved = true;
     s.wstate.follow = true;
-    if !matches!(ev.key, Key::Escape) && !crate::focus::chord(ev) {
-        s.zen_record_keystroke();
-    }
     if is_typing_key(ev) {
         s.quiet_record_typing(tx);
     }

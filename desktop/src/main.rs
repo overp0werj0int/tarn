@@ -140,19 +140,7 @@ fn default_smoothing() -> rune::FontSmoothing {
     }
 }
 
-fn main() {
-    crash::install_panic_hook();
-    store::migrate_legacy_config();
-    if cli::run_subcommand() {
-        return;
-    }
-    rune::prewarm_gpu();
-    rune::set_app_id("tarn");
-    // The Dock icon on macOS, and the title bar and taskbar icon on Windows. Linux takes the
-    // icon from the launcher entry.
-    if !cfg!(target_os = "linux") {
-        let _ = rune::set_app_icon(&include_bytes!("../packaging/tarn-512.png")[..]);
-    }
+fn build_app() -> rune::App<App> {
     let spec = AppSpec {
         min_size: Some((520.0, 400.0)),
         fonts: theme::fonts(),
@@ -172,5 +160,123 @@ fn main() {
         .on_touchpad_hold(|s: &mut App| s.touchpad_hold())
         .on_key_capture(keys::on_key_capture)
         .on_key_up_capture(keys::on_key_up_capture)
-        .run();
+}
+
+fn has_headless_flag() -> bool {
+    std::env::args().skip(1).any(|a| {
+        matches!(
+            a.as_str(),
+            "--script" | "--tree" | "--snap" | "--html" | "--video" | "--plan" | "--list-scenes" | "--list-windows" | "--help" | "-h"
+        )
+    })
+}
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static IN_PROBE_WORKER: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn is_headless() -> bool {
+    IN_PROBE_WORKER.load(Ordering::Relaxed) || rune::is_headless()
+}
+
+/// Persistent headless worker (`tarn probe-worker`): initializes one headless GPU, font table,
+/// and pipeline cache, then executes newline-delimited JSON requests `{argv, env}` sequentially.
+fn run_probe_worker() {
+    use std::collections::{BTreeMap, HashMap};
+    use std::io::{BufRead, Write};
+
+    IN_PROBE_WORKER.store(true, Ordering::Relaxed);
+
+    #[derive(serde::Deserialize)]
+    struct Req {
+        argv: Vec<String>,
+        #[serde(default)]
+        env: BTreeMap<String, String>,
+    }
+
+    rune::set_pipeline_cache(true);
+    let _ = theme::fonts();
+    let _ = ui::styles::ui_mono_name();
+    let base_gpu = rune::render::Gpu::headless();
+
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "TARN-WORKER-READY:{{\"ready\":true}}");
+    let _ = stdout.flush();
+
+    let mut saved_env: HashMap<String, Option<String>> = HashMap::new();
+    let mut touched_keys: Vec<String> = Vec::new();
+    let stdin = std::io::stdin();
+
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let req: Req = match serde_json::from_str(trimmed) {
+            Ok(r) => r,
+            Err(e) => {
+                let msg = serde_json::json!({"ok": false, "error": format!("bad worker request: {e}")});
+                let _ = writeln!(stdout, "TARN-WORKER-RES:{msg}");
+                let _ = stdout.flush();
+                continue;
+            }
+        };
+
+        // Restore any env vars changed by the previous case before applying this case's env.
+        // Safe: worker executes cases sequentially with no concurrent env readers between runs.
+        for k in touched_keys.drain(..) {
+            unsafe {
+                match saved_env.get(&k).and_then(|v| v.as_deref()) {
+                    Some(orig) => std::env::set_var(&k, orig),
+                    None => std::env::remove_var(&k),
+                }
+            }
+        }
+        for (k, v) in &req.env {
+            saved_env.entry(k.clone()).or_insert_with(|| std::env::var(k).ok());
+            unsafe {
+                std::env::set_var(k, v);
+            }
+            touched_keys.push(k.clone());
+        }
+        motion::set(false);
+
+        let result = rune::render::Gpu::try_from_wgpu(
+            base_gpu.instance.clone(),
+            base_gpu.adapter.clone(),
+            base_gpu.device.clone(),
+            base_gpu.queue.clone(),
+        )
+        .and_then(|gpu| build_app().args(req.argv).with_gpu(gpu).try_run());
+
+        let resp = match result {
+            Ok(()) => serde_json::json!({"ok": true}),
+            Err(err) => serde_json::json!({"ok": false, "error": err}),
+        };
+        let _ = writeln!(stdout, "TARN-WORKER-RES:{resp}");
+        let _ = stdout.flush();
+    }
+}
+
+fn main() {
+    crash::install_panic_hook();
+    if std::env::args().nth(1).as_deref() == Some("probe-worker") {
+        run_probe_worker();
+        return;
+    }
+    store::migrate_legacy_config();
+    if cli::run_subcommand() {
+        return;
+    }
+    if !has_headless_flag() {
+        rune::prewarm_gpu();
+    }
+    rune::set_app_id("tarn");
+    // The Dock icon on macOS, and the title bar and taskbar icon on Windows. Linux takes the
+    // icon from the launcher entry.
+    if !cfg!(target_os = "linux") {
+        let _ = rune::set_app_icon(&include_bytes!("../packaging/tarn-512.png")[..]);
+    }
+    build_app().run();
 }

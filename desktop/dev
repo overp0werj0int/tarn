@@ -5,7 +5,7 @@
 #   ./dev check            types and borrows only, no code: 1 to 3 seconds after an edit
 #   ./dev clippy           the same, with lints
 #   ./dev build            a runnable binary at target/fast/tarn, to try a change at once
-#   ./dev test [filter]    external test suite (lint, specs, CLI/MCP, FSM, behavior cases) on one binary
+#   ./dev test [filter]    external test suite (rebuilds target/fast/tarn if stale; TARN_NO_REBUILD=1 skips)
 #   ./dev run -- ARGS      build that binary and run it
 #   ./dev app              the app itself: plain `cargo build`, target/debug/tarn
 #
@@ -16,20 +16,36 @@
 # frame times, and make screenshots others will judge, on `./dev app` or a release build.
 #
 # Every build runs at the lowest CPU and disk priority and under a memory cap, so a compile
-# cannot take the desktop down or make it stutter. TARN_DEV_MEM (default 2400M) and
-# CARGO_BUILD_JOBS (default 2) change the limits.
+# cannot take the desktop down or make it stutter. Cranelift commands default to 3600M max,
+# 2G swap, and 2 jobs (TARN_DEV_MEM, TARN_DEV_MEM_HIGH, TARN_DEV_SWAP, CARGO_BUILD_JOBS).
+# `./dev app` (stable LLVM) defaults to 5500M max, 4G swap, and 1 job (TARN_APP_MEM,
+# TARN_APP_MEM_HIGH, TARN_APP_SWAP, CARGO_BUILD_JOBS). Linked git worktrees automatically
+# share the main repo's desktop/target via CARGO_TARGET_DIR when unset.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+if [ -z "${CARGO_TARGET_DIR:-}" ] && command -v git >/dev/null 2>&1; then
+    if git_dir="$(git rev-parse --git-dir 2>/dev/null)" && common_dir="$(git rev-parse --git-common-dir 2>/dev/null)"; then
+        git_dir="$(realpath "$git_dir")"
+        common_dir="$(realpath "$common_dir")"
+        if [ "$git_dir" != "$common_dir" ] && [ -d "$(dirname "$common_dir")/desktop" ]; then
+            export CARGO_TARGET_DIR="$(dirname "$common_dir")/desktop/target"
+        fi
+    fi
+fi
+target_dir="${CARGO_TARGET_DIR:-$PWD/target}"
 
 toolchain="${TARN_DEV_TOOLCHAIN:-nightly-2026-11-17}"
 cmd="${1:-check}"
 [ $# -gt 0 ] && shift
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 
 run_bounded() {
+    local mem_high="$1" mem_max="$2" swap_max="$3"
+    shift 3
     if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet true 2>/dev/null; then
         systemd-run --user --scope --quiet \
-            -p MemoryMax="${TARN_DEV_MEM:-2400M}" -p MemorySwapMax=0 -p CPUWeight=20 -p IOWeight=20 \
+            -p MemoryHigh="$mem_high" -p MemoryMax="$mem_max" -p MemorySwapMax="$swap_max" \
+            -p CPUWeight=20 -p IOWeight=20 \
             "$@"
     else
         "$@"
@@ -43,18 +59,25 @@ case "$cmd" in
             echo "  rustup toolchain install $toolchain --profile minimal -c rustc-codegen-cranelift-preview -c clippy" >&2
             exit 1
         fi
-        run_bounded nice -n 19 cargo "+$toolchain" --config .cargo/fast.toml "$cmd" --profile fast "$@"
+        export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+        run_bounded "${TARN_DEV_MEM_HIGH:-3000M}" "${TARN_DEV_MEM:-3600M}" "${TARN_DEV_SWAP:-2G}" \
+            nice -n 19 cargo "+$toolchain" --config .cargo/fast.toml "$cmd" --profile fast "$@"
         ;;
     test)
-        # Single-binary external test suite: build target/fast/tarn if missing, then drive it externally.
-        if [ ! -x target/fast/tarn ]; then
+        # Single-binary external test suite: rebuild target/fast/tarn if missing or stale, then drive it externally.
+        fast_bin="$target_dir/fast/tarn"
+        if [ ! -x "$fast_bin" ]; then
+            ./dev build
+        elif [ "${TARN_NO_REBUILD:-0}" != "1" ] && [ -n "$(find src Cargo.toml ../crates/tarn-core/src ../crates/tarn-core/Cargo.toml ../Cargo.lock -newer "$fast_bin" -print -quit 2>/dev/null)" ]; then
             ./dev build
         fi
-        exec python3 tests/run.py --fast "$@"
+        exec python3 tests/run.py --bin "$fast_bin" "$@"
         ;;
     app)
         # The pinned stable toolchain and the dev profile, as plain `cargo build`.
-        run_bounded nice -n 19 cargo build "$@"
+        export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
+        run_bounded "${TARN_APP_MEM_HIGH:-4500M}" "${TARN_APP_MEM:-${TARN_DEV_MEM:-5500M}}" "${TARN_APP_SWAP:-4G}" \
+            nice -n 19 cargo build "$@"
         ;;
     *)
         sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'

@@ -90,8 +90,8 @@ DIFF_NOTE = """# Release Diff
 """
 
 
-def run_probe(events, prints, extra_args=None, fast=True, bin_path=None):
-    binary = bin_path or os.path.join(DESKTOP, "target", "fast" if fast else "debug", "tarn")
+def run_probe(events, prints, extra_args=None, fast=None, bin_path=None):
+    binary = probe.default_binary(fast=fast, bin_path=bin_path)
     at, size, scale, theme, note, folder, open_note, state, scene = None, "1280x800", "1", None, None, None, None, None, None
     args = list(extra_args or [])
     i = 0
@@ -604,17 +604,35 @@ def fsm_diff_view_and_panel_card(tmp, fast, bin_path):
     tbar_r = parse_rect(r.get("rect:tabs-active-bar"))
     check(tbar_r is not None and approx(tbar_r[2], 2.0), f"tabs active_bar width expected 2.0, got {tbar_r}")
 
-    # 2. PanelCard (`zen-tabs-card`) + `active-tab-bar` in Zen mode left-edge hover.
+    # 2. Zen mode top-left corner floating bar (`zen-left-bar` + `tabs-menu-btn` -> `tabs-menu`)
+    #    at consistent 12 pt corner padding (`FLOAT_EDGE`).
     r2, _ = run_probe(
-        "tap:focus@0.2 hover:4,160@0.6",
-        ["rect:zen-tabs-card", "rect:active-tab-bar"],
+        "tap:focus@0.2 hover:24,24@0.5 tap:tabs-menu-btn@0.8",
+        ["rect:zen-left-bar", "rect:zen-actions", "rect:tabs-menu", "rect:tabs-active-bar"],
         ["--note", note, "--at", "1.1"],
         fast=fast,
         bin_path=bin_path,
     )
-    card_r = parse_rect(r2.get("rect:zen-tabs-card"))
-    bar_r = parse_rect(r2.get("rect:active-tab-bar"))
-    check(card_r is not None and card_r[3] > 30.0, f"panel_card zen-tabs-card expected visible, got {card_r}")
+    zl_r = parse_rect(r2.get("rect:zen-left-bar"))
+    za_r = parse_rect(r2.get("rect:zen-actions"))
+    zm_r = parse_rect(r2.get("rect:tabs-menu"))
+    zb_r = parse_rect(r2.get("rect:tabs-active-bar"))
+    check(zl_r is not None and approx(zl_r[0], 12.0) and approx(zl_r[1], 12.0), f"zen-left-bar expected at [12, 12], got {zl_r}")
+    check(za_r is not None and approx(za_r[1], 12.0) and approx(1280.0 - (za_r[0] + za_r[2]), 12.0), f"zen-actions expected 12 pt from top-right, got {za_r}")
+    check(zm_r is not None and zm_r[3] > 30.0, f"zen tabs-menu expected visible, got {zm_r}")
+    check(zb_r is not None and approx(zb_r[2], 2.0), f"zen tabs active_bar width expected 2.0, got {zb_r}")
+
+    # 3. PanelCard (`shelf`) + `active-tab-bar` in Note mode.
+    r3, _ = run_probe(
+        "",
+        ["rect:shelf", "rect:active-tab-bar"],
+        ["--scene", "note", "--at", "0.3"],
+        fast=fast,
+        bin_path=bin_path,
+    )
+    card_r = parse_rect(r3.get("rect:shelf"))
+    bar_r = parse_rect(r3.get("rect:active-tab-bar"))
+    check(card_r is not None and card_r[3] > 30.0, f"panel_card shelf expected visible in note mode, got {card_r}")
     check(bar_r is not None and approx(bar_r[2], 2.0), f"active_bar width expected 2.0, got {bar_r}")
 
 
@@ -798,8 +816,11 @@ TESTS = [
 
 def main():
     ap = argparse.ArgumentParser(description="External FSM verification suite for Tarn UI components.")
-    ap.add_argument("--fast", action="store_true", help="Use target/fast/tarn binary (./dev build)")
-    ap.add_argument("--bin", dest="bin_path", help="Explicit Tarn binary path")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--fast", action="store_true", help="Use target/fast/tarn binary (./dev build)")
+    mode.add_argument("--debug", action="store_true", help="Use target/debug/tarn binary (./dev app)")
+    ap.add_argument("--bin", dest="bin_path", default=os.environ.get("TARN_BIN"), help="Explicit Tarn binary path")
+    ap.add_argument("--no-worker", action="store_true", help="Disable persistent probe-worker pool")
     ap.add_argument("--filter", default="", help="Run only FSM functions containing this substring")
     ap.add_argument("-j", "--jobs", type=int, default=int(os.environ.get("TARN_TEST_JOBS", min(4, os.cpu_count() or 4))))
     args = ap.parse_args()
@@ -822,30 +843,42 @@ def main():
         print(f"FAIL: VERIFIED_COMPONENTS points to unknown test(s): {bad_map}", file=sys.stderr)
         sys.exit(1)
 
+    fast_opt = True if args.fast else (False if args.debug else None)
+    binary = probe.default_binary(fast=fast_opt, bin_path=args.bin_path)
+    if not os.path.exists(binary):
+        print(f"FAIL: no binary at {binary}", file=sys.stderr)
+        sys.exit(1)
+
     selected = [fn for fn in TESTS if not args.filter or args.filter in fn.__name__]
 
     def run_one(fn):
         with tempfile.TemporaryDirectory(prefix=f"tarn-fsm-{fn.__name__}-") as tmp:
             try:
-                fn(tmp, fast=args.fast, bin_path=args.bin_path)
+                fn(tmp, fast=fast_opt, bin_path=binary)
                 return fn.__name__, None
             except Exception as e:
                 return fn.__name__, str(e)
 
+    use_worker = not args.no_worker and os.environ.get("TARN_NO_WORKER") != "1"
+    if use_worker:
+        probe.enable_worker_pool(True)
     t0 = time.monotonic()
     passed = 0
     failed = []
     jobs = max(1, min(args.jobs, len(selected) or 1))
-    with ThreadPoolExecutor(max_workers=jobs) as ex:
-        futs = [ex.submit(run_one, fn) for fn in selected]
-        for fut in as_completed(futs):
-            name, err = fut.result()
-            if err is None:
-                print(f"PASS  {name}", flush=True)
-                passed += 1
-            else:
-                print(f"FAIL  {name}: {err}", file=sys.stderr, flush=True)
-                failed.append((name, err))
+    try:
+        with ThreadPoolExecutor(max_workers=jobs) as ex:
+            futs = [ex.submit(run_one, fn) for fn in selected]
+            for fut in as_completed(futs):
+                name, err = fut.result()
+                if err is None:
+                    print(f"PASS  {name}", flush=True)
+                    passed += 1
+                else:
+                    print(f"FAIL  {name}: {err}", file=sys.stderr, flush=True)
+                    failed.append((name, err))
+    finally:
+        probe.shutdown_workers()
 
     dt = time.monotonic() - t0
     print(f"\nFSM summary: {passed} passed, {len(failed)} failed ({len(actual)} component modules registered, {dt:.1f}s, jobs={jobs})")
