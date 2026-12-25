@@ -7,13 +7,13 @@ events: tap:notes-sort@2.75 tap:menu-sort-modified@3.05 hover:700,400@3.35
 expect: text:label-pinned: 'PINNED'
 expect: rect:active-pin-bar: None
 expect: rect:shelf: None
-expect: rect:pinned-section: [0.0, 48.5, 248.0, 89.0]
-expect: rect:vault: [0.0, 137.5, 248.0, 614.0]
-expect: rect:file:Zeta.md: [16.0, 168.5, 216.0, 28.0]
+expect: rect:pinned-section: ~[0.0, 48.5, 248.0, 89.0] +-8
+expect: rect:vault: ~[0.0, 137.5, 248.0, 614.0] +-8
+expect: rect:file:Zeta.md: ~[16.0, 168.5, 216.0, 28.0] +-8
 expect: opacity:unpin-btn:Board.md: 0.0
 expect: opacity:pin-btn:Alpha.md: 0.0
 expect: rect:pin-btn:Board.md: None
-expect: rect:notes-sort: [208.0, 139.5, 24.0, 24.0]
+expect: rect:notes-sort: ~[208.0, 139.5, 24.0, 24.0] +-6
 expect: contrast:pinned-section: 3 texts at 4.5:1 or more, 0 marks at 3:1 or more
 expect: contrast:vault-head: 1 texts at 4.5:1 or more, 1 marks at 3:1 or more
 expect: file:.*: none

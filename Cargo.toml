@@ -9,10 +9,10 @@ default-members = ["desktop"]
 # Rune builds these crates with its own changes. Cargo ignores a dependency's [patch]
 # section, so the workspace repeats it here at the same Rune revision.
 [patch.crates-io]
-naga = { git = "https://github.com/overp0werj0int/rune", rev = "49d9733bb84db4bc465d34e9ec08c0acc5536bae" }
-wgpu-hal = { git = "https://github.com/overp0werj0int/rune", rev = "49d9733bb84db4bc465d34e9ec08c0acc5536bae" }
-winit = { git = "https://github.com/overp0werj0int/rune", rev = "49d9733bb84db4bc465d34e9ec08c0acc5536bae" }
-parley_engine = { git = "https://github.com/overp0werj0int/rune", rev = "49d9733bb84db4bc465d34e9ec08c0acc5536bae" }
+naga = { git = "https://github.com/overp0werj0int/rune", rev = "7e56235b33b982534a4075d97a1848ad654ccafb" }
+wgpu-hal = { git = "https://github.com/overp0werj0int/rune", rev = "7e56235b33b982534a4075d97a1848ad654ccafb" }
+winit = { git = "https://github.com/overp0werj0int/rune", rev = "7e56235b33b982534a4075d97a1848ad654ccafb" }
+parley_engine = { git = "https://github.com/overp0werj0int/rune", rev = "7e56235b33b982534a4075d97a1848ad654ccafb" }
 
 [profile.dev]
 opt-level = 1

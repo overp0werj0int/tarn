@@ -97,17 +97,6 @@ def has_systemd_scope():
     return r.returncode == 0
 
 
-def _memory_high(mem_limit):
-    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMGkmg])", str(mem_limit).strip())
-    if not m:
-        return None
-    val = float(m.group(1))
-    unit = m.group(2).upper()
-    scale = {"K": 1 / 1024.0, "M": 1.0, "G": 1024.0}[unit]
-    mb = int(val * scale * 0.75)
-    return f"{mb}M" if mb > 0 else None
-
-
 def wrap_low_priority(cmd, mem_limit, use_systemd, swap_limit="2G"):
     wrapped = list(cmd)
     if shutil.which("nice"):
@@ -123,9 +112,6 @@ def wrap_low_priority(cmd, mem_limit, use_systemd, swap_limit="2G"):
             "-p",
             f"MemoryMax={mem_limit}",
         ]
-        mem_high = _memory_high(mem_limit)
-        if mem_high:
-            systemd_cmd.extend(["-p", f"MemoryHigh={mem_high}"])
         if swap_limit is not None and str(swap_limit) != "":
             systemd_cmd.extend(["-p", f"MemorySwapMax={swap_limit}"])
         systemd_cmd.extend([
@@ -1045,8 +1031,8 @@ def main():
     )
     parser.add_argument(
         "--mem",
-        default=os.environ.get("RUNE_TEST_MEM", "4200M"),
-        help="systemd-run MemoryMax cap (default: 4200M, env RUNE_TEST_MEM)",
+        default=os.environ.get("RUNE_TEST_MEM", "4800M"),
+        help="systemd-run MemoryMax cap (default: 4800M, env RUNE_TEST_MEM)",
     )
     parser.add_argument(
         "--swap",

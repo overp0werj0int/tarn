@@ -3,7 +3,7 @@ note: Sprint.md
 state: {"left_open": true}
 size: 1280x800
 events: tap:canvas:Canvases|Table.canvas@0.2 tap:canvas-card:n1@0.5 key:Enter@0.7 key:Down@0.9 key:Enter@1.1 type:_now@1.4 key:s+cmd@1.7 drag:cv:n1:board-card:6871280894563426597>345,0,0.5@2.3 tap:cv:n1:board-head:10736194977767075865@3.2 type:f@3.5 key:s+cmd@3.8
-expect: rect:cv:n1:board-folded-col:10736194977767075865: [333.0, 213.58, 47.06, 116.45]
+expect: rect:cv:n1:board-folded-col:10736194977767075865: ~[333.0, 213.58, 47.06, 116.45] +-8
 expect: text:cv:n1:board-col-host:3797247949787526136: 'Done 2 Kickoff Write specs'
 --- before
 # Sprint

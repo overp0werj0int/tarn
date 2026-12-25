@@ -119,6 +119,7 @@ Use `./dev` while you work. It checks and tests an edit in seconds, and it leave
 ./dev test canvas      # parallel behavior cases matching the filter, driving target/fast/tarn
 ./dev test             # full external suite (lint, specs, CLI/MCP, FSM, behavior cases) on one binary
 ./dev app              # the app itself: plain `cargo build`, target/debug/tarn. Once, at the end.
+./dev rune-local on    # patch Rune crates to local ../rune-quire without editing Cargo.toml (off|status)
 ```
 
 - To see what the app does with a click or a key, without opening a window, run `tests/probe.py` (`tests/probe.py --help`). It replays input headless and prints focus, an element's place, the page's scroll position or the saved notes, once or sampled over time.
@@ -148,4 +149,4 @@ cargo run -- --script events.json --snap shot.png --at mark:end   # play input e
 
 - A headless run opens the folder in `TARN_FOLDER`, and the note `TARN_NOTE` in it if set. `--scene parity` shows the reader as omarky's screenshots do (VER-30): preview mode, body size 14, the Omarchy theme under `HOME`, no side panels. Set `HOME`, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` to an empty folder, so the run does not touch your own settings.
 - `TARN_SMOOTHING` picks another text rasterizer, for comparing renders. `ref/` holds renders of the design in Chromium, used as the reference for pixel comparisons.
-- `Cargo.toml` pins `rune`, `rune-highlights`, and Rune's patched crates (including `winit`, with Wayland hold/pinch gestures and timestamps) to the same revision of `overp0werj0int/rune` (`tarn/dev`).
+- `Cargo.toml` pins `rune`, `rune-highlights`, and Rune's patched crates (including `winit`, with Wayland hold/pinch gestures and timestamps) to the same revision of `overp0werj0int/rune` (`tarn/dev`). To test local `/home/p0werj0int/Projects/rune-quire` changes without dirtying `Cargo.toml` or hitting `Cargo.lock` mismatches, run `./dev rune-local on [PATH]` (`./dev rune-local off` to revert, `./dev rune-local status` to inspect); this writes gitignored `.cargo/rune-local.toml` and passes it automatically to `./dev check`, `clippy`, `build`, `run`, `test`, and `app`.

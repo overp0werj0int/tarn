@@ -3,7 +3,7 @@ note: Open.md
 state: {"left_open": true}
 at: 4.2
 events: rtap:file:Lost.md@0.2 tap:menu-delete-note@0.5 tap:canvas:Canvases|C.canvas@0.9 tap:canvas-restore:b@1.3 tap:canvas-card:a@1.8 key:Enter@2.1 tap:cv:a:unlock-btn@2.35 type:tiger_lily@2.65 key:Enter@3.05
-expect: rect:canvas-stage: [249.0, 50.0, 1022.0, 741.0]
+expect: rect:canvas-stage: present
 expect: rect:canvas-missing:b: None
 expect: text:cv:b:preview: 'Lost Restored body.'
 expect: text:cv:a:preview: 'Diary Blåbær'

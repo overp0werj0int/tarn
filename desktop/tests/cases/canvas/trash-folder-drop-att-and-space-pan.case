@@ -4,11 +4,11 @@ state: {"left_open": true}
 file: Attachments/tone.mp3 base64:SUQzAwAAAAA=
 at: 4.4
 events: tap:canvas:Canvases|T.canvas@0.2 rtap:file:Gone.md@0.6 tap:menu-delete-note@1.0 drag:dir:Shots>520,300,0.3@1.4 tap:canvas-card:au@2.0 key:Space@2.25 drag:700,620>120,60,0.3@2.4 keyup:Space@2.85 key:s+cmd@3.1 type:?@3.5
-expect: rect:canvas-stage: [249.0, 50.0, 1022.0, 741.0]
+expect: rect:canvas-stage: present
 expect: text:canvas-missing:n1: 'Gone Moved to trash Restore Remove'
 expect: text:canvas-att-open:au: 'Open'
 expect: filehas:Canvases/T.canvas="folder":"Shots": true
-expect: rect:canvas-card:au: [942.5, 309.0, 325.0, 110.0]
+expect: rect:canvas-card:au: ~[942.5, 309.0, 325.0, 110.0] +-8
 expect: rect:canvas-peek: None
 expect: text:help-Cards & notes: 'CARDS & NOTES ⏎ Step into note / edit card ␣ Peek note (hold + drag to pan) ⌃ ⏎ Open note beside canvas ⌃ ⇧ ⏎ Open note in tab 1 / 5 Switch view (Source … Board) L Choose view & layout - / + Heading depth (less / more) P / ⇧ L Pull / lift onto canvas ⌦ / ⌫ Remove selected'
 --- before

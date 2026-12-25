@@ -1,5 +1,6 @@
 # Rust
 desktop/target/
+desktop/.cargo/rune-local.toml
 
 # Python
 __pycache__/

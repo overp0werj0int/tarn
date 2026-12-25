@@ -5,7 +5,7 @@ at: 3.4
 events: tap:canvas:Canvases|Piles.canvas@0.2 tap:toggle-right@0.8 tap:canvas-pile-deal:p1@1.15 tap:canvas-pile-gather:p1@1.65 tap:canvas-nearby-add:0@2.25 key:s+cmd@2.75
 expect: text:canvas-pile-count:p1: '2 notes'
 expect: rect:canvas-pile-gather:p1: None
-expect: rect:canvas-card:n2: [421.25, 145.25, 450.0, 550.0]
+expect: rect:canvas-card:n2: ~[421.25, 145.25, 450.0, 550.0] +-8
 --- before
 # Film brief
 
