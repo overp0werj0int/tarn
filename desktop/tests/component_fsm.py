@@ -180,9 +180,9 @@ def fsm_buttons_inputs_and_toast(tmp, fast, bin_path):
     note = write_temp_note(tmp, "alpha.md", "# Alpha\n\nHello world.\n")
     # 1. Sidebar search input (InputSize::Panel = 28 pt, expanded via side-search-btn) + Copy action in Preview -> Toast pill (32 pt)
     r, _ = run_probe(
-        "tap:side-search-btn@0.15 tap:mode-menu-btn@0.35 tap:mode-preview@0.55 tap:copy-all@0.75",
+        "tap:side-search-btn@0.15 tap:mode-menu-btn@0.35 tap:mode-preview@0.55 key:Escape@0.75 tap:copy-all@0.95",
         ["rect:search-box", "rect:toast", "text:toast"],
-        ["--note", note, "--at", "1.15"],
+        ["--note", note, "--at", "1.35"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -235,17 +235,19 @@ def fsm_icon_buttons_and_find_toggles(tmp, fast, bin_path):
     fb = parse_rect(r1.get("rect:fmt-bold"))
     fc = parse_rect(r1.get("rect:find-case"))
     rep = parse_rect(r1.get("rect:replace-one"))
-    check(mb is not None and approx(mb[2], 24.0) and approx(mb[3], 24.0), f"IconButtonSize::Sm mode-menu-btn expected 24x24, got {mb}")
+    check(mb is not None and mb[2] > 24.0 and approx(mb[3], 24.0), f"Button::pill(Sm) mode-menu-btn expected >24x24, got {mb}")
     check(r1.get("label:mode-menu-btn") == "'Display mode: Source'", f"mode-menu-btn label expected Display mode: Source, got {r1.get('label:mode-menu-btn')}")
-    # Clicking mode-menu-btn opens the DisplayMode radio dropdown and switches modes cleanly.
+    # Clicking mode-menu-btn opens the unified mode & layout popover cleanly.
     rm, _ = run_probe(
         "tap:mode-menu-btn@0.2",
-        ["rect:mode-menu", "role:mode-source", "role:mode-preview"],
+        ["rect:layouts", "rect:mode-menu", "rect:layout-tiles", "role:mode-source", "role:mode-preview"],
         ["--note", note, "--state", '{"mode": "source"}', "--at", "0.6"],
         fast=fast,
         bin_path=bin_path,
     )
-    check(parse_rect(rm.get("rect:mode-menu")) is not None, f"mode-menu dropdown expected visible, got {rm}")
+    check(parse_rect(rm.get("rect:layouts")) is not None, f"unified layouts popover expected visible, got {rm}")
+    check(parse_rect(rm.get("rect:mode-menu")) is not None, f"mode-menu rows expected visible, got {rm}")
+    check(parse_rect(rm.get("rect:layout-tiles")) is None, f"Source mode should omit layout-tiles, got {rm}")
     check(rm.get("role:mode-source") == "menuitemradio", f"mode-source role expected menuitemradio, got {rm.get('role:mode-source')}")
     check(rm.get("role:mode-preview") == "menuitemradio", f"mode-preview role expected menuitemradio, got {rm.get('role:mode-preview')}")
     check(fb is not None and approx(fb[2], 28.0) and approx(fb[3], 28.0), f"IconButtonSize::Md fmt-bold expected 28x28, got {fb}")
@@ -418,9 +420,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
 
     # 1b. Menu FSM: Shift+F10 on a Kanban card opens Menu (board-card-menu) with menuitem rows and closes on Esc
     r_menu, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:F10+shift@0.7",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:F10+shift@0.8",
         ["rect:board-card-menu", "role:menu-board-edit"],
-        ["--note", note, "--at", "1.1"],
+        ["--note", note, "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -428,9 +430,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
     check(r_menu.get("role:menu-board-edit") == "menuitem", f"Menu item role expected menuitem, got {r_menu.get('role:menu-board-edit')}")
 
     r_menu_close, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:F10+shift@0.7 key:Escape@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:F10+shift@0.8 key:Escape@1.2",
         ["rect:board-card-menu"],
-        ["--note", note, "--at", "1.5"],
+        ["--note", note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -469,9 +471,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
 
     # 2. Board Tag Picker PickerModal + removable TagBadge pill + canonical golden-standard Keycaps
     r3, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:t@0.7",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:t@0.8",
         ["rect:tag-picker", "rect:tag-picker-pill:0", "rect:tag-picker-pill-rm:0", "rect:tag-picker-foot", "text:tag-picker-foot"],
-        ["--note", note, "--at", "1.2"],
+        ["--note", note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -483,9 +485,9 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
         check(bad not in foot_txt, f"Tag Picker footer must render Phosphor keycap icons, never raw '{bad}': {foot_txt!r}")
 
     r4, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:t@0.7 tap:tag-picker-pill-rm:0@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:t@0.8 tap:tag-picker-pill-rm:0@1.2",
         ["rect:tag-picker-pill:0"],
-        ["--note", note, "--at", "1.5"],
+        ["--note", note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -497,9 +499,9 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
     note = write_temp_note(tmp, "board.md", KANBAN_NOTE)
     # Open Card Mini-Window in Preview mode (Board mode -> Space), verify StatusToggle (24 pt, role=checkbox)
     r1, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 type:_@0.8",
         ["rect:card-sheet", "rect:card-sheet-task", "role:card-sheet-task", "text:card-sheet-task"],
-        ["--note", note, "--at", "1.2"],
+        ["--note", note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -511,18 +513,18 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
 
     # Toggle Open -> Done via tap on status_toggle, then enter Edit mode via 'e'
     r2, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7 tap:card-sheet-task@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 type:_@0.8 tap:card-sheet-task@1.2",
         ["text:card-sheet-task"],
-        ["--note", note, "--at", "1.5"],
+        ["--note", note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )
     check("Done" in r2.get("text:card-sheet-task", ""), f"status_toggle after tap expected Done, got {r2}")
 
     r3, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 type:_@0.7 key:e@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 type:_@0.8 key:e@1.2",
         ["rect:card-sheet-editor", "opacity:card-sheet-task"],
-        ["--note", note, "--at", "1.5"],
+        ["--note", note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -532,17 +534,17 @@ def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
 
     # Multi-select selection_bar FSM via Shift+Down on board -> Clear button dismisses
     r4, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Down+shift@0.7",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:Down+shift@0.8",
         ["rect:board-multi-bar", "rect:board-multi-clear"],
-        ["--note", note, "--at", "1.2"],
+        ["--note", note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
     check(parse_rect(r4.get("rect:board-multi-bar")) is not None, f"selection_bar must appear on multi-select: {r4}")
     r5, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Down+shift@0.7 tap:board-multi-clear@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:Down+shift@0.8 tap:board-multi-clear@1.2",
         ["rect:board-multi-bar"],
-        ["--note", note, "--at", "1.5"],
+        ["--note", note, "--at", "1.6"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -712,9 +714,9 @@ def fsm_inline_draining_undo_row(tmp, fast, bin_path):
     # 2. Board card delete: UndoRowSize::Md (36 pt) in card slot, clicking Undo restores the card
     board_note = write_temp_note(tmp, "undo_board.md", KANBAN_NOTE)
     rb1, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Delete@0.7",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:Delete@0.8",
         ["rect:board-undo-row", "rect:board-undo-btn", "role:board-undo-btn", "rect:board-undo-btn-drain"],
-        ["--note", board_note, "--at", "1.2"],
+        ["--note", board_note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
@@ -727,9 +729,9 @@ def fsm_inline_draining_undo_row(tmp, fast, bin_path):
     check(bdrain is not None and bdrain[2] > 0.0, f"board draining hairline expected visible: {rb1}")
 
     rb2, _ = run_probe(
-        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Delete@0.7 tap:board-undo-btn@1.1",
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:Delete@0.8 tap:board-undo-btn@1.2",
         ["rect:board-undo-row", "text:board-row", "selected"],
-        ["--note", board_note, "--at", "1.6"],
+        ["--note", board_note, "--at", "1.7"],
         fast=fast,
         bin_path=bin_path,
     )

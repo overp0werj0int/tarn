@@ -128,23 +128,28 @@ pub fn kbd_measure_w(label_: &str) -> f32 {
 
 /// Builds one individual rounded keycap box (`20 × 20 pt` exact square for single keys/symbols,
 /// `20 pt` tall with horizontal padding for multi-char key names).
-fn build_single_cap(c: &Roles, tok: &str) -> El {
+fn build_single_cap(p: &Pal, c: &Roles, tok: &str, active: bool) -> El {
+    let (bg, edge, ink) = if active {
+        (p.button, p.button, p.on_acc)
+    } else {
+        (c.raised, c.hairline, c.dim)
+    };
     let base = row()
         .radius(radius::INNER)
-        .fill(c.raised)
-        .border(border::HAIRLINE, c.hairline)
+        .fill(bg)
+        .border(border::HAIRLINE, edge)
         .border_layout()
         .center();
     if let Some(ic) = keycap_icon(tok) {
-        base.size(KBD_SIDE, KBD_SIDE).child(icon(ic, KBD_ICON).color(c.dim))
+        base.size(KBD_SIDE, KBD_SIDE).child(icon(ic, KBD_ICON).color(ink))
     } else if tok.chars().count() <= 1 {
         base.size(KBD_SIDE, KBD_SIDE)
-            .child(text(tok.to_string()).font(keys(KBD_FONT).lh(KBD_LH)).color(c.dim))
+            .child(text(tok.to_string()).font(keys(KBD_FONT).lh(KBD_LH)).color(ink))
     } else {
         base.h(KBD_SIDE)
             .min_w(KBD_SIDE)
             .px(KBD_MULTI_PX)
-            .child(text(tok.to_string()).font(keys(KBD_FONT).lh(KBD_LH)).color(c.dim))
+            .child(text(tok.to_string()).font(keys(KBD_FONT).lh(KBD_LH)).color(ink))
     }
 }
 
@@ -155,15 +160,23 @@ pub struct Keycap<'a> {
     p: &'a Pal,
     raw: String,
     key: Option<String>,
+    active: bool,
 }
 
 impl<'a> Keycap<'a> {
     pub fn new(p: &'a Pal, label_: impl Into<String>) -> Self {
-        Self { p, raw: label_.into(), key: None }
+        Self { p, raw: label_.into(), key: None, active: false }
     }
 
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.key = Some(key.into());
+        self
+    }
+
+    /// Renders the cap with solid accent fill (`p.button`) and high-contrast `p.on_acc` glyph/text
+    /// for active shortcut badges (e.g. the active tile inside `Layer::Layouts`).
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
         self
     }
 
@@ -174,9 +187,9 @@ impl<'a> Keycap<'a> {
         let mut el = if pieces.len() == 1
             && let KeyPiece::Key(tok) = &pieces[0]
         {
-            build_single_cap(&c, tok).role("kbd").label(norm)
+            build_single_cap(self.p, &c, tok, self.active).role("kbd").label(norm)
         } else if pieces.is_empty() {
-            build_single_cap(&c, &norm).role("kbd").label(norm)
+            build_single_cap(self.p, &c, &norm, self.active).role("kbd").label(norm)
         } else {
             let mut r = row()
                 .h(KBD_SIDE)
@@ -186,7 +199,7 @@ impl<'a> Keycap<'a> {
                 .label(norm);
             for (i, piece) in pieces.iter().enumerate() {
                 r = r.child(match piece {
-                    KeyPiece::Key(tok) => build_single_cap(&c, tok).key(format!("cap-{i}")),
+                    KeyPiece::Key(tok) => build_single_cap(self.p, &c, tok, self.active).key(format!("cap-{i}")),
                     KeyPiece::Sep => text("/").key(format!("sep-{i}")).font(styles::small()).color(c.faint),
                 });
             }

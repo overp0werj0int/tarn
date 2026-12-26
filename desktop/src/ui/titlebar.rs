@@ -1,21 +1,21 @@
 //! The vault window's top band: window dots, sidebar toggle, the note's name and view toggles.
 //! The open notes are listed on the sidebar's Open shelf (`sidebar::shelf`).
 
-use rune::{El, Tx, el, row};
+use rune::{El, Tx, el, icon, row};
 
 use super::V;
-use super::components::{IconButton, IconButtonSize, ToggleKind};
+use super::components::{Button, Highlight, IconButton, IconButtonSize, ToggleKind, bar_sep};
 use super::icons::{
-    CIRCLE_DASHED, CODE, COPY, DOTS_THREE, EYE, FIT, FOCUS, FONT, KANBAN, LAYOUT_COLUMNS, LAYOUT_PREVIEW_DEFAULT,
-    LAYOUT_RIGHT, MAP, NARROW, PARAGRAPH, PENCIL, PLUS, ROWS, SEARCH, SIDEBAR_LEFT, SIDEBAR_RIGHT, TAG, TYPEWRITER,
-    WIDEN, board_icon_of, icon_of, preview_icon_of,
+    CHEVRON_DOWN, CIRCLE_DASHED, CODE, COPY, DOTS_THREE, EYE, FIT, FOCUS, FONT, KANBAN, MAP, NARROW, PARAGRAPH, PENCIL,
+    PLUS, ROWS, SEARCH, SIDEBAR_LEFT, SIDEBAR_RIGHT, TAG, TYPEWRITER, WIDEN,
 };
 use super::components::{DOTS_W, dots, label};
 use crate::app::{App, Mode};
 use crate::layer::Kind;
 use crate::layout::{FolderLayout, Layout};
-use super::tokens::Zone;
-use super::styles::sans;
+use crate::roles::Roles;
+use super::tokens::{Zone, motion, space};
+use super::styles::{self, sans};
 
 /// The title bar's height: omarky's header, 40 points.
 pub const BAR_H: f32 = super::tokens::size::TITLEBAR_H;
@@ -50,11 +50,6 @@ fn bar_button_disabled(p: &crate::theme::Pal, key: &str, glyph: &'static rune::I
         .size(IconButtonSize::Sm)
         .disabled(true)
         .el()
-}
-
-fn layout_button(p: &crate::theme::Pal, key: &str, glyph: &'static rune::Icon, help: &str, open: bool) -> El {
-    bar_toggle(p, key, glyph, help, open, act(|s, tx| s.open_layouts(tx)))
-        .on_layout_tx(|s: &mut App, [x, _, w, _], _| s.layout_button_right = x + w)
 }
 
 /// Top-bar `...` button beside the active file name that opens the open-tabs dropdown (`MenuOf::OpenTabs`).
@@ -124,6 +119,7 @@ pub fn corner(v: V) -> El {
         v,
         row()
             .key("left-zone")
+            .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
             .pin(Some(v.shell_frame().corner_left()), Some(v.shell_frame().bar_top()), None, None)
             .w(corner_w)
             .paint_order(37)
@@ -212,6 +208,7 @@ fn bar(v: V) -> El {
     super::quiet_chrome(
         row()
             .key("titlebar")
+            .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
             .h(BAR_H)
             .w_full()
             .window_drag()
@@ -234,8 +231,6 @@ pub(super) const MODES: [(Mode, &str, &rune::Icon, &str); 5] = [
     (Mode::Board, "mode-board", &KANBAN, "Board"),
 ];
 
-pub(super) const MODE_MENU_W: f32 = 220.0;
-
 fn mode_meta(m: Mode) -> (&'static rune::Icon, &'static str) {
     MODES
         .iter()
@@ -244,48 +239,90 @@ fn mode_meta(m: Mode) -> (&'static rune::Icon, &'static str) {
         .unwrap_or((&EYE, "Preview"))
 }
 
-/// Builds Section 2 (the display mode dropdown button) when the active target supports switching
-/// between multiple modes (File layouts: Source, Edit, Preview, Map, and Board on kanban notes).
-/// The button's icon reflects the active mode; clicking opens `MenuOf::DisplayMode`.
+fn active_layout_name(s: &App, mode: Mode) -> Option<&'static str> {
+    match mode {
+        Mode::Preview => Some(s.preview_layout().name()),
+        Mode::Map => Some(s.map_tree().opts.layout.name()),
+        Mode::Board => Some(s.board_layout().name()),
+        Mode::Source | Mode::Edit => None,
+    }
+}
+
+/// Builds Section 2: the unified display mode & layout pill trigger (`mode-menu-btn`).
+/// Clicking opens the unified `Layer::Layouts` popover directly below the pill.
 fn layout_switcher(v: V, layout: Layout) -> Option<El> {
     let p = v.p;
     let s = v.s;
     match layout {
         Layout::File(active_mode) => {
             let (glyph, name) = mode_meta(active_mode);
-            let aria = format!("Display mode: {name}");
-            if s.active_locked() {
-                return Some(
-                    IconButton::new(p, "mode-menu-btn", glyph, "Unlock note to switch mode")
-                        .size(IconButtonSize::Sm)
-                        .aria_label(aria)
-                        .disabled(true)
-                        .el(),
-                );
+            let locked = s.active_locked();
+            let open = !locked && s.layer_is(Kind::Layouts) && s.canvas.picker_node.is_none();
+            let layout_name = (!locked).then(|| active_layout_name(s, active_mode)).flatten();
+            let aria = match layout_name {
+                Some(l) => format!("Display mode: {name} · {l}"),
+                None => format!("Display mode: {name}"),
+            };
+            let pill_hot = Highlight::active_hover_fill_on(p, p.bg);
+            let lead_color = if locked {
+                p.mute
+            } else {
+                Roles::readable_on(p.acc, pill_hot, 3.1)
+            };
+            let layout_ink = Roles::readable_on(p.mute, pill_hot, 4.5);
+            let leading = icon(glyph, 14.0).color(lead_color);
+            let chevron = {
+                let angle = if open { std::f32::consts::PI } else { 0.0 };
+                let ic = icon(&CHEVRON_DOWN, 11.0).color(if locked { p.mute } else { Zone::Chrome.icon_rest(p) });
+                if crate::motion::reduced() {
+                    ic.rotate(angle)
+                } else {
+                    ic.rotate(angle).rotate_motion(motion::drawer_spring())
+                }
+            };
+            let trailing = match layout_name {
+                Some(l) => row()
+                    .gap(space::PX_6)
+                    .center_y()
+                    .child(bar_sep(p, "mode-pill-sep", 12.0).fill(Roles::panel(p).hairline))
+                    .child(label(l, styles::control(), layout_ink))
+                    .child(chevron),
+                None => chevron,
+            };
+            let fill = if open {
+                Highlight::active_hover_fill(p)
+            } else {
+                Highlight::active_fill(p)
+            };
+            let btn = Button::pill(p, "mode-menu-btn", name)
+                .sm()
+                .fill_bg(fill)
+                .aria_label(aria)
+                .help(if locked { "Unlock note to switch mode" } else { "Display mode & layout" })
+                .leading(leading)
+                .trailing(trailing)
+                .expanded(open)
+                .focus_stop()
+                .keeps_text_selection();
+            if locked {
+                return Some(btn.disabled(true).el().gap(space::PX_6).no_window_drag());
             }
-            let menu_open = s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::DisplayMode));
-            let bar_bottom = v.shell_frame().bar_bottom();
-            let btn_rect = rune::Live::new([0.0; 4]);
-            let anchor = btn_rect.clone();
             Some(
-                IconButton::new(p, "mode-menu-btn", glyph, aria.clone())
-                    .size(IconButtonSize::Sm)
-                    .toggle(ToggleKind::Switch(menu_open))
-                    .expanded(menu_open)
-                    .aria_label(aria)
-                    .focus_stop()
-                    .keeps_text_selection()
+                btn.on_press(|s: &mut App, tx| s.toggle_mode_layout_popover(tx))
+                    .gap(space::PX_6)
+                    .hover(Highlight::active_hover_fill(p))
                     .no_window_drag()
-                    .on_press(move |s: &mut App, tx| {
-                        let r = anchor.get();
-                        let pos = if r[2] > 0.0 && r[3] > 0.0 {
-                            (r[0] + r[2] - MODE_MENU_W, r[1] + r[3] + super::tokens::space::PX_4)
-                        } else {
-                            (s.view_w.get() - MODE_MENU_W - 8.0, bar_bottom + super::tokens::space::PX_4)
-                        };
-                        s.toggle_mode_menu(pos, tx);
-                    })
-                    .drawn_rect_into(&btn_rect),
+                    .on_layout_tx(|s: &mut App, [x, y, w, h], tx| {
+                        let right = x + w;
+                        let bottom = y + h;
+                        let moved = (s.layout_button_right - right).abs() > 0.5
+                            || (s.layout_button_bottom - bottom).abs() > 0.5;
+                        s.layout_button_right = right;
+                        s.layout_button_bottom = bottom;
+                        if !(moved && s.layer_is(Kind::Layouts) && s.canvas.picker_node.is_none()) {
+                            tx.live_only();
+                        }
+                    }),
             )
         }
         Layout::Canvas | Layout::Folder(FolderLayout::Attachments) => None,
@@ -324,17 +361,14 @@ fn actions(v: V, mut r: El) -> El {
     let spec = layout.spec();
 
     // 1. Layout-specific tools (left section).
+    let mut has_section_1 = true;
     match layout {
         Layout::File(Mode::Preview) => {
             if s.active_locked() {
                 r = r.child(bar_button_disabled(p, "copy-all", &COPY, "Unlock note to copy"));
-                r = r.child(bar_button_disabled(p, "preview-layout", &LAYOUT_PREVIEW_DEFAULT, "Unlock the note to change its layout"));
             } else {
                 let all = tip("Copy the whole note", "reader.copy-all");
                 r = r.child(bar_button(p, "copy-all", &COPY, &all, act(|s, tx| s.copy_all(tx))));
-                let lay = s.preview_layout();
-                let help = tip("Layout", "reader.layout");
-                r = r.child(layout_button(p, "preview-layout", preview_icon_of(lay), &help, s.layer_is(Kind::Layouts)));
             }
             let wide = s.wide();
             let (glyph, name) = if wide { (&NARROW, "Use readable width") } else { (&WIDEN, "Use full width") };
@@ -343,18 +377,15 @@ fn actions(v: V, mut r: El) -> El {
         }
         Layout::File(Mode::Map) => {
             if s.active_locked() {
-                r = r.child(bar_button_disabled(p, "map-layout", &LAYOUT_RIGHT, "Unlock the note to change its layout"));
+                has_section_1 = false;
             } else {
-                let lay = s.map_tree().opts.layout;
-                let help = tip("Layout", "map.layout");
-                r = r.child(layout_button(p, "map-layout", icon_of(lay), &help, s.layer_is(Kind::Layouts)));
                 let help = tip("Fit the map", "map.fit");
                 r = r.child(bar_button(p, "map-fit", &FIT, &help, act(|s, tx| s.map_fit(tx))));
             }
         }
         Layout::File(Mode::Board) => {
             if s.active_locked() {
-                r = r.child(bar_button_disabled(p, "board-layout", &LAYOUT_COLUMNS, "Unlock the note to change its layout"));
+                has_section_1 = false;
             } else {
                 r = r.child(bar_button(
                     p,
@@ -364,8 +395,6 @@ fn actions(v: V, mut r: El) -> El {
                     act(|s, tx| s.board_start_add_column(tx)),
                 ));
                 let lay = s.board_layout();
-                let help = tip("Layout", "board.layout");
-                r = r.child(layout_button(p, "board-layout", board_icon_of(lay), &help, s.layer_is(Kind::Layouts)));
                 let (t, model) = s.board_model();
                 let (_, total) = model.stats(&t);
                 if total > 0 {
@@ -439,7 +468,9 @@ fn actions(v: V, mut r: El) -> El {
 
     // 2. Layout switcher (middle section, only when the active target has >= 2 layouts).
     let switcher = layout_switcher(v, layout);
-    r = r.child(topbar_sep(p, "bar-sep"));
+    if has_section_1 {
+        r = r.child(topbar_sep(p, "bar-sep"));
+    }
     if let Some(sw) = switcher {
         r = r.child(sw).child(topbar_sep(p, "bar-sep-global"));
     }
@@ -467,8 +498,9 @@ fn actions(v: V, mut r: El) -> El {
 }
 
 /// The width of zen mode's pill in the widest mode (Board on a tagged kanban note):
-/// eight buttons (`actions`), two hairline dividers, their gaps and its padding.
-const PILL_ROOM: f32 = 8.0 * (BUTTON + 4.0) + 2.0 * (1.0 + 4.0) + 8.0;
+/// six icon buttons, the unified `Mode | Layout` pill (~160 pt), two hairline dividers,
+/// their gaps and its padding.
+const PILL_ROOM: f32 = 6.0 * (BUTTON + 4.0) + 160.0 + 2.0 * (1.0 + 4.0) + 8.0;
 
 /// Zen mode's corner-aligned floating bar grid:
 /// - Top-left corner (`zen-left-zone` -> `zen-left-bar`): floating pill inset `FLOAT_EDGE`
@@ -513,7 +545,7 @@ fn focus_bar(v: V) -> El {
         left_pill = title_crumb_and_tabs(v, left_pill);
     }
     let left_pill = if left_pinned {
-        left_pill.opacity(1.0)
+        left_pill.opacity(1.0).instant_changes()
     } else {
         left_pill.group_opacity(0.0, pill_shown).group_focus_within("zen-left-zone")
     };
@@ -533,8 +565,7 @@ fn focus_bar(v: V) -> El {
     let right_pinned = s.menu().is_some_and(|m| {
         matches!(
             m.of,
-            crate::layer::MenuOf::DisplayMode
-                | crate::layer::MenuOf::BoardTags
+            crate::layer::MenuOf::BoardTags
                 | crate::layer::MenuOf::AttachmentFilter
                 | crate::layer::MenuOf::AttachmentSort
         )
@@ -558,7 +589,7 @@ fn focus_bar(v: V) -> El {
         .no_window_drag(),
     );
     let right_pill = if right_pinned {
-        right_pill_base.opacity(1.0)
+        right_pill_base.opacity(1.0).instant_changes()
     } else {
         right_pill_base.group_opacity(0.0, pill_shown).group_focus_within("zen-right-zone")
     };
@@ -631,6 +662,7 @@ fn focus_bar(v: V) -> El {
     });
 
     el().key("titlebar")
+        .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
         .w_full()
         .h(0.0)
         .paint_order(37)

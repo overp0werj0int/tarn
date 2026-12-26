@@ -149,10 +149,8 @@ pub struct MapState {
     pub views: HashMap<String, MapView>,
     /// The linear mode the map goes back to (MAP-057).
     pub back: Mode,
-    /// The canvas's size as last laid out, 0 before it has been.
-    pub size: Cell<[f32; 2]>,
-    /// The canvas's top-left corner in the window.
-    pub(crate) origin: Cell<[f32; 2]>,
+    /// Container geometry in both unscaled layout space and post-transform window space.
+    pub bounds: Cell<crate::viewport::ViewportBounds>,
     tree: RefCell<Option<(u64, Rc<Tree>)>>,
     laid: RefCell<Option<(LaidKey, Rc<Laid>)>>,
     sizes: RefCell<Sizes>,
@@ -264,8 +262,7 @@ impl Default for MapState {
         MapState {
             views: HashMap::new(),
             back: Mode::Source,
-            size: Cell::new([0.0, 0.0]),
-            origin: Cell::new([0.0, 0.0]),
+            bounds: Cell::new(crate::viewport::ViewportBounds::default()),
             tree: RefCell::new(None),
             laid: RefCell::new(None),
             sizes: RefCell::new((0, "", "", HashMap::new())),
@@ -628,13 +625,11 @@ impl App {
 
     /// The canvas's size for `view` (`None` = `Primary`), or its configured spec/window size.
     pub fn map_size_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> [f32; 2] {
-        match self.map_of(view).size.get() {
-            [w, h] if w > 0.0 && h > 0.0 => [w, h],
-            _ => match view {
-                Some(sp) => [sp.size[0].max(1.0), sp.size[1].max(1.0)],
-                None => [self.view_w.get().max(1.0), self.view_h.get().max(1.0)],
-            },
-        }
+        let fallback = match view {
+            Some(sp) => sp.size,
+            None => [self.view_w.get(), self.view_h.get()],
+        };
+        self.map_of(view).bounds.get().size_or(fallback)
     }
 
     /// The canvas's size, or a guess from the window before it has been laid out.
@@ -666,29 +661,27 @@ impl App {
 
     /// The world rectangle `view` (`None` = `Primary`) mounts nodes in.
     pub fn map_region_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> [f32; 4] {
-        let ([px, py], z) = self.map_camera_of(view);
-        let [w, h] = self.map_size_of(view);
-        let past = |m: f32| [(-px - m) / z, (-py - m) / z, (w - px + m) / z, (h - py + m) / z];
+        let (pan, z) = self.map_camera_of(view);
+        let cam = crate::viewport::Camera2D::new(pan, z);
+        let size = self.map_size_of(view);
+        let past = |m: f32| crate::viewport::CullWindow::from_camera(cam, size, [m, m]);
         // On a canvas card, clip strictly near the card bounds instead of expanding by full-window
         // `REACH` (640 pt) so off-card nodes are never built or drawn (`MF4`).
         if let Some(sp) = view
             && matches!(sp.id, crate::note_view::ViewId::Card(_))
         {
-            return past(if sp.interactive { 32.0 } else { 8.0 });
+            return past(if sp.interactive { 32.0 } else { 8.0 }).rect;
         }
         let need = past(OVERSCAN);
-        let Some(v) = self.map_view_of(view) else { return need };
+        let Some(v) = self.map_view_of(view) else { return need.rect };
         if let Some((r, at)) = v.mount.get()
-            && r[0] <= need[0]
-            && r[1] <= need[1]
-            && r[2] >= need[2]
-            && r[3] >= need[3]
+            && crate::viewport::CullWindow::from_xyxy(r).contains(need)
             && z <= at * MOUNT_ZOOM
         {
             return r;
         }
         let zoomed = v.mount.get().is_some_and(|(_, at)| z != at);
-        let r = if zoomed { need } else { past(REACH) };
+        let r = if zoomed { need } else { past(REACH) }.rect;
         v.mount.set(Some((r, z)));
         r
     }
@@ -706,8 +699,8 @@ impl App {
     pub fn map_mounted_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> (Vec<usize>, Vec<usize>) {
         let t = self.map_tree_of(view);
         let l = self.map_drawn_of(view).laid.clone();
-        let [x0, y0, x1, y1] = self.map_region_of(view);
-        let meets = |[a0, b0, a1, b1]: [f32; 4]| a1 >= x0 && a0 <= x1 && b1 >= y0 && b0 <= y1;
+        let cull = crate::viewport::CullWindow::from_xyxy(self.map_region_of(view));
+        let meets = |r: [f32; 4]| cull.intersects_xyxy(r);
         // On a non-stepped-in canvas Map card, skip deep leaf nodes too small to read on screen
         // (`< 4.5 pt` tall) while keeping root and top branches so the fitted map silhouette stays
         // intact without building thousands of unreadable glyphs (`MF4`).
@@ -760,8 +753,16 @@ impl App {
 
     fn map_signature(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let dz = self.map_detail_zoom();
-        self.map_region().map(f32::to_bits).hash(&mut h);
+        let (dz, region) = if matches!(self.active_view, crate::note_view::ViewId::Card(_)) {
+            let cz = self.map.bounds.get().screen_scale(self.effective_view_zoom());
+            let (pan, z) = self.map_camera();
+            let cam = crate::viewport::Camera2D::new(pan, z);
+            let cull = crate::viewport::CullWindow::from_camera(cam, self.map_size(), [32.0, 32.0]);
+            (self.map_detail_zoom() * cz, cull.rect)
+        } else {
+            (self.map_detail_zoom(), self.map_region())
+        };
+        region.map(f32::to_bits).hash(&mut h);
         hit_bucket(dz).hash(&mut h);
         chip_compact_side(dz).map(f32::to_bits).hash(&mut h);
         h.finish()
@@ -858,7 +859,7 @@ impl App {
     /// 2D viewport base (`viewport.rs`), throwing on finger lift.
     pub fn map_wheel(&mut self, e: &rune::WheelEvent, tx: &mut Tx) {
         let extent = self.map_size();
-        let scale = self.effective_view_zoom();
+        let scale = self.map.bounds.get().screen_scale(self.effective_view_zoom());
         match self.map.viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
             crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.map_zoom_about(x, y, factor, tx),
             crate::viewport::WheelOutcome::Pan([dx, dy]) => {
@@ -906,7 +907,7 @@ impl App {
         let Some(p) = self.map_laid().at[sel] else { return };
         let (wx, wy) = (p.x + p.w / 2.0, p.y + p.h / 2.0);
         let (sx, sy) = (px + wx * z, py + wy * z);
-        let [x0, y0, x1, y1] = self.map_free();
+        let [x0, y0, x1, y1] = self.map_visible_free();
         let cam = if (x0..x1).contains(&sx) && (y0..y1).contains(&sy) {
             self.kept_in(sel, ([sx - wx * nz, sy - wy * nz], nz))
         } else {
@@ -1007,13 +1008,18 @@ impl App {
         boxes.into_iter().fold(l.bounds, |[x0, y0, x1, y1], [x, y, w, h]| [x0.min(x), y0.min(y), x1.max(x + w), y1.max(y + h)])
     }
 
-    /// The part of the canvas that an open overlay drawer, find bar and foot pill leave clear,
-    /// `[x0, y0, x1, y1]` (MAP-035).
+    /// The unobstructed part of the map's own container `[x0, y0, x1, y1]` (MAP-035): subtracts
+    /// overlay drawers, find bar, and foot pill in Primary mode, and spans the full card rect
+    /// `[0, 0, w, h]` inside a mounted view (used by `fitted` / `opening_camera` so fitting always
+    /// targets the full card).
     fn map_free(&self) -> [f32; 4] {
-        let [w, h] = self.map_size();
+        let bounds = self.map.bounds.get();
+        let fallback = [self.view_w.get(), self.view_h.get()];
         if self.active_view != crate::note_view::ViewId::Primary {
+            let [w, h] = bounds.size_or(fallback);
             return [0.0, 0.0, w, h];
         }
+        let [w, _] = bounds.size_or(fallback);
         let left = if self.drawer() == Some(crate::app::Drawer::Sidebar) && !self.focus && self.view_w.get() < crate::app::SIDEBAR_DOCK_W {
             crate::page::SIDEBAR_W
         } else {
@@ -1026,7 +1032,25 @@ impl App {
         };
         let top = if self.reader.find.open { crate::page::find_slot_h_for_width(w, crate::app::SIDEBAR_DOCK_W) } else { 0.0 };
         let bottom = if self.foot_shows() { self.reader.reveal.band } else { 0.0 };
-        [left.min(w / 2.0), top.min(h / 2.0), (w - right).max(w / 2.0), (h - bottom).max(h / 2.0)]
+        bounds.visible_local_rect(None, [left, top, right, bottom], fallback, 1.0)
+    }
+
+    /// The currently on-screen, unobstructed slice of this map container in local coordinates
+    /// `[x0, y0, x1, y1]`. For a Canvas card (`ViewId::Card`), intersects the card's drawn rect
+    /// with the outer Canvas stage rect (`canvas.stage_rect`) so keyboard navigation, centering,
+    /// zoom-anchoring, and inline editing inside a stepped-in card keep the cursor on screen even
+    /// when the card is partially scrolled off the edge of the canvas.
+    fn map_visible_free(&self) -> [f32; 4] {
+        if matches!(self.active_view, crate::note_view::ViewId::Card(_)) {
+            let fallback = [self.view_w.get(), self.view_h.get()];
+            return self.map.bounds.get().visible_local_rect(
+                Some(self.canvas.stage_rect.get()),
+                [0.0; 4],
+                fallback,
+                self.effective_view_zoom(),
+            );
+        }
+        self.map_free()
     }
 
     /// When an overlay sidebar or outline drawer opens over the map at narrow widths, nudge the
@@ -1109,10 +1133,10 @@ impl App {
         }
     }
 
-    /// The camera at zoom `z` with node `i`'s centre at the centre of the canvas's free part.
+    /// The camera at zoom `z` with node `i`'s centre at the centre of the visible free canvas.
     fn centred_on(&self, i: usize, z: f32) -> ([f32; 2], f32) {
         let l = self.map_laid();
-        let [x0, y0, x1, y1] = self.map_free();
+        let [x0, y0, x1, y1] = self.map_visible_free();
         let Some(p) = l.at[i] else { return self.map_camera() };
         ([(x0 + x1) / 2.0 - (p.x + p.w / 2.0) * z, (y0 + y1) / 2.0 - (p.y + p.h / 2.0) * z], z)
     }
@@ -1156,22 +1180,13 @@ impl App {
         }
     }
 
-    /// Camera `cam` panned by the least that keeps node `i` 40 points inside the canvas's free
-    /// part, or its top left corner there when it is too big to fit.
+    /// Camera `cam` panned by the least that keeps node `i` `MARGIN` points inside the visible
+    /// free part of the container (intersected with the outer Canvas stage when mounted on a card),
+    /// or its top-left corner there when it is too big to fit.
     fn kept_in(&self, i: usize, ([px, py], z): ([f32; 2], f32)) -> ([f32; 2], f32) {
         let Some(p) = self.map_laid().at[i] else { return ([px, py], z) };
-        let [x0, y0, x1, y1] = self.map_free();
-        let least = |lo: f32, hi: f32, a: f32, b: f32| {
-            if hi - lo > b - a - 2.0 * MARGIN || lo < a + MARGIN {
-                a + MARGIN - lo
-            } else if hi > b - MARGIN {
-                b - MARGIN - hi
-            } else {
-                0.0
-            }
-        };
-        let dx = least(px + p.x * z, px + p.right() * z, x0, x1);
-        let dy = least(py + p.y * z, py + p.bottom() * z, y0, y1);
+        let item = [px + p.x * z, py + p.y * z, px + p.right() * z, py + p.bottom() * z];
+        let [dx, dy] = crate::viewport::ViewportBounds::keep_rect_visible(item, self.map_visible_free(), MARGIN);
         ([px + dx, py + dy], z)
     }
 
@@ -1593,7 +1608,7 @@ impl App {
         if self.mode != Mode::Map || self.active.is_none() || self.active_locked() {
             return;
         }
-        let h = self.map.size.get()[1];
+        let h = self.map.bounds.get().size()[1];
         let step = if h > 0.0 { crate::reader::page_step(self.b(), h) } else { 400.0 };
         let base = self.map_target_cam();
         let dy = if down { -step } else { step };
@@ -1625,7 +1640,7 @@ impl App {
             && let Some(p) = new_p
         {
             let ([px, py], z) = self.map_camera();
-            let [fx0, fy0, fx1, fy1] = self.map_free();
+            let [fx0, fy0, fx1, fy1] = self.map_visible_free();
             let clipped = px + p.x * z < fx0 || px + p.right() * z > fx1 || py + p.y * z < fy0 || py + p.bottom() * z > fy1;
             if clipped {
                 self.ensure_visible(anchor, tx);
@@ -1946,16 +1961,29 @@ impl App {
 
     // ---------- The camera and the mode ----------
 
-    /// The canvas laid out: its size, origin compensation when a docked panel or Zen bar shifts
-    /// its left/top edge on an already-placed map (nudging the selected node clear only if a
-    /// newly docked sidebar/outline now covers it), and the camera's first place once known.
+    /// Records the post-transform window-space rect of `map-canvas` from `El::on_drawn_layout_tx`
+    /// without triggering a view rebuild, keeping pointer coordinate conversion and outer-canvas
+    /// clipping exact across live-only pan/zoom frames.
+    pub fn map_drawn_laid_out(&mut self, rect: [f32; 4], tx: &mut Tx) {
+        let mut b = self.map.bounds.get();
+        b.record_drawn(rect);
+        self.map.bounds.set(b);
+        tx.live_only();
+    }
+
+    /// The canvas laid out: its unscaled local size, origin compensation when a docked panel or
+    /// Zen bar shifts its left/top edge on an already-placed map (nudging the selected node clear
+    /// only if a newly docked sidebar/outline now covers it), and the camera's first place once known.
     pub fn map_laid_out(&mut self, [x, y, w, h]: [f32; 4], tx: &mut Tx) {
         if self.active_view != crate::note_view::ViewId::Primary {
-            let cz = self.effective_view_zoom();
-            let local = [(w / cz).max(1.0), (h / cz).max(1.0)];
-            let old_size = self.map.size.get();
-            self.map.origin.set([x, y]);
-            self.map.size.set(local);
+            // `El::on_layout_tx` always reports unscaled Taffy layout coordinates, never scaled by
+            // an outer canvas's `live_scale`: record `[w, h]` directly as the card's local size.
+            let prev = self.map.bounds.get();
+            let old_size = prev.size();
+            let local = [w.max(1.0), h.max(1.0)];
+            let mut next = prev;
+            next.record_layout([x, y, local[0], local[1]]);
+            self.map.bounds.set(next);
             let placed = old_size[0] > 0.0 && self.map_view().is_some_and(|v| v.placed);
             let resized = placed && ((old_size[0] - local[0]).abs() > 2.0 || (old_size[1] - local[1]).abs() > 2.0);
             if resized {
@@ -1977,12 +2005,13 @@ impl App {
             self.place_due();
             return;
         }
-        let old_origin = self.map.origin.get();
-        let old_size = self.map.size.get();
+        let prev = self.map.bounds.get();
+        let old_origin = prev.local_origin();
+        let old_size = prev.size();
         let (old_pan, old_z) = self.map_target_cam();
-        let size = [w, h];
-        self.map.origin.set([x, y]);
-        self.map.size.set(size);
+        let mut next = prev;
+        next.record_layout([x, y, w, h]);
+        self.map.bounds.set(next);
         let placed = old_size[0] > 0.0 && self.map_view().is_some_and(|v| v.placed);
         if placed && (old_origin[0] != x || old_origin[1] != y) {
             let dx = old_origin[0] - x;
@@ -2033,13 +2062,15 @@ impl App {
     /// shows is placed from `poll_map`.
     pub(crate) fn place_due(&mut self) -> bool {
         if self.active_view != crate::note_view::ViewId::Primary
-            && self.map.size.get()[0] <= 0.0
+            && !self.map.bounds.get().has_size()
             && self.view_w.get() > 0.0
             && self.view_h.get() > 0.0
         {
-            self.map.size.set([self.view_w.get(), self.view_h.get()]);
+            let mut b = self.map.bounds.get();
+            b.set_fallback_size([self.view_w.get(), self.view_h.get()]);
+            self.map.bounds.set(b);
         }
-        let due = self.mode == Mode::Map && self.map.size.get()[0] > 0.0 && !self.active_locked() && self.map_view_mut().is_some_and(|v| !v.placed);
+        let due = self.mode == Mode::Map && self.map.bounds.get().has_size() && !self.active_locked() && self.map_view_mut().is_some_and(|v| !v.placed);
         if due {
             self.place_camera();
         }
@@ -2125,7 +2156,7 @@ impl App {
         let Some(placed) = self.map_open_to(i) else { return };
         self.map.viewport.stop();
         if !placed {
-            if self.map.size.get()[0] > 0.0 {
+            if self.map.bounds.get().has_size() {
                 self.place_camera();
             }
         } else {
@@ -2351,10 +2382,9 @@ impl App {
         }
         let Some(p) = self.map_laid().at[i] else { return };
         let ([px, py], z) = self.map_camera();
-        let [ox, oy] = self.map.origin.get();
         let [mx, my] = p.menu_at();
-        let under = self.view_layout_point_to_window((ox + px + mx * z, oy + py + my * z));
-        self.open_menu(crate::layer::MenuOf::Node(id), at.unwrap_or(under), tx);
+        let win = self.map.bounds.get().local_to_window([px + mx * z, py + my * z], self.effective_view_zoom());
+        self.open_menu(crate::layer::MenuOf::Node(id), at.unwrap_or((win[0], win[1])), tx);
     }
 
     /// `M` (`map.move-to-heading`): opens a quick-move heading picker popup (`1`..`9`) anchored
@@ -2372,10 +2402,9 @@ impl App {
         let anchor = group.iter().copied().find(|&g| g == self.map_selected()).unwrap_or(group[0]);
         let Some(p) = self.map_laid().at[anchor] else { return };
         let ([px, py], z) = self.map_camera();
-        let [ox, oy] = self.map.origin.get();
         let [mx, my] = p.menu_at();
-        let under = self.view_layout_point_to_window((ox + px + mx * z, oy + py + my * z));
-        self.map_open_move_menu(t.nodes[anchor].id, under, tx);
+        let win = self.map.bounds.get().local_to_window([px + mx * z, py + my * z], self.effective_view_zoom());
+        self.map_open_move_menu(t.nodes[anchor].id, (win[0], win[1]), tx);
     }
 
     /// Opens the Move to heading picker (`MenuOf::MapMove`) for node `id`, or every selected node
@@ -3245,23 +3274,13 @@ impl App {
         self.ensure_inline_visible(tx);
     }
 
-    /// Adjusts `cam` by the least pan needed if node `i` would be clipped outside `map_free`.
+    /// Adjusts `cam` by the least pan needed if node `i` would be clipped outside `map_visible_free`.
     fn keep_in_view_cam(&self, i: usize, cam: ([f32; 2], f32)) -> ([f32; 2], f32) {
         let l = self.map_laid();
         let Some(p) = l.at[i] else { return cam };
         let ([px, py], z) = cam;
-        let [x0, y0, x1, y1] = self.map_free();
-        let nudge = |lo: f32, hi: f32, a: f32, b: f32| {
-            if lo >= a && hi <= b {
-                0.0
-            } else if hi - lo > b - a - 2.0 * MARGIN || lo < a {
-                (a + MARGIN).min(b - (hi - lo)).max(a) - lo
-            } else {
-                (b - MARGIN).max(a + (hi - lo)).min(b) - hi
-            }
-        };
-        let dx = nudge(px + p.x * z, px + p.right() * z, x0, x1);
-        let dy = nudge(py + p.y * z, py + p.bottom() * z, y0, y1);
+        let item = [px + p.x * z, py + p.y * z, px + p.right() * z, py + p.bottom() * z];
+        let [dx, dy] = crate::viewport::ViewportBounds::keep_rect_visible_soft(item, self.map_visible_free(), MARGIN);
         ([px + dx, py + dy], z)
     }
 
@@ -3282,21 +3301,13 @@ impl App {
         let w = p.w.max(fw + room + 2.0 * l.metrics.pad_x);
         let h = p.h.max(fh + l.metrics.pad_b) + p.line_room();
         let ([px, py], z) = self.map_target_cam();
-        let [x0, y0, x1, mut y1] = self.map_free();
+        let [x0, y0, x1, mut y1] = self.map_visible_free();
         let [cw, ch] = self.map_size();
-        if !self.active_locked() && cw >= 360.0 && !(self.foot_shows() && cw < 640.0) {
+        if self.active_view == crate::note_view::ViewId::Primary && !self.active_locked() && cw >= 360.0 && !(self.foot_shows() && cw < 640.0) {
             y1 = y1.min(ch - 48.0).max(y0 + 1.0);
         }
-        let least = |lo: f32, hi: f32, a: f32, b: f32| {
-            if hi - lo > b - a - 2.0 * MARGIN || lo < a + MARGIN {
-                a + MARGIN - lo
-            } else if hi > b - MARGIN {
-                b - MARGIN - hi
-            } else {
-                0.0
-            }
-        };
-        let dx = least(px + p.x * z, px + (p.x + w) * z, x0, x1);
+        let free = [x0, y0, x1, y1];
+        let dx = crate::viewport::ViewportBounds::keep_rect_visible([px + p.x * z, 0.0, px + (p.x + w) * z, 0.0], free, MARGIN)[0];
         // A new node's add toolbar sits above or under its glass, and shows with it (MAP-087).
         let (top, bot) = if matches!(e.what, Editing::New(_)) {
             let gr = map_layout::glass_rect(p, w, p.h.max(fh + l.metrics.pad_b), l.metrics.pad_b);
@@ -3335,7 +3346,7 @@ impl App {
                 0.0
             }
         } else {
-            least(lo_y, hi_y, y0, y1)
+            crate::viewport::ViewportBounds::keep_rect_visible([0.0, lo_y, 0.0, hi_y], free, MARGIN)[1]
         };
         if dx != 0.0 || dy != 0.0 {
             self.map_glide(([px + dx, py + dy], z), tx);

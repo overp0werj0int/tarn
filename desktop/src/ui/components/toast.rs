@@ -42,6 +42,7 @@ pub fn toast_bar(
     .min_w(0.0);
     row()
         .key(row_key)
+        .modal_exempt(true)
         .pin(Some(left_inset), None, Some(right_inset), Some(bottom_px))
         .px(space::PX_16)
         .justify_center()

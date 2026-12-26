@@ -2,7 +2,7 @@ With a query whose matches fill both columns ("in" in Preview), Down steps throu
 state: {"mode": "preview"}
 events: tap:doc-col@0.2 key:F1@0.5 type:in@0.8 key:Down@1.4 key:Down@1.5 key:Down@1.6 key:Down@1.7 key:Down@1.8 key:Down@1.9 key:Down@2.0 key:Down@2.1 key:Down@2.2 key:Enter@2.6
 expect: rect:help-card: None
-expect: focus: nav-Appearance (ring shown)
+expect: focus: nav-Appearance (no ring)
 --- before
 # Note
 

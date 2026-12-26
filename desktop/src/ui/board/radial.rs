@@ -689,6 +689,7 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
         .child(br_chrome);
 
     let sc_vl = rc.scope();
+    let sc_vd = rc.scope();
     let mut canvas = col()
         .key(rc.key("board-canvas"))
         .grow(1.0)
@@ -702,6 +703,7 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
         .role("region")
         .label("Board")
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_vl, |s| s.board_view_laid_out(r, tx)))
+        .on_drawn_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_vd, |s| s.board_view_drawn_laid_out(r, tx)))
         .child(stage);
     if let Some(bar) = multi_bar {
         canvas = canvas.child(bar);

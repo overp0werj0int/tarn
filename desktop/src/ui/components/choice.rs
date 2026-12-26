@@ -12,7 +12,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
 use crate::ui::icons::CHECK;
-use crate::ui::tokens::{Zone, radius, size, space};
+use crate::ui::tokens::{Zone, border, radius, size, space};
 
 /// Uniform border stroke width for every checkbox box (1 pt hairline = 1 px at 1x, 2 px at 2x DPI).
 pub const CHECKBOX_STROKE_W: f32 = 1.0;
@@ -64,6 +64,47 @@ pub fn choice_card(
         .choice(selected, run);
     if !selected {
         card = card.hover(Highlight::active_fill(p));
+    }
+    card.selection(p, Zone::Chrome)
+}
+
+/// Opaque theme-aware tonal card surface for compact grid pickers (`Layer::Layouts`): lifts
+/// subtly above `p.bg` on dark/OLED themes and recesses subtly on light themes, with a clean
+/// accent-tinted wash when `selected`.
+pub fn tonal_card_bg(p: &Pal, selected: bool) -> Color {
+    let idle = crate::roles::mix(p.bg, p.ink, if p.dark { 0.06 } else { 0.04 });
+    if selected {
+        crate::roles::mix(idle, p.acc, if p.dark { 0.16 } else { 0.12 })
+    } else {
+        idle
+    }
+}
+
+/// Borderless tonal choice card (`radius::CONTROL`) for compact grid pickers such as the unified
+/// mode & layout popover (`Layer::Layouts`). Idle cards sit on [`tonal_card_bg`] with no resting
+/// border; active cards take a subtle accent-tinted wash with a crisp flush `1.5 pt` readable
+/// accent border without shifting inner geometry.
+pub fn tonal_choice_card(
+    p: &Pal,
+    key: impl Into<String>,
+    aria_label: impl Into<String>,
+    selected: bool,
+    run: impl Fn(&mut App, &mut Tx) + 'static,
+) -> El {
+    let c = Roles::new(p);
+    let idle = tonal_card_bg(p, false);
+    let bg = tonal_card_bg(p, selected);
+    let mut card = col()
+        .key(key.into())
+        .radius(radius::CONTROL)
+        .fill(bg)
+        .label(aria_label.into())
+        .choice(selected, run);
+    if selected {
+        let stroke = Roles::readable_on(p.acc, c.bg, 3.1);
+        card = card.border(border::ACTIVE, stroke);
+    } else {
+        card = card.hover(Highlight::active_fill_on(p, idle));
     }
     card.selection(p, Zone::Chrome)
 }

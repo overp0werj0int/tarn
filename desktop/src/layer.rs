@@ -277,8 +277,6 @@ pub enum MenuOf {
     Attachment(String),
     /// Top-bar open tabs dropdown under `tabs-menu-btn`.
     OpenTabs,
-    /// Top-bar display mode dropdown under `mode-menu-btn`.
-    DisplayMode,
     /// Right-click context menu on a card inside an open canvas.
     CanvasCard(String),
     /// Right-click context menu on empty canvas table space (world coordinates).
@@ -315,7 +313,6 @@ impl MenuOf {
             Self::AttachmentSort => "att-sort-menu",
             Self::Attachment(_) => "att-menu",
             Self::OpenTabs => "tabs-menu",
-            Self::DisplayMode => "mode-menu",
             Self::CanvasCard(_) => "canvas-card-menu",
             Self::CanvasEmpty(_) => "canvas-empty-menu",
             Self::CanvasEdge(_) => "canvas-edge-menu",
@@ -369,6 +366,17 @@ impl Kind {
     /// shortcut closes it and acts as if it had not been there, and a change to the page closes it.
     pub fn light(self) -> bool {
         matches!(self, Kind::Drawer(_) | Kind::Menu | Kind::Layouts)
+    }
+}
+
+/// The key of the unified popover's mode row for `m`.
+pub fn mode_key(m: Mode) -> &'static str {
+    match m {
+        Mode::Source => "mode-source",
+        Mode::Edit => "mode-edit",
+        Mode::Preview => "mode-preview",
+        Mode::Map => "mode-map",
+        Mode::Board => "mode-board",
     }
 }
 
@@ -829,6 +837,9 @@ impl App {
         if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }
+        if !matches!(layer, Layer::Layouts) && replaced.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+            self.canvas.picker_node = None;
+        }
         // One that gives way to this one, now or earlier in this change, leaves at once rather
         // than fading out under it.
         self.layer_swap = !replaced.is_empty() || self.handed.is_some();
@@ -887,6 +898,53 @@ impl App {
         }
     }
 
+    /// Opens or toggles the unified display mode & layout popover (`Layer::Layouts`) from the
+    /// titlebar pill (`mode-menu-btn`).
+    pub fn toggle_mode_layout_popover(&mut self, tx: &mut Tx) {
+        if self.layer_is(Kind::Layouts) && self.canvas.picker_node.is_none() {
+            self.close_layer(tx);
+            return;
+        }
+        if !self.active_layout().is_some_and(crate::layout::Layout::is_file) || self.active_locked() {
+            return;
+        }
+        if self.drawer().is_some() {
+            self.close_layers(tx);
+        }
+        match self.mode {
+            Mode::Map => {
+                self.map_commit(tx);
+            }
+            Mode::Board => self.board_clear_drafts(),
+            _ => {}
+        }
+        let target = mode_key(self.mode);
+        let by_keys = tx.by_keys();
+        self.open_layer(Layer::Layouts, tx);
+        if by_keys {
+            tx.focus(target, true);
+        }
+    }
+
+    /// Switches display mode from inside the unified mode & layout popover (`Layer::Layouts`).
+    /// Modes without layout variants (`Source`, `Edit`) close the popover first so focus lands
+    /// cleanly on the editor; modes with layout variants (`Preview`, `Map`, `Board`) stay open
+    /// and swap the contextual layout grid in place.
+    pub fn pick_mode_in_popover(&mut self, to: Mode, tx: &mut Tx) {
+        if to == Mode::Board && !self.active_is_kanban() {
+            return;
+        }
+        if matches!(to, Mode::Source | Mode::Edit) {
+            self.close_layer(tx);
+            self.show_mode(to, tx);
+            return;
+        }
+        let ring = tx.by_keys() || tx.focus_visible();
+        self.show_mode(to, tx);
+        self.refresh_layouts_context();
+        tx.focus(mode_key(to), ring);
+    }
+
     /// Opens the layout picker for Map or Board mode and puts the keyboard on the tile of the
     /// note's active layout, ringed when opened by keys (MAP-089). Closes it when already open.
     pub fn open_layouts(&mut self, tx: &mut Tx) {
@@ -942,13 +1000,6 @@ impl App {
                 .or_else(|| self.shelf().into_iter().next())
                 .map(|t| format!("tabs-item:{}", t.key()))
                 .unwrap_or_else(|| of.key().to_string()),
-            MenuOf::DisplayMode => match self.mode {
-                Mode::Source => "mode-source".to_string(),
-                Mode::Edit => "mode-edit".to_string(),
-                Mode::Preview => "mode-preview".to_string(),
-                Mode::Map => "mode-map".to_string(),
-                Mode::Board => "mode-board".to_string(),
-            },
             _ => of.key().to_string(),
         };
         self.open_layer(Layer::Menu(Menu::new(at, of)), tx);
@@ -962,6 +1013,9 @@ impl App {
     pub fn show_layer(&mut self, layer: Layer) {
         if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
+        }
+        if !matches!(layer, Layer::Layouts) && self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+            self.canvas.picker_node = None;
         }
         self.layers.clear();
         self.quiet_typing.wake(false);
@@ -1033,6 +1087,9 @@ impl App {
             if matches!(open.layer, Layer::Drawer(_)) {
                 self.map_drawer_closed(tx);
             }
+            if matches!(open.layer, Layer::Layouts) {
+                self.canvas.picker_node = None;
+            }
             // S7: When closing a layer opened from a mounted view (card, Peek, Open-beside) and
             // no parent layer remains, return keyboard focus to that mounted view instead of
             // falling back to `canvas-stage`.
@@ -1075,6 +1132,9 @@ impl App {
         if !self.layers.is_empty() && field.drawer() != self.drawer() {
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
+            }
+            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+                self.canvas.picker_node = None;
             }
             self.layers.clear();
             self.handed = None;
@@ -1123,6 +1183,20 @@ impl App {
         }
     }
 
+    /// Refreshes the page-context snapshot of any open `Layer::Layouts` popover so switching
+    /// between `Preview`, `Map`, and `Board` inside the popover keeps it open.
+    pub(crate) fn refresh_layouts_context(&mut self) {
+        let now = self.context();
+        for open in &mut self.layers {
+            if matches!(open.layer, Layer::Layouts) {
+                open.over = now.clone();
+                if open.back.as_deref() == Some("editor") {
+                    open.back = Some(crate::focus::NOTE.to_string());
+                }
+            }
+        }
+    }
+
     /// Closes a drawer that is open, with no hand-back: the caller gives the keyboard on.
     pub(crate) fn close_drawer(&mut self, tx: &mut Tx) {
         let had_drawer = self.drawer().is_some();
@@ -1151,7 +1225,13 @@ impl App {
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
             }
+            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+                self.canvas.picker_node = None;
+            }
             let had_drawer = self.drawer().is_some();
+            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+                self.canvas.picker_node = None;
+            }
             let back = self.layers.swap_remove(0).back;
             self.layers.clear();
             if had_drawer {
@@ -1205,6 +1285,9 @@ impl App {
         let Some(i) = self.layers.iter().position(stale) else { return false };
         if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
+        }
+        if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+            self.canvas.picker_node = None;
         }
         let had_drawer = self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Drawer(_)));
         let back = self.layers[i].back.clone();

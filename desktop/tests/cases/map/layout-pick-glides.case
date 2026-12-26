@@ -1,7 +1,7 @@
 A pick glides the nodes and the camera: 150 ms in, the root is part of the way to where it ends up (the note is not on disk yet).
 note: Plan.md
 at: 1.55
-events: key:m+cmd@0.3 tap:map-layout@0.6 tap:layout-down@1.4
+events: key:m+cmd@0.3 tap:mode-menu-btn@0.6 tap:layout-down@1.4
 expect: rect:map-node:5: [{any}]
 --- before
 ---

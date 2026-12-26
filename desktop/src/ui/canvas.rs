@@ -228,23 +228,39 @@ pub(super) fn layout_tools(v: V, mut r: El) -> El {
     r
 }
 
-/// Builds a dotted background `Shape` covering `w × h` at spacing `step`.
-pub(crate) fn dot_grid_shape(w: f32, h: f32, ox: f32, oy: f32, step: f32, r: f32, color: Color) -> Shape {
-    let step = step.max(12.0);
-    let mut shape = Shape::new();
-    let sx = ((ox % step) + step) % step;
-    let sy = ((oy % step) + step) % step;
-    let d = r * 2.0;
-    let mut y = sy;
-    while y < h {
-        let mut x = sx;
-        while x < w {
-            shape = shape.rounded_rect([x - r, y - r, d, d], r, color);
-            x += step;
-        }
-        y += step;
+/// Builds (and caches) a tiny single-dot RGBA alpha mask for 1-quad GPU hardware tiling via
+/// `El::pixels_tile` + `El::pixels_tint`. Eliminates ~2,000–5,000 CPU `Shape::rounded_rect`
+/// instances per frame while keeping crisp device-pixel antialiasing at every zoom and DPI.
+fn canvas_dot_tile(cache: &std::cell::RefCell<Option<(u32, u32, rune::Pixels)>>, step: f32) -> rune::Pixels {
+    let scale = crate::theme::scale().clamp(1.0, 4.0);
+    let tile_px = (step.max(12.0) * scale).round().clamp(16.0, 256.0) as u32;
+    let scale_bits = scale.to_bits();
+    if let Some((cached_px, cached_scale, ref px)) = *cache.borrow()
+        && cached_px == tile_px
+        && cached_scale == scale_bits
+    {
+        return px.clone();
     }
-    shape
+    let r = 1.25 * scale;
+    let center = tile_px as f32 * 0.5;
+    let mut rgba = vec![0u8; (tile_px * tile_px * 4) as usize];
+    for y in 0..tile_px {
+        let dy = (y as f32 + 0.5) - center;
+        for x in 0..tile_px {
+            let dx = (x as f32 + 0.5) - center;
+            let cov = (r + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0);
+            if cov > 0.0 {
+                let i = ((y * tile_px + x) * 4) as usize;
+                rgba[i] = 255;
+                rgba[i + 1] = 255;
+                rgba[i + 2] = 255;
+                rgba[i + 3] = (cov * 255.0).round() as u8;
+            }
+        }
+    }
+    let px = rune::Pixels::from_rgba(tile_px, tile_px, rgba);
+    *cache.borrow_mut() = Some((tile_px, scale_bits, px.clone()));
+    px
 }
 
 /// Clean chrome-free canvas view used by offscreen PNG export (`M12`): draws the exact same
@@ -281,16 +297,15 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
     } else {
         crate::roles::mix(p.bg, p.ink, 0.22)
     };
-    let mut step = 24.0 * cam.zoom;
-    while step < 14.0 {
-        step *= 2.0;
-    }
-    while step > 56.0 {
-        step *= 0.5;
-    }
-    let dots = rune::canvas(dot_grid_shape(vw, vh, cam.pan[0], cam.pan[1], step, 1.25, dot_col))
+    let step = App::canvas_dot_step(cam.zoom);
+    let dot_tile = canvas_dot_tile(&s.canvas.dot_tile_cache, step);
+    let ox = (cam.pan[0] - 0.5 * step).rem_euclid(step);
+    let oy = (cam.pan[1] - 0.5 * step).rem_euclid(step);
+    let dots = el()
         .key("canvas-export-dots")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .pixels_wrap(&dot_tile, [ox, oy, step, step], rune::PixelsWrap::Repeat)
+        .pixels_tint(dot_col)
         .inert();
 
     let mut world = el()
@@ -301,6 +316,9 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
         .live_scale(&s.canvas.live_zoom);
 
     let folded_hidden = s.canvas_folded_member_ids();
+    let node_map: std::collections::HashMap<&str, &CanvasNode> =
+        doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let base_hash = canvas_base_visual_hash(v);
     for node in doc.nodes.iter().filter(|n| n.kind == "group") {
         if folded_hidden.contains(&node.id) {
             continue;
@@ -318,17 +336,10 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
     }
-    let (lines_shape, edge_labels) = build_edges_layer(v, doc);
-    world = world.child(
-        rune::canvas(lines_shape)
-            .key("canvas-export-lines")
-            .pin(Some(0.0), Some(0.0), None, None)
-            .size(WORLD_HALF * 2.0, WORLD_HALF * 2.0)
-            .paint_order(8)
-            .inert(),
-    );
+    let (lines_el, edge_labels) = build_edges_layer(v, doc, &folded_hidden, &node_map, base_hash, "canvas-export-lines");
+    world = world.child(lines_el);
     for lbl_el in edge_labels {
         world = world.child(lbl_el);
     }
@@ -364,29 +375,38 @@ pub(super) fn view(v: V) -> El {
     let sw = if sr[2] > 1.0 { sr[2] } else { v.vw }.max(320.0);
     let sh = if sr[3] > 1.0 { sr[3] } else { v.vh }.max(240.0);
 
-    // Dot grid spacing adapts smoothly to zoom; geometry is pan-invariant and shifted on the GPU
-    // by `live_dot_pan` so panning never needs a CPU rebuild (`N1`).
-    let step = App::canvas_dot_step(cam.zoom);
+    // Dot grid renders as a single hardware-tiled GPU quad (`pixels_tile` + `pixels_tint`)
+    // centered at `(0, 0)` with an integer multiple of `step` on each half-axis so `live_scale`
+    // and `live_offset` shift and zoom the grid on the GPU with 1 instance and zero rebuilds (`N1`).
+    // Reuse the existing anchor `step` while `canvas_pan_can_live_only()` holds so `check_live_only`
+    // and incremental commits never observe a spurious dot-grid rect change.
+    let live_ok = s.canvas_pan_can_live_only();
+    let step = if live_ok {
+        s.canvas.dot_anchor_step.get().max(12.0)
+    } else {
+        let st = App::canvas_dot_step(cam.zoom);
+        s.canvas.dot_anchor_step.set(st);
+        s.sync_canvas_live(cam);
+        st
+    };
     let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.03 } else { 0.025 });
     let dot_col = if p.dark {
         p.line.alpha(0.55)
     } else {
         crate::roles::mix(p.bg, p.ink, 0.22)
     };
-    let dots = rune::canvas(dot_grid_shape(
-        sw + step * 2.0,
-        sh + step * 2.0,
-        0.0,
-        0.0,
-        step,
-        1.25,
-        dot_col,
-    ))
-    .key("canvas-dots")
-    .pin(Some(0.0), Some(0.0), None, None)
-    .size(sw + step * 2.0, sh + step * 2.0)
-    .live_offset(&s.canvas.live_dot_pan)
-    .inert();
+    let half_w = ((sw * 2.0 + step * 2.0) / step).ceil() * step;
+    let half_h = ((sh * 2.0 + step * 2.0) / step).ceil() * step;
+    let dot_tile = canvas_dot_tile(&s.canvas.dot_tile_cache, step);
+    let dots = el()
+        .key("canvas-dots")
+        .pin(Some(-half_w), Some(-half_h), None, None)
+        .size(half_w * 2.0, half_h * 2.0)
+        .pixels_tile(&dot_tile, [step, step])
+        .pixels_tint(dot_col)
+        .live_offset(&s.canvas.live_dot_pan)
+        .live_scale(&s.canvas.live_dot_scale)
+        .inert();
 
     // Visible world bounding box + cull margin (`N1`, `S1`, `MF4`):
     // Cull at EVERY card count ("Only cards near the visible area and large enough to read are
@@ -394,12 +414,13 @@ pub(super) fn view(v: V) -> El {
     // `canvas_pan_can_live_only()` detects the camera reaching the margin edge and triggers one
     // rebuild to shift the window.
     let vis = s.canvas_visible_world();
-    let existing = s.canvas_pan_can_live_only().then(|| s.canvas.cull_bounds.get()).flatten();
+    let existing = live_ok.then(|| s.canvas.cull_bounds.get()).flatten();
     let cull_rect = Some(existing.unwrap_or_else(|| {
-        let z = cam.zoom.max(0.2);
-        let mx = (vis[2] * 0.25).clamp(200.0 / z, 360.0 / z);
-        let my = (vis[3] * 0.25).clamp(200.0 / z, 360.0 / z);
-        let nb = [vis[0] - mx, vis[1] - my, vis[0] + vis[2] + mx, vis[1] + vis[3] + my];
+        let sr = s.canvas.stage_rect.get();
+        let size = [sr[2].max(320.0), sr[3].max(240.0)];
+        let px = (size[0] * 0.25).clamp(200.0, 360.0);
+        let py = (size[1] * 0.25).clamp(200.0, 360.0);
+        let nb = crate::viewport::CullWindow::from_camera(cam.as_2d(), size, [px, py]).rect;
         s.canvas.cull_bounds.set(Some(nb));
         nb
     }));
@@ -410,9 +431,15 @@ pub(super) fn view(v: V) -> El {
         .size(WORLD_HALF * 2.0, WORLD_HALF * 2.0)
         .live_offset(&s.canvas.live_pan)
         .live_scale(&s.canvas.live_zoom);
+    if s.canvas.drag.is_some() || s.canvas.viewport.is_gliding() {
+        world = world.instant_changes();
+    }
 
     // 1. Groups (behind cards); S12: folded groups hide their members.
     let folded_hidden = s.canvas_folded_member_ids();
+    let node_map: std::collections::HashMap<&str, &CanvasNode> =
+        doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let base_hash = canvas_base_visual_hash(v);
     for node in doc.nodes.iter().filter(|n| n.kind == "group") {
         if folded_hidden.contains(&node.id) {
             continue;
@@ -451,7 +478,7 @@ pub(super) fn view(v: V) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
     }
 
     // 2b. Live freehand pen stroke preview while dragging with Pen (`P`) tool.
@@ -699,15 +726,8 @@ pub(super) fn view(v: V) -> El {
 
     // 3. Lines layer: auto-drawn [[wikilinks]], user-drawn edges + labels, and live connect rubber-band.
     // Lines render behind cards (`paint_order(8)` < card `paint_order(10)`), while edge labels sit above.
-    let (lines_shape, edge_labels) = build_edges_layer(v, doc);
-    world = world.child(
-        rune::canvas(lines_shape)
-            .key("canvas-lines")
-            .pin(Some(0.0), Some(0.0), None, None)
-            .size(WORLD_HALF * 2.0, WORLD_HALF * 2.0)
-            .paint_order(8)
-            .inert(),
-    );
+    let (lines_el, edge_labels) = build_edges_layer(v, doc, &folded_hidden, &node_map, base_hash, "canvas-lines");
+    world = world.child(lines_el);
     for lbl_el in edge_labels {
         world = world.child(lbl_el);
     }
@@ -766,9 +786,6 @@ pub(super) fn view(v: V) -> El {
             true
         })
         .pointer_buttons([PointerButton::Middle])
-        .on_pointer_move_local(|s: &mut App, ev, tx| {
-            s.canvas_stage_pointer_move(ev.window_x, ev.window_y, ev.pressing, tx);
-        })
         .on_drag(|s: &mut App, d: &mut Drag, tx: &mut Tx| {
             s.canvas_stage_drag(d, false, tx);
         })
@@ -787,6 +804,15 @@ pub(super) fn view(v: V) -> El {
                 .child(dots)
                 .child(world),
         ));
+    // Attach `on_pointer_move_local` only when live polyline drafting or drawn-edge hover
+    // hit-testing is active, avoiding unnecessary per-pixel redraw wakeups on edge-free canvases.
+    if s.canvas.line_draft.is_some()
+        || (s.canvas.show.drawn_lines && !doc.edges.is_empty() && s.canvas.tool == CanvasTool::Select)
+    {
+        stage = stage.on_pointer_move_local(|s: &mut App, ev, tx| {
+            s.canvas_stage_pointer_move(ev.window_x, ev.window_y, ev.pressing, tx);
+        });
+    }
 
     // Empty-canvas quiet help line (`SPEC.md` decision 6).
     if doc.nodes.is_empty() {
@@ -931,7 +957,7 @@ pub(super) fn view(v: V) -> El {
         let ov_bottom = if narrow_bottom { space::FLOAT_EDGE + TOOLBAR_H + space::PX_8 } else { space::FLOAT_EDGE };
         let overview = CanvasOverview::new(p, "canvas-overview", items, vis)
             .size(ov_size)
-            .live_viewport(&s.canvas.live_ov_pan, |xf| {
+            .live_viewport(&s.canvas.live_ov_rect, |xf| {
                 s.canvas.ov_xform.set(Some(xf));
                 s.sync_canvas_live(cam);
             })
@@ -1061,7 +1087,13 @@ pub(super) fn view(v: V) -> El {
 
     // Standard Tarn bottom-right zoom pill (same `mini_bar` + `IconButton(Sm)` + `bar_sep` as Map's `zoom_hud`).
     let pct_num = (cam.zoom * 100.0).round() as i32;
-    let pct = format!("{pct_num}%");
+    let pct_is_100 = if live_ok {
+        s.canvas.built_zoom_is_100.get()
+    } else {
+        let is_100 = pct_num == 100;
+        s.canvas.built_zoom_is_100.set(is_100);
+        is_100
+    };
     let hud_ink = Roles::readable_on(c.dim, p.bg, 4.8);
     let zoom_icon = |key: &'static str, glyph: &'static rune::Icon, help: &'static str, disabled: bool, run: fn(&mut App, &mut Tx)| {
         IconButton::new(p, key, glyph, help)
@@ -1077,7 +1109,8 @@ pub(super) fn view(v: V) -> El {
     let zoom_hud = mini_bar(p, "canvas-zoom-hud")
         .child(zoom_icon("canvas-zoom-out", &MINUS, "Zoom out", false, |s, tx| s.canvas_zoom_step(1.0 / 1.2, tx)))
         .child(
-            IconButton::text(p, "canvas-zoom-pct", pct.clone(), "Reset zoom to 100%")
+            IconButton::text(p, "canvas-zoom-pct", "100%", "Reset zoom to 100%")
+                .live_text(&s.canvas.live_zoom_pct)
                 .size(IconButtonSize::Sm)
                 .zone(Zone::Chrome)
                 .inner_radius()
@@ -1090,7 +1123,7 @@ pub(super) fn view(v: V) -> El {
         )
         .child(zoom_icon("canvas-zoom-in", &PLUS, "Zoom in", false, |s, tx| s.canvas_zoom_step(1.2, tx)))
         .child(bar_sep(p, "canvas-zoom-sep", 14.0).mx(2.0))
-        .child(zoom_icon("canvas-zoom-reset", &RESET, "Zoom 100%", pct_num == 100, |s, tx| s.canvas_zoom_reset(tx)))
+        .child(zoom_icon("canvas-zoom-reset", &RESET, "Zoom 100%", pct_is_100, |s, tx| s.canvas_zoom_reset(tx)))
         .child(zoom_icon("canvas-fit", &FIT, "Fit to view", false, |s, tx| s.canvas_fit_glide(true, tx)));
     let zoom_bottom = if stack_zoom_hud { space::FLOAT_EDGE + TOOLBAR_H + space::PX_8 } else { space::FLOAT_EDGE };
     stage = stage.child(
@@ -2230,58 +2263,146 @@ fn push_dashed_bezier(
 /// + live drag) plus interactive label/midpoint pills for user-drawn edges. Every arrow attaches
 ///   directly to the card's cardinal `ConnectionDot` ports (`route_bezier`), so scrolling or zooming
 ///   inside a card never shifts its connectivity arrows.
-fn build_edges_layer(v: V, doc: &canvas::CanvasDoc) -> (Shape, Vec<El>) {
+fn color_bits(col: Color) -> [u32; 4] {
+    [col.r.to_bits(), col.g.to_bits(), col.b.to_bits(), col.a.to_bits()]
+}
+
+/// Shared visual/theme/settings version hash computed once per `canvas::view` pass for `rune::memo`.
+fn canvas_base_visual_hash(v: V) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let p = v.p;
+    let st = v.s.settings();
+    p.dark.hash(&mut h);
+    color_bits(p.bg).hash(&mut h);
+    color_bits(p.ink).hash(&mut h);
+    color_bits(p.acc).hash(&mut h);
+    color_bits(p.line).hash(&mut h);
+    color_bits(p.soft).hash(&mut h);
+    st.theme.hash(&mut h);
+    st.font.hash(&mut h);
+    st.preview_font.hash(&mut h);
+    st.code_font.hash(&mut h);
+    st.panel_font.hash(&mut h);
+    st.size.hash(&mut h);
+    (st.line_height as u8).hash(&mut h);
+    st.width.hash(&mut h);
+    st.inline_code_marks.hash(&mut h);
+    st.outline_blur.hash(&mut h);
+    st.canvas_sketchy.hash(&mut h);
+    v.s.images.epoch.get().hash(&mut h);
+    v.s.vault.as_ref().map(|vt| &vt.path).hash(&mut h);
+    crate::theme::scale().to_bits().hash(&mut h);
+    h.finish()
+}
+
+fn hash_node_style(style: &CanvasNodeStyle, h: &mut std::collections::hash_map::DefaultHasher) {
+    use std::hash::Hash;
+    (style.font as u8).hash(h);
+    style.font_explicit.hash(h);
+    (style.font_size as u8).hash(h);
+    style.font_size_px.to_bits().hash(h);
+    style.size_explicit.hash(h);
+    (style.text_color as u8).hash(h);
+    (style.fill_color as u8).hash(h);
+    (style.fill_style as u8).hash(h);
+    (style.stroke_width as u8).hash(h);
+    (style.stroke_style as u8).hash(h);
+    (style.roughness as u8).hash(h);
+    style.roughness_explicit.hash(h);
+    (style.edges as u8).hash(h);
+    (style.text_align as u8).hash(h);
+    style.opacity.hash(h);
+    style.framed.hash(h);
+}
+
+fn hash_card_slot_state(
+    s: &App,
+    card_id: &str,
+    rel: &str,
+    mode: Mode,
+    h: &mut std::collections::hash_map::DefaultHasher,
+) {
+    use std::hash::Hash;
+    let Some(slot) = s.view_slots.get(&crate::note_view::ViewId::Card(card_id.to_string())) else {
+        0u8.hash(h);
+        return;
+    };
+    1u8.hash(h);
+    match mode {
+        Mode::Map => {
+            let sz = slot.map.bounds.get().size();
+            sz[0].to_bits().hash(h);
+            sz[1].to_bits().hash(h);
+            slot.map.inline.is_some().hash(h);
+            slot.map.node_drag.is_some().hash(h);
+            slot.map.viewport.is_gliding().hash(h);
+            if let Some(mv) = slot.map.views.get(rel) {
+                1u8.hash(h);
+                mv.placed.hash(h);
+                mv.fold_ver.hash(h);
+                mv.selected.hash(h);
+                mv.branch_only.hash(h);
+                mv.multi_sel.len().hash(h);
+                mv.pan[0].to_bits().hash(h);
+                mv.pan[1].to_bits().hash(h);
+                mv.zoom.to_bits().hash(h);
+            } else {
+                0u8.hash(h);
+            }
+        }
+        Mode::Board => {
+            let bl = slot.board.layout.borrow();
+            bl.view[2].to_bits().hash(h);
+            bl.view[3].to_bits().hash(h);
+            bl.radial_scale.to_bits().hash(h);
+            (!matches!(slot.board.hold, crate::board_drag::Hold::None)).hash(h);
+            slot.board.expanded.get(rel).map_or(0usize, |m| m.len()).hash(h);
+            slot.board.folded_cols.get(rel).map_or(0usize, |m| m.len()).hash(h);
+            slot.board.fold_glide.is_some().hash(h);
+            slot.board.header_expanded.contains(rel).hash(h);
+            slot.board.hide_done.contains(rel).hash(h);
+            slot.board.tag_filter.get(rel).hash(h);
+            slot.board.hidden_tags.get(rel).map_or(0usize, |m| m.len()).hash(h);
+            slot.board.hide_untagged.contains(rel).hash(h);
+            slot.board.swimlanes.contains(rel).hash(h);
+            slot.board.folded_lanes.get(rel).map_or(0usize, |m| m.len()).hash(h);
+            slot.board.multi_sel.len().hash(h);
+            slot.board.new_column.is_some().hash(h);
+            slot.board.composer.is_some().hash(h);
+            slot.board.inline_undo.is_some().hash(h);
+            slot.board.radial_legend_expanded.contains(rel).hash(h);
+            if let Some(rc) = slot.board.radial_cam.get(rel) {
+                1u8.hash(h);
+                rc.pan[0].to_bits().hash(h);
+                rc.pan[1].to_bits().hash(h);
+                rc.zoom.to_bits().hash(h);
+            } else {
+                0u8.hash(h);
+            }
+        }
+        Mode::Preview | Mode::Edit | Mode::Source => {
+            slot.reader.text_zoom.map(f32::to_bits).hash(h);
+            slot.reader.wide.hash(h);
+            slot.reader.copied.is_some().hash(h);
+            slot.wysiwym.active.is_some().hash(h);
+        }
+    }
+}
+
+fn build_edges_layer(
+    v: V,
+    doc: &canvas::CanvasDoc,
+    folded_hidden: &std::collections::HashSet<String>,
+    node_map: &std::collections::HashMap<&str, &CanvasNode>,
+    base_hash: u64,
+    lines_key: &'static str,
+) -> (El, Vec<El>) {
+    use std::hash::{Hash, Hasher};
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
-    let mut shape = Shape::new();
     let mut labels = Vec::new();
-    let folded_hidden = s.canvas_folded_member_ids();
-
-    // 1. Auto-drawn [[wikilink]] lines between notes currently on the canvas (`S18`: cached per vault epoch).
-    if s.canvas.show.note_links {
-        let link_col = c.accent.alpha(if p.dark { 0.55 } else { 0.45 });
-        for (from_id, to_id, _) in s.canvas_wikilinks_with_lines() {
-            if folded_hidden.contains(&from_id) || folded_hidden.contains(&to_id) {
-                continue;
-            }
-            let (Some(a), Some(b)) = (
-                doc.nodes.iter().find(|n| n.id == from_id),
-                doc.nodes.iter().find(|n| n.id == to_id),
-            ) else {
-                continue;
-            };
-            let (p0, p1, c0, c1) = route_bezier(a, b);
-            (shape, _) = push_bezier_arrow(shape, p0, c0, c1, p1, 1.5, link_col);
-        }
-    }
-
-    // 1b. Stage 6: Faint dashed trails home from lifted cards back to their source note cards.
-    if s.canvas.show.lifted_blocks {
-        let trail_col = c.faint.alpha(if p.dark { 0.55 } else { 0.65 });
-        for lifted in &doc.nodes {
-            if folded_hidden.contains(&lifted.id) {
-                continue;
-            }
-            if lifted.blocks().is_none() {
-                continue;
-            }
-            let Some(rel) = lifted.file.as_deref() else { continue };
-            let Some(src) = doc.nodes.iter().find(|n| {
-                n.id != lifted.id
-                    && !folded_hidden.contains(&n.id)
-                    && n.kind == "file"
-                    && n.blocks().is_none()
-                    && n.file.as_deref() == Some(rel)
-            }) else {
-                continue;
-            };
-            let (p0, p1, c0, c1) = route_bezier(src, lifted);
-            shape = push_dashed_bezier(shape, p0, c0, c1, p1, 1.3, trail_col);
-        }
-    }
-
-    // 2. User-drawn edges + interactive labels + reconnect endpoint handles when selected.
     let sketchy = s.settings().canvas_sketchy;
     let reconnecting = match &s.canvas.drag {
         Some(CanvasDrag::ReconnectEdge { edge_id, end, anchor_world, cur_world, .. }) => {
@@ -2289,40 +2410,21 @@ fn build_edges_layer(v: V, doc: &canvas::CanvasDoc) -> (Shape, Vec<El>) {
         }
         _ => None,
     };
+    let has_live_rubber_band = matches!(
+        &s.canvas.drag,
+        Some(CanvasDrag::Connect { .. } | CanvasDrag::ReconnectEdge { .. })
+    );
+
+    // Build interactive edge labels & reconnect handles cheaply using stack-only `route_bezier`.
     if s.canvas.show.drawn_lines {
         for edge in &doc.edges {
             if folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to) {
                 continue;
             }
-            let (Some(a), Some(b)) = (
-                doc.nodes.iter().find(|n| n.id == edge.from),
-                doc.nodes.iter().find(|n| n.id == edge.to),
-            ) else {
+            let (Some(&a), Some(&b)) = (node_map.get(edge.from.as_str()), node_map.get(edge.to.as_str())) else {
                 continue;
             };
-            let is_path = edge.is_path();
             let is_sel = s.canvas.selected_edge.as_deref() == Some(edge.id.as_str());
-            let is_hov = !is_sel && s.canvas.hovered_edge.as_deref() == Some(edge.id.as_str());
-            let estyle = CanvasEdgeStyle::from_edge(edge, sketchy);
-            let base_col = if is_sel {
-                c.accent
-            } else if is_hov {
-                crate::roles::mix(canvas_ink_color(p, estyle.color).unwrap_or(c.dim), c.accent, 0.55)
-            } else if let Some(custom) = canvas_ink_color(p, estyle.color) {
-                custom
-            } else if is_path {
-                c.accent
-            } else {
-                c.dim
-            };
-            let col = base_col.alpha((estyle.opacity as f32 / 100.0).clamp(0.05, 1.0));
-            let lw = if is_sel || is_path {
-                estyle.stroke_width.px().max(2.0)
-            } else if is_hov {
-                (estyle.stroke_width.px() + 0.75).max(2.0)
-            } else {
-                estyle.stroke_width.px()
-            };
             let recon_this = reconnecting.filter(|(id, _, _, _)| *id == edge.id.as_str());
             let (p0, p1) = if let Some((_, end, anchor_world, cur_world)) = recon_this {
                 match end {
@@ -2331,8 +2433,16 @@ fn build_edges_layer(v: V, doc: &canvas::CanvasDoc) -> (Shape, Vec<El>) {
                 }
             } else {
                 let (p0, p1, c0, c1) = route_bezier(a, b);
-                let mid;
-                (shape, mid) = push_edge_arrow_styled(shape, p0, c0, c1, p1, lw, col, estyle, id_seed(&edge.id));
+                let estyle = CanvasEdgeStyle::from_edge(edge, sketchy);
+                let mid = match estyle.arrow_type {
+                    CanvasArrowType::Sharp | CanvasArrowType::Elbow => {
+                        [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5]
+                    }
+                    CanvasArrowType::Curved => [
+                        0.125 * p0[0] + 0.375 * c0[0] + 0.375 * c1[0] + 0.125 * p1[0],
+                        0.125 * p0[1] + 0.375 * c0[1] + 0.375 * c1[1] + 0.125 * p1[1],
+                    ],
+                };
                 labels.push(edge_label_el(v, edge, mid, is_sel));
                 (p0, p1)
             };
@@ -2362,28 +2472,149 @@ fn build_edges_layer(v: V, doc: &canvas::CanvasDoc) -> (Shape, Vec<El>) {
         }
     }
 
-    // 3. Active rubber-band preview while dragging from a ConnectionDot or reconnecting an edge.
-    match &s.canvas.drag {
-        Some(CanvasDrag::Connect { from_world, cur_world, .. }) => {
-            let dx = cur_world[0] - from_world[0];
-            let c0 = [from_world[0] + dx * 0.4, from_world[1]];
-            let c1 = [cur_world[0] - dx * 0.4, cur_world[1]];
-            (shape, _) = push_bezier_arrow(shape, *from_world, c0, c1, *cur_world, 2.0, c.accent);
+    let build_shape = || -> Shape {
+        let mut shape = Shape::new();
+        // 1. Auto-drawn [[wikilink]] lines between notes currently on the canvas (`S18`: cached per vault epoch).
+        if s.canvas.show.note_links {
+            let link_col = c.accent.alpha(if p.dark { 0.55 } else { 0.45 });
+            for (from_id, to_id, _) in s.canvas_wikilinks_with_lines() {
+                if folded_hidden.contains(&from_id) || folded_hidden.contains(&to_id) {
+                    continue;
+                }
+                let (Some(&a), Some(&b)) = (node_map.get(from_id.as_str()), node_map.get(to_id.as_str())) else {
+                    continue;
+                };
+                let (p0, p1, c0, c1) = route_bezier(a, b);
+                (shape, _) = push_bezier_arrow(shape, p0, c0, c1, p1, 1.5, link_col);
+            }
         }
-        Some(CanvasDrag::ReconnectEdge { end, anchor_world, cur_world, .. }) => {
-            let (start_pt, end_pt) = match end {
-                crate::canvas_app::EdgeEnd::From => (*cur_world, *anchor_world),
-                crate::canvas_app::EdgeEnd::To => (*anchor_world, *cur_world),
-            };
-            let dx = end_pt[0] - start_pt[0];
-            let c0 = [start_pt[0] + dx * 0.4, start_pt[1]];
-            let c1 = [end_pt[0] - dx * 0.4, end_pt[1]];
-            (shape, _) = push_bezier_arrow(shape, start_pt, c0, c1, end_pt, 2.0, c.accent);
-        }
-        _ => {}
-    }
 
-    (shape, labels)
+        // 1b. Stage 6: Faint dashed trails home from lifted cards back to their source note cards.
+        if s.canvas.show.lifted_blocks {
+            let trail_col = c.faint.alpha(if p.dark { 0.55 } else { 0.65 });
+            for lifted in &doc.nodes {
+                if folded_hidden.contains(&lifted.id) || lifted.blocks().is_none() {
+                    continue;
+                }
+                let Some(rel) = lifted.file.as_deref() else { continue };
+                let Some(src) = doc.nodes.iter().find(|n| {
+                    n.id != lifted.id
+                        && !folded_hidden.contains(&n.id)
+                        && n.kind == "file"
+                        && n.blocks().is_none()
+                        && n.file.as_deref() == Some(rel)
+                }) else {
+                    continue;
+                };
+                let (p0, p1, c0, c1) = route_bezier(src, lifted);
+                shape = push_dashed_bezier(shape, p0, c0, c1, p1, 1.3, trail_col);
+            }
+        }
+
+        // 2. User-drawn edges.
+        if s.canvas.show.drawn_lines {
+            for edge in &doc.edges {
+                if folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to) {
+                    continue;
+                }
+                let (Some(&a), Some(&b)) = (node_map.get(edge.from.as_str()), node_map.get(edge.to.as_str())) else {
+                    continue;
+                };
+                if reconnecting.is_some_and(|(id, _, _, _)| id == edge.id.as_str()) {
+                    continue;
+                }
+                let is_path = edge.is_path();
+                let is_sel = s.canvas.selected_edge.as_deref() == Some(edge.id.as_str());
+                let is_hov = !is_sel && s.canvas.hovered_edge.as_deref() == Some(edge.id.as_str());
+                let estyle = CanvasEdgeStyle::from_edge(edge, sketchy);
+                let base_col = if is_sel {
+                    c.accent
+                } else if is_hov {
+                    crate::roles::mix(canvas_ink_color(p, estyle.color).unwrap_or(c.dim), c.accent, 0.55)
+                } else if let Some(custom) = canvas_ink_color(p, estyle.color) {
+                    custom
+                } else if is_path {
+                    c.accent
+                } else {
+                    c.dim
+                };
+                let col = base_col.alpha((estyle.opacity as f32 / 100.0).clamp(0.05, 1.0));
+                let lw = if is_sel || is_path {
+                    estyle.stroke_width.px().max(2.0)
+                } else if is_hov {
+                    (estyle.stroke_width.px() + 0.75).max(2.0)
+                } else {
+                    estyle.stroke_width.px()
+                };
+                let (p0, p1, c0, c1) = route_bezier(a, b);
+                (shape, _) = push_edge_arrow_styled(shape, p0, c0, c1, p1, lw, col, estyle, id_seed(&edge.id));
+            }
+        }
+
+        // 3. Active rubber-band preview while dragging from a ConnectionDot or reconnecting an edge.
+        match &s.canvas.drag {
+            Some(CanvasDrag::Connect { from_world, cur_world, .. }) => {
+                let dx = cur_world[0] - from_world[0];
+                let c0 = [from_world[0] + dx * 0.4, from_world[1]];
+                let c1 = [cur_world[0] - dx * 0.4, cur_world[1]];
+                (shape, _) = push_bezier_arrow(shape, *from_world, c0, c1, *cur_world, 2.0, c.accent);
+            }
+            Some(CanvasDrag::ReconnectEdge { end, anchor_world, cur_world, .. }) => {
+                let (start_pt, end_pt) = match end {
+                    crate::canvas_app::EdgeEnd::From => (*cur_world, *anchor_world),
+                    crate::canvas_app::EdgeEnd::To => (*anchor_world, *cur_world),
+                };
+                let dx = end_pt[0] - start_pt[0];
+                let c0 = [start_pt[0] + dx * 0.4, start_pt[1]];
+                let c1 = [end_pt[0] - dx * 0.4, end_pt[1]];
+                (shape, _) = push_bezier_arrow(shape, start_pt, c0, c1, end_pt, 2.0, c.accent);
+            }
+            _ => {}
+        }
+        shape
+    };
+
+    let lines_el = if has_live_rubber_band {
+        rune::canvas(build_shape())
+            .key(lines_key)
+            .pin(Some(0.0), Some(0.0), None, None)
+            .size(WORLD_HALF * 2.0, WORLD_HALF * 2.0)
+            .paint_order(8)
+            .inert()
+    } else {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        base_hash.hash(&mut h);
+        s.canvas.doc_gen.hash(&mut h);
+        s.canvas.show.note_links.hash(&mut h);
+        s.canvas.show.lifted_blocks.hash(&mut h);
+        s.canvas.show.drawn_lines.hash(&mut h);
+        s.canvas.selected_edge.hash(&mut h);
+        s.canvas.hovered_edge.hash(&mut h);
+        folded_hidden.len().hash(&mut h);
+        for n in &doc.nodes {
+            n.id.hash(&mut h);
+            n.x.to_bits().hash(&mut h);
+            n.y.to_bits().hash(&mut h);
+            n.width.to_bits().hash(&mut h);
+            n.height.to_bits().hash(&mut h);
+        }
+        if s.canvas.show.note_links {
+            for (f, t, _) in s.canvas_wikilinks_with_lines() {
+                f.hash(&mut h);
+                t.hash(&mut h);
+            }
+        }
+        rune::memo(lines_key, h.finish(), move || {
+            rune::canvas(build_shape())
+                .key(lines_key)
+                .pin(Some(0.0), Some(0.0), None, None)
+                .size(WORLD_HALF * 2.0, WORLD_HALF * 2.0)
+                .paint_order(8)
+                .inert()
+        })
+    };
+
+    (lines_el, labels)
 }
 
 fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
@@ -2474,7 +2705,7 @@ fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
 
 /// Renders one card on the canvas world plane (live note, text card, image, shape, ink, scene,
 /// link, nested canvas, pile, or missing note).
-fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num: Option<usize>) -> El {
+fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num: Option<usize>, base_hash: u64) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
@@ -2535,10 +2766,10 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     };
 
     let inner = match node.kind.as_str() {
-        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in, style, card_fill),
-        "text" => text_card_body(v, node, nw, nh, zoom, style),
-        "shape" => shape_card_body(v, node, nw, nh, zoom, style),
-        "ink" => ink_card_body(v, node, nw, nh, style),
+        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in, style, card_fill, base_hash),
+        "text" => text_card_body(v, node, nw, nh, zoom, style, base_hash),
+        "shape" => shape_card_body(v, node, nw, nh, zoom, style, base_hash),
+        "ink" => ink_card_body(v, node, nw, nh, style, base_hash),
         "scene" => scene_card_body(v, node, nw, nh, zoom),
         "link" => link_card_body(v, node, nw, nh, zoom),
         "canvas" => nested_canvas_card_body(v, node, nw, nh),
@@ -2685,6 +2916,7 @@ fn file_card_body(
     stepped_in: bool,
     style: CanvasNodeStyle,
     card_fill: Color,
+    base_hash: u64,
 ) -> El {
     let p = v.p;
     let s = v.s;
@@ -2914,7 +3146,50 @@ fn file_card_body(
     }
 
     let header = card_header_bar(v, &node.id, rel, Some(mode), stepped_in);
-    let live_view = super::note_view::render(v, &spec);
+    let host_key = format!("canvas-live-host:{}", node.id);
+    let live_view = if stepped_in {
+        el().key(host_key)
+            .w_full()
+            .h_full()
+            .child(super::note_view::render(v, &spec))
+    } else {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        base_hash.hash(&mut h);
+        node.id.hash(&mut h);
+        rel.hash(&mut h);
+        nw.to_bits().hash(&mut h);
+        view_h.to_bits().hash(&mut h);
+        (mode as u8).hash(&mut h);
+        format!("{layout:?}").hash(&mut h);
+        hash_node_style(&style, &mut h);
+        color_bits(card_fill).hash(&mut h);
+        spec.size_override.map(f32::to_bits).hash(&mut h);
+        spec.max_level.hash(&mut h);
+        spec.branch_only.hash(&mut h);
+        s.note_locked(rel).hash(&mut h);
+        s.note_unlocked(rel).hash(&mut h);
+        s.note_text_for(rel).hash(&mut h);
+        s.canvas.find_open.hash(&mut h);
+        if s.canvas.find_open {
+            s.canvas.find_query.text.hash(&mut h);
+            s.canvas.find_cur.hash(&mut h);
+        }
+        spec.lifted_out.len().hash(&mut h);
+        for (range, excerpt, cid) in &spec.lifted_out {
+            range.start.hash(&mut h);
+            range.end.hash(&mut h);
+            excerpt.hash(&mut h);
+            cid.hash(&mut h);
+        }
+        hash_card_slot_state(s, &node.id, rel, mode, &mut h);
+        rune::memo(host_key.clone(), h.finish(), || {
+            el().key(host_key)
+                .w_full()
+                .h_full()
+                .child(super::note_view::render(v, &spec))
+        })
+    };
 
     let id_orig = node.id.clone();
     let mut body = el()
@@ -3176,7 +3451,7 @@ fn card_header_bar(v: V, id: &str, title: &str, mode: Option<Mode>, stepped_in: 
 
 /// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Tarn Markdown
 /// styled with the node's chosen font, size, and ink color.
-fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, _zoom: f32, style: CanvasNodeStyle) -> El {
+fn text_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style: CanvasNodeStyle, base_hash: u64) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
@@ -3236,29 +3511,39 @@ fn text_card_body(v: V, node: &CanvasNode, nw: f32, _nh: f32, _zoom: f32, style:
             );
     }
 
-    let align = match style.text_align {
-        CanvasTextAlign::Left => rune::Align::Start,
-        CanvasTextAlign::Center => rune::Align::Center,
-        CanvasTextAlign::Right => rune::Align::End,
-    };
-    let mut wrap = col().w_full().h_full().px(pad_x).py(pad_y).clip_rounded(0.0);
-    wrap = match style.text_align {
-        CanvasTextAlign::Left => wrap,
-        CanvasTextAlign::Center => wrap.items_center(),
-        CanvasTextAlign::Right => wrap.items_end(),
-    };
-    wrap.child(
-        super::preview::render_markdown_styled(
-            v,
-            format!("canvas-text-md:{}", node.id),
-            raw,
-            (nw - 2.0 * pad_x).max(24.0),
-            style.font,
-            font_px,
-            ink,
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    base_hash.hash(&mut h);
+    node.id.hash(&mut h);
+    nw.to_bits().hash(&mut h);
+    nh.to_bits().hash(&mut h);
+    raw.hash(&mut h);
+    hash_node_style(&style, &mut h);
+    rune::memo(format!("canvas-text-memo:{}", node.id), h.finish(), move || {
+        let align = match style.text_align {
+            CanvasTextAlign::Left => rune::Align::Start,
+            CanvasTextAlign::Center => rune::Align::Center,
+            CanvasTextAlign::Right => rune::Align::End,
+        };
+        let mut wrap = col().w_full().h_full().px(pad_x).py(pad_y).clip_rounded(0.0);
+        wrap = match style.text_align {
+            CanvasTextAlign::Left => wrap,
+            CanvasTextAlign::Center => wrap.items_center(),
+            CanvasTextAlign::Right => wrap.items_end(),
+        };
+        wrap.child(
+            super::preview::render_markdown_styled(
+                v,
+                format!("canvas-text-md:{}", node.id),
+                raw,
+                (nw - 2.0 * pad_x).max(24.0),
+                style.font,
+                font_px,
+                ink,
+            )
+            .align(align),
         )
-        .align(align),
-    )
+    })
 }
 
 /// Theme-aware text / stroke colors for Excalidraw-style canvas formatting.
@@ -3315,7 +3600,39 @@ fn sticky_tint(p: &crate::theme::Pal, name: &str) -> Color {
 /// color, background, fill style (Hachure/Cross-hatch/Solid), stroke width, stroke style
 /// (Solid/Dashed/Dotted), sloppiness (Architect/Artist/Cartoonist), edges (Sharp/Round), font,
 /// font size, and text alignment.
-fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style: CanvasNodeStyle) -> El {
+fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style: CanvasNodeStyle, base_hash: u64) -> El {
+    let p = v.p;
+    let s = v.s;
+    let c = Roles::new(p);
+    let editing_this = s.canvas.editing_text.as_ref().is_some_and(|(eid, _, _)| eid == &node.id);
+    if !editing_this {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        base_hash.hash(&mut h);
+        node.id.hash(&mut h);
+        nw.to_bits().hash(&mut h);
+        nh.to_bits().hash(&mut h);
+        node.prop_str("shape").hash(&mut h);
+        node_text(node).hash(&mut h);
+        node.prop_bool("closed").hash(&mut h);
+        node.prop_str("endHead").hash(&mut h);
+        node.prop_bool("flip").hash(&mut h);
+        if node.prop_str("shape") == Some("line") {
+            for pt in line_node_points(node) {
+                pt[0].to_bits().hash(&mut h);
+                pt[1].to_bits().hash(&mut h);
+            }
+        }
+        hash_node_style(&style, &mut h);
+        return rune::memo(format!("canvas-shape:{}", node.id), h.finish(), || {
+            shape_card_body_inner(v, node, nw, nh, style)
+        });
+    }
+    let _ = (p, c);
+    shape_card_body_inner(v, node, nw, nh, style)
+}
+
+fn shape_card_body_inner(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeStyle) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
@@ -3547,9 +3864,14 @@ fn shape_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style:
 }
 
 /// Renders a Stage 7 `type: "ink"` freehand pen stroke saved in `props.points`.
-fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeStyle) -> El {
-    let p = v.p;
-    let c = Roles::new(p);
+fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeStyle, base_hash: u64) -> El {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    base_hash.hash(&mut h);
+    node.id.hash(&mut h);
+    nw.to_bits().hash(&mut h);
+    nh.to_bits().hash(&mut h);
+    hash_node_style(&style, &mut h);
     let mut pts = Vec::new();
     if let Some(arr) = node.props.get("points").and_then(|v| v.as_array()) {
         for item in arr {
@@ -3557,18 +3879,27 @@ fn ink_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, style: CanvasNodeSty
                 && pair.len() >= 2
                 && let (Some(x), Some(y)) = (pair[0].as_f64(), pair[1].as_f64())
             {
-                pts.push([x as f32, y as f32]);
+                let px = x as f32;
+                let py = y as f32;
+                px.to_bits().hash(&mut h);
+                py.to_bits().hash(&mut h);
+                pts.push([px, py]);
             }
         }
     }
-    let stroke_col = canvas_ink_color(p, style.text_color).unwrap_or(c.accent);
-    let mut shape = Shape::new();
-    if pts.len() >= 2 {
-        shape = stroke_styled_polyline(shape, pts, style.stroke_width.ink_px(), stroke_col, style.stroke_style);
-    }
-    el().key(format!("canvas-ink:{}", node.id))
-        .size(nw, nh)
-        .child(rune::canvas(shape).size(nw, nh).inert())
+    let p = v.p;
+    let c = Roles::new(p);
+    let id = node.id.clone();
+    rune::memo(format!("canvas-ink:{id}"), h.finish(), move || {
+        let stroke_col = canvas_ink_color(p, style.text_color).unwrap_or(c.accent);
+        let mut shape = Shape::new();
+        if pts.len() >= 2 {
+            shape = stroke_styled_polyline(shape, pts, style.stroke_width.ink_px(), stroke_col, style.stroke_style);
+        }
+        el().key(format!("canvas-ink:{id}"))
+            .size(nw, nh)
+            .child(rune::canvas(shape).size(nw, nh).inert())
+    })
 }
 
 fn ink_swatch_dot(p: &crate::theme::Pal, ink: CanvasInkColor, side: f32) -> El {

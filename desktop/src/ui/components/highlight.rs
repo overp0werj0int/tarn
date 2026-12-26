@@ -361,7 +361,7 @@ impl<'a> Highlight<'a> {
     /// Applies the configured selection and independent pointer hover to `e`.
     pub fn apply(self, mut e: El) -> El {
         match self.mode {
-            PointerMode::Menu => e.selection_menu(self.p),
+            PointerMode::Menu => Selectable::selection_menu(e, self.p),
             PointerMode::Controlled { active, .. } => e.selection_when_with(self.style, active),
             PointerMode::Input { active, zone } => {
                 if active == Some(false) {

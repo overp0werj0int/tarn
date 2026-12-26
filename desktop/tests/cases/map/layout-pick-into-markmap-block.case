@@ -1,6 +1,6 @@
 Picking Up adds one line to a markmap block, under its other options.
 note: Plan.md
-events: key:m+cmd@0.3 tap:map-layout@0.8 tap:layout-up@1.4 key:s+cmd@2.2
+events: key:m+cmd@0.3 tap:mode-menu-btn@0.8 tap:layout-up@1.4 key:s+cmd@2.2
 --- before
 ---
 markmap:

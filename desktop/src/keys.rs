@@ -601,12 +601,20 @@ fn layer_key(s: &mut App, kind: Kind, ev: &KeyEvent, tx: &mut Tx) -> bool {
             return true;
         }
         if kind == Kind::Layouts {
-            let (ctx, id) = match s.mode {
-                crate::app::Mode::Preview => (Ctx::Reader, "reader.layout"),
-                crate::app::Mode::Board => (Ctx::Board, "board.layout"),
-                _ => (Ctx::Map, "map.layout"),
-            };
-            if s.keymap.lookup(ctx, ev).iter().any(|a| a.id == id) {
+            if s.is_canvas_tab() && s.canvas.picker_node.is_some() {
+                if !crate::focus::chord(ev)
+                    && matches!(&ev.key, rune::Key::Text(t) if t.eq_ignore_ascii_case("l"))
+                {
+                    s.close_layer(tx);
+                    return true;
+                }
+            } else if let Some((ctx, id)) = match s.mode {
+                crate::app::Mode::Preview => Some((Ctx::Reader, "reader.layout")),
+                crate::app::Mode::Map => Some((Ctx::Map, "map.layout")),
+                crate::app::Mode::Board => Some((Ctx::Board, "board.layout")),
+                crate::app::Mode::Source | crate::app::Mode::Edit => None,
+            } && s.keymap.lookup(ctx, ev).iter().any(|a| a.id == id)
+            {
                 s.close_layer(tx);
                 return true;
             }

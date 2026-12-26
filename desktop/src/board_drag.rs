@@ -279,30 +279,10 @@ pub fn ease_out(t: f32) -> f32 {
 
 impl App {
     /// Pointer position relative to `board-canvas`'s top-left corner in unscaled board-local
-    /// coordinates. When mounted inside a Canvas card (`ViewId::Card`), converts window coordinates
-    /// through the live canvas camera (`canvas_win_to_world`) so card and column drags stay exact
-    /// under any canvas pan or zoom.
+    /// coordinates. Uses `ViewportBounds::window_to_local` (`on_drawn_layout_tx`) so drags stay
+    /// exact across Primary, Peek, Beside, and Canvas cards under any live pan or zoom.
     pub(crate) fn board_point(&self, d: &Drag) -> [f32; 2] {
-        let [wx, wy] = d.window_point();
-        let v = self.board.layout.borrow().view;
-        if let crate::note_view::ViewId::Card(ref cid) = self.active_view
-            && let Some(doc) = &self.canvas.doc
-            && let Some(node) = doc.nodes.iter().find(|n| n.id == *cid)
-        {
-            let world = self.canvas_win_to_world([wx, wy]);
-            let body_off = self
-                .canvas
-                .card_body_origins
-                .borrow()
-                .get(cid)
-                .map(|b| [v[0] - b[0], v[1] - b[1]])
-                .unwrap_or([0.0, 0.0]);
-            return [
-                world[0] - (node.x as f32 + body_off[0]),
-                world[1] - (node.y as f32 + 28.0 + body_off[1]),
-            ];
-        }
-        [wx - v[0], wy - v[1]]
+        self.board.layout.borrow().bounds.window_to_local(d.window_point(), self.effective_view_zoom())
     }
 
     /// True when the active hold's page context has changed (note, text revision, vault, lock

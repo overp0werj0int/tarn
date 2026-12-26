@@ -58,6 +58,7 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     let e = style.size;
     let ink = crate::writer::Ink::new(&c);
     let (spans, strikes, hangs) = s.sheet_spans(&sh.edit.text, e, &ink);
+    let layouts = super::editor::line_layouts(&sh.edit.text, &hangs, gutter, style, &spans);
     let input = text_input(&sh.edit, style)
         .key(EDITOR)
         .w(measure + gutter)
@@ -73,7 +74,7 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
         .on_input_change(|s: &mut App, _| s.ac_after_edit())
         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_paste, |s| s.paste_content(content, tx)))
         .on_input_key(on_sheet_key);
-    let input = super::editor::with_edit_menu(input, EDITOR).paragraph_styles(super::editor::paragraph_styles(&hangs, gutter));
+    let input = super::editor::with_edit_menu(input, EDITOR).line_layouts(layouts);
     let scroll_state = sh.scroll.clone();
     col()
         .key("sheet-scroll")
@@ -684,17 +685,18 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     }
 
     let ac_pop = card.editing.then(|| super::editor::ac_popover_for(v, crate::writer::AcTarget::Sheet, None)).flatten();
-    Card { el: frame, plane: Some(col().center().child(sheet_drag(v.p)).children(ac_pop)) }
+    Card { el: frame, plane: Some(col().center().child(sheet_drag(v)).children(ac_pop)) }
 }
 
 /// Shared window-drag strip for both `card_sheet` and `edit_sheet` (`SHEET-015`).
-fn sheet_drag(p: &theme::Pal) -> El {
+fn sheet_drag(v: V) -> El {
     row()
         .key("sheet-drag")
+        .modal_exempt(v.s.layer_is(crate::layer::Kind::Sheet))
         .pin(Some(0.0), Some(0.0), Some(0.0), None)
         .h(super::titlebar::BAR_H)
         .window_drag()
-        .child(dots(p).ml(14.0).mt(super::titlebar::BAR_H / 2.0 - 6.0))
+        .child(dots(v.p).ml(14.0).mt(super::titlebar::BAR_H / 2.0 - 6.0))
 }
 
 /// Standard Edit Sheet over the reader, map, or board column heading (`SHEET-015` to `SHEET-031`).
@@ -794,7 +796,7 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
 
     // SHEET-015: the scrim takes every click and wheel, and only moving the window stays live.
     let ac_pop = super::editor::ac_popover_for(v, crate::writer::AcTarget::Sheet, None);
-    Card { el: card, plane: Some(col().center().child(sheet_drag(v.p)).children(ac_pop)) }
+    Card { el: card, plane: Some(col().center().child(sheet_drag(v)).children(ac_pop)) }
 }
 
 /// Keys in the sheet's editor (SHEET-033 to SHEET-037): autocomplete first, then the sheet's own,

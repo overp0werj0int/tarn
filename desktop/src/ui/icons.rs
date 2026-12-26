@@ -323,83 +323,11 @@ pub fn keycap_icon(tok: &str) -> Option<&'static Icon> {
     }
 }
 
-// Layout icons: the root a block, its branches blocks at the ends of the curves that join them,
-// drawn to Phosphor's regular weight (14 units of stroke on 256). One per map layout (MAP-089).
+// Layout icon used by the Command Palette and Canvas card menu (`Change view & layout…`).
 pub static LAYOUT_RIGHT: Icon = Icon {
     name: "LAYOUT_RIGHT",
     view: 256.0,
     body: r#"<g fill="currentColor"><rect x="16" y="104" width="56" height="48" rx="12"/><rect x="160" y="32" width="80" height="32" rx="10"/><rect x="160" y="112" width="80" height="32" rx="10"/><rect x="160" y="192" width="80" height="32" rx="10"/></g><path d="M72 128C116 128 116 48 160 48M72 128C116 128 116 128 160 128M72 128C116 128 116 208 160 208" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>"#,
-};
-pub static LAYOUT_LEFT: Icon = Icon {
-    name: "LAYOUT_LEFT",
-    view: 256.0,
-    body: r#"<g fill="currentColor"><rect x="184" y="104" width="56" height="48" rx="12"/><rect x="16" y="32" width="80" height="32" rx="10"/><rect x="16" y="112" width="80" height="32" rx="10"/><rect x="16" y="192" width="80" height="32" rx="10"/></g><path d="M184 128C140 128 140 48 96 48M184 128C140 128 140 128 96 128M184 128C140 128 140 208 96 208" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>"#,
-};
-pub static LAYOUT_BOTH: Icon = Icon {
-    name: "LAYOUT_BOTH",
-    view: 256.0,
-    body: r#"<g fill="currentColor"><rect x="96" y="104" width="64" height="48" rx="12"/><rect x="176" y="36" width="64" height="32" rx="10"/><rect x="176" y="188" width="64" height="32" rx="10"/><rect x="16" y="36" width="64" height="32" rx="10"/><rect x="16" y="188" width="64" height="32" rx="10"/></g><path d="M160 128C172 128 168 52 176 52M160 128C172 128 168 204 176 204M96 128C84 128 88 52 80 52M96 128C84 128 88 204 80 204" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>"#,
-};
-pub static LAYOUT_DOWN: Icon = Icon {
-    name: "LAYOUT_DOWN",
-    view: 256.0,
-    body: r#"<g fill="currentColor"><rect x="88" y="24" width="80" height="48" rx="12"/><rect x="16" y="192" width="64" height="32" rx="10"/><rect x="96" y="192" width="64" height="32" rx="10"/><rect x="176" y="192" width="64" height="32" rx="10"/></g><path d="M128 72C128 132 48 132 48 192M128 72C128 132 128 132 128 192M128 72C128 132 208 132 208 192" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>"#,
-};
-pub static LAYOUT_UP: Icon = Icon {
-    name: "LAYOUT_UP",
-    view: 256.0,
-    body: r#"<g fill="currentColor"><rect x="88" y="184" width="80" height="48" rx="12"/><rect x="16" y="32" width="64" height="32" rx="10"/><rect x="96" y="32" width="64" height="32" rx="10"/><rect x="176" y="32" width="64" height="32" rx="10"/></g><path d="M128 184C128 124 48 124 48 64M128 184C128 124 128 124 128 64M128 184C128 124 208 124 208 64" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"/>"#,
-};
-
-/// The icon for a map layout, which the title bar's button shows for the note's own.
-pub fn icon_of(layout: crate::map::Layout) -> &'static Icon {
-    use crate::map::Layout;
-    match layout {
-        Layout::Right => &LAYOUT_RIGHT,
-        Layout::Left => &LAYOUT_LEFT,
-        Layout::Both => &LAYOUT_BOTH,
-        Layout::Down => &LAYOUT_DOWN,
-        Layout::Up => &LAYOUT_UP,
-    }
-}
-
-// Board layout icons: drawn to Phosphor's regular weight (14 units of stroke on 256).
-pub static LAYOUT_COLUMNS: Icon = Icon {
-    name: "LAYOUT_COLUMNS",
-    view: 256.0,
-    body: r#"<g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><rect x="28" y="40" width="52" height="160" rx="12"/><rect x="102" y="40" width="52" height="116" rx="12"/><rect x="176" y="40" width="52" height="176" rx="12"/></g>"#,
-};
-pub static LAYOUT_DITHER: Icon = Icon {
-    name: "LAYOUT_DITHER",
-    view: 256.0,
-    body: r#"<g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round"><circle cx="128" cy="128" r="96" stroke-dasharray="20 22"/><circle cx="128" cy="128" r="56" stroke-dasharray="16 20"/><path d="M128 32V72M224 128H184M128 224V184M32 128H72"/></g><circle cx="128" cy="128" r="22" fill="currentColor"/>"#,
-};
-pub static LAYOUT_AMOEBA: Icon = Icon {
-    name: "LAYOUT_AMOEBA",
-    view: 256.0,
-    body: r#"<g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><path d="M132 34C186 30 226 70 220 124C214 176 178 224 122 220C68 216 30 174 36 122C42 74 78 38 132 34Z"/><path d="M130 74C162 72 184 96 180 128C176 160 156 184 124 180C94 176 74 152 78 122C82 94 98 76 130 74Z" stroke-dasharray="2 22"/></g><circle cx="128" cy="128" r="22" fill="currentColor"/>"#,
-};
-
-/// The icon for a board layout, shown in the title bar's Layout button.
-pub fn board_icon_of(layout: crate::board::Layout) -> &'static Icon {
-    use crate::board::Layout;
-    match layout {
-        Layout::Columns => &LAYOUT_COLUMNS,
-        Layout::Dither => &LAYOUT_DITHER,
-        Layout::Amoeba => &LAYOUT_AMOEBA,
-    }
-}
-
-// Preview layout icons: Default (clean reading column) and Typeset (Onyx book page + right sidenotes).
-pub static LAYOUT_PREVIEW_DEFAULT: Icon = Icon {
-    name: "LAYOUT_PREVIEW_DEFAULT",
-    view: 256.0,
-    body: r#"<g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><rect x="40" y="28" width="176" height="200" rx="16"/><path d="M76 76H156M76 116H180M76 148H180M76 180H140"/></g>"#,
-};
-pub static LAYOUT_PREVIEW_TYPESET: Icon = Icon {
-    name: "LAYOUT_PREVIEW_TYPESET",
-    view: 256.0,
-    body: r#"<g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><rect x="28" y="28" width="200" height="200" rx="16"/><path d="M72 68H152M58 108H146M58 140H146M58 172H132M174 108H200M174 128H196M174 166H200"/></g>"#,
 };
 
 // Canvas toolbar icons (Phosphor-style 256x256 geometric strokes)
@@ -635,15 +563,6 @@ pub static DRAW_TO_SHAPE: Icon = Icon {
     view: 256.0,
     body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M44,120 V196 A16,16 0 0,0 60,212 H152 A16,16 0 0,0 168,196 V140"/><path d="M44,120 A16,16 0 0,1 60,104 H104"/><path d="M180,36 L190,68 L222,78 L190,88 L180,120 L170,88 L138,78 L170,68 Z" fill="currentColor" stroke-width="10"/></g>"#,
 };
-
-/// The icon for a preview layout, shown in the title bar's Layout button.
-pub fn preview_icon_of(layout: crate::front_matter::PreviewLayout) -> &'static Icon {
-    use crate::front_matter::PreviewLayout;
-    match layout {
-        PreviewLayout::Default => &LAYOUT_PREVIEW_DEFAULT,
-        PreviewLayout::Typeset => &LAYOUT_PREVIEW_TYPESET,
-    }
-}
 
 /// The icon for a sidebar note sort order, shared by the sort trigger and sort menu.
 pub fn note_sort_icon_of(sort: crate::sidebar::NoteSort) -> &'static Icon {

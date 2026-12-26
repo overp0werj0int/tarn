@@ -9,7 +9,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Color, El, Key, KeyEvent, LineFill, ParagraphStyle, Span, TextEdit, TextHighlight, Tx, col, el, text_input};
+use rune::{Color, El, Key, KeyEvent, LineFill, LineLayout, Span, TextEdit, TextHighlight, Tx, col, el, text_input};
 
 use super::V;
 use super::components::Hint;
@@ -478,21 +478,10 @@ fn wrap_wysiwym(v: V, look: &Look, page_col: El) -> El {
     }
 }
 
-/// True when `ln` begins a Markdown list item (`- `, `* `, `+ `, `1. `, `1) `).
-fn is_list_item_line(ln: &str) -> bool {
-    let trimmed = ln.trim_start_matches([' ', '\t']);
-    let bytes = trimmed.as_bytes();
-    if bytes.len() >= 2 && matches!(bytes[0], b'-' | b'*' | b'+') && matches!(bytes[1], b' ' | b'\t') {
-        return true;
-    }
-    let digits = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
-    digits > 0 && digits <= 9 && bytes.get(digits).is_some_and(|&c| c == b'.' || c == b')') && bytes.get(digits + 1).is_some_and(|&c| c == b' ' || c == b'\t')
-}
+type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<LineLayout>, Vec<rune::SpanCorner>);
 
-type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<ParagraphStyle>, Vec<rune::SpanCorner>);
-
-/// Unified line height and vertical rhythm calculation for active WYSIWYM blocks, matching
-/// Preview (`page.rs` + `ui/preview.rs`) across headings, paragraphs, lists, quotes, code fences,
+/// Unified styling and hanging-mark layout for active WYSIWYM blocks, matching Preview
+/// (`page.rs` + `ui/preview.rs`) across headings, paragraphs, lists, quotes, code fences,
 /// and horizontal rules so flipping between rendered and live-editing causes no vertical jump.
 fn wysiwym_block_styling(
     text: &str,
@@ -500,29 +489,18 @@ fn wysiwym_block_styling(
     ink: &Ink,
     c: &Roles,
     gutter: f32,
-    active_block: Option<&Block>,
+    base_style: rune::TextStyle,
     resolves: &dyn Fn(&str) -> bool,
 ) -> BlockStyling {
     let b = look.b;
-    let body_lh = page::line(b, look.lead);
     let q_size = page::quote_size(b);
-    let q_lh = page::line(q_size, look.lead);
     let c_size = page::code_size(b);
-    let c_lh = page::line(c_size, 1.5);
-    let is_list_block = matches!(active_block.map(|bl| &bl.kind), Some(Kind::List(_)));
-    let list_tight = match active_block.map(|bl| &bl.kind) {
-        Some(Kind::List(l)) => l.tight,
-        _ => !text.split('\n').any(|l| l.trim().is_empty()),
-    };
-    let list_tight_gap = page::r(b * 0.3);
-    let list_loose_gap = page::r(b * 0.75);
-    let is_rule_block = matches!(active_block.map(|bl| &bl.kind), Some(Kind::Rule));
     let heading_weight = |level: usize| -> f32 { look.heading_weight(level) };
 
     let mut spans = Vec::new();
     let mut strikes = Vec::new();
     let mut line_fills = Vec::new();
-    let mut para_styles = Vec::new();
+    let mut line_layouts = Vec::new();
     let mut code_corners = Vec::new();
 
     let mut st = LineState::default();
@@ -532,7 +510,6 @@ fn wysiwym_block_styling(
         let line_end = at + ln.len();
         let in_fence_before = matches!(st.block, LineBlock::Fence(_, _));
         let (styled, next_st) = writer::line(ln, i == 0, st, b, ink, resolves);
-        let is_fence_open = !in_fence_before && matches!(next_st.block, LineBlock::Fence(_, _));
         let is_fence_line = in_fence_before || matches!(next_st.block, LineBlock::Fence(_, _));
         let heading = writer::atx(ln);
         let is_quote = writer::quote(ln).is_some();
@@ -544,6 +521,7 @@ fn wysiwym_block_styling(
         });
 
         let code_ranges = &styled.code_spans;
+        let line_span_start = spans.len();
         for mut sp in styled.spans {
             let local_start = sp.start as usize;
             let local_end = sp.end as usize;
@@ -583,58 +561,37 @@ fn wysiwym_block_styling(
             line_fills.push(LineFill::new(at, line_end).left_bar(2.5, crate::roles::mix(c.accent, c.bg, 0.35)));
         }
 
-        let mut ps = writer::paragraph_style(styled.hang, gutter);
-        if let Some((_, h_lh, _)) = heading_override {
-            ps = ps.line_height(h_lh);
-        } else if is_fence_line {
-            ps = ps.line_height(c_lh);
-            let _ = is_fence_open;
-        } else if is_rule_block && lines.len() == 1 {
-            ps = ps.line_height(page::r(b * 1.2));
-        } else if is_quote {
-            if ln.trim() == ">" && i > 0 {
-                ps = ps.line_height(page::r(b * 0.85));
-            } else {
-                ps = ps.line_height(q_lh);
-            }
-        } else if is_list_block {
-            if !list_tight && ln.trim().is_empty() && i > 0 {
-                ps = ps.line_height(list_loose_gap);
-            } else {
-                ps = ps.line_height(body_lh);
-                if list_tight && i > 0 && is_list_item_line(ln) {
-                    ps = ps.space_above(list_tight_gap);
-                }
-            }
+        let local_spans: Vec<Span> = if styled.hang.1 > 0 {
+            spans[line_span_start..]
+                .iter()
+                .map(|s| Span { start: s.start - at as u32, end: s.end - at as u32, ..s.clone() })
+                .collect()
         } else {
-            ps = ps.line_height(body_lh);
-        }
-        para_styles.push(ps);
+            Vec::new()
+        };
+        line_layouts.push(writer::line_layout(ln, styled.hang, gutter, base_style, &local_spans));
 
         st = next_st;
         at = line_end + 1;
     }
 
-    (spans, strikes, line_fills, para_styles, code_corners)
+    (spans, strikes, line_fills, line_layouts, code_corners)
 }
 
-/// Estimates the height of the active `text_input` at `width` using the same unified `style` and
-/// `para_styles` passed to Rune, so image companion frames reserve the exact remaining height.
+/// Estimates the height of the active `text_input` at `width` using the same unified `style`
+/// passed to Rune, so image companion frames reserve the exact remaining height.
 fn measure_active_input_height(
     text: &str,
     style: rune::TextStyle,
     spans: &[Span],
-    para_styles: &[ParagraphStyle],
     width: f32,
 ) -> f32 {
     let default_lh = style.line_height;
     let mut total = 0.0f32;
     let mut at = 0usize;
-    for (i, ln) in text.split('\n').enumerate() {
+    for ln in text.split('\n') {
         let end = at + ln.len();
-        let ps = para_styles.get(i).copied().unwrap_or_default();
         let lh = {
-            // Match line_height set on `ps` by measuring wrapped lines against the active style.
             let line_spans: Vec<Span> = spans
                 .iter()
                 .filter_map(|s| {
@@ -647,7 +604,6 @@ fn measure_active_input_height(
             let m = rune::text::measure(sample, &line_spans, style, Some(width));
             m.1.max(default_lh)
         };
-        let _ = ps;
         total += lh;
         at = end + 1;
     }
@@ -699,8 +655,8 @@ fn active_block_row(
     let style = wysiwym_base_style(look, block_text, active_block);
     let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(room) };
     let resolves = |t: &str| s.names.resolve(t).is_some();
-    let (spans, strikes, line_fills, para_styles, code_corners) = wysiwym_block_styling(block_text, look, &ink, c, gutter, active_block, &resolves);
-    let input_h = measure_active_input_height(block_text, style, &spans, &para_styles, width);
+    let (spans, strikes, line_fills, line_layouts, code_corners) = wysiwym_block_styling(block_text, look, &ink, c, gutter, style, &resolves);
+    let input_h = measure_active_input_height(block_text, style, &spans, width);
     let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
 
     let mut marks = Vec::new();
@@ -779,7 +735,7 @@ fn active_block_row(
         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
         .on_input_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| on_wysiwym_key(s, ev, tx)));
     let input = if is_primary { with_edit_menu(input, "editor") } else { input }
-        .paragraph_styles(para_styles)
+        .line_layouts(line_layouts)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.field_laid_out(r, tx)));
 
     // Whisper-quiet 2 pt accent rail placed outside the full hanging gutter so it always sits

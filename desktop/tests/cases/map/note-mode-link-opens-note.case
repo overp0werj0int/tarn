@@ -3,7 +3,7 @@ note: Plan.md
 scene: note
 events: key:m+cmd@0.3 key:Right@0.8 key:Enter+cmd@1.1
 expect: text:crumb: 'Other Single file'
-expect: label:mode-menu-btn: 'Display mode: Preview'
+expect: label:mode-menu-btn: 'Display mode: Preview · Default'
 expect: rect:open-notes: [{any}]
 --- before
 # Plan

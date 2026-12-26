@@ -683,9 +683,10 @@ pub struct App {
     pub map: crate::map_app::MapState,
     /// Board mode's state: hold/drag, layout rects, scroll offsets (`crate::board_app`).
     pub board: crate::board_app::BoardState,
-    /// Right edge of the active titlebar Layout button (`map-layout` or `board-layout`),
-    /// anchoring the shared `Layer::Layouts` picker directly below it.
+    /// Right and bottom edges of the titlebar `mode-menu-btn` pill, anchoring the unified
+    /// `Layer::Layouts` popover directly below it.
     pub(crate) layout_button_right: f32,
+    pub(crate) layout_button_bottom: f32,
     /// Note mode's Open list: the notes opened as files, by full path, in order. Each is a
     /// vault of its own, rooted at its folder; the one shown is `vault`, read again from disk
     /// each time it is shown.
@@ -1001,6 +1002,7 @@ pub fn init() -> App {
         map: Default::default(),
         board: Default::default(),
         layout_button_right: 0.0,
+        layout_button_bottom: 0.0,
         tab_gen: 0,
         tab_slide: 0,
         mode_swapped: false,
@@ -3193,18 +3195,6 @@ impl App {
             self.close_layer(tx);
         } else if !self.shelf().is_empty() {
             self.open_menu(crate::layer::MenuOf::OpenTabs, pos, tx);
-        }
-    }
-
-    /// Opens or toggles the top-bar display mode dropdown anchored at `pos`.
-    pub fn toggle_mode_menu(&mut self, pos: (f32, f32), tx: &mut Tx) {
-        if self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::DisplayMode)) {
-            self.close_layer(tx);
-        } else if self.active_layout().is_some_and(crate::layout::Layout::is_file) && !self.active_locked() {
-            if self.drawer().is_some() {
-                self.close_layers(tx);
-            }
-            self.open_menu(crate::layer::MenuOf::DisplayMode, pos, tx);
         }
     }
 

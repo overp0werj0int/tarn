@@ -8,7 +8,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Color, ParagraphStyle, Span, TextEdit, Tx};
+use rune::{Color, LineLayout, Span, TextEdit, TextStyle, Tx};
 
 use crate::app::{App, Mode, TextKey};
 use crate::layer::MenuOf;
@@ -82,7 +82,8 @@ struct Assembled {
     strikes: Vec<(usize, usize, Option<Color>)>,
     hangs: Vec<(usize, usize)>,
     para_gutter: u32,
-    para_styles: Vec<ParagraphStyle>,
+    ed_style: TextStyle,
+    line_layouts: Vec<LineLayout>,
 }
 
 struct CachedHeadings {
@@ -148,7 +149,7 @@ fn ink_bits(i: &Ink) -> [u32; 40] {
 /// Spans, strike lines and each line's hanging mark (`Styled::hang`) for a whole text.
 pub type Spans = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<(usize, usize)>);
 /// Spans, strike lines and laid-out paragraph styles for a whole source note.
-pub type SourceSpans = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<ParagraphStyle>);
+pub type SourceSpans = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineLayout>);
 
 /// Full indexed assembly: spans, strikes, hangs, plus per-line byte/span/strike starts and end
 /// states for O(1)-line incremental patching on typing (`COLDPACE`).
@@ -291,27 +292,28 @@ impl App {
         }
     }
 
-    /// Ensures `wstate_of(view).assembled` holds the spans, strikes, hangs, and paragraph styles for
-    /// `view`'s note under `(e, ink, focus, gutter)`, reusing the previous assembly on unchanged frames.
-    fn ensure_assembled_of(&self, view: Option<&crate::note_view::NoteViewSpec>, e: f32, ink: &Ink, focus: Option<(usize, usize)>, gutter: f32) {
+    /// Ensures `wstate_of(view).assembled` holds the spans, strikes, hangs, and line layouts for
+    /// `view`'s note under `(e, ink, focus, gutter, style)`, reusing the previous assembly on unchanged frames.
+    fn ensure_assembled_of(&self, view: Option<&crate::note_view::NoteViewSpec>, e: f32, ink: &Ink, focus: Option<(usize, usize)>, gutter: f32, style: TextStyle) {
         let text_key = self.text_key_of(view);
         let with = (e.to_bits(), ink_bits(ink), self.names_gen);
         let gutter_bits = gutter.to_bits();
         let wstate = self.wstate_of(view);
         let mut assembled = wstate.assembled.borrow_mut();
+        let text = self.text_of(view);
         if let Some(a) = assembled.as_mut()
             && a.text_key.matches(text_key)
             && a.with == with
             && a.focus == focus
         {
-            if a.para_gutter != gutter_bits {
-                a.para_styles = crate::writer::paragraph_styles(&a.hangs, gutter);
+            if a.para_gutter != gutter_bits || a.ed_style != style {
+                a.line_layouts = crate::writer::line_layouts(text, &a.hangs, gutter, style, &a.spans);
                 a.para_gutter = gutter_bits;
+                a.ed_style = style;
             }
             return;
         }
         let cap = assembled.as_ref().map_or((0, 0, 0), |a| (a.spans.len(), a.strikes.len(), a.hangs.len()));
-        let text = self.text_of(view);
         let mut cache = wstate.cache.borrow_mut();
         if cache.with != Some(with) || cache.lines.len() > 50_000 {
             cache.lines.clear();
@@ -331,7 +333,7 @@ impl App {
             cache.lines.insert(key, v.clone());
             v
         });
-        let para_styles = crate::writer::paragraph_styles(&idx.hangs, gutter);
+        let line_layouts = crate::writer::line_layouts(text, &idx.hangs, gutter, style, &idx.spans);
         *assembled = Some(Assembled {
             text_key: text_key.to_owned(),
             e,
@@ -347,7 +349,8 @@ impl App {
             strikes: idx.strikes,
             hangs: idx.hangs,
             para_gutter: gutter_bits,
-            para_styles,
+            ed_style: style,
+            line_layouts,
         });
     }
 
@@ -428,6 +431,8 @@ impl App {
         if a.focus.is_some_and(|(fa, fb)| line_idx < fa || line_idx > fb) {
             styled = writer::fade(&styled, new_ln.len(), a.ink.ghost);
         }
+        let new_ll = (a.hangs[line_idx] != styled.hang || styled.hang.1 > 0)
+            .then(|| crate::writer::line_layout(new_ln, styled.hang, f32::from_bits(a.para_gutter), a.ed_style, &styled.spans));
         let delta_bytes = nb.len() as isize - ob.len() as isize;
         let sp_lo = a.span_starts[line_idx];
         let sp_hi = a.span_starts[line_idx + 1];
@@ -453,9 +458,9 @@ impl App {
                 *y = (*y as isize + delta_bytes) as usize;
             }
         }
-        if a.hangs[line_idx] != styled.hang {
+        if let Some(ll) = new_ll {
             a.hangs[line_idx] = styled.hang;
-            a.para_styles[line_idx] = crate::writer::paragraph_style(styled.hang, f32::from_bits(a.para_gutter));
+            a.line_layouts[line_idx] = ll;
         }
         if delta_bytes != 0 {
             for off in &mut a.line_starts[line_idx + 1..] {
@@ -475,13 +480,13 @@ impl App {
         a.text_key = new_key;
     }
 
-    /// The source's spans, strike lines, and paragraph styles for `view` (`None` = `Primary`),
+    /// The source's spans, strike lines, and line layouts for `view` (`None` = `Primary`),
     /// cached while the note text and styling inputs are unchanged (`LIVEPACE`).
-    pub fn source_spans_and_styles_of(&self, view: Option<&crate::note_view::NoteViewSpec>, e: f32, ink: &Ink, focus: Option<(usize, usize)>, gutter: f32) -> SourceSpans {
-        self.ensure_assembled_of(view, e, ink, focus, gutter);
+    pub fn source_spans_and_styles_of(&self, view: Option<&crate::note_view::NoteViewSpec>, e: f32, ink: &Ink, focus: Option<(usize, usize)>, gutter: f32, style: TextStyle) -> SourceSpans {
+        self.ensure_assembled_of(view, e, ink, focus, gutter, style);
         let a = self.wstate_of(view).assembled.borrow();
         let a = a.as_ref().expect("just assembled");
-        (a.spans.clone(), a.strikes.clone(), a.para_styles.clone())
+        (a.spans.clone(), a.strikes.clone(), a.line_layouts.clone())
     }
 
     /// The same styling for the edit sheet's few lines, uncached (SHEET-027).

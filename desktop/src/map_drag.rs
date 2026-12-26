@@ -61,10 +61,7 @@ pub struct NodeDrag {
 impl App {
     /// The canvas point under a drag's pointer.
     fn map_point(&self, d: &Drag) -> [f32; 2] {
-        let [x, y] = d.window_point();
-        let [ox, oy] = self.map.origin.get();
-        let cz = self.effective_view_zoom();
-        [(x - ox) / cz, (y - oy) / cz]
+        self.map.bounds.get().window_to_local(d.window_point(), self.effective_view_zoom())
     }
 
     /// The world point under canvas point `c`.
@@ -137,7 +134,7 @@ impl App {
                     return;
                 }
                 if let Some([x, y]) = self.map.drag_from {
-                    let cz = self.effective_view_zoom();
+                    let cz = self.map.bounds.get().screen_scale(self.effective_view_zoom());
                     if self.active_view != crate::note_view::ViewId::Primary
                         && (d.dx != 0.0 || d.dy != 0.0)
                         && let Some(v) = self.map_view_mut()

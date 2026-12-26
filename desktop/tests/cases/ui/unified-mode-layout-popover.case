@@ -1,0 +1,37 @@
+Unified mode & layout popover stays open when picking Preview or Board, swaps contextual layout tiles, closes on digit or tile layout pick, and immediately updates the titlebar pill and front matter.
+state: {"mode": "source", "right_open": false}
+events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 key:2@0.8 tap:mode-menu-btn@1.1 tap:mode-board@1.4 key:2@1.7 key:s+cmd@2.1
+expect: rect:layouts: None
+expect: state:mode: "board"
+expect: label:mode-menu-btn: 'Display mode: Board · Dither'
+expect: rect:mode-pill-sep: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+# Plan
+
+## Todo
+
+- [ ] Alpha #Work
+
+## Done
+
+- [x] Beta #Work
+--- after
+---
+kanban-plugin: board
+kanban-layout: dither
+preview-layout: typeset
+---
+
+# Plan
+
+## Todo
+
+- [ ] Alpha #Work
+
+## Done
+
+- [x] Beta #Work

@@ -132,14 +132,85 @@ pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
     from_core_styled(tarn_core::writer::fade(&to_core_styled(s), len, to_core_color(ghost)))
 }
 
-/// One line's paragraph layout style for `hang = (lead, end)` at `gutter`.
+/// One line's horizontal layout (`first_line_x`, `wrap_x`) for `hang = (lead, end)` at `gutter`.
 #[inline]
-pub fn paragraph_style((lead, end): (usize, usize), gutter: f32) -> rune::ParagraphStyle {
-    let base = rune::ParagraphStyle::new().indent(gutter);
-    if end > 0 { base.hang(end).lead(lead) } else { base }
+pub fn line_layout(
+    ln: &str,
+    (lead, end): (usize, usize),
+    gutter: f32,
+    style: rune::TextStyle,
+    line_spans: &[rune::Span],
+) -> rune::LineLayout {
+    if end == 0 {
+        return rune::LineLayout { first_line_x: gutter, wrap_x: gutter, nowrap: false };
+    }
+    let lead = lead.min(ln.len());
+    let end = end.min(ln.len());
+    if !ln.is_char_boundary(lead) || !ln.is_char_boundary(end) || end <= lead {
+        return rune::LineLayout { first_line_x: gutter, wrap_x: gutter, nowrap: false };
+    }
+    let lead_w = if lead > 0 {
+        rune::text::measure(&ln[..lead], &[], style, None).0
+    } else {
+        0.0
+    };
+    let mark_spans: Vec<rune::Span> = line_spans
+        .iter()
+        .filter_map(|s| {
+            let a = (s.start as usize).max(lead);
+            let b = (s.end as usize).min(end);
+            (a < b).then(|| rune::Span {
+                start: (a - lead) as u32,
+                end: (b - lead) as u32,
+                ..s.clone()
+            })
+        })
+        .collect();
+    let mark_w = rune::text::measure(&ln[lead..end], &mark_spans, style, None).0;
+    rune::LineLayout {
+        first_line_x: (gutter - mark_w).max(0.0),
+        wrap_x: gutter + lead_w,
+        nowrap: false,
+    }
 }
 
-/// Each line's layout in a field whose lines start `gutter` in (WR-16, WR-19, WR-22, WR-25, WR-225).
-pub fn paragraph_styles(hangs: &[(usize, usize)], gutter: f32) -> Vec<rune::ParagraphStyle> {
-    hangs.iter().map(|&h| paragraph_style(h, gutter)).collect()
+/// Each line's horizontal layout in a field whose lines start `gutter` in (WR-16, WR-19, WR-22, WR-25, WR-225).
+pub fn line_layouts(
+    text: &str,
+    hangs: &[(usize, usize)],
+    gutter: f32,
+    style: rune::TextStyle,
+    spans: &[rune::Span],
+) -> Vec<rune::LineLayout> {
+    let mut out = Vec::with_capacity(hangs.len());
+    let mut at = 0usize;
+    let mut sp_idx = 0usize;
+    for (ln, &h) in text.split('\n').zip(hangs.iter()) {
+        let end = at + ln.len();
+        while sp_idx < spans.len() && (spans[sp_idx].end as usize) <= at {
+            sp_idx += 1;
+        }
+        if h.1 == 0 {
+            out.push(rune::LineLayout { first_line_x: gutter, wrap_x: gutter, nowrap: false });
+        } else {
+            let mut local_spans = Vec::new();
+            let mut j = sp_idx;
+            while j < spans.len() && (spans[j].start as usize) < end {
+                let s = &spans[j];
+                let a = (s.start as usize).max(at);
+                let b = (s.end as usize).min(end);
+                if a < b {
+                    local_spans.push(rune::Span {
+                        start: (a - at) as u32,
+                        end: (b - at) as u32,
+                        ..s.clone()
+                    });
+                }
+                j += 1;
+            }
+            out.push(line_layout(ln, h, gutter, style, &local_spans));
+        }
+        at = end + 1;
+    }
+    out
 }

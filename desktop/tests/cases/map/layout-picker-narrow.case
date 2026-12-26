@@ -1,10 +1,11 @@
-In a narrow window the tiles wrap to three and two, and the card stays inside the window.
+In a narrow window the unified popover's mode card and 3-column 4:3 layout card stay inside the window.
 note: Plan.md
 size: 560x600
-events: key:m+cmd@0.3 tap:map-layout@0.8
-expect: rect:layouts: ~[19.0, 46.0, 384.0, 294.0] +-8
-expect: rect:layout-both: ~[35.0, 94.0, 112.0, 100.0] +-8
-expect: rect:layout-up: ~[155.0, 202.0, 112.0, 100.0] +-8
+events: key:m+cmd@0.3 tap:mode-menu-btn@0.8
+expect: rect:layouts: ~[267.5, 36.0, 196.0, 131.0] +-12
+expect: rect:layout-card: ~[71.5, 173.0, 392.0, 204.0] +-12
+expect: rect:layout-both: ~[79.5, 181.0, 120.0, 90.0] +-12
+expect: rect:layout-up: ~[207.5, 279.0, 120.0, 90.0] +-12
 --- before
 # Plan
 

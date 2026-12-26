@@ -1,8 +1,8 @@
-A locked note's map is hidden: its layout button is disabled with the reason, and L opens no picker.
+A locked note's map is hidden: its mode & layout pill is disabled, and L opens no picker.
 note: Secret.md
 events: key:m+cmd@0.3 key:L@0.8
 expect: rect:layouts: None
-expect: label:map-layout: 'Unlock the note to change its layout'
+expect: label:mode-menu-btn: 'Display mode: Map'
 --- before
 %QUIRE-LOCKED-NOTE v1 pbkdf2-sha256 600000 AAAAAAAAAAAAAAAAAAAAAA==
 

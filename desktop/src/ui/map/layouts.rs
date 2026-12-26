@@ -11,7 +11,7 @@ use crate::map_layout::{Metrics, layout};
 use crate::roles::Roles;
 use crate::ui::layouts::THUMB;
 
-const INSET: f32 = 7.0;
+const INSET: f32 = 5.0;
 
 const SAMPLE: &str = "# R\n\n## A\n\n- a\n- b\n\n## B\n\n## C\n";
 /// Both sides draws six branches, three a side, so its plate is no wider than the others' and

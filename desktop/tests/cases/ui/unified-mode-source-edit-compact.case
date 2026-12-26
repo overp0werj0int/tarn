@@ -1,0 +1,14 @@
+Picking Source or Edit inside the unified popover closes it immediately, omits the layout divider on the titlebar pill, and reopening in Edit renders a compact popover without layout tiles.
+note: Note.md
+state: {"mode": "preview"}
+events: tap:mode-menu-btn@0.2 tap:mode-edit@0.5 tap:mode-menu-btn@0.9
+expect: state:mode: "edit"
+expect: label:mode-menu-btn: 'Display mode: Edit'
+expect: rect:mode-pill-sep: None
+expect: rect:layouts: [{any}]
+expect: rect:mode-menu: [{any}]
+expect: rect:layout-tiles: None
+--- before
+# Hello
+
+Paragraph text.

@@ -40,6 +40,9 @@ pub const MENU_SEP_H: f32 = space::PX_8;
 pub enum MenuCheck {
     /// Exclusive radio option (`role="menuitemradio"`, trailing `CHECK` in fixed `16 pt` slot).
     Radio(bool),
+    /// Exclusive radio option indicated by raised row fill and accented icon without a trailing
+    /// checkmark or reserved trailing slot (e.g. unified display mode switcher).
+    Active(bool),
     /// Toggleable checkbox option (`role="menuitemcheckbox"`, trailing `CHECK` in fixed `16 pt` slot).
     Checkbox(bool),
 }
@@ -47,13 +50,17 @@ pub enum MenuCheck {
 impl MenuCheck {
     pub const fn is_checked(self) -> bool {
         match self {
-            MenuCheck::Radio(on) | MenuCheck::Checkbox(on) => on,
+            MenuCheck::Radio(on) | MenuCheck::Active(on) | MenuCheck::Checkbox(on) => on,
         }
+    }
+
+    pub const fn shows_check(self) -> bool {
+        matches!(self, MenuCheck::Radio(_) | MenuCheck::Checkbox(_))
     }
 
     pub const fn role(self) -> &'static str {
         match self {
-            MenuCheck::Radio(_) => "menuitemradio",
+            MenuCheck::Radio(_) | MenuCheck::Active(_) => "menuitemradio",
             MenuCheck::Checkbox(_) => "menuitemcheckbox",
         }
     }
@@ -203,7 +210,7 @@ struct MeasuredMenu {
 
 fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> MeasuredMenu {
     let lbl_style = nav(styles::scale::CONTROL, false);
-    let any_check = entries.iter().any(|e| matches!(e, MenuEntry::Row(it) if it.check.is_some()));
+    let any_check = entries.iter().any(|e| matches!(e, MenuEntry::Row(it) if it.check.is_some_and(MenuCheck::shows_check)));
     let any_submenu = entries.iter().any(|e| matches!(e, MenuEntry::Row(it) if it.submenu.is_some()));
     let reserve_trailing = any_check || any_submenu;
 
@@ -234,59 +241,36 @@ fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> Measure
     MeasuredMenu { w, natural_h, h, max_h, overflows, reserve_trailing, any_submenu }
 }
 
-/// Renders the unified popup menu surface (`popup_frame`, `role("menu").focus_group()`,
-/// `Highlight::menu`, `MENU_ROW` rows, fixed `16 pt` trailing check/submenu slots, trigger-aligned
-/// submenus, `vh - 32` scroll cap with native `El::scroll_fade`, and `1..9` digit shortcuts).
-/// When `at` is `Some((x, y))`, positions absolutely clamped inside `(v.vw, v.vh)`; when `None`,
-/// returns an unpositioned popup for the caller to pin (such as Palette's mode picker).
-#[allow(clippy::too_many_arguments)]
-pub fn menu_list(
-    v: V,
-    key: &str,
-    at: Option<(f32, f32)>,
-    min_w: f32,
-    head: Option<El>,
-    head_h: f32,
-    entries: Vec<MenuEntry>,
-) -> El {
-    render_menu_surface(v, key, at, min_w, head, head_h, entries, false)
+type DigitRun = (char, bool, std::rc::Rc<dyn Fn(&mut App, &mut Tx)>);
+
+struct BuiltMenuRows {
+    col: El,
+    digit_runs: Vec<DigitRun>,
+    open_submenu_spec: Option<(String, [f32; 4], MenuSubmenu, motion::InputSource)>,
 }
 
 #[allow(clippy::too_many_arguments)]
-fn render_menu_surface(
+fn build_menu_rows(
     v: V,
-    key: &str,
-    at: Option<(f32, f32)>,
-    min_w: f32,
-    head: Option<El>,
-    head_h: f32,
     entries: Vec<MenuEntry>,
+    reserve_trailing: bool,
+    any_submenu: bool,
     is_submenu: bool,
-) -> El {
+    panel_x: f32,
+    panel_w: f32,
+    start_y: f32,
+    active_sub: Option<&crate::layer::OpenSubmenu>,
+) -> BuiltMenuRows {
     let p = v.p;
-    let entries = trim_entries(entries);
     let lbl_style = nav(styles::scale::CONTROL, false);
     let icon_rest = Zone::Chrome.icon_rest(p);
     let err_ink = styles::error_ink(p);
-    let m = measure_menu(v, min_w, head_h, &entries);
-
-    let placed = at.map(|pos| {
-        if m.overflows {
-            (pos.0.min(v.vw - m.w - space::PX_8).max(space::PX_8), space::PX_16)
-        } else {
-            menu_pos(v.vw, v.vh, pos, m.w, m.h)
-        }
-    });
-    let (panel_x, panel_y) = placed.unwrap_or((0.0, 0.0));
-    let active_sub = (!is_submenu).then(|| v.s.menu().and_then(|menu| menu.submenu.clone())).flatten();
 
     let mut items_col = col().w_full().gap(space::GAP_MICRO);
-    type DigitRun = (char, bool, std::rc::Rc<dyn Fn(&mut App, &mut Tx)>);
     let mut item_idx = 0usize;
     let mut digit_runs: Vec<DigitRun> = Vec::new();
     let mut open_submenu_spec: Option<(String, [f32; 4], MenuSubmenu, motion::InputSource)> = None;
-    let head_gap = if head_h > 0.0 { space::GAP_MICRO } else { 0.0 };
-    let mut cur_y = panel_y + MENU_PAD + head_h + head_gap;
+    let mut cur_y = start_y;
 
     for entry in entries {
         match entry {
@@ -303,7 +287,7 @@ fn render_menu_surface(
                 let is_checked = it.check.is_some_and(MenuCheck::is_checked);
                 let has_sub = it.submenu.is_some();
                 let row_key = it.dyn_key.or_else(|| it.key.map(str::to_string)).unwrap_or_else(|| format!("tm-{idx}"));
-                let is_active_trigger = has_sub && active_sub.as_ref().is_some_and(|s| s.trigger_key == row_key);
+                let is_active_trigger = has_sub && active_sub.is_some_and(|s| s.trigger_key == row_key);
 
                 let text_ink = if it.destructive { err_ink } else { p.ink };
                 let ic_ink = if it.destructive {
@@ -338,8 +322,8 @@ fn render_menu_surface(
 
                 if let Some(chk) = it.check {
                     r = r.role(chk.role()).checked(chk.is_checked());
-                    if matches!(chk, MenuCheck::Radio(true)) {
-                        r = r.fill(Highlight::active_fill(p));
+                    if matches!(chk, MenuCheck::Radio(true) | MenuCheck::Active(true)) {
+                        r = r.fill(Highlight::active_fill(p)).focus_selected(true);
                     }
                 } else {
                     r = r.role("menuitem");
@@ -357,12 +341,12 @@ fn render_menu_surface(
                     r = r.child(el().ml(space::GAP_CONTROL).child(kbd(p, k)));
                 }
 
-                if m.reserve_trailing {
+                if reserve_trailing {
                     let mut slot = row()
                         .key(format!("slot:{row_key}"))
                         .size(MENU_TRAILING_SLOT, MENU_TRAILING_SLOT)
                         .center();
-                    if is_checked {
+                    if it.check.is_some_and(|c| c.shows_check() && c.is_checked()) {
                         slot = slot.child(icon(&CHECK, 13.0).color(p.acc));
                     } else if has_sub {
                         slot = slot.child(icon(&CHEVRON_RIGHT, 12.0).color(icon_rest));
@@ -370,10 +354,10 @@ fn render_menu_surface(
                     r = r.child(slot);
                 }
 
-                let fallback_rect = [panel_x + MENU_PAD, row_y, (m.w - 2.0 * MENU_PAD).max(1.0), size::MENU_ROW];
+                let fallback_rect = [panel_x + MENU_PAD, row_y, (panel_w - 2.0 * MENU_PAD).max(1.0), size::MENU_ROW];
                 if let Some(sub) = it.submenu {
                     let sub_key = sub.key.clone();
-                    if is_active_trigger && let Some(open) = &active_sub {
+                    if is_active_trigger && let Some(open) = active_sub {
                         let live_rect = v
                             .s
                             .menu()
@@ -446,7 +430,7 @@ fn render_menu_surface(
                             }
                             false
                         });
-                    if !is_submenu && m.any_submenu {
+                    if !is_submenu && any_submenu {
                         let hover_key = row_key.clone();
                         interactive = interactive
                             .on_hover_change(move |s: &mut App, inside, tx| {
@@ -472,6 +456,107 @@ fn render_menu_surface(
             }
         }
     }
+
+    BuiltMenuRows { col: items_col, digit_runs, open_submenu_spec }
+}
+
+/// Measures the natural width of a `popup_frame` wrapping [`menu_rows`] (`MENU_PAD` padding,
+/// icon, label, optional shortcut keycaps, and optional trailing slot).
+pub fn menu_rows_width(v: V, min_w: f32, entries: &[MenuEntry]) -> f32 {
+    measure_menu(v, min_w, 0.0, entries).w
+}
+
+/// Renders an embedded vertical `role("menu").focus_group()` section of canonical menu rows
+/// (`MENU_ROW` height, `Highlight::menu`, `MenuCheck::Radio`/`Active`/`Checkbox`, accent leading
+/// icons, `kbd` shortcuts, and optional `16 pt` `MENU_TRAILING_SLOT` checkmarks).
+pub fn menu_rows(v: V, key: &str, entries: Vec<MenuEntry>) -> El {
+    let entries = trim_entries(entries);
+    let reserve_trailing = entries.iter().any(|e| {
+        matches!(e, MenuEntry::Row(it) if it.check.is_some_and(MenuCheck::shows_check) || it.submenu.is_some())
+    });
+    let built = build_menu_rows(v, entries, reserve_trailing, false, false, 0.0, 0.0, 0.0, None);
+    let mut section = built.col.key(key).role("menu").focus_group();
+    if !built.digit_runs.is_empty() {
+        let digit_runs = built.digit_runs;
+        section = section.on_key(move |s: &mut App, ev: &KeyEvent, tx| {
+            if ev.mods == Mods::default()
+                && let Key::Text(ch) = &ev.key
+                && let Some(c) = ch.chars().next()
+                && ch.len() == 1
+                && let Some((_, direct, run)) = digit_runs.iter().find(|(d, _, _)| *d == c)
+            {
+                if *direct {
+                    run(s, tx);
+                } else {
+                    s.pick(&**run, tx);
+                }
+                return true;
+            }
+            false
+        });
+    }
+    section
+}
+
+/// Renders the unified popup menu surface (`popup_frame`, `role("menu").focus_group()`,
+/// `Highlight::menu`, `MENU_ROW` rows, fixed `16 pt` trailing check/submenu slots, trigger-aligned
+/// submenus, `vh - 32` scroll cap with native `El::scroll_fade`, and `1..9` digit shortcuts).
+/// When `at` is `Some((x, y))`, positions absolutely clamped inside `(v.vw, v.vh)`; when `None`,
+/// returns an unpositioned popup for the caller to pin (such as Palette's mode picker).
+#[allow(clippy::too_many_arguments)]
+pub fn menu_list(
+    v: V,
+    key: &str,
+    at: Option<(f32, f32)>,
+    min_w: f32,
+    head: Option<El>,
+    head_h: f32,
+    entries: Vec<MenuEntry>,
+) -> El {
+    render_menu_surface(v, key, at, min_w, head, head_h, entries, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_menu_surface(
+    v: V,
+    key: &str,
+    at: Option<(f32, f32)>,
+    min_w: f32,
+    head: Option<El>,
+    head_h: f32,
+    entries: Vec<MenuEntry>,
+    is_submenu: bool,
+) -> El {
+    let p = v.p;
+    let entries = trim_entries(entries);
+    let m = measure_menu(v, min_w, head_h, &entries);
+
+    let placed = at.map(|pos| {
+        if m.overflows {
+            (pos.0.min(v.vw - m.w - space::PX_8).max(space::PX_8), space::PX_16)
+        } else {
+            menu_pos(v.vw, v.vh, pos, m.w, m.h)
+        }
+    });
+    let (panel_x, panel_y) = placed.unwrap_or((0.0, 0.0));
+    let active_sub = (!is_submenu).then(|| v.s.menu().and_then(|menu| menu.submenu.clone())).flatten();
+
+    let head_gap = if head_h > 0.0 { space::GAP_MICRO } else { 0.0 };
+    let start_y = panel_y + MENU_PAD + head_h + head_gap;
+    let built = build_menu_rows(
+        v,
+        entries,
+        m.reserve_trailing,
+        m.any_submenu,
+        is_submenu,
+        panel_x,
+        m.w,
+        start_y,
+        active_sub.as_ref(),
+    );
+    let items_col = built.col;
+    let digit_runs = built.digit_runs;
+    let open_submenu_spec = built.open_submenu_spec;
 
     let mut body = if m.overflows {
         let scroll_max_h = (m.max_h - 2.0 * MENU_PAD - head_h - head_gap).max(size::MENU_ROW);

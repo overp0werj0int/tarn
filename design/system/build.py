@@ -236,12 +236,12 @@ def components():
         '<span class="q-seg"><span style="width:24px;height:24px;padding:0;justify-content:center">−</span><span style="height:24px;padding:0 10px;color:var(--q-ink);font-weight:500">16 px</span><span style="width:24px;height:24px;padding:0;justify-content:center">+</span></span>',
         [("Composition", "Two IconButton::text(Sm) buttons flanking a tabular readout inside a p.side track (radius FIELD)"),
          ("Disabled", "min/max bounds disable decrement/increment cleanly"), ("Used in", "Settings → Editor font size")]))
-    c.append(comp("choice", "Choice card, choice pill and checkbox", "ui/components/choice.rs CheckboxSize / choice_card / choice_pill",
+    c.append(comp("choice", "Choice card, choice pill and checkbox", "ui/components/choice.rs CheckboxSize / choice_card / tonal_choice_card / choice_pill",
         '<span class="q-btn q-btn-outline" style="height:28px;border-color:var(--q-acc);background:var(--q-soft);color:var(--q-acc)">Selected pill</span>'
         '<span class="q-btn q-btn-outline" style="height:28px">Idle pill</span>'
         '<span class="q-task"><i></i>Open</span><span class="q-task is-done"><i></i>Done</span>',
         [("CheckboxSize (max 2)", "Sm 14 × 14 (default checkbox_box: UI lists, Board subtasks/tags, Tag Picker, MCP tools, inline prose & map tasks); Md 16 × 16 (larger standalone form checkboxes); fixed 1 pt CHECKBOX_STROKE_W border across every size"),
-         ("choice_card", "Bordered radio card (radius FIELD, Highlight::chrome, p.soft + 1.5 pt p.acc selected): Settings themes, fonts, sync providers, Map Layout Picker"),
+         ("choice_card & tonal_choice_card", "Bordered radio card (choice_card: Settings themes, fonts, sync providers) and borderless tonal grid card (tonal_choice_card: unified mode & layout popover, opaque tonal_card_bg idle surface, accent wash + flush 1.5 pt readable accent border when active)"),
          ("choice_pill", "28 pt selectable pill (radius CONTROL, radio or multi-select): Settings accent theme, sync regions, MCP folders")]))
     c.append(comp("status.toggle", "Task status toggle pill", "ui/components/status_toggle.rs status_toggle",
         '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px"><i style="display:inline-block;width:6px;height:6px;border-radius:999px;border:1.5px solid var(--q-mute)"></i>Open</span>'
@@ -266,7 +266,7 @@ def components():
          ("Typography & ink parity", "10 pt Inter Variable Regular (7.28 pt cap-height, ~0.92 pt stroke, symmetric asc-cap == desc) paired with 10.24 pt centered geometric keycap SVGs (200/256 ink = 8.00 pt, 0.96 pt stroke)"),
          ("Casing & Shift rule", "All letter keycaps display as uppercase capitals, and any shifted shortcut displays the ⇧ icon explicitly (b → B, B → ⇧ B, g g → G G, M → ⇧ M); never bare lowercase or implicit Shift"),
          ("Radius", "4 (INNER)"), ("Fill and edge", "raised; 1 hairline"), ("Ink", "panel dim, at least 4.5:1"),
-         ("Helpers", "Keycap::new(), Keycap::chord(), kbd(), kbd_spacer(), kbd_measure_w(), key_hint()")]))
+         ("Helpers", "Keycap::new(), Keycap::active(bool) (solid p.button fill + p.on_acc numeral for active layout tile badges), kbd(), kbd_spacer(), kbd_measure_w(), key_hint()")]))
     c.append(comp("tooltip", "Tooltip", "ui/components/tooltip.rs tooltip_look",
         '<span class="q-tooltip">Find in note</span><span class="q-tooltip">Show preview</span><span class="q-tooltip">Reveal folder in sidebar</span>',
         [("Surface", "floating pill surface: opaque page colour, 1 pt p.line border, Elevation::Toolbar"),
@@ -285,7 +285,7 @@ def components():
         [("Variants (max 2)", "Framed(InputSize::Panel | Dialog) for Sidebar & Settings Shortcuts; Header (bottom-hairline modal row) for Palette, Tag Picker & Help"),
          ("Clear button", "Unified inline IconButton(Sm) with FocusRing::Inset when query is non-empty"),
          ("Slots", "Optional custom leading slot (Palette mode badge / Tag Picker removable chips) and trailing slot (key hint)")]))
-    c.append(comp("menu", "Menu and confirm popover", "ui/components/menu.rs menu_list / confirm_popover; ui/menu.rs",
+    c.append(comp("menu", "Menu and confirm popover", "ui/components/menu.rs menu_list / menu_rows / menu_rows_width / confirm_popover; ui/menu.rs",
         f'<span class="q-menu"><span class="q-mrow"><i class="q-mic">{G14}</i>Rename<span class="q-kbd q-kbd-c q-mkbd">F2</span></span>'
         f'<span class="q-mrow is-hover"><i class="q-mic">{G14}</i>Move to folder…</span>'
         f'<span class="q-msep"></span>'

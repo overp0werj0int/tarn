@@ -1307,7 +1307,7 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
     } else {
         hang_gutter(e).min((room - 12.0).max(0.0))
     };
-    let (spans, strikes, para_styles) = s.source_spans_and_styles_of(v.view, e, &ink, focus, gutter);
+    let (spans, strikes, line_layouts) = s.source_spans_and_styles_of(v.view, e, &ink, focus, gutter, style);
     let mut marks = Vec::new();
     // Typewriter scrolling centres this character's line (WR-88).
     let at = if caret < doc.len() {
@@ -1414,7 +1414,7 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
     // direction of its own first strong character.
     let sc_menu = sc.clone();
     let input = with_edit_menu_in(input, v.key("editor"), sc_menu)
-        .paragraph_styles(para_styles)
+        .line_layouts(line_layouts)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.field_laid_out(r, tx)));
     let inner_child = if is_primary {
         super::focus::note_box(el().w_full()).child(input)
@@ -1424,7 +1424,7 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
     el().key(v.key("source")).w(width + gutter).ml(-gutter).pt(pad_top).child(inner_child)
 }
 
-pub(crate) use crate::writer::{hang_gutter, paragraph_styles};
+pub(crate) use crate::writer::{hang_gutter, line_layouts};
 
 /// Tarn's own menu on a right-click in field `key` where Rune has no native one, as on Linux
 /// (WR-135, SHEET-032). Elsewhere the field keeps Rune's menu, spelling included.
@@ -1631,6 +1631,7 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
         super::components::popup_frame(el(), v.p)
             .radius(super::tokens::radius::DIALOG)
             .key("ac-pop")
+            .modal_exempt(v.s.layer_is(crate::layer::Kind::Sheet))
             .pin(Some(x), Some(y), None, None)
             .w(POP_W)
             .padding(PAD)

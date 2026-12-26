@@ -50,10 +50,10 @@ pub struct CanvasOverview<'a> {
     items: Vec<OverviewItem>,
     /// Current viewport in world coordinates `[x, y, w, h]`.
     viewport: [f32; 4],
-    /// Optional GPU live offset for the viewport indicator frame so panning never needs a rebuild.
-    live_viewport: Option<&'a Live<[f32; 2]>>,
-    /// Optional callback receiving `[x0, y0, ox, oy, scale]` so callers can sync `live_viewport`.
-    on_xform: Option<Box<dyn FnOnce([f32; 5]) + 'a>>,
+    /// Optional GPU live rect `[x, y, w, h]` for the viewport indicator frame so pan and zoom never need a rebuild.
+    live_viewport: Option<&'a Live<[f32; 4]>>,
+    /// Optional callback receiving `[x0, y0, ox, oy, scale, w, h]` so callers can sync `live_viewport`.
+    on_xform: Option<Box<dyn FnOnce([f32; 7]) + 'a>>,
     on_pan: Option<PanHandler>,
 }
 
@@ -81,11 +81,11 @@ impl<'a> CanvasOverview<'a> {
         self
     }
 
-    /// Drives the viewport indicator frame position via a `Live<[f32; 2]>` offset (`N1`).
+    /// Drives the viewport indicator frame rect via a `Live<[f32; 4]>` binding (`N1`).
     pub fn live_viewport(
         mut self,
-        live: &'a Live<[f32; 2]>,
-        on_xform: impl FnOnce([f32; 5]) + 'a,
+        live: &'a Live<[f32; 4]>,
+        on_xform: impl FnOnce([f32; 7]) + 'a,
     ) -> Self {
         self.live_viewport = Some(live);
         self.on_xform = Some(Box::new(on_xform));
@@ -141,7 +141,7 @@ impl<'a> CanvasOverview<'a> {
         let ox = pad + (inner_w - bw * scale) * 0.5;
         let oy = pad + (inner_h - bh * scale) * 0.5;
         if let Some(cb) = self.on_xform {
-            cb([x0, y0, ox, oy, scale]);
+            cb([x0, y0, ox, oy, scale, w, h]);
         }
 
         let to_mini = |r: [f32; 4]| -> [f32; 4] {
@@ -167,19 +167,16 @@ impl<'a> CanvasOverview<'a> {
             shape = shape.rounded_rect(mr, 1.5, if it.selected { sel_fill } else { card_fill });
         }
 
-        // Viewport indicator frame: driven by `live_viewport` when provided so wheel/drag pan
-        // updates the frame on the GPU with zero tree diffs (`N1`).
-        let vw_mini = (self.viewport[2] * scale).clamp(6.0, w - 4.0);
-        let vh_mini = (self.viewport[3] * scale).clamp(6.0, h - 4.0);
+        // Viewport indicator frame: driven by `live_viewport` when provided so wheel/drag pan and
+        // zoom update the frame on the GPU with zero tree diffs (`N1`).
         let vp_el = if let Some(live_vp) = self.live_viewport {
             Some(
                 el().key(format!("{}-vp", self.key))
                     .pin(Some(0.0), Some(0.0), None, None)
-                    .size(vw_mini, vh_mini)
                     .radius(2.0)
                     .fill(c.accent.alpha(0.08))
                     .border(1.25, c.accent)
-                    .live_offset(live_vp)
+                    .live_rect(live_vp)
                     .inert(),
             )
         } else {

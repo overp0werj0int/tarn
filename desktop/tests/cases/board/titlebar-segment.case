@@ -2,7 +2,7 @@ Selecting Board from the title bar display mode dropdown switches to Board mode 
 state: {"mode": "source", "right_open": false}
 events: tap:mode-menu-btn@0.2 tap:mode-board@0.5
 expect: state:mode: "board"
-expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:mode-menu-btn: 'Display mode: Board · Columns'
 expect: rect:board-canvas: [{any}]
 --- before
 ---

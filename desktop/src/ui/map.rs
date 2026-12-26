@@ -576,6 +576,7 @@ pub(super) fn canvas(v: V) -> El {
     let map_ac_fallback = field_at.map(|(_, p, _, _, _)| [cam.0[0] + p.x * cam.1, cam.0[1] + p.bottom() * cam.1 + 6.0]);
     let map_ac_pop = v.is_primary().then(|| super::editor::ac_popover_for(v, crate::writer::AcTarget::MapInline, map_ac_fallback)).flatten();
     let sc_lay = sc.clone();
+    let sc_drw = sc.clone();
     let sc_whl = sc.clone();
     let sc_mag = sc.clone();
     let sc_drg = sc;
@@ -606,6 +607,7 @@ pub(super) fn canvas(v: V) -> El {
         .children(map_multi_bar)
         .children(map_ac_pop)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_lay, |s| s.map_laid_out(r, tx)))
+        .on_drawn_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_drw, |s| s.map_drawn_laid_out(r, tx)))
         .on_wheel(move |s: &mut App, e: WheelEvent, tx: &mut Tx| {
             s.touch_activity();
             s.in_view(&sc_whl, |s| {

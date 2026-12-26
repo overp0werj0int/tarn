@@ -2,7 +2,7 @@ Right-clicking a wide tall Preview table exposes Copy table (Markdown/CSV/TSV) a
 state: {"mode": "preview", "left_open": false, "right_open": false}
 events: rtap:table-frame:2@0.2 hover:menu-table-copy@0.5 tap:menu-table-copy-csv@0.8 rtap:table-frame:2@1.1 tap:menu-table-expand@1.4 key:PageDown@1.7
 at: 2.2
-expect: focus: table-modal-focus (ring shown)
+expect: focus: table-modal-focus (no ring)
 expect: rect:table-frame:2: [351.0, 134.0, 579.0, 394.0]
 expect: rect:table-actions:2: None
 expect: rect:table-modal-card: [184.5, 87.0, 911.0, 626.0]

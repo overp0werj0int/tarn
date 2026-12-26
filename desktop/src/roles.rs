@@ -124,7 +124,6 @@ pub struct Roles {
     pub faint: Color,
     pub ghost: Color,
     pub raised: Color,
-    pub sunken: Color,
     /// The fill of code and diff blocks.
     pub panel: Color,
     pub card: Color,
@@ -293,7 +292,6 @@ impl Roles {
             faint: mix(fg, bg, 0.58),
             ghost: mix(fg, bg, 0.8),
             raised: fg.alpha(ld(0.045, 0.04)),
-            sunken,
             panel: n.panel.unwrap_or_else(|| darker(bg, ld(1.04, 1.2))),
             card: fg.alpha(0.035),
             wash: fg.alpha(ld(0.025, 0.02)),

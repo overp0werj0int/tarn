@@ -5,7 +5,7 @@
 //! or stepper `−`/`+`), optional hover-group opacity reveal, and rotating disclosure chevron
 //! support.
 
-use rune::{Color, Cursor, El, Icon, Spring, Tx, icon, row, text};
+use rune::{Color, Cursor, El, Icon, LiveText, Spring, Tx, icon, row, text};
 
 use super::{Control, Highlight, Selectable, label};
 use crate::app::App;
@@ -69,6 +69,7 @@ pub struct IconButton<'a> {
     p: &'a Pal,
     key: String,
     glyph: GlyphContent,
+    live_text: Option<&'a LiveText>,
     help: String,
     aria_label: Option<String>,
     size: IconButtonSize,
@@ -96,6 +97,7 @@ impl<'a> IconButton<'a> {
             p,
             key: key.into(),
             glyph: GlyphContent::Icon(glyph),
+            live_text: None,
             help: help.into(),
             aria_label: None,
             size: IconButtonSize::Md,
@@ -125,6 +127,7 @@ impl<'a> IconButton<'a> {
             p,
             key: key.into(),
             glyph: GlyphContent::Text(glyph.into()),
+            live_text: None,
             help: help.into(),
             aria_label: None,
             size: IconButtonSize::Sm,
@@ -265,6 +268,13 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    /// Binds a GPU `LiveText` source to an `IconButton::text` glyph so rapid updates (such as
+    /// canvas zoom percentage) repaint without triggering a full view rebuild.
+    pub fn live_text(mut self, live: &'a LiveText) -> Self {
+        self.live_text = Some(live);
+        self
+    }
+
     fn render_glyph(&self, color: Color, hot: Option<Color>) -> El {
         let k = self.scale;
         let glyph_sz = if self.inner_radius && self.size == IconButtonSize::Sm {
@@ -278,8 +288,14 @@ impl<'a> IconButton<'a> {
                 if let Some(h) = hot { el.group_color(h) } else { el }
             }
             GlyphContent::Text(s) => {
-                let st = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
-                let el = label(s.clone(), st, color);
+                let mut st = styles::sans(styles::scale::SMALL * k, styles::weight::MEDIUM);
+                if self.live_text.is_some() {
+                    st = st.features(styles::INTER_FEATURES_TNUM);
+                }
+                let mut el = label(s.clone(), st, color);
+                if let Some(live) = self.live_text {
+                    el = el.live_text(live);
+                }
                 if let Some(h) = hot { el.group_color(h) } else { el }
             }
         };

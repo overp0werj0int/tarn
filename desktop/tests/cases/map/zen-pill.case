@@ -1,4 +1,4 @@
-Zen mode on the map hides the sidebar and outline, shows the hint bar, and under the pointer the pill holds Layout, Fit, the hairline, the display mode button, Find and Zen.
+Zen mode on the map hides the sidebar and outline, shows the hint bar, and under the pointer the pill holds Fit, the hairline, the unified mode & layout pill, Find and Zen.
 note: Trip.md
 state: {"mode": "map", "right_open": true}
 events: key:.+cmd@0.8 hover:640,20@1.4
@@ -8,12 +8,11 @@ expect: rect:sidebar: None
 expect: rect:outline: None
 expect: rect:zen-actions: [{any}]
 expect: rect:find: [{any}]
-expect: rect:map-layout: [{any}]
 expect: rect:map-fit: [{any}]
 expect: rect:help: None
 expect: rect:bar-sep: [{any}]
 expect: rect:mode-menu-btn: [{any}]
-expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
 expect: rect:mode-board: None
 expect: rect:focus: [{any}]
 --- before

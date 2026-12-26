@@ -44,6 +44,7 @@ pub use button::{Button, ButtonSize, ButtonVariant};
 pub use canvas_overview::{CanvasOverview, CanvasOverviewSize, OverviewItem};
 pub use choice::{
     CheckboxSize, checkbox_box, checkbox_box_sized, checkbox_box_typeset, checkbox_control, choice_card, choice_pill,
+    tonal_card_bg, tonal_choice_card,
 };
 pub use chrome::{Control, DOTS_W, MARK, MARK_ON_INK, bar_sep, dots, label, name_tip, padded};
 pub use connection_dot::ConnectionDot;
@@ -60,7 +61,8 @@ pub use input::{Hint, InputSize, area_frame, input_frame, literal_field, mono_bo
 pub use kbd::{Keycap, kbd, kbd_measure_w, kbd_spacer, key_hint};
 pub use menu::{
     MENU_PAD, MENU_SEP_H, MenuAction, MenuCheck, MenuEntry, MenuItem, MenuSubmenu,
-    confirm_popover, menu_item, menu_list, menu_pos, menu_row, menu_sep, picker_head, push_menu_sep,
+    confirm_popover, menu_item, menu_list, menu_pos, menu_row, menu_rows, menu_rows_width, menu_sep, picker_head,
+    push_menu_sep,
 };
 pub use mini_bar::{
     MINI_BAR_GAP, MINI_BAR_H, MINI_BAR_PX, MINI_BAR_RADIUS, MINI_BTN, MINI_BTN_RADIUS,

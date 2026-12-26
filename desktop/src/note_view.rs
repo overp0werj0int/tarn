@@ -569,7 +569,7 @@ impl App {
                     let v = self.board.layout.borrow().view;
                     [v[0], v[1]]
                 }
-                Mode::Map => self.map.origin.get(),
+                Mode::Map => self.map.bounds.get().local_origin(),
                 _ => [0.0, 0.0],
             };
             let card_local_x = pt.0 - origin[0];
@@ -692,33 +692,52 @@ impl App {
     /// inline undo expiry) and applies any deferred cross-note navigation from a clicked link.
     pub fn poll_canvas_views(&mut self, t: f64, tx: &mut rune::Tx) -> bool {
         let mut changed = self.flush_pending_view_nav(tx);
-        let mut scopes: Vec<ViewScope> = match self.active_canvas_doc() {
-            Some(doc) => {
-                let zoom = self.active_canvas_zoom();
-                doc.nodes
-                    .iter()
-                    .filter(|n| n.kind == "file")
-                    .filter_map(|n| {
-                        let rel = n.file.as_deref()?;
-                        if !crate::canvas_app::is_note_path(rel) {
-                            return None;
-                        }
-                        let (mode, layout) = crate::canvas_app::node_view_and_layout(n);
-                        let size_override = self.canvas_card_size_override(n, mode, layout);
-                        Some(ViewScope::Mounted {
-                            id: ViewId::Card(n.id.clone()),
-                            note: rel.to_string(),
-                            mode,
-                            layout,
-                            size: [n.width as f32, (n.height as f32 - 28.0).max(80.0)],
-                            zoom,
-                            size_override,
-                        })
-                    })
-                    .collect()
+        let mut scopes: Vec<ViewScope> = Vec::new();
+        if let Some(doc) = self.active_canvas_doc() {
+            let zoom = self.active_canvas_zoom();
+            for n in &doc.nodes {
+                if n.kind != "file" {
+                    continue;
+                }
+                let Some(rel) = n.file.as_deref() else {
+                    continue;
+                };
+                if !crate::canvas_app::is_note_path(rel) {
+                    continue;
+                }
+                let (mode, layout) = crate::canvas_app::node_view_and_layout(n);
+                if !matches!(mode, Mode::Map | Mode::Board) {
+                    continue;
+                }
+                let id = ViewId::Card(n.id.clone());
+                // Skip idle Column Board cards that have no active drag, fold glide, hold, or
+                // inline undo timer to avoid redundant per-tick `in_view` context swaps.
+                if mode == Mode::Board
+                    && matches!(layout, None | Some(ViewLayout::Board(crate::board::Layout::Columns)))
+                    && let Some(slot) = self.view_slots.get(&id)
+                    && slot.board.fold_glide.is_none()
+                    && slot.board.new_column.is_none()
+                    && matches!(slot.board.hold, crate::board_drag::Hold::None)
+                    && slot.board.row_hold.is_none()
+                    && slot.board.inline_undo.is_none()
+                    && slot.board.col_glide.is_empty()
+                    && slot.board.row_glide.is_none()
+                    && slot.board.pending_reveal.is_none()
+                {
+                    continue;
+                }
+                let size_override = self.canvas_card_size_override(n, mode, layout);
+                scopes.push(ViewScope::Mounted {
+                    id,
+                    note: rel.to_string(),
+                    mode,
+                    layout,
+                    size: [n.width as f32, (n.height as f32 - 28.0).max(80.0)],
+                    zoom,
+                    size_override,
+                });
             }
-            None => Vec::new(),
-        };
+        }
         if let Some(sc) = self.canvas_peek_scope() {
             scopes.push(sc);
         }

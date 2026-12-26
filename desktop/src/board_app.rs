@@ -74,8 +74,10 @@ pub struct BoardInlineUndo {
 /// Layout rectangles reported by Rune (`El::on_layout`) during the last frame, in window points.
 #[derive(Default)]
 pub struct BoardLayout {
-    /// Board canvas viewport `[x, y, w, h]` in window points.
+    /// Board canvas viewport `[x, y, w, h]` in unscaled layout space.
     pub view: [f32; 4],
+    /// Board canvas container geometry in both layout space and post-transform window space.
+    pub bounds: crate::viewport::ViewportBounds,
     /// Columns scroll viewport `[x, y, w, h]` in window points (below any H1 board header).
     pub scroll_view: [f32; 4],
     /// Origin `[x, y]` of `board-row` in window points when laid out.
@@ -531,9 +533,10 @@ impl App {
         if !self.board_editable() || !self.board_is_radial() {
             return;
         }
-        let v = self.board.layout.borrow().view;
-        let extent = [v[2].max(320.0), v[3].max(240.0)];
-        let scale = self.active_view_zoom;
+        let v = self.board.layout.borrow();
+        let extent = [v.view[2].max(320.0), v.view[3].max(240.0)];
+        let scale = v.bounds.screen_scale(self.effective_view_zoom());
+        drop(v);
         match self.board.radial_viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
             crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.board_radial_zoom_about(x, y, factor, tx),
             crate::viewport::WheelOutcome::Pan([dx, dy]) => {
@@ -564,7 +567,7 @@ impl App {
             }
             rune::Phase::Move => {
                 let Some(start) = self.board.radial_pan_drag else { return };
-                let z = self.active_view_zoom.max(0.05);
+                let z = self.board.layout.borrow().bounds.screen_scale(self.effective_view_zoom());
                 let mut cam = self.board_radial_camera();
                 cam.pan = [start[0] + d.dx / z, start[1] + d.dy / z];
                 self.board_radial_set_camera(cam);
@@ -2783,7 +2786,7 @@ impl App {
             }
             Phase::Move => {
                 if let Some((from_x, start_px)) = self.board.pan_drag {
-                    let z = self.active_view_zoom.max(0.05);
+                    let z = self.board.layout.borrow().bounds.screen_scale(self.effective_view_zoom());
                     let next = (from_x - (d.window_point()[0] - start_px) / z).clamp(0.0, self.board_max_scroll_x());
                     self.board.scroll_x.set(next);
                     let sk = self.vk("board-scroll");
@@ -2803,9 +2806,17 @@ impl App {
         let mut l = self.board.layout.borrow_mut();
         let height_changed = (l.view[3] - r[3]).abs() > 0.5;
         l.view = r;
+        l.bounds.record_layout(r);
         if !height_changed {
             tx.live_only();
         }
+    }
+
+    /// Records the post-transform window-space rect of `board-canvas` from `El::on_drawn_layout_tx`
+    /// without triggering a view rebuild, keeping drag/pan/wheel math exact under live canvas zoom.
+    pub fn board_view_drawn_laid_out(&self, r: [f32; 4], tx: &mut Tx) {
+        self.board.layout.borrow_mut().bounds.record_drawn(r);
+        tx.live_only();
     }
 
     /// Records `board-scroll`'s viewport rect from `El::on_layout_tx`; commits only when height

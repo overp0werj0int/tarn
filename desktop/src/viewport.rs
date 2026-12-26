@@ -78,6 +78,253 @@ impl Camera2D {
             zoom: mix(from.zoom, to.zoom),
         }
     }
+
+    /// Maps a viewport-local point `[lx, ly]` into world coordinates.
+    pub fn local_to_world(self, local: [f32; 2]) -> [f32; 2] {
+        let z = self.zoom.max(0.05);
+        [(local[0] - self.pan[0]) / z, (local[1] - self.pan[1]) / z]
+    }
+
+    /// Maps a world point `[wx, wy]` into viewport-local coordinates.
+    pub fn world_to_local(self, world: [f32; 2]) -> [f32; 2] {
+        [self.pan[0] + world[0] * self.zoom, self.pan[1] + world[1] * self.zoom]
+    }
+}
+
+/// Container geometry for a rendered view in both unscaled layout space and post-transform
+/// window space.
+///
+/// Every view — whether mounted as the full main area (`ViewId::Primary`), a Canvas card
+/// (`ViewId::Card`), Peek, Beside, or the outer Canvas stage itself — sizes and virtualizes
+/// against `local` (unscaled Taffy layout rect `[x, y, w, h]` from `El::on_layout_tx`) while
+/// converting pointer coordinates and outer-viewport clipping against `drawn` (post-transform
+/// window-space rect `[dx, dy, dw, dh]` from `El::on_drawn_layout_tx`, updated live even on
+/// live-only outer pan/zoom frames).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ViewportBounds {
+    pub local: [f32; 4],
+    pub drawn: [f32; 4],
+}
+
+impl ViewportBounds {
+    /// Records an unscaled layout rect `[x, y, w, h]` from `El::on_layout_tx`.
+    pub fn record_layout(&mut self, rect: [f32; 4]) {
+        self.local = rect;
+        if self.drawn[2] <= 0.5 || self.drawn[3] <= 0.5 {
+            self.drawn = rect;
+        }
+    }
+
+    /// Records a post-transform window-space rect `[dx, dy, dw, dh]` from `El::on_drawn_layout_tx`.
+    pub fn record_drawn(&mut self, rect: [f32; 4]) {
+        self.drawn = rect;
+    }
+
+    /// Seeds local width/height before the first layout callback (e.g. window fallback).
+    pub fn set_fallback_size(&mut self, size: [f32; 2]) {
+        self.local[2] = size[0];
+        self.local[3] = size[1];
+    }
+
+    pub fn has_size(&self) -> bool {
+        self.local[2] > 0.0 && self.local[3] > 0.0
+    }
+
+    /// Unscaled local container size `[w, h]` (zero before first layout).
+    pub fn size(&self) -> [f32; 2] {
+        [self.local[2], self.local[3]]
+    }
+
+    /// Unscaled local container size `[w, h]`, falling back to `fallback` before first layout.
+    pub fn size_or(&self, fallback: [f32; 2]) -> [f32; 2] {
+        if self.has_size() {
+            [self.local[2], self.local[3]]
+        } else {
+            [fallback[0].max(1.0), fallback[1].max(1.0)]
+        }
+    }
+
+    /// Unscaled top-left layout origin `[x, y]`.
+    pub fn local_origin(&self) -> [f32; 2] {
+        [self.local[0], self.local[1]]
+    }
+
+    /// Post-transform window-space rect `[dx, dy, dw, dh]`, falling back to `local` when unmeasured.
+    pub fn drawn_rect(&self) -> [f32; 4] {
+        if self.drawn[2] > 0.5 && self.drawn[3] > 0.5 {
+            self.drawn
+        } else {
+            self.local
+        }
+    }
+
+    /// Live window-points-per-local-point scale (`drawn.w / local.w`), falling back to `fallback_zoom`.
+    pub fn screen_scale(&self, fallback_zoom: f32) -> f32 {
+        if self.local[2] > 1.0 && self.drawn[2] > 0.5 {
+            (self.drawn[2] / self.local[2]).max(0.05)
+        } else {
+            fallback_zoom.max(0.05)
+        }
+    }
+
+    /// Converts a window-space pointer coordinate into container-local coordinates.
+    pub fn window_to_local(&self, win: [f32; 2], fallback_zoom: f32) -> [f32; 2] {
+        let d = self.drawn_rect();
+        let scale = self.screen_scale(fallback_zoom);
+        [(win[0] - d[0]) / scale, (win[1] - d[1]) / scale]
+    }
+
+    /// Converts a container-local point into window-space coordinates (e.g. for popup/menu anchoring).
+    pub fn local_to_window(&self, local: [f32; 2], fallback_zoom: f32) -> [f32; 2] {
+        let d = self.drawn_rect();
+        let scale = self.screen_scale(fallback_zoom);
+        [d[0] + local[0] * scale, d[1] + local[1] * scale]
+    }
+
+    /// Returns the unobstructed, on-screen portion of this viewport in local coordinates
+    /// `[x0, y0, x1, y1]`:
+    /// - Starts from the container's true unscaled `[0, 0, w, h]`.
+    /// - When nested inside an outer viewport (`outer_clip_win = Some([ox, oy, ow, oh])`),
+    ///   intersects `drawn` with the outer stage rect so partially off-screen cards keep focus/cursor
+    ///   inside the visible slice of the card.
+    /// - Subtracts local chrome `insets = [left, top, right, bottom]` (drawers, find bar, foot pill).
+    pub fn visible_local_rect(
+        &self,
+        outer_clip_win: Option<[f32; 4]>,
+        insets: [f32; 4],
+        fallback_size: [f32; 2],
+        fallback_zoom: f32,
+    ) -> [f32; 4] {
+        let [w, h] = self.size_or(fallback_size);
+        let (mut x0, mut y0, mut x1, mut y1) = (0.0f32, 0.0f32, w, h);
+        if let Some([ox, oy, ow, oh]) = outer_clip_win
+            && ow > 1.0
+            && oh > 1.0
+            && self.drawn[2] > 0.5
+            && self.drawn[3] > 0.5
+        {
+            let [dx, dy, dw, dh] = self.drawn;
+            let ix0 = dx.max(ox);
+            let iy0 = dy.max(oy);
+            let ix1 = (dx + dw).min(ox + ow);
+            let iy1 = (dy + dh).min(oy + oh);
+            if ix1 > ix0 + 1.0 && iy1 > iy0 + 1.0 {
+                let scale = self.screen_scale(fallback_zoom);
+                x0 = ((ix0 - dx) / scale).clamp(0.0, w);
+                y0 = ((iy0 - dy) / scale).clamp(0.0, h);
+                x1 = ((ix1 - dx) / scale).clamp(x0, w);
+                y1 = ((iy1 - dy) / scale).clamp(y0, h);
+            }
+        }
+        let cx = (x0 + x1) * 0.5;
+        let cy = (y0 + y1) * 0.5;
+        [
+            (x0 + insets[0]).min(cx),
+            (y0 + insets[1]).min(cy),
+            (x1 - insets[2]).max(cx),
+            (y1 - insets[3]).max(cy),
+        ]
+    }
+
+    /// Least local-space pan delta `[dx, dy]` that brings `item_local` (`[x0, y0, x1, y1]`)
+    /// `margin` points inside `free_local` (`[fx0, fy0, fx1, fy1]`), scaling `margin` down
+    /// proportionally on small/clipped containers so the margin never swallows the viewport.
+    pub fn keep_rect_visible(item_local: [f32; 4], free_local: [f32; 4], margin: f32) -> [f32; 2] {
+        let axis = |lo: f32, hi: f32, a: f32, b: f32| {
+            let span = (b - a).max(0.0);
+            let m = if span >= 3.0 * margin { margin } else { (span * 0.15).min(margin).max(0.0) };
+            if hi - lo > span - 2.0 * m || lo < a + m {
+                a + m - lo
+            } else if hi > b - m {
+                b - m - hi
+            } else {
+                0.0
+            }
+        };
+        [
+            axis(item_local[0], item_local[2], free_local[0], free_local[2]),
+            axis(item_local[1], item_local[3], free_local[1], free_local[3]),
+        ]
+    }
+
+    /// Like `keep_rect_visible`, but returns `0.0` on any axis where the item is already strictly
+    /// inside `[a, b]` (only nudging when actually clipped by the viewport edge).
+    pub fn keep_rect_visible_soft(item_local: [f32; 4], free_local: [f32; 4], margin: f32) -> [f32; 2] {
+        let axis = |lo: f32, hi: f32, a: f32, b: f32| {
+            if lo >= a && hi <= b {
+                return 0.0;
+            }
+            let span = (b - a).max(0.0);
+            let m = if span >= 3.0 * margin { margin } else { (span * 0.15).min(margin).max(0.0) };
+            if hi - lo > span - 2.0 * m || lo < a {
+                (a + m).min(b - (hi - lo)).max(a) - lo
+            } else {
+                (b - m).max(a + (hi - lo)).min(b) - hi
+            }
+        };
+        [
+            axis(item_local[0], item_local[2], free_local[0], free_local[2]),
+            axis(item_local[1], item_local[3], free_local[1], free_local[3]),
+        ]
+    }
+}
+
+/// Axis-aligned world-space virtualization cull window `[x0, y0, x1, y1]` shared by Canvas and Map.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CullWindow {
+    pub rect: [f32; 4],
+}
+
+impl CullWindow {
+    pub const fn from_xyxy(rect: [f32; 4]) -> Self {
+        Self { rect }
+    }
+
+    /// Exact visible world rectangle for `cam` in a container of local size `size`.
+    pub fn visible_world(cam: Camera2D, size: [f32; 2]) -> Self {
+        Self::from_camera(cam, size, [0.0, 0.0])
+    }
+
+    /// Visible world rectangle expanded by `pad_local` (`[px, py]` in local viewport points).
+    pub fn from_camera(cam: Camera2D, size: [f32; 2], pad_local: [f32; 2]) -> Self {
+        let z = cam.zoom.max(0.05);
+        Self {
+            rect: [
+                (-cam.pan[0] - pad_local[0]) / z,
+                (-cam.pan[1] - pad_local[1]) / z,
+                (size[0] - cam.pan[0] + pad_local[0]) / z,
+                (size[1] - cam.pan[1] + pad_local[1]) / z,
+            ],
+        }
+    }
+
+    /// True when `inner` lies completely inside `self`.
+    pub fn contains(&self, inner: Self) -> bool {
+        self.rect[0] <= inner.rect[0]
+            && self.rect[1] <= inner.rect[1]
+            && self.rect[2] >= inner.rect[2]
+            && self.rect[3] >= inner.rect[3]
+    }
+
+    /// True when world-space `[x0, y0, x1, y1]` overlaps `self`.
+    pub fn intersects_xyxy(&self, r: [f32; 4]) -> bool {
+        r[2] >= self.rect[0] && r[0] <= self.rect[2] && r[3] >= self.rect[1] && r[1] <= self.rect[3]
+    }
+
+    /// True when world-space `[x, y, w, h]` overlaps `self`.
+    pub fn intersects_xywh(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
+        self.intersects_xyxy([x, y, x + w, y + h])
+    }
+
+    /// Returns `[x, y, w, h]` in world coordinates.
+    pub fn xywh(&self) -> [f32; 4] {
+        [self.rect[0], self.rect[1], self.rect[2] - self.rect[0], self.rect[3] - self.rect[1]]
+    }
+
+    /// Center `[cx, cy]` in world coordinates.
+    pub fn center(&self) -> [f32; 2] {
+        [(self.rect[0] + self.rect[2]) * 0.5, (self.rect[1] + self.rect[3]) * 0.5]
+    }
 }
 
 /// Converts a `Ctrl+wheel` vertical delta into a zoom multiplier consistent across all 2D views.

@@ -60,7 +60,7 @@ fn layer(v: V, open: &Open, out: &mut Vec<El>) {
     // closes a clean sheet at once, and arms/confirms discard on a dirty sheet, SHEET-015).
     // As it closes, focus goes back where it was (`App::give_back`); when that is gone, such as
     // the row a menu deleted, the note has the keyboard, as for any stop that goes away.
-    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).modal_keeps(keeps(kind)).focus_return(crate::focus::NOTE);
+    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE);
     if matches!(kind, Kind::Drawer(_)) {
         // In a drawer the first Esc takes a showing notice and the keyboard stays where it was
         // (`App::esc_takes_notice`). This hears it from any stop inside before Rune's modal
@@ -116,16 +116,4 @@ fn plane(kind: Kind) -> (&'static str, i16) {
         Kind::Mermaid => ("mermaid-scrim", 50),
         Kind::Layouts => ("", 80),
     }
-}
-
-/// What stays live to the pointer outside the card: the toast and the notice; over a drawer
-/// the title bar and the window corner.
-fn keeps(kind: Kind) -> Vec<&'static str> {
-    let mut keys = vec!["toast-row", "notice"];
-    if matches!(kind, Kind::Drawer(_)) {
-        keys.extend(["titlebar", "left-zone"]);
-    } else if kind == Kind::Sheet {
-        keys.extend(["sheet-drag", "ac-pop"]);
-    }
-    keys
 }

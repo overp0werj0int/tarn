@@ -10,7 +10,7 @@ expect: text:pal-0: 'Open settings ⌃ ,'
 expect: text:pal-1: 'Project References'
 expect: text:pal-sec-headings: 'HEADINGS · 1'
 expect: text:pal-foot: '↑ ↓ Navigate ⏎ Open ⌃ ⏎ New tab ⇥ Scope 3 matches'
-expect: focus: pal-input (ring shown)
+expect: focus: pal-input (no ring)
 --- before
 # Home
 

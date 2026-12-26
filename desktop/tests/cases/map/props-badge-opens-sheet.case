@@ -2,7 +2,7 @@ A click on the Properties badge opens the Edit Sheet on the front matter; saving
 note: Trip.md
 events: key:m+cmd@0.3 tap:map-props@0.8 key:Down@1.2 key:End@1.3 type:s@1.4 key:s+cmd@1.8 key:Right@2.4
 expect: selected: map-node:6
-expect: focus: note-keys (ring shown)
+expect: focus: note-keys (no ring)
 --- before
 ---
 title: Trip

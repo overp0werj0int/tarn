@@ -1323,16 +1323,25 @@ pub struct CanvasState {
 
     /// Per-canvas camera (`canvas_rel -> CanvasCamera`).
     pub cameras: HashMap<String, CanvasCamera>,
-    /// GPU live pan & zoom for the active canvas world plane, periodic dot grid, and overview frame (`N1`).
+    /// GPU live pan & zoom for the active canvas world plane, tiled dot grid, overview frame, and
+    /// zoom HUD percentage (`N1`).
     pub live_pan: Live<[f32; 2]>,
     pub live_zoom: Live<f32>,
     pub live_dot_pan: Live<[f32; 2]>,
-    pub live_ov_pan: Live<[f32; 2]>,
+    pub live_dot_scale: Live<f32>,
+    pub live_ov_rect: Live<[f32; 4]>,
+    pub live_zoom_pct: rune::LiveText,
     /// GPU live position `[x, y]` of the floating selection formatting `mini_bar`, updated in
     /// lockstep with `live_pan` and `live_zoom` in `sync_canvas_live`.
     pub live_fmt_pos: Live<[f32; 2]>,
-    /// Cached overview projection `[x0, y0, ox, oy, scale]` used to update `live_ov_pan` during pan.
-    pub ov_xform: Cell<Option<[f32; 5]>>,
+    /// Tile pitch `step0` currently baked into `canvas-dots` (`live_dot_scale = step / step0`).
+    pub dot_anchor_step: Cell<f32>,
+    /// Cached single-dot alpha-mask tile `(tile_px, scale_bits, Pixels)` for 1-quad GPU tiling.
+    pub dot_tile_cache: RefCell<Option<(u32, u32, rune::Pixels)>>,
+    /// Whether `canvas-zoom-reset` was built disabled (`pct == 100`) on the last view pass.
+    pub built_zoom_is_100: Cell<bool>,
+    /// Cached overview projection `[x0, y0, ox, oy, scale, w, h]` used to update `live_ov_rect` during pan/zoom.
+    pub ov_xform: Cell<Option<[f32; 7]>>,
     /// Cached world bounds & size `[min_x, min_y, max_x, max_y, stack_w, total_h, flip_top]` for
     /// `live_fmt_pos` updates during GPU pan/zoom.
     pub fmt_anchor: Cell<Option<[f32; 7]>>,
@@ -1340,6 +1349,8 @@ pub struct CanvasState {
     pub cull_bounds: Cell<Option<[f32; 4]>>,
     /// Last laid-out window rect `[x, y, w, h]` of `"canvas-stage"`.
     pub stage_rect: Cell<[f32; 4]>,
+    /// True once `"canvas-stage"` has reported a real layout rect (distinguishes estimated from measured).
+    pub stage_measured: Cell<bool>,
 
     /// Active toolbar tool (`V` Select, `H` Hand, `C` Connect).
     pub tool: CanvasTool,
@@ -1462,12 +1473,18 @@ impl Default for CanvasState {
             live_pan: Live::new([80.0, 60.0]),
             live_zoom: Live::new(1.0),
             live_dot_pan: Live::new([0.0, 0.0]),
-            live_ov_pan: Live::new([0.0, 0.0]),
+            live_dot_scale: Live::new(1.0),
+            live_ov_rect: Live::new([0.0, 0.0, 20.0, 14.0]),
+            live_zoom_pct: rune::LiveText::new("100%"),
             live_fmt_pos: Live::new([-10000.0, -10000.0]),
+            dot_anchor_step: Cell::new(24.0),
+            dot_tile_cache: RefCell::new(None),
+            built_zoom_is_100: Cell::new(true),
             ov_xform: Cell::new(None),
             fmt_anchor: Cell::new(None),
             cull_bounds: Cell::new(None),
             stage_rect: Cell::new([0.0, 48.0, 1024.0, 720.0]),
+            stage_measured: Cell::new(false),
             tool: CanvasTool::Select,
             show: CanvasShow::default(),
             autofit: false,
@@ -2046,26 +2063,35 @@ impl App {
         Some(([x, y], flip_top))
     }
 
-    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_dot_pan`, `live_ov_pan`,
-    /// `live_fmt_pos`) for `cam` so panning and zooming move world, dot grid, overview frame, and
-    /// floating selection minibar in lockstep with zero rebuilds (`N1`).
+    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_dot_pan`, `live_dot_scale`,
+    /// `live_ov_rect`, `live_zoom_pct`, `live_fmt_pos`) for `cam` so panning, zooming, and camera
+    /// glides move world, tiled dot grid, overview frame, zoom readout, and floating selection
+    /// minibar in lockstep with zero rebuilds (`N1`).
     pub fn sync_canvas_live(&self, cam: CanvasCamera) {
         self.canvas.live_pan.set(cam.pan);
         self.canvas.live_zoom.set(cam.zoom);
         let step = Self::canvas_dot_step(cam.zoom);
+        let anchor = self.canvas.dot_anchor_step.get().max(1.0);
+        let ratio = (step / anchor).clamp(0.5, 2.0);
+        let eff_step = anchor * ratio;
+        self.canvas.live_dot_scale.set(ratio);
         self.canvas.live_dot_pan.set([
-            cam.pan[0].rem_euclid(step) - step,
-            cam.pan[1].rem_euclid(step) - step,
+            (cam.pan[0] - 0.5 * eff_step).rem_euclid(eff_step),
+            (cam.pan[1] - 0.5 * eff_step).rem_euclid(eff_step),
         ]);
-        if let Some([x0, y0, ox, oy, scale]) = self.canvas.ov_xform.get() {
+        let pct_num = (cam.zoom * 100.0).round() as i32;
+        self.canvas.live_zoom_pct.set_instant(format!("{pct_num}%"));
+        let sr = self.canvas.stage_rect.get();
+        let sw = sr[2].max(320.0);
+        let sh = sr[3].max(240.0);
+        if let Some([x0, y0, ox, oy, scale, w, h]) = self.canvas.ov_xform.get() {
             let wx = -cam.pan[0] / cam.zoom;
             let wy = -cam.pan[1] / cam.zoom;
-            self.canvas.live_ov_pan.set([ox + (wx - x0) * scale, oy + (wy - y0) * scale]);
+            let vw = ((sw / cam.zoom) * scale).clamp(6.0, w - 4.0);
+            let vh = ((sh / cam.zoom) * scale).clamp(6.0, h - 4.0);
+            self.canvas.live_ov_rect.set([ox + (wx - x0) * scale, oy + (wy - y0) * scale, vw, vh]);
         }
         if let Some([min_x, min_y, max_x, max_y, stack_w, total_h, _]) = self.canvas.fmt_anchor.get() {
-            let sr = self.canvas.stage_rect.get();
-            let sw = sr[2].max(320.0);
-            let sh = sr[3].max(240.0);
             match Self::canvas_fmt_bar_place([min_x, min_y, max_x, max_y], stack_w, total_h, cam, sw, sh) {
                 Some((pos, _)) => self.canvas.live_fmt_pos.set(pos),
                 None => self.canvas.live_fmt_pos.set([-10000.0, -10000.0]),
@@ -2074,16 +2100,26 @@ impl App {
     }
 
     /// True when the active camera's visible world lies inside the currently-built card cull
-    /// window, so a pure pan event may safely call `tx.live_only()` without leaving newly entering
-    /// cards missing or violating Rune's live-only contract (`N1`).
+    /// window and GPU live transforms stay within bounds, so a pan, zoom, or glide tick may safely
+    /// stay live-only without leaving newly entering cards missing (`N1`).
     pub fn canvas_pan_can_live_only(&self) -> bool {
+        let cam = self.canvas_camera();
+        let ratio = Self::canvas_dot_step(cam.zoom) / self.canvas.dot_anchor_step.get().max(1.0);
+        if !(0.55..=1.85).contains(&ratio) {
+            return false;
+        }
+        if !self.canvas.viewport.is_gliding() {
+            let is_100 = (cam.zoom * 100.0).round() as i32 == 100;
+            if is_100 != self.canvas.built_zoom_is_100.get() {
+                return false;
+            }
+        }
         if self.canvas.format_sub.is_some()
             && let Some([min_x, min_y, max_x, max_y, stack_w, total_h, was_flip]) = self.canvas.fmt_anchor.get()
         {
             let sr = self.canvas.stage_rect.get();
             let sw = sr[2].max(320.0);
             let sh = sr[3].max(240.0);
-            let cam = self.canvas_camera();
             if let Some((_, flip)) =
                 Self::canvas_fmt_bar_place([min_x, min_y, max_x, max_y], stack_w, total_h, cam, sw, sh)
                 && flip != (was_flip > 0.5)
@@ -2094,37 +2130,27 @@ impl App {
         let Some(doc) = &self.canvas.doc else {
             return false;
         };
-        let Some([cx0, cy0, cx1, cy1]) = self.canvas.cull_bounds.get() else {
+        let Some(cull) = self.canvas.cull_bounds.get().map(crate::viewport::CullWindow::from_xyxy) else {
             return false;
         };
-        let vis = self.canvas_visible_world();
-        if vis[0] >= cx0 && vis[1] >= cy0 && vis[0] + vis[2] <= cx1 && vis[1] + vis[3] <= cy1 {
+        let vis = self.canvas_visible_cull();
+        if cull.contains(vis) {
             return true;
         }
         // Only trigger a cull-window rebuild when a node outside the built set actually enters
-        // the visible viewport (zero wasted rebuilds while panning, 100% N1-safe).
-        let vx0 = vis[0];
-        let vy0 = vis[1];
-        let vx1 = vis[0] + vis[2];
-        let vy1 = vis[1] + vis[3];
+        // the visible viewport (zero wasted rebuilds while panning/zooming, 100% N1-safe).
         doc.nodes.iter().all(|n| {
-            let nx0 = n.x as f32;
-            let ny0 = n.y as f32;
+            let nx = n.x as f32;
+            let ny = n.y as f32;
             let nw = (n.width as f32).max(28.0);
             let nh = (n.height as f32).max(28.0);
-            let was_built = !(nx0 + nw < cx0 || nx0 > cx1 || ny0 + nh < cy0 || ny0 > cy1);
-            let now_vis = !(nx0 + nw < vx0 || nx0 > vx1 || ny0 + nh < vy0 || ny0 > vy1);
-            was_built || !now_vis
+            cull.intersects_xywh(nx, ny, nw, nh) || !vis.intersects_xywh(nx, ny, nw, nh)
         })
     }
 
     pub(crate) fn set_canvas_camera(&mut self, cam: CanvasCamera) {
-        let prev_zoom = self.canvas_camera().zoom;
         if let Some(rel) = self.active_canvas().map(str::to_string) {
             self.canvas.cameras.insert(rel, cam);
-        }
-        if (cam.zoom - prev_zoom).abs() > 1e-4 {
-            self.canvas.cull_bounds.set(None);
         }
         self.sync_canvas_live(cam);
     }
@@ -2132,50 +2158,56 @@ impl App {
     /// Converts a window-space point `[wx, wy]` to canvas world coordinates.
     pub fn canvas_win_to_world(&self, win: [f32; 2]) -> [f32; 2] {
         let sr = self.canvas.stage_rect.get();
-        let cam = self.canvas_camera();
-        let lx = win[0] - sr[0];
-        let ly = win[1] - sr[1];
-        [(lx - cam.pan[0]) / cam.zoom, (ly - cam.pan[1]) / cam.zoom]
+        self.canvas_camera().as_2d().local_to_world([win[0] - sr[0], win[1] - sr[1]])
     }
 
     /// Converts a canvas world point to window coordinates.
     pub fn canvas_world_to_win(&self, world: [f32; 2]) -> [f32; 2] {
         let sr = self.canvas.stage_rect.get();
-        let cam = self.canvas_camera();
-        [sr[0] + cam.pan[0] + world[0] * cam.zoom, sr[1] + cam.pan[1] + world[1] * cam.zoom]
+        let local = self.canvas_camera().as_2d().world_to_local(world);
+        [sr[0] + local[0], sr[1] + local[1]]
+    }
+
+    /// Visible viewport as a shared world-space `CullWindow`.
+    pub fn canvas_visible_cull(&self) -> crate::viewport::CullWindow {
+        let sr = self.canvas.stage_rect.get();
+        crate::viewport::CullWindow::visible_world(
+            self.canvas_camera().as_2d(),
+            [sr[2].max(320.0), sr[3].max(240.0)],
+        )
     }
 
     /// Visible viewport in canvas world coordinates `[x, y, w, h]`.
     pub fn canvas_visible_world(&self) -> [f32; 4] {
-        let sr = self.canvas.stage_rect.get();
-        let cam = self.canvas_camera();
-        let w = (sr[2].max(320.0)) / cam.zoom;
-        let h = (sr[3].max(240.0)) / cam.zoom;
-        [-cam.pan[0] / cam.zoom, -cam.pan[1] / cam.zoom, w, h]
+        self.canvas_visible_cull().xywh()
     }
 
     /// Center of the active canvas viewport in world coordinates.
     pub fn canvas_view_center_world(&self) -> [f32; 2] {
-        let vw = self.canvas_visible_world();
-        [vw[0] + vw[2] * 0.5, vw[1] + vw[3] * 0.5]
+        self.canvas_visible_cull().center()
     }
 
     /// Called when `"canvas-stage"` lays out: records rect and auto-fits a newly opened non-empty canvas once.
     pub fn canvas_stage_laid_out(&mut self, rect: [f32; 4], tx: &mut Tx) {
         let prev = self.canvas.stage_rect.get();
+        let was_measured = self.canvas.stage_measured.replace(true);
         self.canvas.stage_rect.set(rect);
         let cam = self.canvas_camera();
         self.sync_canvas_live(cam);
+        let same_size = (prev[2] - rect[2]).abs() <= 0.5 && (prev[3] - rect[3]).abs() <= 0.5;
         if !cam.fitted && rect[2] > 64.0 && rect[3] > 64.0 {
             let has_nodes = self.canvas.doc.as_ref().is_some_and(|d| !d.nodes.is_empty());
-            if has_nodes {
+            if has_nodes && !same_size {
                 self.canvas_fit_all(false);
             } else {
                 let mut c = cam;
                 c.fitted = true;
                 self.set_canvas_camera(c);
+                if same_size {
+                    tx.live_only();
+                }
             }
-        } else if prev == rect {
+        } else if prev == rect || (!was_measured && same_size) {
             tx.live_only();
         } else {
             self.canvas.cull_bounds.set(None);
@@ -2227,6 +2259,48 @@ impl App {
         self.sync_canvas_live(cam);
     }
 
+    /// Pre-fits a newly opened canvas before Frame 1 so the first build mounts cards at the
+    /// target camera instead of building at pan=[0,0],zoom=1.0 and immediately rebuilding on
+    /// `canvas_stage_laid_out`.
+    fn canvas_prefit_if_unfitted(&mut self) {
+        let cam = self.canvas_camera();
+        if cam.fitted {
+            return;
+        }
+        if !self.canvas.stage_measured.get() {
+            let vw = self.view_w.get();
+            let vh = self.view_h.get();
+            if vw > 64.0 && vh > 64.0 {
+                let left_dock = !self.focus && self.persist.left_open && vw >= crate::app::SIDEBAR_DOCK_W;
+                let right_dock = !self.focus && self.canvas.panel_open && vw >= crate::app::OUTLINE_DOCK_W;
+                let left_w = if left_dock { crate::page::SIDEBAR_W } else { 0.0 };
+                let right_w = if right_dock { crate::page::OUTLINE_W } else { 0.0 };
+                let framed = !self.focus && (left_dock || right_dock);
+                let edge = if framed { 6.0 } else { 0.0 };
+                let bw = if framed { 1.0 } else { 0.0 };
+                let frame_l = if framed && !left_dock { edge } else { 0.0 };
+                let frame_r = if framed && !right_dock { edge } else { 0.0 };
+                let top_chrome = edge + bw + 40.0;
+                let sw = (vw - left_w - right_w - frame_l - frame_r - bw * 2.0).max(320.0);
+                let sh = (vh - top_chrome - edge - bw).max(240.0);
+                self.canvas.stage_rect.set([left_w + frame_l + bw, top_chrome, sw, sh]);
+            }
+        }
+        if self.canvas.doc.as_ref().is_some_and(|d| !d.nodes.is_empty()) {
+            self.canvas_fit_all(false);
+            if !self.canvas.stage_measured.get() {
+                // Keep `fitted = false` until layout confirms the estimated rect matches.
+                let mut c = self.canvas_camera();
+                c.fitted = false;
+                self.set_canvas_camera(c);
+            }
+        } else {
+            let mut c = cam;
+            c.fitted = true;
+            self.set_canvas_camera(c);
+        }
+    }
+
     /// Opens an existing `.canvas` file in a workspace tab.
     pub fn open_canvas(&mut self, rel: &str, tx: &mut Tx) {
         if self.refuse_in_note_mode() || !self.canvases().contains_key(rel) {
@@ -2259,7 +2333,7 @@ impl App {
             };
         }
         self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
         // m3: hydrate remembered last view/layout from persisted state.
         if let Some(ref v_str) = self.persist.canvas_last_view {
             let m = match v_str.to_ascii_lowercase().as_str() {
@@ -2672,8 +2746,9 @@ impl App {
         }
     }
 
-    /// Steps any active canvas fling coast or camera glide (called from `App::poll`), keeping pure
-    /// throw coasting zero-rebuild (`false`) whenever the visible world stays inside `cull_bounds`.
+    /// Steps any active canvas fling coast or camera glide (called from `App::poll`), keeping
+    /// both fling coasting and camera glides zero-rebuild (`false`) whenever the visible world
+    /// stays inside `cull_bounds` and GPU transforms stay within bounds (`N1`).
     pub(crate) fn poll_canvas(&mut self, t: f64, tx: &mut Tx) -> bool {
         let cur = self.canvas_camera();
         let Some(step) = self.canvas.viewport.step(cur.as_2d(), t, tx) else {
@@ -2681,8 +2756,17 @@ impl App {
         };
         let fitted = if step.from_glide { self.canvas.glide_fitted } else { true };
         self.set_canvas_camera(CanvasCamera::from_2d(step.camera, fitted));
-        if step.from_glide {
-            return true;
+        let glide_finished = step.from_glide && !self.canvas.viewport.is_gliding();
+        if glide_finished {
+            let ratio = Self::canvas_dot_step(step.camera.zoom) / self.canvas.dot_anchor_step.get().max(1.0);
+            let need_sync = (ratio - 1.0).abs() > 0.08
+                || !self.canvas_pan_can_live_only()
+                || (self.canvas.selected.len() == 1 && (step.camera.zoom - cur.zoom).abs() > 1e-4);
+            if need_sync {
+                self.canvas.cull_bounds.set(None);
+                return true;
+            }
+            return false;
         }
         if self.canvas_pan_can_live_only() {
             false
@@ -2752,6 +2836,7 @@ impl App {
         let cam = CanvasCamera::from_2d(next2d, true);
         self.set_canvas_camera(cam);
         // Stage 8: zooming far into a nested canvas enters it; zooming far out leaves back to parent.
+        let mut switched_canvas = false;
         if factor > 1.0 && new_z >= 2.2 {
             let world_pt = [(lx - cam.pan[0]) / cam.zoom, (ly - cam.pan[1]) / cam.zoom];
             let target_rel = self.canvas.doc.as_ref().and_then(|doc| {
@@ -2772,9 +2857,18 @@ impl App {
                 && self.canvases().contains_key(&rel)
             {
                 self.canvas_enter_nested(&rel, tx);
+                switched_canvas = true;
             }
         } else if factor < 1.0 && new_z <= 0.32 && !self.canvas.canvas_stack.is_empty() {
             self.canvas_leave_nested(None, tx);
+            switched_canvas = true;
+        }
+        if !switched_canvas {
+            if self.canvas_pan_can_live_only() {
+                tx.live_only();
+            } else {
+                self.canvas.cull_bounds.set(None);
+            }
         }
     }
 
@@ -4276,7 +4370,13 @@ impl App {
             self.push_canvas_undo(before);
             self.save_active_canvas();
         }
-        let _ = tx;
+        if self.layer_is(crate::layer::Kind::Layouts) {
+            if layout.is_some() || matches!(mode, Mode::Source | Mode::Edit) {
+                self.close_layer(tx);
+            } else if tx.by_keys() || tx.focus_visible() {
+                tx.focus(crate::layer::mode_key(mode), true);
+            }
+        }
     }
 
     fn focus_mounted_scope(&mut self, scope: &crate::note_view::ViewScope, reset_source_caret_end: bool, tx: &mut Tx) {
@@ -4477,14 +4577,42 @@ impl App {
         changed
     }
 
-    /// Opens the existing layout picker (`Layer::Layouts`) configured for canvas card `id`.
+    /// Opens the unified mode & layout popover (`Layer::Layouts`) configured for canvas card `id`.
     pub fn canvas_open_layout_picker(&mut self, id: &str, tx: &mut Tx) {
         let Some(doc) = &self.canvas.doc else { return };
         let Some(n) = doc.nodes.iter().find(|n| n.id == id && n.kind == "file") else { return };
+        let (mode, cur_layout) = node_view_and_layout(n);
+        let rel = n.file.as_deref().unwrap_or("").to_string();
         let anchor = self.canvas_world_to_win([(n.x + n.width) as f32 + 12.0, n.y as f32]);
+        let note_text = self.note_text_for(&rel);
+        let focus_key = match mode {
+            Mode::Preview => {
+                let l = match cur_layout {
+                    Some(crate::note_view::ViewLayout::Preview(l)) => l,
+                    _ => crate::front_matter::preview_layout_of(note_text),
+                };
+                crate::layer::preview_tile_key(l)
+            }
+            Mode::Map => {
+                let l = match cur_layout {
+                    Some(crate::note_view::ViewLayout::Map(l)) => l,
+                    _ => crate::map::Layout::Both,
+                };
+                crate::layer::tile_key(l)
+            }
+            Mode::Board => {
+                let l = match cur_layout {
+                    Some(crate::note_view::ViewLayout::Board(l)) => l,
+                    _ => crate::board::layout_of(note_text),
+                };
+                crate::layer::board_tile_key(l)
+            }
+            Mode::Source | Mode::Edit => crate::layer::mode_key(mode).to_string(),
+        };
         self.canvas.picker_node = Some(id.to_string());
         self.canvas.picker_anchor = Some(anchor);
         self.open_layer(Layer::Layouts, tx);
+        tx.focus(focus_key, tx.by_keys());
     }
 
     /// Opens the shared `PickerModal` in `PalMode::CanvasInsert` (`I`).
@@ -4954,39 +5082,61 @@ impl App {
             return None;
         }
         let doc = self.canvas.doc.as_ref()?;
+        if doc.edges.is_empty() {
+            return None;
+        }
         let zoom = self.canvas_camera().zoom.max(0.25);
         let tol = (10.0 / zoom).clamp(8.0, 28.0);
         let sketchy = self.settings().canvas_sketchy;
-        let mut folded_hidden: HashSet<String> = HashSet::new();
-        for n in &doc.nodes {
-            if n.kind == "group" && n.prop_bool("folded") == Some(true) {
-                for m in group_descendants(doc, &n.id) {
-                    folded_hidden.insert(m);
+        let has_folded = doc.nodes.iter().any(|n| n.kind == "group" && n.prop_bool("folded") == Some(true));
+        let folded_hidden: HashSet<String> = if has_folded {
+            let mut h = HashSet::new();
+            for n in &doc.nodes {
+                if n.kind == "group" && n.prop_bool("folded") == Some(true) {
+                    h.extend(group_descendants(doc, &n.id));
                 }
             }
-        }
-        let mut best: Option<(String, f32)> = None;
-        for edge in &doc.edges {
-            if folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to) {
+            h
+        } else {
+            HashSet::new()
+        };
+        let node_map: Option<HashMap<&str, &CanvasNode>> = (doc.nodes.len() > 16).then(|| {
+            doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect()
+        });
+        let find_node = |id: &str| -> Option<&CanvasNode> {
+            match &node_map {
+                Some(m) => m.get(id).copied(),
+                None => doc.nodes.iter().find(|n| n.id == id),
+            }
+        };
+        let mut best: Option<(usize, f32)> = None;
+        for (idx, edge) in doc.edges.iter().enumerate() {
+            if has_folded && (folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to)) {
                 continue;
             }
-            let (Some(a), Some(b)) = (
-                doc.nodes.iter().find(|n| n.id == edge.from),
-                doc.nodes.iter().find(|n| n.id == edge.to),
-            ) else {
+            let (Some(a), Some(b)) = (find_node(&edge.from), find_node(&edge.to)) else {
                 continue;
             };
+            // Fast stack-only convex-hull AABB pre-filter before allocating a sampled polyline.
+            let (p0, p1, c0, c1) = route_edge_bezier(a, b);
+            let min_x = p0[0].min(p1[0]).min(c0[0]).min(c1[0]) - tol - 24.0;
+            let max_x = p0[0].max(p1[0]).max(c0[0]).max(c1[0]) + tol + 24.0;
+            let min_y = p0[1].min(p1[1]).min(c0[1]).min(c1[1]) - tol - 24.0;
+            let max_y = p0[1].max(p1[1]).max(c0[1]).max(c1[1]) + tol + 24.0;
+            if world[0] < min_x || world[0] > max_x || world[1] < min_y || world[1] > max_y {
+                continue;
+            }
             let estyle = CanvasEdgeStyle::from_edge(edge, sketchy);
             let pts = sample_edge_polyline(a, b, estyle.arrow_type);
             let mut min_d = f32::INFINITY;
             for seg in pts.windows(2) {
                 min_d = min_d.min(pt_to_seg_dist(world, seg[0], seg[1]));
             }
-            if min_d <= tol && best.as_ref().is_none_or(|(_, bd)| min_d < *bd) {
-                best = Some((edge.id.clone(), min_d));
+            if min_d <= tol && best.is_none_or(|(_, bd)| min_d < bd) {
+                best = Some((idx, min_d));
             }
         }
-        best.map(|(id, _)| id)
+        best.map(|(idx, _)| doc.edges[idx].id.clone())
     }
 
     /// Double-clicking anywhere along a connecting line on the stage opens inline label editing.
@@ -6823,7 +6973,7 @@ impl App {
         }
         if self.active_canvas() == Some(rel) {
             self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
         }
     }
 
@@ -6864,7 +7014,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
     }
 
     /// Updates folder/file references inside every valid `.canvas` file when a folder is renamed.
@@ -6903,7 +7053,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
     }
 
     // -------------------------------------------------------------------------
@@ -9190,7 +9340,7 @@ impl App {
         self.active = Some(target_rel.to_string());
         self.canvas.clear();
         self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
         // S8: start slightly zoomed out and glide smoothly into the nested canvas's fitted camera.
         self.canvas_fit_all(false);
         let target_cam = self.canvas_camera();
@@ -9233,7 +9383,7 @@ impl App {
         self.active = Some(parent_rel.clone());
         self.canvas.clear();
         self.sync_active_canvas_parse();
-        self.canvas_ensure_view_slots();
+        self.canvas_prefit_if_unfitted();
         if !crate::motion::reduced() {
             let sr = self.canvas.stage_rect.get();
             let start_z = (parent_cam.zoom * 1.35).min(MAX_ZOOM);

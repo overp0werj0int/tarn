@@ -3129,39 +3129,43 @@ pub(in crate::ui) fn layout_schematic(p: &'static crate::theme::Pal, l: crate::f
     let key = (l, std::ptr::from_ref(p) as usize);
     rune::memo(format!("preview-layout-thumb:{}", l.word()), key, move || {
         let c = Roles::new(p);
+        let sx = pw / 100.0;
+        let sy = ph / 66.0;
+        let sw = sx.min(sy);
+        let pt = |x: f32, y: f32| [x * sx, y * sy];
         let mut s = Shape::new();
         match l {
             crate::front_matter::PreviewLayout::Default => {
                 // Clean left-aligned markdown reading column with heading, body lines, and card.
-                s = s.line([18.0, 14.0], [56.0, 14.0], 3.5, LineCap::Round, c.strong);
+                s = s.line(pt(18.0, 14.0), pt(56.0, 14.0), 3.5 * sw, LineCap::Round, c.strong);
                 for y in [23.0, 29.0, 35.0] {
                     let end = if y == 35.0 { 68.0 } else { 82.0 };
-                    s = s.line([18.0, y], [end, y], 2.0, LineCap::Round, c.dim);
+                    s = s.line(pt(18.0, y), pt(end, y), 2.0 * sw, LineCap::Round, c.dim);
                 }
-                s = s.rounded_rect([18.0, 42.0, 64.0, 14.0], 3.0, c.card);
-                s = s.line([24.0, 47.0], [60.0, 47.0], 1.8, LineCap::Round, c.faint);
-                s = s.line([24.0, 52.0], [48.0, 52.0], 1.8, LineCap::Round, c.faint);
+                s = s.rounded_rect([18.0 * sx, 42.0 * sy, 64.0 * sx, 14.0 * sy], 3.0 * sw, c.card);
+                s = s.line(pt(24.0, 47.0), pt(60.0, 47.0), 1.8 * sw, LineCap::Round, c.faint);
+                s = s.line(pt(24.0, 52.0), pt(48.0, 52.0), 1.8 * sw, LineCap::Round, c.faint);
             }
             crate::front_matter::PreviewLayout::Typeset => {
                 // Onyx book page: centered title + ornamental rule, shifted book prose column,
                 // Tufte right-margin sidenotes, and booktabs horizontal rules.
-                s = s.line([28.0, 11.0], [72.0, 11.0], 3.2, LineCap::Round, c.strong);
-                s = s.line([40.0, 16.5], [60.0, 16.5], 1.0, LineCap::Round, c.hairline);
+                s = s.line(pt(28.0, 11.0), pt(72.0, 11.0), 3.2 * sw, LineCap::Round, c.strong);
+                s = s.line(pt(40.0, 16.5), pt(60.0, 16.5), 1.0 * sw, LineCap::Round, c.hairline);
                 for y in [23.0, 28.5, 34.0] {
                     let end = if y == 34.0 { 54.0 } else { 62.0 };
-                    s = s.line([12.0, y], [end, y], 1.9, LineCap::Round, c.dim);
+                    s = s.line(pt(12.0, y), pt(end, y), 1.9 * sw, LineCap::Round, c.dim);
                 }
                 // Right-margin Tufte sidenote beside paragraph
-                s = s.line([70.0, 23.0], [72.0, 23.0], 2.0, LineCap::Round, c.accent);
-                s = s.line([75.0, 23.0], [88.0, 23.0], 1.4, LineCap::Round, c.faint);
-                s = s.line([75.0, 27.5], [85.0, 27.5], 1.4, LineCap::Round, c.faint);
+                s = s.line(pt(70.0, 23.0), pt(72.0, 23.0), 2.0 * sw, LineCap::Round, c.accent);
+                s = s.line(pt(75.0, 23.0), pt(88.0, 23.0), 1.4 * sw, LineCap::Round, c.faint);
+                s = s.line(pt(75.0, 27.5), pt(85.0, 27.5), 1.4 * sw, LineCap::Round, c.faint);
                 // Booktabs table rules (top, mid, bottom)
-                s = s.line([12.0, 43.0], [62.0, 43.0], 1.4, LineCap::Butt, c.strong);
-                s = s.line([12.0, 48.0], [62.0, 48.0], 0.8, LineCap::Butt, c.hairline);
-                s = s.line([12.0, 57.0], [62.0, 57.0], 1.4, LineCap::Butt, c.strong);
+                s = s.line(pt(12.0, 43.0), pt(62.0, 43.0), 1.4 * sw, LineCap::Butt, c.strong);
+                s = s.line(pt(12.0, 48.0), pt(62.0, 48.0), 0.8 * sw, LineCap::Butt, c.hairline);
+                s = s.line(pt(12.0, 57.0), pt(62.0, 57.0), 1.4 * sw, LineCap::Butt, c.strong);
                 // Second margin sidenote
-                s = s.line([70.0, 45.0], [72.0, 45.0], 2.0, LineCap::Round, c.accent);
-                s = s.line([75.0, 45.0], [88.0, 45.0], 1.4, LineCap::Round, c.faint);
+                s = s.line(pt(70.0, 45.0), pt(72.0, 45.0), 2.0 * sw, LineCap::Round, c.accent);
+                s = s.line(pt(75.0, 45.0), pt(88.0, 45.0), 1.4 * sw, LineCap::Round, c.faint);
             }
         }
         rune::canvas(s).size(pw, ph).inert()
