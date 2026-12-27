@@ -1,0 +1,35 @@
+In Lens (B4) Zen mode, toggling Swimlanes renders the continuous focal backdrop behind the focused stage, displays unified tag pills without #, and folds swimlanes cleanly.
+state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.2 tap:board-lane-fold:tag:eng@0.6
+expect: rect:board-lens-focal-backdrop: present
+expect: rect:board-lanes-scroll: present
+expect: rect:board-lane-row:tag:eng: None
+expect: rect:board-lane-row:tag:ui: present
+expect: text:board-lane-title:tag:ui: 'ui'
+expect: text:board-lane-title:tag:eng: 'eng'
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Lens Board
+
+## Start Here
+
+- [ ] Alpha #ui
+- [ ] Beta #eng
+- [ ] Gamma #ui
+- [ ] Delta #eng
+
+## Next
+
+- [ ] Epsilon #ui
+
+## Doing
+
+- [ ] Zeta #eng
+
+## Done
+
+- [x] Eta #ui

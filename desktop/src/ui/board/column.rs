@@ -3,7 +3,7 @@ use super::drag::slot_space_el;
 use crate::ui::components::Hint;
 
 /// Renders the `4 s` inline draining-Undo row in a deleted Kanban card's slot (`P-MOT-05`).
-pub(super) fn board_undo_row_el(rc: &RenderCtx, undo: &crate::board_app::BoardInlineUndo, top_level: bool) -> El {
+pub(super) fn board_undo_row_el(rc: &RenderCtx, undo: &crate::board_app::BoardInlineUndo, _top_level: bool) -> El {
     let rem = super::super::components::drain_remaining(undo.started_at, rc.v.s.now.get());
     let sc = rc.scope();
     let row_el = super::super::components::UndoRow::new(
@@ -18,32 +18,51 @@ pub(super) fn board_undo_row_el(rc: &RenderCtx, undo: &crate::board_app::BoardIn
     .aria_label(format!("Undo: {}", undo.message))
     .help("Undo delete")
     .on_undo(move |s: &mut App, tx| s.in_view(&sc, |s| s.board_undo_inline(tx)));
-    if top_level {
-        el().key(rc.key("board-undo-host")).w_full().px(space::PX_4).child(row_el)
-    } else {
-        el().key(rc.key("board-undo-host")).w_full().child(row_el)
-    }
+    el().key(rc.key("board-undo-host")).w_full().child(row_el)
 }
 
-/// One heading column: header row + scrollable task card stack capped to the board height.
+/// Counts heading columns in `t` using the exact same H1/H2 preamble rule as `board::build`.
+fn tree_column_count(t: &Tree) -> usize {
+    let header = matches!(t.root().kind, crate::map::NodeKind::Heading { level: 1, .. });
+    let first_h2 = header
+        .then(|| {
+            t.root()
+                .children
+                .iter()
+                .position(|&c| matches!(t.nodes[c].kind, crate::map::NodeKind::Heading { level: 2, .. }))
+        })
+        .flatten();
+    t.root()
+        .children
+        .iter()
+        .enumerate()
+        .filter(|&(idx, &c)| {
+            !first_h2.is_some_and(|start| idx < start)
+                && matches!(t.nodes[c].kind, crate::map::NodeKind::Heading { .. })
+        })
+        .count()
+}
+
+/// One heading column (A1 Hairline): borderless `32 pt` header directly on `c.bg` and a `6 pt`
+/// scrollable task card stack capped to the board height.
 pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32, top_pad: f32, col_settling: bool) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
     let t = rc.t;
     let key_id = col_data.key_id(t);
     let col_branch = t.nodes[col_data.heading].branch;
+    let col_count = tree_column_count(t).max(ci + 1);
     let c_key = rc.key(&if col_settling { format!("board-col-seat:{key_id}") } else { col_key(key_id) });
     let h_key = rc.key(&head_key(key_id));
     let head_selected = rc.sel == Some(key_id) && !col_settling;
 
     let visible_cards = col_data.filtered_cards(t, rc.filters);
-    let header = column_header(rc, col_data, &h_key, head_selected, key_id, visible_cards.len());
+    let header = column_header(rc, ci, col_count, col_data, &h_key, head_selected, key_id, visible_cards.len());
 
     let sc_content = rc.scope();
     let mut cards_stack = col()
         .key(rc.key(&format!("board-cards:{key_id}")))
         .w_full()
-        .px(space::PX_4)
         .gap(CARD_GAP)
         .pt(space::PX_8)
         .pb(space::PX_8)
@@ -110,31 +129,25 @@ pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32
     }
     let composing = rc.v.s.board_composer_col_of(rc.v.view) == Some(key_id) && !rc.holding;
     if composing && let Some(cm) = &rc.v.board().composer {
-        cards_stack = cards_stack.child(el().w_full().px(space::PX_4).child(composer_el(rc, &cm.edit)));
+        cards_stack = cards_stack.child(composer_el(rc, &cm.edit));
     }
     if rendered_cards == 0 && col_slot.is_none() && !undo_placed && !composing {
         let can_add = rc.editable && !rc.holding;
         let inner = if col_data.cards.is_empty() {
             let ic = icon(&icons::PLUS, 12.0).color(if can_add { c.dim } else { c.faint });
             let sc_add = rc.scope();
-            let btn = super::super::components::Button::outline(
+            let btn = super::super::components::Button::ghost(
                 rc.v.p,
                 rc.key(&format!("board-col-empty-add:{key_id}")),
                 "New task",
             )
             .sm()
+            .zone(super::super::tokens::Zone::Page)
             .leading(ic)
             .disabled(!can_add)
             .on_press(move |s: &mut App, tx| s.in_view(&sc_add, |s| s.board_new_card(key_id, tx)))
             .focusable(false);
-            row()
-                .w_full()
-                .h(52.0)
-                .center()
-                .radius(radius::FIELD)
-                .border(1.0, c.hairline.alpha(0.65))
-                .border_dash(4.0, 4.0)
-                .child(btn)
+            row().w_full().h(34.0).px(CARD_PX).center_y().child(btn)
         } else {
             let empty_msg = if rc.filters.hide_done && !rc.filters.has_tag_filtering() {
                 "All done"
@@ -143,18 +156,15 @@ pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32
             };
             row()
                 .w_full()
-                .h(52.0)
-                .center()
-                .radius(radius::FIELD)
-                .border(1.0, c.hairline.alpha(0.65))
-                .border_dash(4.0, 4.0)
+                .h(34.0)
+                .px(CARD_PX)
+                .center_y()
                 .inert()
-                .child(text(empty_msg).font(styles::small()).color(c.faint))
+                .child(text(empty_msg).font(styles::control()).color(c.faint))
         };
         cards_stack = cards_stack.child(
             el().key(rc.key(&format!("board-col-empty:{key_id}")))
                 .w_full()
-                .px(space::PX_4)
                 .child(inner),
         );
     }
@@ -205,32 +215,35 @@ pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32
         .key(host_key)
         .w(col_w)
         .max_h(avail_h)
-        .py(COL_PAD)
-        .radius(radius::COLUMN)
-        .fill(c.panel)
         .child_exit(Transition::none())
         .child(bounds_marker)
-        .child(el().w_full().px(space::PX_8).child(header))
+        .child(header)
         .child(cards_scroll);
 
     if col_settling {
         column = column.opacity(0.0);
     }
     if rc.fold_gliding(key_id) {
-        column = column.clip_rounded(radius::COLUMN);
+        column = column.clip_rounded(radius::CONTROL);
     }
     column
 }
 
 /// Inline header row (`32 pt` tall) hosting an auto-focused `26 pt` title field for creating a new
 /// Kanban column (`P-BRD-03`).
-fn new_column_header(rc: &RenderCtx, next_branch: usize, edit: &rune::TextEdit) -> El {
+fn new_column_header(rc: &RenderCtx, _next_branch: usize, edit: &rune::TextEdit) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
-    let st = map_app::style(Tier::Head, b, rc.cx.look.family, rc.cx.look.mono);
-    let bar_col = Roles::readable_on(ui_map::branch_color(c, next_branch), c.on_page(c.panel), 4.5);
-    let count_el = head_count(rc, "0".into()).key(rc.key("board-new-col-count"));
-    let bar = el().key(rc.key("board-new-col-bar")).size(BAR_W, BAR_H).radius(1.5).fill(bar_col);
+    let title_sz = page::r(b * 0.94);
+    let st = styles::ui(title_sz, styles::weight::SEMIBOLD, page::line(title_sz, 1.35));
+    let bar = el()
+        .key(rc.key("board-new-col-bar"))
+        .center()
+        .child(super::super::components::progress_circle(
+            0.0,
+            c.faint,
+            super::super::components::ProgressCircleSize::Md,
+        ));
     let sc_ed = rc.scope();
     let sc_k = rc.scope();
     let field = super::super::components::input_focus_ring(
@@ -243,7 +256,7 @@ fn new_column_header(rc: &RenderCtx, next_branch: usize, edit: &rune::TextEdit) 
             .center_y()
             .radius(radius::CONTROL)
             .fill(rc.v.p.bg)
-            .border(1.0, c.hairline)
+            .border(1.0, super::super::components::card_hairline_border(rc.v.p))
             .border_layout()
             .clip_rounded(radius::CONTROL),
         rc.v.p,
@@ -265,63 +278,48 @@ fn new_column_header(rc: &RenderCtx, next_branch: usize, edit: &rune::TextEdit) 
     row()
         .key(rc.key("board-new-col-head"))
         .w_full()
-        .h(32.0)
+        .h(crate::page::BOARD_HEAD_H)
         .px(CARD_PX)
         .gap(space::PX_8)
         .center_y()
         .radius(radius::FIELD)
         .child(bar)
         .child(field)
-        .child(count_el)
 }
 
 /// Inline new-column draft appended to the right end of `board-row` (`P-BRD-03`).
 pub(super) fn new_column_el(rc: &RenderCtx, next_branch: usize, col_w: f32, edit: &rune::TextEdit) -> El {
     let c = &rc.cx.look.c;
     let header = new_column_header(rc, next_branch, edit);
-    let hint_box = el()
+    let hint_box = row()
         .key(rc.key("board-new-col-hint"))
         .w_full()
-        .px(space::PX_8)
+        .h(34.0)
+        .px(CARD_PX)
         .pt(space::PX_8)
-        .pb(space::PX_8)
-        .child(
-            row()
-                .w_full()
-                .h(52.0)
-                .center()
-                .radius(radius::FIELD)
-                .border(1.0, c.hairline.alpha(0.65))
-                .border_dash(4.0, 4.0)
-                .inert()
-                .child(text("Enter to add · Esc to cancel").font(styles::small()).color(c.faint)),
-        );
+        .center_y()
+        .inert()
+        .child(text("Enter to add · Esc to cancel").font(styles::small()).color(c.faint));
     let sc_l = rc.scope();
     col()
         .key(rc.key("board-new-col"))
         .w(col_w)
-        .py(COL_PAD)
-        .radius(radius::COLUMN)
-        .fill(c.panel)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.board_new_col_laid_out(r, tx)))
-        .child(el().w_full().px(space::PX_8).child(header))
+        .child(header)
         .child(hint_box)
 }
 
 /// Header-only inline new-column box appended to the sticky header row in swimlanes mode (`P-BRD-03`).
 pub(super) fn new_column_header_box(rc: &RenderCtx, next_branch: usize, col_w: f32, edit: &rune::TextEdit) -> El {
     let c = &rc.cx.look.c;
-    let panel_surf = c.on_page(c.panel);
     let header = new_column_header(rc, next_branch, edit);
     let sc_l = rc.scope();
     col()
         .key(rc.key("board-new-col"))
         .w(col_w)
-        .py(COL_PAD)
-        .radius(radius::COLUMN)
-        .fill(panel_surf)
+        .fill(c.bg)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.board_new_col_laid_out(r, tx)))
-        .child(el().w_full().px(space::PX_8).child(header))
+        .child(header)
 }
 
 /// The new-card composer (`BRD-032`): a card at the end of its column holding a title field in
@@ -364,8 +362,8 @@ pub(super) fn composer_el(rc: &RenderCtx, edit: &rune::TextEdit) -> El {
             .px(CARD_PX)
             .gap(space::PX_8)
             .radius(radius::FIELD)
-            .fill(c.on_page(c.card))
-            .border(super::super::tokens::border::HAIRLINE, c.hairline)
+            .fill(c.bg)
+            .border(1.0, super::super::components::card_hairline_border(p))
             .border_layout(),
         p,
     )
@@ -375,30 +373,54 @@ pub(super) fn composer_el(rc: &RenderCtx, edit: &rune::TextEdit) -> El {
 
 /// Longest a rail's name runs down it before it ends in an ellipsis.
 const RAIL_NAME_MAX: f32 = 200.0;
-/// A rail's padding above its bar and below its name.
+/// A rail's padding below its vertical name.
 const RAIL_PY: f32 = space::PX_12;
 
-/// The rail's colour bar, count and name, top to bottom, as the column header reads them turned
-/// a quarter clockwise (BRD-033). Shared by the rail in the row and its lifted copy in a drag.
-pub(super) fn rail_face(rc: &RenderCtx, col_data: &Column) -> El {
+/// The rail's status glyph, count and vertical name, top to bottom (A1 Hairline, BRD-033).
+/// Shared by the rail in the row and its lifted copy in a drag.
+pub(super) fn rail_face(rc: &RenderCtx, ci: usize, col_count: usize, col_data: &Column) -> El {
     let c = &rc.cx.look.c;
     let look = &rc.cx.look;
     let t = rc.t;
     let n = &t.nodes[col_data.heading];
     let id = n.id;
-    let st = map_app::style(Tier::Head, look.b, look.family, look.mono);
-    let bar_col = Roles::readable_on(ui_map::branch_color(c, n.branch), c.on_page(c.panel), 4.5);
-    // The header's `3 × 14` branch bar, laid across the rail as the name turns down it.
-    let bar = el().size(BAR_H, BAR_W).child(
-        super::super::components::branch_bar(bar_col, BAR_H)
-            .key(rc.key(&format!("board-folded-bar:{id}")))
-            .pin(Some((BAR_H - BAR_W) * 0.5), Some((BAR_W - BAR_H) * 0.5), None, None)
-            .rotate(std::f32::consts::FRAC_PI_2),
-    );
-    let visible_n = col_data.filtered_cards(t, rc.filters).len();
+    let is_done_col = rc.done_col_heading == Some(id);
+    let stage_frac = board::column_stage_fraction(ci, col_count, is_done_col);
+    let status_col = super::super::components::column_progress_color(c, &n.label, is_done_col, c.bg);
+    let title_sz = page::r(look.b * 0.94);
+    let st = styles::ui(title_sz, styles::weight::SEMIBOLD, page::line(title_sz, 1.35));
+    let bar = el()
+        .key(rc.key(&format!("board-folded-bar:{id}")))
+        .center()
+        .child(super::super::components::progress_circle_labeled(
+            rc.key(&format!("board-col-circle:{id}")),
+            super::super::components::progress_pct_label(stage_frac),
+            stage_frac,
+            status_col,
+            super::super::components::ProgressCircleSize::Md,
+        ));
+    let visible_cards = col_data.filtered_cards(t, rc.filters);
+    let visible_n = visible_cards.len();
     let total = col_data.cards.len();
     let count_text = if visible_n == total { total.to_string() } else { format!("{visible_n}/{total}") };
     let count = head_count(rc, count_text).key(rc.key(&format!("board-folded-count:{id}")));
+    let ticks_data: Vec<super::super::components::RailTick> = visible_cards
+        .iter()
+        .map(|card| {
+            let cid = t.nodes[card.node].id;
+            super::super::components::RailTick {
+                key: rc.key(&format!("board-folded-tick:{cid}")),
+                done: board::task_state(t, card.node) == Some(Task::Done),
+                selected: rc.sel == Some(cid) || rc.v.s.board_is_multi_selected_of(rc.v.view, cid),
+            }
+        })
+        .collect();
+    let ticks = super::super::components::rail_ticks(
+        c,
+        rc.key(&format!("board-folded-ticks:{id}")),
+        &ticks_data,
+        super::super::components::RailTicksSize::Md,
+    );
     let mut rich = ui_map::label(rc.cx, n, st, c.strong);
     if let Some(f) = rc.find {
         rich.marks = find_marks(c, &rich.text, f, col_data.heading);
@@ -416,25 +438,29 @@ pub(super) fn rail_face(rc: &RenderCtx, col_data: &Column) -> El {
         .rotate(std::f32::consts::FRAC_PI_2);
     col()
         .w_full()
-        .py(RAIL_PY)
+        .pt(space::PX_8)
+        .pb(RAIL_PY)
         .gap(space::PX_8)
         .items_center()
         .child(bar)
         .child(count)
+        .children(ticks)
         .child(el().key(rc.key(&format!("board-folded-name:{id}"))).size(lh, len).child(name))
 }
 
-/// A folded column as a rail in its own place in the row (BRD-033): `BOARD_RAIL_W` wide, on the
-/// column's own `panel` surface and corners, as tall as its face. A press opens the column (with
-/// `Ctrl` or `Shift` it joins the column selection), dragging it moves the column, and a card
-/// held over it lands at the end of the column. In the row the rail's host is the column's host,
-/// so folding and unfolding glide one frame between the two widths. Under Swimlanes the host
-/// keeps the open headers' height `hang_h` and the rail hangs from it over the lanes.
+/// A folded column as a rail in its own place in the row (A1 Hairline, BRD-033): `BOARD_RAIL_W`
+/// wide, directly on `c.bg` with hover wash and `radius::CONTROL`, as tall as its face. A press
+/// opens the column (with `Ctrl` or `Shift` it joins the column selection), dragging it moves the
+/// column, and a card held over it lands at the end of the column. In the row the rail's host is
+/// the column's host, so folding and unfolding glide one frame between the two widths. Under
+/// Swimlanes the host keeps the open headers' height `hang_h` and the rail hangs from it over the
+/// lanes.
 pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bool, hang_h: Option<f32>) -> El {
     let c = &rc.cx.look.c;
     let t = rc.t;
     let n = &t.nodes[col_data.heading];
     let id = n.id;
+    let col_count = tree_column_count(t).max(ci + 1);
     let hover_anim = rc.hover_anim();
     let selected = rc.sel == Some(id) && !settling;
     let multi_selected = rc.v.s.board_is_multi_selected_of(rc.v.view, id) && !rc.holding;
@@ -449,9 +475,9 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
     let sc_pr = rc.scope();
     let sc_mn = rc.scope();
     let sc_dr = rc.scope();
-    let mut rail = rail_face(rc, col_data)
+    let mut rail = rail_face(rc, ci, col_count, col_data)
         .key(rc.key(&format!("board-folded-col:{id}")))
-        .radius(radius::COLUMN)
+        .radius(radius::CONTROL)
         .focus_selected(selected || multi_selected)
         .role("button")
         .label(format!("{}, {cards}, folded", n.label))
@@ -465,12 +491,12 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
         .inert()
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_cl, |s| s.board_col_laid_out(id, r, tx)));
     let drop_ring = is_drop.then(|| {
-        super::super::components::drop_zone(rc.v.p, rc.key(&format!("board-folded-drop:{id}")), radius::COLUMN, 0.06, 0.75)
+        super::super::components::drop_zone(rc.v.p, rc.key(&format!("board-folded-drop:{id}")), radius::CONTROL, 0.06, 0.75)
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
     });
     let multi_ring = multi_selected.then(|| {
         let (bw, ba) = if selected { (1.0, 0.45) } else { (1.5, 0.75) };
-        super::super::components::selection_overlay(rc.v.p, rc.key(&format!("board-multi-sel:{id}")), radius::COLUMN, bw, ba)
+        super::super::components::selection_overlay(rc.v.p, rc.key(&format!("board-multi-sel:{id}")), radius::CONTROL, bw, ba)
     });
     let mut face = el()
         .key(rc.key(&format!("board-head-host:{id}")))
@@ -486,9 +512,9 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
         .children(multi_ring);
     let host_key = rc.key(&if settling { format!("board-col-seat-host:{id}") } else { format!("board-col-host:{id}") });
     let mut host = match hang_h {
-        None => col().key(host_key).w(crate::page::BOARD_RAIL_W).radius(radius::COLUMN).fill(c.panel).child_exit(Transition::none()).child(face),
+        None => col().key(host_key).w(crate::page::BOARD_RAIL_W).child_exit(Transition::none()).child(face),
         Some(h) => {
-            face = face.pin(Some(0.0), Some(0.0), None, None).radius(radius::COLUMN).fill(c.on_page(c.panel));
+            face = face.pin(Some(0.0), Some(0.0), None, None).radius(radius::CONTROL).fill(c.bg);
             el().key(host_key).size(crate::page::BOARD_RAIL_W, h).child_exit(Transition::none()).child(face)
         }
     };
@@ -498,7 +524,7 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
     // In the row, the host clips to its frame while it glides from the column's width to the
     // rail's; under Swimlanes the rail hangs outside its host, which clipping would cut off.
     if hang_h.is_none() && rc.fold_gliding(id) {
-        host = host.clip_rounded(radius::COLUMN);
+        host = host.clip_rounded(radius::CONTROL);
     }
     host
 }
@@ -768,7 +794,7 @@ pub(super) fn subtask_face(rc: &RenderCtx, sub: &Card, col_branch: usize, intera
     if !sub.subtasks.is_empty() {
         let open = rc.expanded.contains(&id);
         let tip = if open { "Fold subtasks" } else { "Unfold subtasks" };
-        let dot_col = Roles::readable_on(ui_map::branch_color(c, col_branch), c.on_page(c.card), 3.1);
+        let dot_col = Roles::readable_on(ui_map::branch_color(c, col_branch), c.bg, 3.1);
         let handle = super::super::components::IconButton::disclosure(rc.v.p, rc.key(&format!("board-fold:{id}")), open, tip)
             .zone(crate::ui::tokens::Zone::Page)
             .tint(dot_col, dot_col)
@@ -784,31 +810,55 @@ pub(super) fn subtask_face(rc: &RenderCtx, sub: &Card, col_branch: usize, intera
 }
 
 
-/// A column header's card count, set after its title (BRD-009): tabular, regular weight, in `dim`.
+/// A column header's card count, set after its title (A1 Hairline, BRD-009): `12 pt` tabular,
+/// regular weight, in `dim`.
 pub(super) fn head_count(rc: &RenderCtx, count: String) -> El {
     let look = &rc.cx.look;
-    let st = map_app::style(Tier::Body, look.b, look.family, look.mono);
-    text(count).font(st.features(styles::INTER_FEATURES_TNUM)).color(look.c.dim)
+    let sz = page::r(look.b * 0.86);
+    let st = styles::tabular(styles::ui(sz, styles::weight::REGULAR, page::line(sz, 1.35)));
+    text(count).font(st).color(look.c.dim)
 }
 
-/// Column header row (BRD-009, BRD-021): 3 × 14 px branch colour bar, bold `B` title truncated
-/// with ellipsis, the quieter card count after it, and hover-revealed right-corner `+` add button
-/// at full `Zone::Page` rest contrast.
-pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, selected: bool, key_id: u64, visible_count: usize) -> El {
+/// Column header row (A1 Hairline, BRD-009, BRD-021): Linear-style `14 pt` status glyph,
+/// `13 pt` semibold title truncated with ellipsis, `12 pt` tabular card count after it, and a
+/// hover-revealed right-aligned `+` add-task icon button.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn column_header(
+    rc: &RenderCtx,
+    ci: usize,
+    col_count: usize,
+    col_data: &Column,
+    h_key: &str,
+    selected: bool,
+    key_id: u64,
+    _visible_count: usize,
+) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
     let t = rc.t;
     let n = &t.nodes[col_data.heading];
     let id = n.id;
-    let st = map_app::style(Tier::Head, b, rc.cx.look.family, rc.cx.look.mono);
-    let bar_col = Roles::readable_on(ui_map::branch_color(c, n.branch), c.on_page(c.panel), 4.5);
-    let count_text = if visible_count == col_data.cards.len() {
-        visible_count.to_string()
+    let title_sz = page::r(b * 0.94);
+    let st = styles::ui(title_sz, styles::weight::SEMIBOLD, page::line(title_sz, 1.35));
+    let is_done_col = rc.done_col_heading == Some(key_id);
+    let stage_frac = board::column_stage_fraction(ci, col_count, is_done_col);
+    let status_col = super::super::components::column_progress_color(c, &n.label, is_done_col, c.bg);
+    let glyph = super::super::components::progress_circle_labeled(
+        rc.key(&format!("board-col-circle:{id}")),
+        super::super::components::progress_pct_label(stage_frac),
+        stage_frac,
+        status_col,
+        super::super::components::ProgressCircleSize::Md,
+    );
+    let glyph_el = if is_done_col {
+        el().key(rc.key(&format!("board-done-mark:{id}")))
+            .center()
+            .help("Completed column")
+            .child(glyph)
     } else {
-        format!("{visible_count}/{}", col_data.cards.len())
+        glyph
     };
-    let count_el = head_count(rc, count_text).key(rc.key(&format!("board-count:{id}")));
-    let bar = el().key(rc.key(&format!("board-bar:{id}"))).size(BAR_W, BAR_H).radius(1.5).fill(bar_col);
+    let bar = el().key(rc.key(&format!("board-bar:{id}"))).center().child(glyph_el);
     let mut rich = ui_map::label(rc.cx, n, st, c.strong);
     if let Some(f) = rc.find {
         rich.marks = find_marks(c, &rich.text, f, col_data.heading);
@@ -818,12 +868,19 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
 
     let multi_selected = rc.v.s.board_is_multi_selected_of(rc.v.view, id) && !rc.holding;
     let sc_hl = rc.scope();
-    let is_done_col = rc.done_col_heading == Some(key_id);
-    let done_mark = is_done_col.then(|| {
-        el().key(rc.key(&format!("board-done-mark:{id}")))
-            .center()
-            .help("Completed column")
-            .child(icon(&icons::CHECK, 12.0).color(bar_col))
+    let add_btn = (rc.editable && !rc.holding).then(|| {
+        let sc_add = rc.scope();
+        super::super::components::IconButton::new(
+            rc.v.p,
+            rc.key(&format!("board-add:{id}")),
+            &icons::PLUS,
+            "New task",
+        )
+        .size(super::super::components::IconButtonSize::Sm)
+        .zone(super::super::tokens::Zone::Page)
+        .cursor_pointer(true)
+        .group_opacity(0.0, 1.0)
+        .on_press_pointer(move |s: &mut App, tx| s.in_view(&sc_add, |s| s.board_new_card(key_id, tx)))
     });
     let mut head_row = row()
         .key(h_key)
@@ -839,8 +896,8 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(key_id, r, tx)))
         .child(bar)
         .child(title)
-        .children(done_mark)
-        .child(count_el);
+        .child(el().grow(1.0).min_w(0.0))
+        .children(add_btn);
 
     if !rc.holding {
         head_row = head_row.hover_group().hover_motion(hover_anim, hover_anim);
@@ -849,7 +906,7 @@ pub(super) fn column_header(rc: &RenderCtx, col_data: &Column, h_key: &str, sele
         }
     }
     if selected && !rc.holding {
-        head_row = head_row.fill(c.on_page(c.panel)).paint_order(10);
+        head_row = head_row.paint_order(10);
     }
     if multi_selected {
         let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
@@ -884,8 +941,8 @@ struct CardView<'a> {
     lane: Option<&'a str>,
 }
 
-/// One top-level task card on the board, with its subtask `checklist` under the footer. Keyed by
-/// `NodeId`.
+/// One top-level task card on the board (A1 Hairline): `c.bg` fill, `radius::FIELD`, one crisp
+/// `1.0 pt` hairline border, and its subtask `checklist` under the footer. Keyed by `NodeId`.
 fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<El>) -> El {
     let CardView { col_id, col_branch, selected, settling, is_expanded, lane } = view;
     let c = &rc.cx.look.c;
@@ -908,13 +965,13 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
         .py(CARD_PY)
         .px(CARD_PX)
         .radius(radius::FIELD)
-        .fill(c.on_page(c.card))
+        .fill(c.bg)
         .border(
-            super::super::tokens::border::HAIRLINE,
+            1.0,
             if glass_selected || multi_selected {
                 rune::Color::TRANSPARENT
             } else {
-                c.hairline
+                super::super::components::card_hairline_border(rc.v.p)
             },
         )
         .border_layout()
@@ -961,7 +1018,6 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
     let sc_dr = rc.scope();
     el().key(host_key)
         .w_full()
-        .px(space::PX_4)
         .cursor(rune::Cursor::Pointer)
         .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_p, |s| s.board_click(id, false, false, tx)))
         .on_double_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_dp, |s| s.board_click(id, false, true, tx)))
@@ -970,30 +1026,32 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
         .child(card)
 }
 
-/// Renders a task card's inner content (BRD-010): the title (the task's first source line) at
-/// regular weight, capped to 3 lines with a triple-dots overflow indicator (a temporary in-card
-/// scroll viewport when Find matches text in an overflowing title), led by a tick when the task
-/// is done; the body in `dim`, capped to 2 lines with triple dots on overflow; then one footer
-/// row of tags on the left and, on the right, the folding handle, the subtask progress and one
-/// mark per kind of block under the task.
-/// The card's face: title, body and footer. Its footer leaves out `lane`, the tag of the swimlane
-/// it sits in, since the lane's header already names it.
-pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_expanded: bool, interactive: bool, lane: Option<&str>) -> El {
+/// Renders a task card's inner content (A1 Hairline, BRD-010): `13 pt / 510` title (or `400` in
+/// `dim` led by a `13 pt` done glyph when completed), capped to 3 lines with a triple-dots
+/// overflow indicator; `12 pt / 400` excerpt in `dim` (`faint` for quotes), capped to 2 lines;
+/// optional 3:1 image strip; and one unified single-baseline footer with quiet dot+label `#tag`s
+/// on the left and a clickable subtask pie (`done/total`) + `12 pt` block marks on the right.
+pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, _col_branch: usize, is_expanded: bool, interactive: bool, lane: Option<&str>) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
     let t = rc.t;
     let i = card_data.node;
     let id = t.nodes[i].id;
-    let card_surf = c.on_page(c.card);
     let mut face = board::card_face(t, card_data);
     if let Some(lane) = lane {
         face.tags.retain(|tg| !tg.eq_ignore_ascii_case(lane));
     }
 
-    let st = card_title_style(b);
     let checked = board::task_state(t, i) == Some(Task::Done);
+    let st = if checked {
+        let sz = page::r(b * 0.94);
+        styles::ui(sz, styles::weight::REGULAR, page::line(sz, 1.38))
+    } else {
+        card_title_style(b)
+    };
     let ink = if checked { c.dim } else { c.text };
-    let tick_w = if checked { TICK + space::PX_6 } else { 0.0 };
+    let done_glyph_sz = super::super::components::ProgressCircleSize::Md.px();
+    let tick_w = if checked { done_glyph_sz + space::PX_6 } else { 0.0 };
     let inner_w = rc.card_inner_w;
     let title_w = (inner_w - tick_w).max(40.0);
 
@@ -1071,23 +1129,29 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
             .child(super::super::components::overflow_dots_row(rc.key(&format!("board-card-more:{id}")), c.faint))
     };
 
-    // A done card is dimmed and led by a tick, never struck through (BRD-011).
+    // A done card is dimmed and led by a solid ProgressCircle (no checkmark, never struck through, BRD-011).
     let title_box = if checked {
+        let done_col = super::super::components::task_progress_color(c, 1.0, c.bg);
         let tick = row()
             .key(rc.key(&format!("board-card-done:{id}")))
             .h(st.line_height)
             .center_y()
             .label("Done")
-            .child(icon(&icons::CHECK, TICK).color(c.dim));
+            .child(super::super::components::progress_circle(
+                1.0,
+                done_col,
+                super::super::components::ProgressCircleSize::Md,
+            ));
         row().w_full().gap(space::PX_6).child(tick).child(label_box.grow(1.0).min_w(0.0))
     } else {
         label_box
     };
 
-    let mut head = col().w_full().gap(space::PX_2).child(title_box);
+    let mut head = col().w_full().gap(space::PX_4).child(title_box);
     if !face.body.is_empty() {
-        let bst = card_text_style(b, rc.cx.look.family);
-        let mut body = rc.cx.rich(&face.body, super::super::preview::Tone::top(c.dim, bst.size, 1.45));
+        let bst = card_body_style(b);
+        let body_ink = if face.quote { c.faint } else { c.dim };
+        let mut body = rc.cx.rich(&face.body, super::super::preview::Tone::top(body_ink, bst.size, 1.45));
         if let Some(f) = rc.find {
             body.marks = find_marks_from(c, &body.text, f, i, title_hits);
         }
@@ -1099,7 +1163,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
         // A Find match in the body shows the whole body, so the match is never under the fade.
         let clamp = body_h > max_body_h + 1.0 && body.marks.is_empty();
         let body_el = body
-            .el(bst, c.dim, None)
+            .el(bst, body_ink, None)
             .key(rc.key(&format!("board-card-body:{id}")))
             .focusable(false)
             .wrap_anywhere()
@@ -1135,6 +1199,8 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
             .key(rc.key(&format!("board-card-image:{id}")))
             .w_full()
             .h((inner_w / 3.0).round())
+            .mt(space::PX_4)
+            .mb(space::PX_2)
             .radius(radius::INNER)
             .fill(c.on_page(c.panel))
             .border(super::super::tokens::border::HAIRLINE, c.hairline)
@@ -1155,7 +1221,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
     });
     if let Some(strip) = strip {
         face.marks.retain(|&m| m != board::CardMark::Image);
-        head = col().w_full().gap(space::PX_8).child(head).child(strip);
+        head = col().w_full().child(head).child(strip);
     }
 
     let has_subs = !card_data.subtasks.is_empty();
@@ -1164,29 +1230,53 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
         return head;
     }
 
-    // The footer's right side: folding handle, subtask progress, block marks.
-    let dot_col = Roles::readable_on(ui_map::branch_color(c, col_branch), card_surf, 3.1);
-    let mut meta_row = row().key(rc.key(&format!("board-meta:{id}"))).gap(space::PX_6).center_y();
+    // The footer's right side: compact clickable subtask pie (`done/total`) and 12 pt block marks.
+    let mut meta_row = row().key(rc.key(&format!("board-meta:{id}"))).gap(space::PX_8).center_y();
     let mut meta_parts: Vec<f32> = Vec::new();
     if has_subs {
-        let fold_tip = if is_expanded { "Fold subtasks" } else { "Unfold subtasks" };
-        let mut handle_b = super::super::components::IconButton::disclosure(rc.v.p, rc.key(&format!("board-fold:{id}")), is_expanded, fold_tip)
-            .zone(crate::ui::tokens::Zone::Page)
-            .tint(dot_col, dot_col)
-            .cursor_pointer(interactive);
-        let handle = if interactive {
-            let sc_f = rc.scope();
-            handle_b.on_press_pointer(move |s: &mut App, tx| s.in_view(&sc_f, |s| s.board_toggle_fold(id, tx)))
-        } else {
-            handle_b = handle_b.disabled(true);
-            handle_b.el()
-        };
         let dots_states = card_data.subtask_dots(t);
-        meta_parts.push(super::super::components::IconButtonSize::Sm.target());
-        meta_parts.push(super::super::components::subtask_progress_measure_w(&dots_states));
-        meta_row = meta_row
-            .child(handle)
-            .child(subtask_progress(rc.v.p, &dots_states, dot_col, c.faint, rc.key(&format!("board-dots:{id}"))));
+        let total_n = dots_states.len();
+        let done_n = dots_states.iter().filter(|&&d| d).count();
+        let count_str = format!("{done_n}/{total_n}");
+        let pie_sz = 12.0;
+        let pie_text_w = rune::text::measure(&count_str, &[], styles::tabular(styles::small()), None).0.ceil();
+        meta_parts.push(space::PX_6 + pie_sz + space::PX_4 + pie_text_w + space::PX_6);
+
+        let fold_tip = if is_expanded { "Fold subtasks" } else { "Unfold subtasks" };
+        let pie_frac = board::card_progress_fraction(checked, done_n, total_n);
+        let pie_col = super::super::components::task_progress_color(c, pie_frac, c.bg);
+        let readout = row()
+            .key(rc.key(&format!("board-dots:{id}")))
+            .gap(space::PX_4)
+            .center_y()
+            .label(format!("{done_n} of {total_n} subtasks done"))
+            .child(super::super::components::progress_circle(
+                pie_frac,
+                pie_col,
+                super::super::components::ProgressCircleSize::Sm,
+            ))
+            .child(text(count_str).font(styles::tabular(styles::small())).color(c.dim));
+        let mut fold_btn = row()
+            .key(rc.key(&format!("board-fold:{id}")))
+            .h(22.0)
+            .px(space::PX_6)
+            .center_y()
+            .radius(radius::INNER)
+            .expanded(is_expanded)
+            .help(fold_tip)
+            .focusable(false)
+            .no_focus_ring()
+            .child(readout);
+        if interactive {
+            let hover_anim = rc.hover_anim();
+            let sc_f = rc.scope();
+            fold_btn = fold_btn
+                .cursor(rune::Cursor::Pointer)
+                .hover(c.hover)
+                .hover_motion(hover_anim, hover_anim)
+                .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_f, |s| s.board_toggle_fold(id, tx)));
+        }
+        meta_row = meta_row.child(fold_btn);
     }
     for &mark in &face.marks {
         let ic = match mark {
@@ -1205,21 +1295,28 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
                 .child(icon(ic, MARK).color(c.dim)),
         );
     }
-    let meta_w = meta_parts.iter().sum::<f32>() + meta_parts.len().saturating_sub(1) as f32 * space::PX_6;
+    let meta_w = meta_parts.iter().sum::<f32>() + meta_parts.len().saturating_sub(1) as f32 * space::PX_8;
 
-    // One footer row: tags on the left with a `+N` pill for those that do not fit beside the
-    // right side, which keeps its place.
-    let mut foot = row().key(rc.key(&format!("board-card-foot:{id}"))).w_full().gap(space::PX_8).center_y();
+    // One unified single-baseline footer: unified tag pills on the left with a quiet `+N`
+    // overflow label, and subtask pie + block marks on the right.
+    let mut foot = row()
+        .key(rc.key(&format!("board-card-foot:{id}")))
+        .w_full()
+        .min_h(20.0)
+        .gap(space::PX_8)
+        .center_y();
     if has_tags {
         let footer_tags = &face.tags;
         let tags_w = if meta_parts.is_empty() { inner_w } else { inner_w - meta_w - space::PX_8 };
-        let gap = space::PX_4;
+        let gap = space::PX_6;
+        let tag_matched = |tg: &str| {
+            rc.find.is_some_and(|f| f.matcher.is_match(tg) || f.matcher.is_match(&format!("#{tg}")))
+        };
         let tag_widths: Vec<f32> = footer_tags
             .iter()
             .map(|tg| {
-                let lbl = format!("#{tg}");
-                let matched = rc.find.is_some_and(|f| f.matcher.is_match(&lbl));
-                super::super::components::tag_badge_measure_w(&lbl) + if matched { 2.0 } else { 0.0 }
+                let matched = tag_matched(tg);
+                super::super::components::tag_pill_measure_w(tg) + if matched { 2.0 } else { 0.0 }
             })
             .collect();
         let total_w: f32 = tag_widths.iter().sum::<f32>() + (tag_widths.len().saturating_sub(1) as f32) * gap;
@@ -1232,7 +1329,8 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
                 let next_used = if ti == 0 { w } else { used + gap + w };
                 let rem = tag_widths.len() - (ti + 1);
                 let need = if rem > 0 {
-                    let plus_w = super::super::components::tag_badge_measure_w(&format!("+{rem}"));
+                    let plus_lbl = format!("+{rem}");
+                    let plus_w = rune::text::measure(&plus_lbl, &[], styles::small(), None).0.ceil() + 2.0 * space::PX_2;
                     next_used + gap + plus_w
                 } else {
                     next_used
@@ -1256,43 +1354,36 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
             .gap(gap)
             .center_y();
         for (ti, tg) in footer_tags[..visible_count].iter().enumerate() {
-            let tag_lbl = format!("#{tg}");
-            let matched = rc.find.is_some_and(|f| f.matcher.is_match(&tag_lbl));
-            let tone = if checked && !matched {
-                super::super::components::TagTone::Neutral
-            } else {
-                super::super::components::TagTone::Accent
-            };
-            let badge = super::super::components::TagBadge::new(rc.v.p, tg.clone())
-                .hash()
-                .tone(tone)
+            let matched = tag_matched(tg);
+            let chip_builder = TagBadge::tag(rc.v.p, tg)
                 .key(rc.key(&format!("board-card-tag:{id}:{ti}")))
-                .aria_label(tag_lbl);
-            let mut chip = if interactive {
+                .on_surface(c.bg)
+                .dimmed(checked)
+                .find_match(matched)
+                .focusable(false);
+            let chip = if interactive {
                 let tag_click = tg.clone();
-                let sc_tg = rc.scope();
-                badge
-                    .on_press("link", move |s: &mut App, tx| s.in_view(&sc_tg, |s| s.board_toggle_tag_filter(&tag_click, tx)))
-                    .focusable(false)
+                let sc = rc.scope();
+                chip_builder.on_press("link", move |s: &mut App, tx: &mut Tx| {
+                    s.in_view(&sc, |s| s.board_toggle_tag_filter(&tag_click, tx))
+                })
             } else {
-                badge.el()
+                chip_builder.el()
             };
-            if matched {
-                chip = chip.fill(c.find).border(1.0, c.accent);
-            }
             tags_row = tags_row.child(chip);
         }
         if hidden_count > 0 {
-            let hidden_list = hidden_tags.iter().map(|t| format!("#{t}")).collect::<Vec<_>>().join(", ");
-            let hidden_matched = rc
-                .find
-                .is_some_and(|f| hidden_tags.iter().any(|t| f.matcher.is_match(&format!("#{t}"))));
-            let mut more = super::super::components::TagBadge::new(rc.v.p, format!("+{hidden_count}"))
-                .tone(super::super::components::TagTone::Neutral)
+            let hidden_list = hidden_tags.join(", ");
+            let hidden_matched = hidden_tags.iter().any(|t| tag_matched(t));
+            let mut more = row()
                 .key(rc.key(&format!("board-card-tags-more:{id}")))
-                .aria_label(format!("{hidden_count} more tags: {hidden_list}"))
+                .h(super::super::components::TAG_PILL_H)
+                .px(space::PX_4)
+                .center()
+                .radius(radius::INNER)
+                .label(format!("{hidden_count} more tags: {hidden_list}"))
                 .help(hidden_list)
-                .el();
+                .child(text(format!("+{hidden_count}")).font(styles::tabular(styles::small())).color(if hidden_matched { c.strong } else { c.dim }));
             if hidden_matched {
                 more = more.fill(c.find).border(1.0, c.accent);
             }
@@ -1309,8 +1400,6 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, col_branch: usize, is_
     col().w_full().gap(space::PX_6).child(head).child(foot)
 }
 
-/// The done tick before a done card's title.
-const TICK: f32 = 10.0;
 /// A subtask row's height: 24 pt, one bar control tall (BRD-004).
 pub(super) const ROW_H: f32 = size::CONTROL_BAR;
 /// A subtask row's side padding, which a card's checklist takes from the card's own padding.
@@ -1318,5 +1407,5 @@ pub(super) const ROW_PX: f32 = space::PX_6;
 /// How far nested subtasks sit in: the checkbox and the gap after it, so they line up under the
 /// parent row's text.
 const ROW_INDENT: f32 = super::super::components::CheckboxSize::Sm.box_px() + space::PX_8;
-/// A block mark's icon in a card's footer.
-const MARK: f32 = 11.0;
+/// A block mark's icon in a card's footer (A1 Hairline: 12 pt).
+const MARK: f32 = 12.0;

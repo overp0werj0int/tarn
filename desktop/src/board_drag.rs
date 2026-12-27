@@ -1314,7 +1314,7 @@ impl App {
                         }
                         tx.wake_after(Duration::from_millis(66));
                     }
-                    board::Layout::Columns => {}
+                    board::Layout::Columns | board::Layout::Dense | board::Layout::Strips | board::Layout::Lens => {}
                 }
             }
         }

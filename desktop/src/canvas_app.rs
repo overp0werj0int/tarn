@@ -1323,21 +1323,14 @@ pub struct CanvasState {
 
     /// Per-canvas camera (`canvas_rel -> CanvasCamera`).
     pub cameras: HashMap<String, CanvasCamera>,
-    /// GPU live pan & zoom for the active canvas world plane, tiled dot grid, overview frame, and
-    /// zoom HUD percentage (`N1`).
+    /// GPU live pan & zoom for the active canvas world plane, overview frame, and zoom HUD (`N1`).
     pub live_pan: Live<[f32; 2]>,
     pub live_zoom: Live<f32>,
-    pub live_dot_pan: Live<[f32; 2]>,
-    pub live_dot_scale: Live<f32>,
     pub live_ov_rect: Live<[f32; 4]>,
     pub live_zoom_pct: rune::LiveText,
     /// GPU live position `[x, y]` of the floating selection formatting `mini_bar`, updated in
     /// lockstep with `live_pan` and `live_zoom` in `sync_canvas_live`.
     pub live_fmt_pos: Live<[f32; 2]>,
-    /// Tile pitch `step0` currently baked into `canvas-dots` (`live_dot_scale = step / step0`).
-    pub dot_anchor_step: Cell<f32>,
-    /// Cached single-dot alpha-mask tile `(tile_px, scale_bits, Pixels)` for 1-quad GPU tiling.
-    pub dot_tile_cache: RefCell<Option<(u32, u32, rune::Pixels)>>,
     /// Whether `canvas-zoom-reset` was built disabled (`pct == 100`) on the last view pass.
     pub built_zoom_is_100: Cell<bool>,
     /// Cached overview projection `[x0, y0, ox, oy, scale, w, h]` used to update `live_ov_rect` during pan/zoom.
@@ -1472,13 +1465,9 @@ impl Default for CanvasState {
             cameras: HashMap::new(),
             live_pan: Live::new([80.0, 60.0]),
             live_zoom: Live::new(1.0),
-            live_dot_pan: Live::new([0.0, 0.0]),
-            live_dot_scale: Live::new(1.0),
             live_ov_rect: Live::new([0.0, 0.0, 20.0, 14.0]),
             live_zoom_pct: rune::LiveText::new("100%"),
             live_fmt_pos: Live::new([-10000.0, -10000.0]),
-            dot_anchor_step: Cell::new(24.0),
-            dot_tile_cache: RefCell::new(None),
             built_zoom_is_100: Cell::new(true),
             ov_xform: Cell::new(None),
             fmt_anchor: Cell::new(None),
@@ -2016,18 +2005,6 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// Adaptive dot grid pitch in stage-local pixels for `zoom`.
-    pub fn canvas_dot_step(zoom: f32) -> f32 {
-        let mut step = 24.0 * zoom.max(0.05);
-        while step < 14.0 {
-            step *= 2.0;
-        }
-        while step > 56.0 {
-            step *= 0.5;
-        }
-        step
-    }
-
     /// Computes the stage-local `[x, y]` origin and `flip_top` state for the floating canvas
     /// formatting `mini_bar` anchored to world bounds `[min_x, min_y, max_x, max_y]`. Returns
     /// `None` when the selected element is completely outside the visible stage viewport.
@@ -2063,22 +2040,13 @@ impl App {
         Some(([x, y], flip_top))
     }
 
-    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_dot_pan`, `live_dot_scale`,
-    /// `live_ov_rect`, `live_zoom_pct`, `live_fmt_pos`) for `cam` so panning, zooming, and camera
-    /// glides move world, tiled dot grid, overview frame, zoom readout, and floating selection
-    /// minibar in lockstep with zero rebuilds (`N1`).
+    /// Updates all GPU `Live` transforms (`live_pan`, `live_zoom`, `live_ov_rect`,
+    /// `live_zoom_pct`, `live_fmt_pos`) for `cam` so panning, zooming, and camera glides move
+    /// world, overview frame, zoom readout, and floating selection minibar in lockstep with zero
+    /// rebuilds (`N1`).
     pub fn sync_canvas_live(&self, cam: CanvasCamera) {
         self.canvas.live_pan.set(cam.pan);
         self.canvas.live_zoom.set(cam.zoom);
-        let step = Self::canvas_dot_step(cam.zoom);
-        let anchor = self.canvas.dot_anchor_step.get().max(1.0);
-        let ratio = (step / anchor).clamp(0.5, 2.0);
-        let eff_step = anchor * ratio;
-        self.canvas.live_dot_scale.set(ratio);
-        self.canvas.live_dot_pan.set([
-            (cam.pan[0] - 0.5 * eff_step).rem_euclid(eff_step),
-            (cam.pan[1] - 0.5 * eff_step).rem_euclid(eff_step),
-        ]);
         let pct_num = (cam.zoom * 100.0).round() as i32;
         self.canvas.live_zoom_pct.set_instant(format!("{pct_num}%"));
         let sr = self.canvas.stage_rect.get();
@@ -2104,10 +2072,6 @@ impl App {
     /// stay live-only without leaving newly entering cards missing (`N1`).
     pub fn canvas_pan_can_live_only(&self) -> bool {
         let cam = self.canvas_camera();
-        let ratio = Self::canvas_dot_step(cam.zoom) / self.canvas.dot_anchor_step.get().max(1.0);
-        if !(0.55..=1.85).contains(&ratio) {
-            return false;
-        }
         if !self.canvas.viewport.is_gliding() {
             let is_100 = (cam.zoom * 100.0).round() as i32 == 100;
             if is_100 != self.canvas.built_zoom_is_100.get() {
@@ -2484,13 +2448,6 @@ impl App {
         hist.last_typing = if coalesce_typing { Some((note_rel, now)) } else { None };
     }
 
-    /// True if the active canvas has at least one undoable step.
-    pub fn canvas_can_undo(&self) -> bool {
-        self.active_canvas()
-            .and_then(|rel| self.canvas.history.get(rel))
-            .is_some_and(|h| !h.undo.is_empty())
-    }
-
     fn apply_undo_step(&mut self, step: UndoStep) -> UndoStep {
         let mut inverse_notes = Vec::with_capacity(step.notes.len());
         self.canvas.suppress_auto_undo += 1;
@@ -2758,9 +2715,7 @@ impl App {
         self.set_canvas_camera(CanvasCamera::from_2d(step.camera, fitted));
         let glide_finished = step.from_glide && !self.canvas.viewport.is_gliding();
         if glide_finished {
-            let ratio = Self::canvas_dot_step(step.camera.zoom) / self.canvas.dot_anchor_step.get().max(1.0);
-            let need_sync = (ratio - 1.0).abs() > 0.08
-                || !self.canvas_pan_can_live_only()
+            let need_sync = !self.canvas_pan_can_live_only()
                 || (self.canvas.selected.len() == 1 && (step.camera.zoom - cur.zoom).abs() > 1e-4);
             if need_sync {
                 self.canvas.cull_bounds.set(None);
@@ -2821,7 +2776,7 @@ impl App {
     }
 
     pub fn canvas_magnify(&mut self, ev: &MagnifyEvent, tx: &mut Tx) {
-        if self.canvas.peek.is_some() {
+        if self.canvas.peek.is_some() || self.canvas.stepped_in.is_some() {
             return;
         }
         self.canvas_zoom_about_local(ev.x, ev.y, 1.0 + ev.delta, tx);

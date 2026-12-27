@@ -637,7 +637,8 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
     let world_el = el()
         .key(rc.key("board-radial-world"))
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
-    let world = (if rc.v.is_primary() {
+    let is_card_view = matches!(rc.v.view.map(|sp| &sp.id), Some(crate::note_view::ViewId::Card(_)));
+    let mut world = (if rc.v.is_primary() {
         super::super::clip_main_edge_fade(world_el)
     } else {
         world_el.clip_soft(0.0)
@@ -646,11 +647,6 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
         .on_wheel(move |s: &mut App, e: WheelEvent, tx: &mut Tx| {
             s.touch_activity();
             s.in_view(&sc_w, |s| s.board_radial_wheel(&e, tx));
-            true
-        })
-        .on_magnify(move |s: &mut App, e: MagnifyEvent, tx: &mut Tx| {
-            s.touch_activity();
-            s.in_view(&sc_m, |s| s.board_radial_magnify(&e, tx));
             true
         })
         .pointer_buttons([PointerButton::Middle])
@@ -662,6 +658,13 @@ pub(super) fn radial_board(rc: &RenderCtx, doc: &Doc, model: &board::Board, kind
         })
         .on_double_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_dc, |s| s.board_radial_double_click(tx)))
         .child(plane);
+    if !is_card_view {
+        world = world.on_magnify(move |s: &mut App, e: MagnifyEvent, tx: &mut Tx| {
+            s.touch_activity();
+            s.in_view(&sc_m, |s| s.board_radial_magnify(&e, tx));
+            true
+        });
+    }
 
     let sc_fc = rc.scope();
     let sc_k = rc.scope();
@@ -1399,10 +1402,10 @@ fn corner_top_left(
         let tag_owned = tag.to_string();
         let sc_tg = rc.scope();
         stack = stack.child(
-            TagBadge::new(rc.v.p, tag_owned.clone())
-                .hash()
+            TagBadge::tag(rc.v.p, tag_owned.clone())
                 .key(rc.key("board-solo-tag"))
-                .removable(rc.key("board-solo-clear"), format!("Show all tags, not only #{tag_owned}"), move |s: &mut App, tx| {
+                .on_surface(pal.ground)
+                .removable(rc.key("board-solo-clear"), format!("Show all tags, not only {tag_owned}"), move |s: &mut App, tx| {
                     s.in_view(&sc_tg, |s| s.board_toggle_tag_filter(&tag_owned, tx))
                 }),
         );
@@ -1536,7 +1539,7 @@ fn corner_bottom_left(
             .find(|(_, c)| c.key_id(rc.t) == comp.col)
             .map(|(idx, c)| format!("{:02} {}", idx + 1, rc.t.nodes[c.heading].label.trim().to_uppercase()));
         let ctx_line = match (col_label, comp.lane.as_ref().and_then(|l| l.as_deref())) {
-            (Some(col_s), Some(tag)) => Some(format!("{col_s} · #{tag}")),
+            (Some(col_s), Some(tag)) => Some(format!("{col_s} · {tag}")),
             (Some(col_s), None) => Some(col_s),
             _ => None,
         };

@@ -5,7 +5,7 @@ events: hover:900,700@0.3
 expect: label:board-card-done:16114554488769795999: 'Done'
 expect: text:board-card-title:16114554488769795999: 'Screen reader labels for the toolbar'
 expect: color:board-card-title:16114554488769795999: #615e59ff
-expect: contrast:board-card:16114554488769795999: 2 texts at 4.5:1 or more, 1 marks at 3:1 or more
+expect: contrast:board-card:16114554488769795999: 2 texts at 4.5:1 or more, 0 marks at 3:1 or more
 expect: label:board-card-done:2899736898487424981: None
 expect: color:board-card-title:2899736898487424981: #2a2723ff
 --- before

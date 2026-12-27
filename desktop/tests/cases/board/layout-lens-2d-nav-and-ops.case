@@ -1,0 +1,60 @@
+In Lens (B4) Zen mode with a 2-column focal stage, arrows navigate in true 2D across sub-columns and shift focus across stages when stepping past the right edge, headers clear cards by 8 pt, and create/move/delete/toggle persist on disk.
+state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
+events: key:Right@0.15 key:Down@0.35 key:Backspace@0.55 key:Left@0.75 key:Right+alt@0.95 key:Right@1.2 key:x@1.45 key:Left@1.7 key:c@1.95 type:Lens_created_#ui@2.15 key:Enter@3.0 key:Enter@3.2 key:Escape@3.45 key:Up@3.65 key:Up@3.85 key:s+cmd@4.1
+expect: selected: board-head:7481157151824764889
+expect: rect:board-lens-focus:7481157151824764889: ~[270.0, 99.0, 680.0, 685.0] +-8.0
+expect: rect:board-head:7481157151824764889: ~[283.0, 108.0, 654.0, 44.0] +-4.0
+expect: rect:board-selection: ~[283.0, 108.0, 654.0, 44.0] +-4.0
+expect: rect:board-card:6220464599806656921: ~[283.0, 160.0, 322.0, 74.0] +-4.0
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Lens Board
+
+## Start Here
+
+- [ ] Alpha #ui
+- [ ] Beta #eng
+- [ ] Gamma #ui
+- [ ] Delta #eng
+
+## Next
+
+- [ ] Epsilon #ui
+
+## Doing
+
+- [ ] Zeta #eng
+
+## Done
+
+- [x] Eta #ui
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Lens Board
+
+## Start Here
+
+- [ ] Alpha #ui
+- [ ] Beta #eng
+
+## Next
+
+- [ ] Epsilon #ui
+- [x] Gamma #ui
+- [ ] Lens created #ui
+
+## Doing
+
+- [ ] Zeta #eng
+
+## Done
+
+- [x] Eta #ui

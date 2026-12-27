@@ -21,10 +21,10 @@ pub(super) fn board_controls_el(rc: &RenderCtx, model: &board::Board) -> Option<
     );
     let Some(solo) = rc.v.s.board_filters_of(rc.v.view).tag_filter.map(str::to_string) else { return Some(summary) };
     let sc = rc.scope();
-    let chip = TagBadge::new(rc.v.p, solo.clone())
-        .hash()
+    let chip = TagBadge::tag(rc.v.p, solo.clone())
         .key(rc.key("board-solo-tag"))
-        .removable(rc.key("board-solo-clear"), format!("Show all tags, not only #{solo}"), move |s: &mut App, tx| {
+        .on_surface(c.bg)
+        .removable(rc.key("board-solo-clear"), format!("Show all tags, not only {solo}"), move |s: &mut App, tx| {
             s.in_view(&sc, |s| s.board_toggle_tag_filter(&solo, tx))
         });
     Some(row().gap(space::PX_12).center_y().child(chip).child(summary))
@@ -155,7 +155,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
                 .inert()
                 .child(icon(&icons::GRIP, 12.0).color(c.accent))
                 .child(checkbox_box(p, checked))
-                .child(tag_badge(p, tag.clone()))
+                .child(TagBadge::tag(p, tag.clone()).el())
                 .child(el().grow(1.0))
                 .child(text(card_n.to_string()).font(styles::small().features(styles::INTER_FEATURES_TNUM)).color(c.faint));
             held_overlay = Some(Elevation::Popup.apply(lifted, p, 1.0));
@@ -184,7 +184,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
             .gap(space::PX_8)
             .cursor(rune::Cursor::Pointer)
             .child(checkbox_box(p, checked))
-            .child(tag_badge(p, tag.clone()))
+            .child(TagBadge::tag(p, tag.clone()).el())
             .child(el().grow(1.0))
             .child(text(card_n.to_string()).font(styles::small().features(styles::INTER_FEATURES_TNUM)).color(c.faint));
 

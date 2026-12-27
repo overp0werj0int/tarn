@@ -6,7 +6,7 @@ at: 2.2
 expect: focus: editor (no ring)
 expect: state:settings.inline_code_marks: false
 expect: rect:wysiwym-active-row:2: [{any}]
-expect: text:wysiwym-block:4: 'Keep short and foo_bar() beside \xa0#tag\xa0 and \xa0Ctrl+K\xa0. \xa0#tag\xa0'
+expect: text:wysiwym-block:4: 'Keep short and foo_bar() beside \xa0●\xa0tag\xa0 and \xa0Ctrl+K\xa0. \xa0●\xa0tag\xa0'
 expect: contrast:wysiwym-block:4: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
 --- before
 # Inline Code

@@ -1,0 +1,91 @@
+In Lens layout, columns previously folded in Columns mode (or after pressing f on a Lens header) stay open for navigation so Down enters and walks the 4th and 5th columns' cards (proven by toggling tasks on disk), and the column context menu omits Fold column.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:Up@0.1 key:Right@0.2 key:Right@0.3 key:Right@0.4 key:f@0.5 key:Right@0.6 key:f@0.7 key:Right@0.8 key:f@0.9 tap:mode-menu-btn@1.1 tap:layout-lens@1.3 key:Left@1.5 key:Left@1.7 key:f@1.85 key:Down@2.05 key:Down@2.25 key:x@2.45 key:Right@2.65 key:Right@2.85 key:Down@3.05 key:x@3.25 key:s+cmd@3.45 rtap:board-head-host:6095504635218707144@3.65
+expect: label:mode-menu-btn: 'Display mode: Board · Lens'
+expect: rect:board-lens-focus:6095504635218707144: present
+expect: rect:menu-board-col-add: present
+expect: rect:menu-board-col-fold: None
+--- before
+---
+kanban-plugin: board
+kanban-layout: columns
+---
+
+# Project board
+
+## Things to fix
+
+- [ ] Fix 1
+- [ ] Fix 2
+
+## Project ideas
+
+- [ ] Idea 1
+- [ ] Idea 2
+
+## Possible UI improvements
+
+- [ ] UI 1
+- [ ] UI 2
+
+## Small things left
+
+- [ ] Task A
+- [ ] Task B
+- [ ] Task C
+- [ ] Task D
+- [ ] Task E
+- [ ] Task F
+
+## Housekeeping
+
+- [ ] Update deps
+- [ ] Check logs
+- [ ] Prune cache
+- [ ] Audit alerts
+
+## Completed
+
+- [x] Done 1
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Project board
+
+## Things to fix
+
+- [ ] Fix 1
+- [ ] Fix 2
+
+## Project ideas
+
+- [ ] Idea 1
+- [ ] Idea 2
+
+## Possible UI improvements
+
+- [ ] UI 1
+- [ ] UI 2
+
+## Small things left
+
+- [ ] Task A
+- [ ] Task B
+- [x] Task C
+- [ ] Task D
+- [ ] Task E
+- [ ] Task F
+
+## Housekeeping
+
+- [ ] Update deps
+- [ ] Check logs
+- [ ] Prune cache
+- [x] Audit alerts
+
+## Completed
+
+- [x] Done 1

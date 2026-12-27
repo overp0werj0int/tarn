@@ -566,6 +566,14 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                     if std::fs::symlink_metadata(ctx.root.join(&np)).is_ok() {
                         return fail(format!("A note already exists at {np}"));
                     }
+                    let old_base_l = md::base(&p).to_lowercase();
+                    let new_base_l = md::base(&np).to_lowercase();
+                    let old_base_unique = !files
+                        .keys()
+                        .any(|k| k != &p && md::base(k).to_lowercase() == old_base_l);
+                    let new_base_unique = !files
+                        .keys()
+                        .any(|k| k != &p && md::base(k).to_lowercase() == new_base_l);
                     let mut rewrites: Vec<(String, String, String)> = Vec::new();
                     let mut final_text = files[&p].clone();
                     if ctx.update_links {
@@ -573,9 +581,17 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                             if crate::lock::is_locked(t) {
                                 continue;
                             }
-                            let nt = md::rewrite_links(t, md::base(&p), &name);
+                            let target = if *q == p { np.clone() } else { q.clone() };
+                            let nt = md::rewrite_links_for_rename_in_note(
+                                t,
+                                q,
+                                &target,
+                                &p,
+                                &np,
+                                old_base_unique,
+                                new_base_unique,
+                            );
                             if nt != *t {
-                                let target = if *q == p { np.clone() } else { q.clone() };
                                 if *q == p {
                                     final_text = nt.clone();
                                 }
@@ -636,7 +652,11 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                     if std::fs::symlink_metadata(ctx.root.join(&to)).is_ok() {
                         return fail(format!("A note already exists at {to}"));
                     }
+                    let old_base_l = md::base(&from).to_lowercase();
                     let new_base_l = md::base(&to).to_lowercase();
+                    let old_base_unique = !files
+                        .keys()
+                        .any(|k| k != &from && md::base(k).to_lowercase() == old_base_l);
                     let new_base_unique = !files
                         .keys()
                         .any(|k| k != &from && md::base(k).to_lowercase() == new_base_l);
@@ -647,9 +667,17 @@ fn call(ctx: &Ctx, name: &str, a: &Value) -> Value {
                             if crate::lock::is_locked(t) {
                                 continue;
                             }
-                            let nt = md::rewrite_links_for_move(t, &from, &to, new_base_unique);
+                            let target = if *q == from { to.clone() } else { q.clone() };
+                            let nt = md::rewrite_links_for_rename_in_note(
+                                t,
+                                q,
+                                &target,
+                                &from,
+                                &to,
+                                old_base_unique,
+                                new_base_unique,
+                            );
                             if nt != *t {
-                                let target = if *q == from { to.clone() } else { q.clone() };
                                 if *q == from {
                                     final_text = nt.clone();
                                 }

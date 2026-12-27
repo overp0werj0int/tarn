@@ -3863,12 +3863,53 @@ impl App {
                 self.notice = Some(format!("A canvas named “{val}” already exists."));
                 return;
             }
+            self.flush_notes();
+            let update = self.settings().update_links;
+            let old_base_l = md::base(&old).to_lowercase();
+            let new_base_l = md::base(&np).to_lowercase();
+            let old_base_unique = !self
+                .canvases()
+                .keys()
+                .any(|k| k != &old && md::base(k).to_lowercase() == old_base_l);
+            let new_base_unique = !self
+                .canvases()
+                .keys()
+                .any(|k| k != &old && md::base(k).to_lowercase() == new_base_l);
             let Some(v) = &mut self.vault else { return };
             let root = v.path.clone();
             let raw = v.take_canvas(&old).unwrap_or_default();
             v.put_canvas(np.clone(), raw);
             v.remap_times(&old, &np);
+            let mut rewritten = Vec::new();
+            if update {
+                let changed: Vec<(String, String)> = v
+                    .files()
+                    .iter()
+                    .filter(|(_, t)| !crate::lock::is_locked(t))
+                    .filter_map(|(p, t)| {
+                        let nt = md::rewrite_links_for_rename_in_note(
+                            t,
+                            p,
+                            p,
+                            &old,
+                            &np,
+                            old_base_unique,
+                            new_base_unique,
+                        );
+                        (nt != *t).then(|| (p.clone(), nt))
+                    })
+                    .collect();
+                for (p, nt) in changed {
+                    rewritten.push(p.clone());
+                    v.put(p, nt);
+                }
+            }
             self.writer.send(Op::Rename { root, from: old.clone(), to: np.clone() });
+            for p in rewritten {
+                let t = self.files().get(&p).cloned().unwrap_or_default();
+                self.set_text(&p, t);
+            }
+            self.flush_notes();
             for t in self.tabs.iter_mut().chain(self.recent.iter_mut()) {
                 if *t == old {
                     *t = np.clone();
@@ -3894,7 +3935,16 @@ impl App {
         }
         // Pending writes go first, so the file to rename exists on disk.
         self.flush_notes();
-        let old_base = md::base(&old).to_string();
+        let old_base_l = md::base(&old).to_lowercase();
+        let new_base_l = md::base(&np).to_lowercase();
+        let old_base_unique = !self
+            .files()
+            .keys()
+            .any(|k| k != &old && md::base(k).to_lowercase() == old_base_l);
+        let new_base_unique = !self
+            .files()
+            .keys()
+            .any(|k| k != &old && md::base(k).to_lowercase() == new_base_l);
         let update = self.settings().update_links;
         let Some(v) = &mut self.vault else { return };
         let root = v.path.clone();
@@ -3903,10 +3953,24 @@ impl App {
         v.remap_times(&old, &np);
         let mut rewritten = Vec::new();
         if update {
-            let changed: Vec<(String, String)> = v.files().iter().filter_map(|(p, t)| {
-                let nt = md::rewrite_links(t, &old_base, &val);
-                (nt != *t).then(|| (p.clone(), nt))
-            }).collect();
+            let changed: Vec<(String, String)> = v
+                .files()
+                .iter()
+                .filter(|(_, t)| !crate::lock::is_locked(t))
+                .filter_map(|(p, t)| {
+                    let src_old = if p == &np { old.as_str() } else { p.as_str() };
+                    let nt = md::rewrite_links_for_rename_in_note(
+                        t,
+                        src_old,
+                        p,
+                        &old,
+                        &np,
+                        old_base_unique,
+                        new_base_unique,
+                    );
+                    (nt != *t).then(|| (p.clone(), nt))
+                })
+                .collect();
             for (p, nt) in changed {
                 rewritten.push(p.clone());
                 v.put(p, nt);
@@ -3919,6 +3983,7 @@ impl App {
             let t = self.files().get(&p).cloned().unwrap_or_default();
             self.set_text(&p, t);
         }
+        self.flush_notes();
         for t in self.tabs.iter_mut().chain(self.recent.iter_mut()).chain(self.pinned.iter_mut()) {
             if *t == old {
                 *t = np.clone();

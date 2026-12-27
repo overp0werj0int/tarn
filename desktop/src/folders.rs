@@ -565,17 +565,25 @@ impl App {
             v.put(to.clone(), text);
             v.remap_times(from, to);
         }
+        let moved_canvases: Vec<(String, String)> = v.canvases().keys().filter_map(|p| remap(p).map(|np| (p.clone(), np))).collect();
+        for (from, to) in &moved_canvases {
+            let raw = v.take_canvas(from).unwrap_or_default();
+            v.put_canvas(to.clone(), raw);
+            v.remap_times(from, to);
+        }
+        let old_by_new: std::collections::HashMap<&str, &str> = moved
+            .iter()
+            .map(|(from, to)| (to.as_str(), from.as_str()))
+            .collect();
         let mut rewritten = Vec::new();
-        if update && !moved.is_empty() {
-            let pairs: Vec<(String, String)> = moved.iter().map(|(f, t)| (md::strip_md(f).to_string(), md::strip_md(t).to_string())).collect();
+        if update {
             let changed: Vec<(String, String)> = v
                 .files()
                 .iter()
+                .filter(|(_, t)| !crate::lock::is_locked(t))
                 .filter_map(|(p, t)| {
-                    let mut cur = t.clone();
-                    for (of, nf) in &pairs {
-                        cur = md::rewrite_links(&cur, of, nf);
-                    }
+                    let src_old = old_by_new.get(p.as_str()).copied().unwrap_or(p.as_str());
+                    let cur = md::rewrite_links_for_folder_rename(t, src_old, p, &old, &new_path);
                     (cur != *t).then(|| (p.clone(), cur))
                 })
                 .collect();
@@ -587,10 +595,14 @@ impl App {
         for (from, to) in &moved {
             self.remap_note_path(from, to);
         }
+        if let Some(lp) = self.canvas.loaded_path.as_deref().and_then(remap) {
+            self.canvas.loaded_path = Some(lp);
+        }
         for p in rewritten {
             let t = self.files().get(&p).cloned().unwrap_or_default();
             self.set_text(&p, t);
         }
+        self.flush_notes();
         for t in self.tabs.iter_mut().chain(self.recent.iter_mut()).chain(self.closed_tabs.iter_mut()).chain(self.pinned.iter_mut()) {
             if let Some(nt) = remap(t) {
                 *t = nt;
@@ -624,22 +636,46 @@ impl App {
         }
         self.flush_notes();
         let update = self.settings().update_links;
+        let old_base_l = md::base(from).to_lowercase();
+        let new_base_l = md::base(&to).to_lowercase();
+        let old_base_unique = !self
+            .files()
+            .keys()
+            .any(|k| k != from && md::base(k).to_lowercase() == old_base_l);
+        let new_base_unique = !self
+            .files()
+            .keys()
+            .any(|k| k != from && md::base(k).to_lowercase() == new_base_l);
         let Some(v) = &mut self.vault else { return };
         let root = v.path.clone();
         let text = v.take(from).unwrap_or_default();
         v.put(to.clone(), text);
         v.remap_times(from, &to);
         self.writer.send(Op::Rename { root, from: from.to_string(), to: to.clone() });
-        // Links by note name still find it. Links that spell out the old folder follow it.
+        // Update path-qualified wikilinks, Markdown links/embeds, and outbound relative links in
+        // the moved note when its folder depth changes.
         let mut rewritten = Vec::new();
         let mut rewritten_prev = Vec::new();
         if update {
-            let (old_full, new_full) = (md::strip_md(from).to_string(), md::strip_md(&to).to_string());
             if let Some(v) = &mut self.vault {
-                let changed: Vec<(String, String, String)> = v.files().iter().filter_map(|(p, t)| {
-                    let nt = md::rewrite_links(t, &old_full, &new_full);
-                    (nt != *t).then(|| (p.clone(), t.clone(), nt))
-                }).collect();
+                let changed: Vec<(String, String, String)> = v
+                    .files()
+                    .iter()
+                    .filter(|(_, t)| !crate::lock::is_locked(t))
+                    .filter_map(|(p, t)| {
+                        let src_old = if p == &to { from } else { p.as_str() };
+                        let nt = md::rewrite_links_for_rename_in_note(
+                            t,
+                            src_old,
+                            p,
+                            from,
+                            &to,
+                            old_base_unique,
+                            new_base_unique,
+                        );
+                        (nt != *t).then(|| (p.clone(), t.clone(), nt))
+                    })
+                    .collect();
                 for (p, old_t, nt) in changed {
                     rewritten.push(p.clone());
                     rewritten_prev.push((p.clone(), old_t));
@@ -652,6 +688,7 @@ impl App {
             let t = self.files().get(&p).cloned().unwrap_or_default();
             self.set_text(&p, t);
         }
+        self.flush_notes();
         for t in self.tabs.iter_mut().chain(self.recent.iter_mut()).chain(self.pinned.iter_mut()) {
             if t == from {
                 *t = to.clone();

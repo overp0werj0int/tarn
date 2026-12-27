@@ -231,8 +231,8 @@ pub(super) struct Rich {
     links: Vec<(std::ops::Range<usize>, String, Color)>,
     /// Find matches painted over the text (RD-59).
     pub(super) marks: Vec<TextHighlight>,
-    /// Inline-code chips, which get a hairline edge (PAGE-76).
-    chips: Vec<(usize, usize, Color)>,
+    /// Inline-code, kbd, and inline tag pill chips with hairline borders `(start, end, color, width)`.
+    chips: Vec<(usize, usize, Color, f32)>,
     /// Inline-code diagonal opposing corners (`┌` top-left, `┘` bottom-right), no background fill.
     corners: Vec<rune::SpanCorner>,
     /// Raised superscript / lowered subscript baseline shifts in points (`El::span_baseline_offsets`).
@@ -427,7 +427,13 @@ impl Rich {
             match &run.link {
                 Some(Link::Tag(tag)) => {
                     let ink = match cx.tags {
-                        Some(t) => self.tag_badge(&run.t, &super::components::TagBadge::new(cx.v.p, tag.as_str()).tone(t).scale(look.b / super::styles::scale::BODY), look),
+                        Some(t) => self.tag_badge(
+                            tag.as_str(),
+                            &super::components::TagBadge::tag(cx.v.p, tag.as_str())
+                                .dimmed(matches!(t, super::components::TagTone::Neutral))
+                                .scale(look.b / super::styles::scale::BODY),
+                            look,
+                        ),
                         None if look.typeset => {
                             let ink = c.readable_dim();
                             let start = self.text.len();
@@ -442,11 +448,12 @@ impl Rich {
                             }
                             ink
                         }
-                        None => {
-                            let ink = Roles::readable_on(c.accent, c.code_bg, 4.8);
-                            self.chip(&run.t, code, tone.size, look, Some(ink));
-                            ink
-                        }
+                        None => self.tag_badge(
+                            tag.as_str(),
+                            &super::components::TagBadge::tag(cx.v.p, tag.as_str())
+                                .scale(look.b / super::styles::scale::BODY),
+                            look,
+                        ),
                     };
                     self.links.push((a..self.text.len(), format!("tag:{tag}"), ink));
                     lead_done = true;
@@ -654,48 +661,60 @@ impl Rich {
         (b, c)
     }
 
-    /// Inline code / tag chip (PAGE-75, PAGE-76): mono, a quarter em of room each side, the chip
-    /// 1.5 × its size tall.
-    fn chip(&mut self, t: &str, size: f32, around: f32, look: &Look, color: Option<Color>) {
-        let bg = look.c.code_bg;
-        let pad_y = ((r(size * 1.5) - (look.mono_asc + look.mono_desc) * size) / 2.0).max(0.0);
-        // Each side is a four-per-em space of the text around the chip, as omarky's U+2005 sits
-        // outside the code: a mono space (`mono_w` em) at `side` is a quarter em of `around`.
-        let side = 0.25 * around / look.mono_w;
-        // No-break spaces: a plain one is a break opportunity, and a line broken there left the
-        // chip's leading side behind as a dot of chip at the end of the line above.
-        let a = self.text.len();
-        self.text.push('\u{a0}');
-        let b = self.text.len();
-        self.text.push_str(t);
-        let c = self.text.len();
-        self.text.push('\u{a0}');
-        let d = self.text.len();
-        self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(a, b) });
-        self.spans.push(Span { mono: true, size: Some(size), color, bg: Some(bg), bg_pad: pad_y, ..Span::new(b, c) });
-        self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(c, d) });
-        self.chips.push((a, d, look.c.chip_edge));
-        self.uncopied.push(a..b);
-        self.uncopied.push(c..d);
-    }
-
-    /// A `#tag` as a [`TagBadge`](super::components::TagBadge) set in the line (MAP-053): its
-    /// fill, ink, size and weight, with no-break mono spaces for its side padding, as `chip`
-    /// has. Returns the ink.
-    fn tag_badge(&mut self, t: &str, badge: &super::components::TagBadge, look: &Look) -> Color {
+    /// A `#tag` as a [`TagBadge`](super::components::TagBadge) set in the line (MAP-053 and
+    /// non-typeset Preview prose): rounded pill with `0.5 pt` border, deterministic color dot,
+    /// clean tag name without `#`, and uncopied padding/dot spans. Returns the ink.
+    ///
+    /// All sub-spans share the same baseline and `mono: false` with `bg_pad: 0.0` so Rune merges
+    /// them into one continuous pill background and single hairline ring (`decorations.rs`).
+    fn tag_badge(&mut self, t: &str, badge: &super::components::TagBadge, _look: &Look) -> Color {
         let tag = badge.inline();
-        let side = tag.pad_x / look.mono_w;
+        let shown = if tag.pill { tag.text.as_str() } else { t };
         let a = self.text.len();
         self.text.push('\u{a0}');
         let b = self.text.len();
-        self.text.push_str(t);
+        let edge = Span { size: Some(tag.size), bg: Some(tag.fill), bg_pad: 0.0, ..Span::default() };
+        self.spans.push(Span { start: a as u32, end: b as u32, ..edge });
+        let text_a = if let Some(dot_col) = tag.dot {
+            let dot_a = self.text.len();
+            self.text.push('\u{25CF}');
+            let dot_b = self.text.len();
+            self.text.push('\u{a0}');
+            let after = self.text.len();
+            self.spans.push(Span {
+                size: Some(tag.size),
+                color: Some(dot_col),
+                bg: Some(tag.fill),
+                bg_pad: 0.0,
+                ..Span::new(dot_a, dot_b)
+            });
+            self.spans.push(Span {
+                size: Some(tag.size),
+                bg: Some(tag.fill),
+                bg_pad: 0.0,
+                ..Span::new(dot_b, after)
+            });
+            self.uncopied.push(dot_a..after);
+            after
+        } else {
+            b
+        };
+        self.text.push_str(shown);
         let c = self.text.len();
         self.text.push('\u{a0}');
         let d = self.text.len();
-        let edge = Span { mono: true, size: Some(side), bg: Some(tag.fill), bg_pad: tag.pad_y, ..Span::default() };
-        self.spans.push(Span { start: a as u32, end: b as u32, ..edge });
-        self.spans.push(Span { size: Some(tag.size), weight: Some(tag.weight), color: Some(tag.ink), bg: Some(tag.fill), bg_pad: tag.pad_y, ..Span::new(b, c) });
+        self.spans.push(Span {
+            size: Some(tag.size),
+            weight: Some(tag.weight),
+            color: Some(tag.ink),
+            bg: Some(tag.fill),
+            bg_pad: 0.0,
+            ..Span::new(text_a, c)
+        });
         self.spans.push(Span { start: c as u32, end: d as u32, ..edge });
+        if let Some(border_col) = tag.border {
+            self.chips.push((a, d, border_col, super::tokens::border::HAIRLINE));
+        }
         self.uncopied.push(a..b);
         self.uncopied.push(c..d);
         tag.ink
@@ -720,7 +739,7 @@ impl Rich {
         self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(a, b) });
         self.spans.push(Span { mono: true, weight: Some(super::styles::weight::MEDIUM), size: Some(size), color: Some(ink), bg: Some(bg), bg_pad: pad_y, ..Span::new(b, c_idx) });
         self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(c_idx, d) });
-        self.chips.push((a, d, edge));
+        self.chips.push((a, d, edge, 1.0));
         self.uncopied.push(a..b);
         self.uncopied.push(c_idx..d);
     }
@@ -733,7 +752,7 @@ impl Rich {
         for r in self.uncopied {
             e = e.uncopied(r);
         }
-        e = e.text_highlights(self.marks).span_rings(self.chips.into_iter().map(|(a, b, c)| (a, b, c, 1.0)));
+        e = e.text_highlights(self.marks).span_rings(self.chips);
         if !self.corners.is_empty() {
             e = e.span_corners(self.corners);
         }
@@ -3218,12 +3237,16 @@ fn tag_line(cx: &Cx, runs: &[Run], tone: Tone) -> El {
             );
         }
         let tag = tag.clone();
-        let mut badge = super::components::TagBadge::new(cx.v.p, run.t.clone())
-            .key(format!("tag-{i}"))
-            .aria_label(run.t.clone());
-        if typeset {
-            badge = badge.typeset(ts);
-        }
+        let badge = if typeset {
+            super::components::TagBadge::new(cx.v.p, run.t.clone())
+                .key(format!("tag-{i}"))
+                .aria_label(run.t.clone())
+                .typeset(ts)
+        } else {
+            super::components::TagBadge::tag(cx.v.p, tag.clone())
+                .key(format!("tag-{i}"))
+                .aria_label(tag.clone())
+        };
         out = out.child(badge.on_press("link", move |s: &mut App, tx| s.search_tag(&tag, tx)));
         shown += 1;
     }

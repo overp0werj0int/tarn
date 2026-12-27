@@ -1,0 +1,29 @@
+In Dense (A4) Zen mode, toggling Swimlanes renders the sticky gutter with unified tag pills (no #), and folding a swimlane hides its cards while keeping other lanes open.
+state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.2 tap:board-lane-fold:tag:eng@0.6
+expect: rect:board-dense-corner: present
+expect: rect:board-card:14806094071157491307: None
+expect: rect:board-card:7329919903366796051: present
+expect: text:board-lane-title:tag:ui: 'ui'
+expect: text:board-lane-title:tag:eng: 'eng'
+--- before
+---
+kanban-plugin: board
+kanban-layout: dense
+---
+
+# Dense Board
+
+## Todo
+
+- [ ] First dense task #ui
+- [ ] Move me #eng
+- [ ] Delete me #eng
+
+## Doing
+
+- [ ] Active dense task #ui
+
+## Done
+
+- [x] Shipped dense task #eng

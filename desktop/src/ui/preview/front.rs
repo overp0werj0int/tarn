@@ -109,12 +109,16 @@ pub(super) fn section(cx: &Cx, title: &str, fields: &[Field]) -> El {
         if typeset && ti > 0 {
             bar = bar.child(typeset_dot(c, meta_sz));
         }
-        let mut badge = TagBadge::new(cx.v.p, tag.clone())
-            .aria_label(format!("Search #{tag}"))
-            .help(format!("Search #{tag}"));
-        if typeset {
-            badge = badge.typeset(meta_sz);
-        }
+        let mut badge = if typeset {
+            TagBadge::new(cx.v.p, tag.clone())
+                .aria_label(format!("Search #{tag}"))
+                .help(format!("Search #{tag}"))
+                .typeset(meta_sz)
+        } else {
+            TagBadge::tag(cx.v.p, tag.clone())
+                .aria_label(format!("Search {tag}"))
+                .help(format!("Search {tag}"))
+        };
         if interactive {
             badge = badge.key(cx.v.key(&format!("fm-tag:{tag}")));
         }
@@ -424,10 +428,11 @@ pub(super) fn card(cx: &Cx, title: &str, fields: &[Field]) -> El {
         let is_tags = matches!(f.key.to_ascii_lowercase().as_str(), "tags" | "tag") && cx.doc.is_some();
         let clickable_tags = is_tags && cx.selectable && !cx.v.s.note_mode();
         let make_tag = |j: usize, clean: String| {
-            let badge = TagBadge::new(cx.v.p, clean.clone())
+            let badge = TagBadge::tag(cx.v.p, clean.clone())
+                .on_surface(c.on_page(c.card))
                 .key(format!("fm-grid-tag:{i}-{j}"))
-                .aria_label(format!("Search #{clean}"))
-                .help(format!("Search #{clean}"));
+                .aria_label(format!("Search {clean}"))
+                .help(format!("Search {clean}"));
             if clickable_tags {
                 let click_tag = clean;
                 badge.on_press("button", move |s: &mut crate::app::App, tx| s.search_tag(&click_tag, tx))

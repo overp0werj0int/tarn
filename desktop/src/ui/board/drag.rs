@@ -6,16 +6,11 @@ use super::column::{ROW_H, ROW_PX, card_body, held_checklist, rail_face, subtask
 pub(super) fn slot_space_el(rc: &RenderCtx, top_level: bool) -> El {
     let h = if top_level { rc.slot_h.max(size::CONTROL_BAR) } else { ROW_H };
     let sc = rc.scope();
-    let inner = el()
+    el().key(rc.key("board-slot-space"))
         .w_full()
         .h(h)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc, |s| s.board_card_slot_laid_out(r, tx)))
-        .inert();
-    if top_level {
-        el().key(rc.key("board-slot-space")).w_full().px(space::PX_4).inert().child(inner)
-    } else {
-        inner.key(rc.key("board-slot-space"))
-    }
+        .inert()
 }
 
 /// Transparent in-flow spacer opening room between columns during a column drag and reporting its
@@ -42,7 +37,7 @@ pub(super) fn slot_el(rc: &RenderCtx, sr: [f32; 4]) -> El {
 /// The dashed accent column-wide slot pinned inside `board-row` with a smoothed `Live` rect so it
 /// glides smoothly between column positions on `layout_glide_spring` (BRD-021).
 pub(super) fn col_slot_el(rc: &RenderCtx, sr: [f32; 4]) -> El {
-    super::super::components::drop_zone(rc.v.p, rc.key("board-col-slot"), radius::COLUMN, 0.10, 0.55)
+    super::super::components::drop_zone(rc.v.p, rc.key("board-col-slot"), radius::FIELD, 0.10, 0.55)
         .pin(Some(sr[0]), Some(sr[1]), None, None)
         .size(sr[2], sr[3].max(80.0))
         .live_rect(rc.v.board().col_slot_live.smooth(rc.glide_spring()))
@@ -109,7 +104,7 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
             let mut card = held_face(rc, card_data, col_branch, sz)
                 .key(rc.key(&card_key(id)))
                 .size(sz[0], sz[1])
-                .fill(c.on_page(c.card))
+                .fill(c.bg)
                 .border(1.5, c.accent)
                 .border_layout()
                 .origin(ox, oy)
@@ -139,7 +134,7 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
                         .pin(Some(off), Some(off), None, None)
                         .size(sz[0], sz[1])
                         .radius(radius::FIELD)
-                        .fill(c.on_page(c.card))
+                        .fill(c.bg)
                         .border(1.0, c.accent.alpha(0.55))
                         .border_layout()
                         .origin(ox, oy)
@@ -172,8 +167,8 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
                 .key(rc.key(&card_key(id)))
                 .pin(Some(pos[0]), Some(pos[1]), None, None)
                 .size(sz[0], sz[1])
-                .fill(c.on_page(c.card))
-                .border(1.0, c.hairline)
+                .fill(c.bg)
+                .border(1.0, super::super::components::card_hairline_border(v.p))
                 .border_layout()
                 .origin(ox, oy)
                 .scale(scale)
@@ -199,12 +194,12 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
             let pos = [at[0] - grab[0] - bw, at[1] - grab[1] - bw];
             let ox = ((grab[0] + bw) / (sz[0] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
             let oy = ((grab[1] + bw) / (sz[1] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
-            let mut lifted = lifted_column_el(rc, col_data, sz, true)
+            let mut lifted = lifted_column_el(rc, ci, model.columns.len(), col_data, sz, true)
                 .origin(ox, oy)
                 .rotate(lean)
                 .rotate_motion(if rc.reduced { Spring::NONE } else { motion::tilt_spring() });
             lifted = Elevation::Dialog.apply(lifted, v.p, 1.0);
-            Some(pin_held(rc, lifted, pos, radius::COLUMN, refused))
+            Some(pin_held(rc, lifted, pos, radius::FIELD, refused))
         }
         Hold::Settling { what: Held::Column(id), from, to, size: sz, grab, from_lean, start, .. } => {
             let h = t.find(id)?;
@@ -217,7 +212,7 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
             let lean = from_lean * (1.0 - k);
             let ox = ((grab[0] + bw) / (sz[0] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
             let oy = ((grab[1] + bw) / (sz[1] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
-            let mut lifted = lifted_column_el(rc, col_data, sz, false)
+            let mut lifted = lifted_column_el(rc, ci, model.columns.len(), col_data, sz, false)
                 .pin(Some(pos[0]), Some(pos[1]), None, None)
                 .origin(ox, oy)
                 .rotate(lean)
@@ -231,9 +226,17 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
     }
 }
 
-/// Visual representation of a lifted or settling column in the drag overlay (BRD-021): a folded
-/// column lifts as its rail.
-fn lifted_column_el(rc: &RenderCtx, col_data: &Column, sz: [f32; 2], accent_border: bool) -> El {
+/// Visual representation of a lifted or settling column in the drag overlay (A1 Hairline,
+/// BRD-021): a folded column lifts as its borderless rail on `c.bg`, and an open column lifts
+/// with its status-glyph header and hairline cards directly on `c.bg`.
+fn lifted_column_el(
+    rc: &RenderCtx,
+    ci: usize,
+    col_count: usize,
+    col_data: &Column,
+    sz: [f32; 2],
+    accent_border: bool,
+) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
     let t = rc.t;
@@ -244,36 +247,41 @@ fn lifted_column_el(rc: &RenderCtx, col_data: &Column, sz: [f32; 2], accent_bord
         let mut frame = el()
             .key(rc.key(&col_key(id)))
             .size(sz[0] + 2.0 * bw, sz[1] + 2.0 * bw)
-            .radius(radius::COLUMN)
-            .fill(c.on_page(c.panel))
+            .radius(radius::CONTROL)
+            .fill(c.bg)
             .role("region")
             .label(n.label.clone())
             .focus_selected(true)
-            .child(rail_face(rc, col_data));
+            .child(rail_face(rc, ci, col_count, col_data));
         if accent_border {
             frame = frame.border(bw, c.accent).border_layout();
         }
         return frame;
     }
     let col_branch = n.branch;
-    let st = map_app::style(Tier::Head, b, rc.cx.look.family, rc.cx.look.mono);
-    let bar_col = Roles::readable_on(ui_map::branch_color(c, col_branch), c.on_page(c.panel), 4.5);
-    let count_el = super::column::head_count(rc, col_data.cards.len().to_string()).key(rc.key(&format!("board-lifted-count:{id}")));
-    let bar = el().size(BAR_W, BAR_H).radius(1.5).fill(bar_col);
+    let is_done_col = rc.done_col_heading == Some(id);
+    let stage_frac = board::column_stage_fraction(ci, col_count, is_done_col);
+    let status_col = super::super::components::column_progress_color(c, &n.label, is_done_col, c.bg);
+    let title_sz = page::r(b * 0.94);
+    let st = styles::ui(title_sz, styles::weight::SEMIBOLD, page::line(title_sz, 1.35));
+    let bar = el().center().child(super::super::components::progress_circle(
+        stage_frac,
+        status_col,
+        super::super::components::ProgressCircleSize::Md,
+    ));
     let rich = ui_map::label(rc.cx, n, st, c.strong);
     let title = rich.el(st, c.strong, None).truncate().shrink().min_w(0.0);
     let header = row()
         .w_full()
-        .h(32.0)
-        .px(space::PX_4)
+        .h(crate::page::BOARD_HEAD_H)
+        .px(CARD_PX)
         .gap(space::PX_8)
         .center_y()
         .radius(radius::CONTROL)
         .child(bar)
-        .child(title)
-        .child(count_el);
+        .child(title);
 
-    let mut stack = col().w_full().gap(CARD_GAP).pt(space::PX_6);
+    let mut stack = col().w_full().gap(CARD_GAP).pt(space::PX_8);
     for card_data in &col_data.cards {
         if !card_data.matches_filters(t, rc.filters) {
             continue;
@@ -284,8 +292,8 @@ fn lifted_column_el(rc: &RenderCtx, col_data: &Column, sz: [f32; 2], accent_bord
             .py(CARD_PY)
             .px(CARD_PX)
             .radius(radius::FIELD)
-            .fill(c.on_page(c.card))
-            .border(1.0, c.hairline)
+            .fill(c.bg)
+            .border(1.0, super::super::components::card_hairline_border(rc.v.p))
             .border_layout()
             .child(body);
         stack = stack.child(card);
@@ -295,9 +303,8 @@ fn lifted_column_el(rc: &RenderCtx, col_data: &Column, sz: [f32; 2], accent_bord
     let mut frame = col()
         .key(rc.key(&col_key(id)))
         .size(sz[0] + 2.0 * bw, sz[1] + 2.0 * bw)
-        .padding(COL_PAD)
-        .radius(radius::COLUMN)
-        .fill(c.on_page(c.panel))
+        .radius(radius::FIELD)
+        .fill(c.bg)
         .clip_soft(0.0)
         .role("region")
         .label(n.label.clone())

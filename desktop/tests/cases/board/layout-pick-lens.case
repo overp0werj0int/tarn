@@ -1,0 +1,35 @@
+Pressing L and digit 6 in Board mode writes kanban-layout: lens to front matter, updates the mode pill label, keeps Swimlanes available, and renders the Lens board row.
+state: {"mode": "board", "right_open": false}
+events: key:L@0.2 key:6@0.6 key:s+cmd@1.2
+expect: label:mode-menu-btn: 'Display mode: Board · Lens'
+expect: label:board-swimlanes: 'Swimlanes by tag'
+expect: rect:board-row: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+# Ideas
+
+## Raw
+
+- [ ] Voice capture #Product
+
+## Shaped
+
+- [ ] Async standup #Process
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Ideas
+
+## Raw
+
+- [ ] Voice capture #Product
+
+## Shaped
+
+- [ ] Async standup #Process

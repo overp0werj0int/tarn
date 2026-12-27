@@ -9,7 +9,7 @@ expect: rect:board-progress-rail-seg:1: [1183.5, 78.0, 22.5, 2.0]
 expect: rect:board-progress-rail-seg:3: [1232.5, 78.0, 22.5, 2.0]
 expect: rect:board-progress-rail-fill: None
 expect: text:board-folded-count:3797247949787526136: '2'
-expect: rect:board-folded-col:3797247949787526136: [557.0, 104.0, 40.0, 100.0]
+expect: rect:board-folded-col:3797247949787526136: [557.0, 108.0, 40.0, 127.0]
 expect: rect:card-sheet-dots: None
 expect: text:card-sheet-subtask-progress: '3 of 7'
 expect: label:card-sheet-subtask-progress: '3 of 7 subtasks done'

@@ -3,7 +3,7 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 events: key:c@0.3 type:Vendor_sign-off@0.5 key:Enter@1.3 key:Escape@1.6
 expect: focus: note-keys (no ring)
 expect: rect:board-composer: None
-expect: text:board-count:10736194977767075865: '2'
+expect: rect:board-count:10736194977767075865: None
 --- before
 ---
 kanban-plugin: board

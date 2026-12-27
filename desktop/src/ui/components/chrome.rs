@@ -1,6 +1,6 @@
-//! Shared chrome building blocks: `Control` keyboard activation trait, exact-width `label` and
-//! `padded` text helpers, truncated-name tooltips (`name_tip`), brand marks (`MARK`, `MARK_ON_INK`),
-//! and platform window dots (`dots`, `DOTS_W`).
+//! Shared chrome building blocks: `Control` keyboard activation trait, exact-width `label` text
+//! helper, truncated-name tooltips (`name_tip`), brand marks (`MARK`, `MARK_ON_INK`), and platform
+//! window dots (`dots`, `DOTS_W`).
 
 use rune::{Color, El, Icon, Key, KeyEvent, Mods, TextStyle, Tx, el, row, text};
 
@@ -31,16 +31,6 @@ pub fn label(s: impl Into<String>, style: TextStyle, c: Color) -> El {
 
 fn in_mono_face(s: &str) -> bool {
     s.chars().all(|c| c.is_ascii() || "↑↓←→↵·…“”‘’".contains(c))
-}
-
-/// A label with padding inside its exact width (`extra` adds borders that take room).
-pub fn padded(s: impl Into<String>, style: TextStyle, c: Color, px: f32, py: f32, extra: f32) -> El {
-    let s: String = s.into();
-    let mono = fixed_advance(style.family);
-    let n = s.chars().count();
-    let ascii = in_mono_face(&s);
-    let e = text(s).font(style).color(c).px(px).py(py);
-    if mono && n > 0 && ascii { e.w(n as f32 * 0.6 * style.size + 2.0 * px + extra) } else { e }
 }
 
 /// Controls the keyboard reaches, as Settings has them.

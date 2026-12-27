@@ -4,8 +4,8 @@ state: {"mode": "board", "right_open": false}
 events: tap:board-card:13948586181027067875@0.2 tap:card-sheet-tags@0.8 type:ops@1.2 key:Enter@1.8 key:Enter@2.0
 expect: rect:card-sheet: [{any}]
 expect: rect:tag-picker-layer: None
-expect: text:card-sheet-tag:0: '#eng'
-expect: text:card-sheet-tag:1: '#ops'
+expect: text:card-sheet-tag:0: 'eng'
+expect: text:card-sheet-tag:1: 'ops'
 expect: text:card-sheet-title: 'Realtime sync engine'
 expect: focus: card-sheet-tags (no ring)
 --- before

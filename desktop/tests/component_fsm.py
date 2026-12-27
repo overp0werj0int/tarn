@@ -46,6 +46,7 @@ VERIFIED_COMPONENTS = {
     "components/mini_card.rs": "fsm_board_minicard_status_toggle_and_selection",
     "components/panel_card.rs": "fsm_diff_view_and_panel_card",
     "components/picker_modal.rs": "fsm_palette_menu_and_tag_badge",
+    "components/progress_circle.rs": "fsm_board_minicard_status_toggle_and_selection",
     "components/search_field.rs": "fsm_search_fields_and_empty_states",
     "components/segmented.rs": "fsm_settings_controls_and_sizes",
     "components/selection.rs": "fsm_board_minicard_status_toggle_and_selection",
@@ -469,16 +470,18 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
         f"help-search-row-div must inset 16 pt from help-card edges ({hc}), got {hd}",
     )
 
-    # 2. Board Tag Picker PickerModal + removable TagBadge pill + canonical golden-standard Keycaps
+    # 2. Board Tag Picker PickerModal + removable unified TagBadge::tag pill (no `#`) + canonical golden-standard Keycaps
     r3, _ = run_probe(
         "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 key:t@0.8",
-        ["rect:tag-picker", "rect:tag-picker-pill:0", "rect:tag-picker-pill-rm:0", "rect:tag-picker-foot", "text:tag-picker-foot"],
+        ["rect:tag-picker", "rect:tag-picker-pill:0", "text:tag-picker-pill:0", "rect:tag-picker-pill-rm:0", "rect:tag-picker-foot", "text:tag-picker-foot"],
         ["--note", note, "--at", "1.3"],
         fast=fast,
         bin_path=bin_path,
     )
     check(parse_rect(r3.get("rect:tag-picker")) is not None, f"Tag Picker PickerModal must open on 't': {r3}")
     check(parse_rect(r3.get("rect:tag-picker-pill:0")) is not None, f"TagBadge removable pill expected: {r3}")
+    pill_txt = r3.get("text:tag-picker-pill:0", "").strip("'")
+    check(pill_txt == "design" and not pill_txt.startswith("#"), f"Unified TagBadge::tag pill must render 'design' without '#': {pill_txt!r}")
     check(parse_rect(r3.get("rect:tag-picker-pill-rm:0")) is not None, f"TagBadge remove button expected: {r3}")
     foot_txt = r3.get("text:tag-picker-foot", "")
     for bad in ("Tab", "Space", "Enter", "Esc"):
@@ -497,6 +500,23 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
 def fsm_board_minicard_status_toggle_and_selection(tmp, fast, bin_path):
     """Verify MiniCard, MiniBar, StatusToggle FSM (Open->Done->Open->Disabled in Edit), and Selection."""
     note = write_temp_note(tmp, "board.md", KANBAN_NOTE)
+    # Verify ProgressCircle stage indicators on column headers (14x14 Md, 0% and 100%)
+    r0b, _ = run_probe(
+        "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55",
+        [
+            "rect:board-col-circle:10736194977767075865",
+            "label:board-col-circle:10736194977767075865",
+            "label:board-col-circle:3797247949787526136",
+        ],
+        ["--note", note, "--at", "0.9"],
+        fast=fast,
+        bin_path=bin_path,
+    )
+    c0 = parse_rect(r0b.get("rect:board-col-circle:10736194977767075865"))
+    check(c0 is not None and approx(c0[2], 14.0) and approx(c0[3], 14.0), f"ProgressCircle Md expected 14x14, got {c0}")
+    check(r0b.get("label:board-col-circle:10736194977767075865") == "'0%'", f"First column stage circle expected 0%, got {r0b}")
+    check(r0b.get("label:board-col-circle:3797247949787526136") == "'100%'", f"Last column stage circle expected 100%, got {r0b}")
+
     # Open Card Mini-Window in Preview mode (Board mode -> Space), verify StatusToggle (24 pt, role=checkbox)
     r1, _ = run_probe(
         "tap:mode-menu-btn@0.15 tap:mode-board@0.35 key:Escape@0.55 type:_@0.8",

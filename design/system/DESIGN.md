@@ -183,13 +183,14 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/input.rs` | `InputSize::{Panel(28), Dialog(32)}`, `input_frame`, `password_field`, `literal_field`, `secret_display`, `area_frame`, `mono_box`, `Hint` | All bordered inputs, password fields with reveal toggle, read-only monospace URL/endpoint boxes, and multiline areas. Every text field's placeholder is set with `Hint::hint`, which leads it with a four-per-em space so the focused caret never sits on its first letter (`field_placeholders_clear_the_caret`). |
 | `components/search_field.rs` | `SearchField`, `SearchFieldVariant::{Framed(InputSize), Header}` | Unified search/filter input with leading icon/chips, inline clear `IconButton(Sm)`, and optional trailing `<kbd>` hint (Sidebar, Settings, Palette, Tag Picker, Help). |
 | `components/choice.rs` | `CHECKBOX_STROKE_W` (1 pt), `CheckboxSize::{Sm(14), Md(16)}`, `checkbox_box`, `checkbox_box_sized`, `checkbox_control`, `choice_card`, `tonal_choice_card`, `choice_pill` | All square checkboxes (Board Tags menu, Tag Picker, MCP tools, Board subtasks, Preview prose tasks, Map task boxes; `checkbox_box` uses `Sm` 14 × 14, every size shares a fixed `1 pt` border stroke with no scale multiplier, and an open box's outline is `p.mark` lifted to `3.2:1` on `p.bg` and `p.side`, since the outline is the control), radio choice cards (Settings), borderless tonal choice cards (`Layer::Layouts` unified mode & layout popover), and selectable pills (Settings accent/sync/MCP). |
-| `components/status_toggle.rs` | `status_toggle` | Dedicated task status toggle pill (`progress_dot` + `"Open"`/`"Done"`/`"New task"`, distinct from square checkboxes) in Card Mini-Window. |
+| `components/status_toggle.rs` | `status_toggle` | Dedicated task status toggle pill (`ProgressCircle(Sm)` + `"Open"`/`"Done"`/`"New task"`, distinct from square checkboxes) in Card Mini-Window. |
+| `components/progress_circle.rs` | `ProgressCircleSize::{Sm(12), Md(14)}`, `progress_circle`, `progress_circle_labeled`, `progress_circle_toggle`, `column_progress_color`, `task_progress_color`, `progress_pct_label` | Unified circular progress indicator across all Board layouts (`Columns`, `Dense`, `Strips`, `Lens`, `Swimlanes`, dragged headers) and Card Mini-Window with **zero checkmarks**: `0%` hollow ring, `0 < frac < 1` outer ring + clockwise 12-o'clock sectoral wedge, `100%` solid filled circle. Columns use static stage fill (`board::column_stage_fraction`, updating when columns are swapped) + deterministic title-derived 6-hue color (`board::column_hue_index`, invariant on reorder); cards use `board::card_progress_fraction` (`0%` blue open, partial orange wedge `done/total`, `100%` green complete). |
 | `components/action_card.rs` | `action_card` | Clickable bordered push-button action card (`role="button"`, `Highlight::chrome`) for Welcome entry actions. |
 | `components/switch.rs` | `switch` | 50 × 28 pill toggle switch with 24 pt `Elevation::Knob` thumb in Settings. |
 | `components/segmented.rs` | `SegmentedSize::{Sm(24), Md(28)}`, `segmented`, `segmented_sm`, `settings_seg`, `settings_seg_literal`, `Seg`, `seg` | Unified segmented controls with a raised `Elevation::Segment` pill on a `p.side` track (Help mode tabs at `Sm`; Settings at `Md`) and a clipped active-ink sweep gliding on `TAB_SLIDE_SPRING` for pointer clicks and snapping instantaneously on keyboard switches (`P-MOT-01`, `P-MOT-04`) and reduced motion. |
 | `components/stepper.rs` | `stepper` | Numeric `− / value / +` stepper composed from `IconButton::text(Sm)` on a `p.side` track (Settings font size). |
 | `components/kbd.rs` | `Keycap` (`.active(bool)`), `kbd`, `kbd_spacer`, `kbd_measure_w`, `key_hint`, `normalize_label` (single `Ctrl+K` golden size) | All `<kbd>` badges and `key + caption` hints across Ctrl-K Palette, Tag Picker, Keyboard Help, Settings → Shortcuts, menus, sidebar, sheets, lightbox, layouts (solid accent `active` cap on the selected layout tile), toasts, and autocomplete. |
-| `components/badge.rs` | `TagBadge`, `TagTone::{Accent, Neutral, Tinted}`, `TagBadge::inline` (the chip as a span inside wrapping text), `tag_badge`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `progress_summary`, `subtask_progress`, `subtask_progress_measure_w`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified borderless tag chips (`radius::INNER`; accent and tinted washes are the page `14%` toward the colour in dark themes, `12%` in light, with ink lifted to `4.8:1` on the chip) across Preview frontmatter, Board cards/swimlanes/tags, map node labels and card text (`TagBadge::inline`, MAP-053), Tag Picker, Palette mode dropdown, and Settings; tabular counts, status dots, `2 pt` segmented hairline progress rails (`p.ink` done / `c.faint` pending, `2 pt` gaps up to 24 items collapsing to continuous hairline past 24), drag stack pill, lock/conflict icons, and WCAG error lines. |
+| `components/badge.rs` | `TAG_PILL_H` (20 pt), `TagBadge`, `TagBadge::tag`, `TagTone::{Accent, Neutral, Tinted, Tag}`, `TagBadge::inline`, `tag_badge`, `tag_pill`, `tag_pill_measure_w`, `tag_hue_color`, `stage_pips`, `RailTick`, `RailTicksSize::{Sm(12×2), Md(16×3)}`, `rail_ticks`, `card_hairline_border`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `segmented_progress_rail_full`, `COMPACT_PROGRESS_W` (114 pt), `compact_progress_bar`, `compact_progress_bar_with_key`, `progress_summary`, `subtask_progress`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified tag display across the entire application via `TagBadge::tag` / `tag_pill` (Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker, Sidebar tag search rows, Preview tag lines & frontmatter, Map inline tags via `TagBadge::inline` — with Preview `Typeset` layout as the sole editorial Latin Modern small-caps exception): fixed `20 pt` (`TAG_PILL_H`) rounded pills (`radius::PILL`, uniform across static, clickable, and removable forms), `0.5 pt` (`border::HAIRLINE`) border, concentric `6 pt` deterministic 6-hue color dot (`[green, orange, magenta, cyan, yellow, blue]`, contrast-lifted `>= 3.2:1` via `tag_hue_color`), optically vertically centered `11 pt` Inter Variable (`pl 6 / pr 8`, `gap 4`, `pb 2` lowercase lift; removable uses concentric `16 × 16` `×` with `pr 1.5` and balanced `2 + 3 pt` inner spacing), zero `#` symbols, zero tag icons, and `tag_pill_measure_w` for `+N` overflow fitting; non-tag `TagBadge::new` (`TAG_PILL_H = 20 pt`, `radius::INNER`, `14%` dark / `12%` light wash, `4.8:1` ink, optically centered `12 pt` Inter Variable) for mode/capability/status chips; `stage_pips`, folded-column & distant-stage task tick stacks (`rail_ticks`: `Sm` `12 × 2 pt` in Dense `32 pt` rails, `Md` `16 × 3 pt` in Columns `40 pt` and Lens `52 pt` rails), `card_hairline_border`, tabular counts, `2 pt` segmented hairline progress rails (`segmented_progress_rail`, full-width `segmented_progress_rail_full`, and fixed-width `114 pt` `compact_progress_bar` = `34 pt` right-aligned tabular count + `8 pt` gap + `72 pt` `Sm` rail), drag stack pill, lock/conflict icons, and WCAG error lines. |
 | `components/menu.rs` | `menu_list`, `menu_rows`, `menu_rows_width`, `menu_row`, `menu_item`, `menu_sep`, `picker_head`, `confirm_popover`, `submenu_pos`, `MenuCheck`, `MenuEntry`, `MenuItem`, `MenuSubmenu`, `MENU_TRAILING_SLOT` | All popup menus (`menuitem`, `menuitemradio`, `menuitemcheckbox` with reserved `16 pt` trailing slots, `MenuCheck::Active` raised-fill radio rows without redundant trailing checkmarks, trigger-aligned submenus with `ArrowRight`/`ArrowLeft` and hover-intent triangle grace, and `vh - 32` `scroll_fade` vertical scroll), embedded mode rows (`Layer::Layouts`), quick-move pickers, Palette mode dropdown, and anchored confirmation popovers. |
 | `components/picker_modal.rs` | `PickerModal`, `PICKER_TOP_FRAC`, `PICKER_FOOTER_H`, `PICKER_SCROLL_FADE` | Top-anchored (11% offset) modal picker frame with `56 pt` `SearchField::header`, `8 pt`-padded listbox with native scroll fade, and `52 pt` `key_hint` footer aligning all 4 corners to `16 × 16 pt` (Command Palette and Tag Picker). |
 | `components/empty_state.rs` | `EmptyState`, `EmptyStateSize::{Sm, Md}` | Unified empty states (`Sm` compact caption for Help/Settings/Trash/Tag Picker; `Md` 32 × 32 icon tile + title + subtitle + CTA for Sidebar & Main empty vault and the board with no columns). |
@@ -206,23 +207,29 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/tooltip.rs` | `tooltip_look` | Floating pill tooltip surface (opaque `p.bg`, `1 pt` `p.line`, `Elevation::Toolbar`). |
 | `components/chrome.rs` | `Control`, `label`, `padded`, `bar_sep`, `dots`, `name_tip`, `MARK`, `MARK_ON_INK` | Shared button/choice keyboard activation (`Control`), text label helper, vertical bar separator, window dots, and brand mark. |
 
-- **Tonal regions vs. hairlines**: read-only tonal containers (`c.panel` Board columns — both open
-  and folded — Preview/Map code and diff blocks, Map gallery blocks, Preview front-matter panels)
-  separate from the page by surface tone without an outer box border or resting drop shadow;
-  `1 pt` hairlines frame interactive cards, inputs, tables, and floating popups/dialogs.
+- **Tonal regions vs. hairlines**: read-only tonal containers (`c.panel` Preview/Map code and diff
+  blocks, Map gallery blocks, and Preview front-matter panels) separate from the page by surface tone
+  without an outer box border or resting drop shadow; interactive B3 Strips group/lane headers and B4
+  Lens focal card containers (`board-lens-focus` / `board-lens-focal-backdrop`) pair `panel_surf`
+  fill with a `0.5 pt` (`border::HAIRLINE`) outline; A1 Hairline Board columns and swimlane cells sit
+  borderless directly on `p.bg` with `20 pt` column gutters while `1 pt` hairlines
+  (`card_hairline_border`) frame interactive cards (`p.bg` with unified `TagBadge::tag` dot pills —
+  zero `#` symbols — and unified `ProgressCircle` + `d/n`, freeing the violet accent for selection &
+  links), inputs, tables, and floating popups/dialogs.
 - **Board folded columns** (`BRD-033`): a folded column stays in the row, in its own place, as a
-  `40 pt` (`page::BOARD_RAIL_W`) rail, so the workflow's order survives the fold. The rail is the
-  column's own container turned on its side: the same `c.panel` tonal surface, `radius::COLUMN`
-  and no resting outline or shadow, holding top to bottom the header's `3 × 14` `branch_bar` laid
-  across it, the quieter card count (`visible/total` when filtered) and the column name in bold
-  `B` set vertically (turned a quarter clockwise, cut with an ellipsis past `200 pt`). It is as
-  tall as that content, not the column. A press opens it (`Ctrl`/`Shift` join the column
-  selection instead), dragging it moves the column, a card held over its slice of the row lands
-  at the end of the column (`drop_zone`), and it takes the one `Highlight::spatial` selection
-  outline as a header does. Folding and unfolding are one frame gliding between the column's
-  width and the rail's on `motion::layout_glide_spring()`, its neighbours gliding with it and the
-  outline with them; the frame clips while it glides. Under Swimlanes the rail keeps the header
-  row's height and hangs down over the lanes, whose cells leave its slice empty. There is no dock.
+  `40 pt` (`page::BOARD_RAIL_W`) rail (`32 pt` in A4 Dense), so the workflow's order survives the
+  fold. In A1 Hairline the rail sits directly on `p.bg` with `radius::CONTROL`, subtle hover wash,
+  and no resting panel fill, outline, or shadow, holding top to bottom the `14 pt` Linear-style
+  status circle glyph (`board-folded-bar:{id}`), the quieter tabular card count (`visible/total`
+  when filtered) and the column name in semibold `round(B × 0.94)` set vertically (turned a quarter
+  clockwise, cut with an ellipsis past `200 pt`). It is as tall as that content, not the column. A
+  press opens it (`Ctrl`/`Shift` join the column selection instead), dragging it moves the column, a
+  card held over its slice of the row lands at the end of the column (`drop_zone`), and it takes the
+  one `Highlight::spatial` selection outline as a header does. Folding and unfolding are one frame
+  gliding between the column's width and the rail's on `motion::layout_glide_spring()`, its
+  neighbours gliding with it and the outline with them; the frame clips while it glides. Under
+  Swimlanes the rail keeps the header row's height and hangs down over the lanes, whose cells leave
+  its slice empty. There is no dock.
 - **Board new-card composer** (`BRD-032`): adding a card is inline, as adding a column is. The
   composer is the column's last card, built in `ui/board/column.rs` from parts that already exist
   rather than as a component: the board card surface (`c.card`, `1 pt` hairline, `radius::FIELD`,
@@ -242,35 +249,68 @@ buttons lapse after 2 s in both the edit sheet and Trash.
   floating HUDs, find bars, and toolbars). The `Show shortcuts` (`help`) `IconButton`
   sits in the bottom-right corner of the right sidebar footer (`outline_footer_bar`), mirroring
   `foot-settings` in the left sidebar footer.
-- **Board top-bar controls, Tags dropdown & horizontal swimlanes**: Board's mode-specific top-bar
-  toggles (`IconButtonSize::Sm`, `24 × 24`, `14 pt` glyphs) are `Hide done` (`icons::CIRCLE_DASHED`,
-  Linear-style open-tasks icon), `Swimlanes` (`icons::ROWS`), and `Tags` (`icons::TAG`), leaving
-  the board header clean with only the H1 title and right-aligned task progress counter (led, while a tag is soloed, by that tag as a removable `TagBadge` whose `×` shows every card). Clicking
-  `Tags` opens a 1-column `popup_frame` menu layer (`board-tags-menu`, `size::MENU_ROW` rows with
-  the `Highlight::menu` selection, first row focused on open, drag-to-reorder by a row's grip with an animated sliding dashed `drop_zone` `board-tag-slot`,
-  `Alt+Up`/`Alt+Down` on the focused row, no arrow buttons, and a `key_hint` footer `board-tags-foot` naming
-  `Space` toggle and `Alt+Up` `Alt+Down` reorder) anchored below the top bar whose tag order locks
-  on first show so card moves never reshuffle swimlanes; toggling tags controls visible cards and
-  swimlanes. In swimlane mode, sticky column headers (`board-lane-headers`) sit above a
-  height-capped vertically scrollable stack (`board-lanes-scroll`, native `El::scroll_fade`) of
-  cross-board tag swimlanes whose headers pin a collapsible disclosure pill (`board-lane-label:*`
-  holding a `24 × 24` rotating chevron `IconButton::disclosure`, the
-  `#tag` chip `components::TagBadge`, `·`, and tabular Inter Variable count) at the left edge
-  of a full-width horizontal hairline and stick to the left viewport edge (`sticky_left`) during
-  horizontal scrolling, splitting every open column into equal-height borderless tonal `c.panel`
-  cells. An empty cell draws nothing at rest: hovering it reveals an outline `Button` `New task`
-  that opens the composer in that cell, and a held card over it shows the `drop_zone`. A card in a
-  lane leaves the lane's own `#tag` out of its footer. Clicking a swimlane's chevron or label (or pressing `Left`/`Right`/`Enter` on focused
-  `board-lane-fold:*`) folds and unfolds that swimlane smoothly with `Travel::Down`; keyboard
-  navigation skips folded swimlanes and Board Find automatically unfolds any folded lane holding a
-  match.
+- **Board top-bar controls, layouts, Tags dropdown & horizontal swimlanes**: Board's mode-specific
+  top-bar toggles (`IconButtonSize::Sm`, `24 × 24`, `14 pt` glyphs) are `+ Column` (`icons::PLUS`),
+  `Hide done` (`icons::CIRCLE_DASHED`, Linear-style open-tasks icon), `Swimlanes` (`icons::ROWS`,
+  shown on `Columns`, `Dense`, `Strips`, and `Lens`), and `Tags` (`icons::TAG`), leaving the board
+  header clean with only the H1 title and right-aligned task progress counter (led, while a tag is
+  soloed, by that tag as a removable `TagBadge::tag` pill whose `×` shows every card). The unified
+  mode & layout picker (`L` or `mode-menu-btn`) offers six `kanban-layout` options:
+  - **Columns (`1`, A1 Hairline default)**: borderless columns directly on `p.bg` with `12 pt` column
+    header horizontal padding aligned to card content, `8 pt` vertical gap between header and card
+    stack, deterministic-color stage `ProgressCircle` headers (counts shown only on folded rails), unified `TagBadge::tag` pills, and `ProgressCircle`
+    progress.
+  - **Dither (`2`, radial)** and **Amoeba (`3`, radial)**: concentric workflow rings and tag sectors.
+  - **Dense (`4`, A4)**: high-density `28 pt` single-line rows expanding in place on selection with a
+    unified `10 pt` horizontal grid across header, WIP rail, and task rows; `6 pt` vertical clearance
+    between column header and full-width `segmented_progress_rail_full` WIP rail; colored
+    `ProgressCircle` stage & task circles (zero checkmarks, live subtask reflection); `32 pt` folded rails; and a hairline Swimlanes matrix
+    with a `144 pt` sticky left tag gutter holding `compact_progress_bar`.
+  - **Strips (`5`, B3)**: centered controlled-width vertically scrolling issue-tracker stack with no
+    command-line footer; hairline-outlined (`0.5 pt` `border::HAIRLINE`) selectable group/lane
+    headers on `panel_surf`; `30 pt` strips with line numbers, checkboxes, and strict vertical column
+    grid aligning fixed-width `compact_progress_bar` (`COMPACT_PROGRESS_W = 114 pt`) last in both
+    Columns (`text -> tags -> progress`) and Swimlanes (`text -> column status -> progress`, with
+    `stage_pips`); and `24 pt` (`MAIN_EDGE_FADE`) top padding and scroll margin below the board
+    header.
+  - **Lens (`6`, B4)**: fisheye workflow with a single seamless rounded `panel_surf` focal card
+    container (`board-lens-focus` / `board-lens-focal-backdrop`, `0.5 pt` hairline border,
+    `radius::COLUMN`) spanning both header and body in Columns and Swimlanes, `12 pt` header padding
+    aligned to rich cards (2-column card grid above `540 pt`), `204 pt` neighbor title lists, `52 pt`
+    distant tick rails, and true 2D spatial keyboard navigation (`NavTopology::Spatial2D` +
+    `step_2d`).
+
+  Clicking `Tags` opens a 1-column `popup_frame` menu
+  layer (`board-tags-menu`, `size::MENU_ROW` rows with the `Highlight::menu` selection, first row
+  focused on open, drag-to-reorder by a row's grip with an animated sliding dashed `drop_zone`
+  `board-tag-slot`, `Alt+Up`/`Alt+Down` on the focused row, no arrow buttons, and a `key_hint` footer
+  `board-tags-foot` naming `Space` toggle and `Alt+Up` `Alt+Down` reorder) anchored below the top bar
+  whose tag order locks on first show so card moves never reshuffle swimlanes; toggling tags controls
+  visible cards and swimlanes. In A1 Hairline swimlane mode, borderless sticky column headers
+  (`board-lane-headers`) sit directly on `p.bg` above a height-capped vertically scrollable stack
+  (`board-lanes-scroll`, native `El::scroll_fade`) of cross-board tag swimlanes whose `36 pt` headers
+  run a full-width `1 pt` horizontal hairline with a left-sticky collapsible disclosure label
+  (`board-lane-label:*` holding a `24 × 24` rotating chevron `IconButton::disclosure`, a unified
+  `TagBadge::tag` dot pill `board-lane-title:*` or muted `Untagged`, and tabular count
+  `board-lane-count:*`, `sticky_left`) and a right-pinned fixed-width `compact_progress_bar`
+  (`board-lane-progress:*`, `114 pt`), splitting every open column into borderless
+  cells directly on `p.bg` with no panel slab. An empty cell draws nothing at rest: hovering it
+  reveals an outline `Button` `New task` that opens the composer in that cell, and a held card over
+  it shows the `drop_zone`. A card in a lane leaves the lane's own tag out of its footer. Clicking
+  a swimlane's chevron or label (or pressing `Left`/`Right`/`Enter` on focused `board-lane-fold:*`)
+  folds and unfolds that swimlane smoothly with `Travel::Down`; keyboard navigation skips folded
+  swimlanes and Board Find automatically unfolds any folded lane holding a match.
 - **Progress rails & subtask progress**: Board's header summary (`board-progress`) pairs tabular
   `done of total done` with a `96 × 2 pt` `segmented_progress_rail` (`ProgressRailSize::Md`, `2 pt` gaps,
   one discrete segment per item up to 24 collapsing smoothly to a continuous `2 pt` hairline above
-  24; done = `p.ink`, pending = `c.faint`, no accent fill). `subtask_progress` shows up to 5
-  individual `progress_dot` circles and upgrades past 5 to tabular `done of total` + a compact
-  `72 × 2 pt` `segmented_progress_rail` (`ProgressRailSize::Sm`) on Board cards and right-aligned
-  in the Card Mini-Editor footer (`card-sheet-subtask-progress`).
+  24; done = `p.ink`, pending = `c.faint`, no accent fill). Dense column WIP rails expand to column
+  width via `segmented_progress_rail_full`. Swimlane headers, Strips groups/rows, and Lens/Dense
+  subtasks share the fixed-width `compact_progress_bar` (`COMPACT_PROGRESS_W = 114 pt`: `34 pt`
+  right-aligned tabular `done/total` + `8 pt` gap + `72 × 2 pt` `segmented_progress_rail(Sm)`) so
+  rails align vertically down a column. `subtask_progress` shows up to 5 individual `progress_dot`
+  circles and upgrades past 5 to tabular `done of total` + a compact `72 × 2 pt`
+  `segmented_progress_rail` (`ProgressRailSize::Sm`) in the Card Mini-Editor footer
+  (`card-sheet-subtask-progress`).
 - **Quick-move pickers & branch bars**: lightweight `popup_frame` pickers (`Move to column`,
   `Move to heading`, `Move to folder`) reuse `components/menu.rs` with an uppercase caption header,
   `1`..`9` single-key digit shortcuts, and `3 × 12` `branch_bar`s matching Board column headers

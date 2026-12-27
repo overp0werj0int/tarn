@@ -1827,8 +1827,9 @@ fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
     let key_of = |act: &str| Some(v.s.keymap.label(act)).filter(|k| !k.is_empty());
     let fold_targets = targets.clone();
     let del_targets = targets;
+    let supports_fold = v.s.board_layout_of(v.view).supports_col_fold();
     let fold_ic = if folded { &icons::CHEVRON_RIGHT } else { &icons::CHEVRON_DOWN };
-    vec![
+    let mut entries = vec![
         entry(Item {
             key: Some("menu-board-col-add"),
             keys: key_of("board.new-task"),
@@ -1844,7 +1845,9 @@ fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
             keys: key_of("board.edit"),
             ..item(&icons::PENCIL, "Edit column", Box::new(move |s, tx| s.board_open_column(id, true, tx)))
         }),
-        entry(Item {
+    ];
+    if supports_fold {
+        entries.push(entry(Item {
             key: Some("menu-board-col-fold"),
             keys: key_of("board.toggle-fold"),
             ..item(
@@ -1858,7 +1861,9 @@ fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
                     }
                 }),
             )
-        }),
+        }));
+    }
+    entries.extend([
         entry(Item {
             key: Some("menu-board-col-done"),
             check: Some(MenuCheck::Checkbox(is_done_col)),
@@ -1878,7 +1883,8 @@ fn board_column(v: V, id: crate::map::NodeId) -> Vec<Entry> {
             destructive: true,
             ..item(&icons::TRASH, "Delete column", Box::new(move |s, tx| s.board_delete_columns(&del_targets, tx)))
         }),
-    ]
+    ]);
+    entries
 }
 
 /// Shared uppercase caption header + hairline divider for lightweight quick-picker popups.

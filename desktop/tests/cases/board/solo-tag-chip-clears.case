@@ -2,7 +2,9 @@ The × on the soloed tag's chip in the board header shows every card again and t
 state: {"mode": "board", "right_open": false}
 events: tap:board-card-tag:10173445015552079248:0@0.2 tap:board-solo-clear@0.8
 expect: text:board-solo-tag: None
-expect: text:board-count:10736194977767075865: '2'
+expect: rect:board-card:10173445015552079248: [{any}]
+expect: rect:board-card:6011136099232642990: [{any}]
+expect: rect:board-count:10736194977767075865: None
 expect: focus: note-keys (no ring)
 --- before
 ---

@@ -5,13 +5,13 @@
 //! keyboard, else the first. The rows come from `App::results`, worked out when the query or
 //! the notes change, not here.
 
-use rune::{El, Span, col, icon, rich, row, text};
+use rune::{El, Span, col, rich, row, text};
 
 use super::super::V;
 use super::super::lists;
 use super::super::styles::nav;
 use super::super::icons::{SEARCH, TAG};
-use super::super::components::{Button, EmptyState, kbd_spacer, name_tip};
+use super::super::components::{Button, EmptyState, Highlight, TagBadge, kbd_spacer, name_tip};
 use super::super::tokens::Zone;
 use super::parts::{COUNT_TEXT, GAP, INSET, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TAB_TITLE_LH, caption_style, section_label, two_rows};
 use super::tree::last_part;
@@ -74,7 +74,6 @@ fn list(v: V, r: &Results) -> El {
     let filled = v.s.res_focus.clone().filter(|k| r.rows().any(|row| row.key() == *k)).unwrap_or(first_key.clone());
     let all_keys: std::rc::Rc<Vec<String>> = std::rc::Rc::new(r.rows().map(|row| row.key()).collect());
     let ql = r.query.to_lowercase();
-    let tag_q = ql.strip_prefix('#').map(|t| t.trim().to_string());
     let section = |key: &str, name: &str, n: usize| section_label(v.p, key, name, n.to_string());
     let vault = v.s.vault.as_ref();
     let look = (v.p as *const _ as usize, &v.s.settings().panel_font, vault.map(|x| &x.name), &r.query);
@@ -109,7 +108,7 @@ fn list(v: V, r: &Results) -> El {
                 Row::Title(p) => note_row(v, &k, p, marked(md::base(p), &ql, &c), None, r.title_counts.get(p).copied(), on),
                 Row::Tagged(p) => note_row(v, &k, p, (md::base(p).to_string(), Vec::new()), None, None, on),
                 Row::Text(h) => note_row(v, &k, &h.path, (md::base(&h.path).to_string(), Vec::new()), Some(snip(v, h, h.len)), Some(h.count), on),
-                Row::Tag(t, n) => tag_row(v, &k, t, n, tag_q.as_deref().unwrap_or(&ql), on),
+                Row::Tag(t, n) => tag_row(v, &k, t, n, on),
             };
             let el = if !matches!(row, Row::Tag(..)) {
                 let enter_lbl = crate::keymap::label_of("Enter");
@@ -212,12 +211,13 @@ fn note_row(v: V, key: &str, path: &str, (name, marks): (String, Vec<Span>), lin
     if on { el.fill(super::super::components::Highlight::active_fill(v.p)) } else { el.hover(super::super::components::Highlight::active_fill(v.p)) }
 }
 
-/// A tag's row: the tag icon, the tag with the query's letters marked, and how many notes
-/// carry it (SB-62).
-fn tag_row(v: V, key: &str, tag: &str, n: usize, q: &str, on: bool) -> El {
+/// A tag's row: the unified tag pill (color dot + hairline border, no `#` or tag icon) and how
+/// many notes carry it (SB-62).
+fn tag_row(v: V, key: &str, tag: &str, n: usize, on: bool) -> El {
     let c = Roles::panel(v.p);
-    let (name, marks) = marked(tag, q, &c);
     let notes = format!("{n} {}", if n == 1 { "note" } else { "notes" });
+    let row_bg = if on { Highlight::active_fill_on(v.p, v.p.side) } else { v.p.side };
+    let pill = TagBadge::tag(v.p, tag).on_surface(row_bg).el();
     let el = row()
         .key(key)
         .h(ROW_H)
@@ -227,12 +227,11 @@ fn tag_row(v: V, key: &str, tag: &str, n: usize, q: &str, on: bool) -> El {
         .center_y()
         .radius(RADIUS)
         .role("button")
-        .label(format!("#{tag}"))
-        .child(icon(&TAG, 12.0).color(c.faint))
-        .child(rich(name, marks).font(nav(ROW_TEXT, false)).color(if on { c.text } else { c.dim }).truncate().grow(1.0).shrink().min_w(0.0).help_when_truncated(format!("#{tag}")))
+        .label(tag.to_string())
+        .child(row().grow(1.0).shrink().min_w(0.0).center_y().child(pill))
         .children(on.then(|| kbd(v, crate::keymap::label_of("Enter"))))
         .child(text(notes).font(nav(COUNT_TEXT, false)).color(c.faint));
-    if on { el.fill(super::super::components::Highlight::active_fill(v.p)) } else { el.hover(super::super::components::Highlight::active_fill(v.p)) }
+    if on { el.fill(Highlight::active_fill(v.p)) } else { el.hover(Highlight::active_fill(v.p)) }
 }
 
 /// `name` with the first place it holds the lowered query `q` in the accent as text, where

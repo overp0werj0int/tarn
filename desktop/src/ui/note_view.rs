@@ -103,19 +103,19 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
         });
     // S6: Dropping an image file onto a stepped-in card, Peek, or Open-beside inserts it directly
     // into that note through `App::insert_images`, identically to a normal note tab.
-    // Mouse Ctrl+wheel and pinch inside an interactive text-based view zoom only that element
-    // (Map and Radial Board consume wheel/magnify inside their own canvas before bubbling here).
+    // Pinch zoom inside stepped-in cards is intentionally disabled.
     if spec.interactive {
         let sc_whl = spec.scope();
-        let sc_mag = spec.scope();
+        let is_card = matches!(spec.id, crate::note_view::ViewId::Card(_));
         root = root
             .accepts_extensions(&crate::md::IMAGE_EXT)
             .on_drop_files(move |s: &mut App, files, tx| {
                 s.in_view(&sc_drop, |s| {
                     s.insert_images(files, tx);
                 });
-            })
-            .on_wheel(move |s: &mut App, ev: rune::WheelEvent, tx: &mut rune::Tx| {
+            });
+        if !is_card {
+            root = root.on_wheel(move |s: &mut App, ev: rune::WheelEvent, tx: &mut rune::Tx| {
                 if !(ev.mods.ctrl || ev.mods.cmd) {
                     return false;
                 }
@@ -123,13 +123,8 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
                 let factor = crate::viewport::ctrl_wheel_factor(ev.dy).clamp(0.75, 1.33);
                 s.in_view(&sc_whl, |s| s.canvas_zoom_mounted_text(Some(factor), tx));
                 true
-            })
-            .on_magnify(move |s: &mut App, ev: rune::MagnifyEvent, tx: &mut rune::Tx| {
-                s.touch_activity();
-                let factor = (1.0 + ev.delta).clamp(0.75, 1.33);
-                s.in_view(&sc_mag, |s| s.canvas_zoom_mounted_text(Some(factor), tx));
-                true
             });
+        }
     }
     root
         .on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx| {

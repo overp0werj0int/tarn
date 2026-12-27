@@ -24,6 +24,7 @@ pub mod mini_bar;
 pub mod mini_card;
 pub mod panel_card;
 pub mod picker_modal;
+pub mod progress_circle;
 pub mod search_field;
 pub mod segmented;
 pub mod selection;
@@ -36,9 +37,11 @@ pub mod undo_row;
 
 pub use action_card::action_card;
 pub use badge::{
-    MAX_SUBTASK_DOTS, ProgressRailSize, TagBadge, TagTone,
+    COMPACT_PROGRESS_W, MAX_SUBTASK_DOTS, ProgressRailSize, RailTick, RailTicksSize, TAG_PILL_H, TagBadge, TagTone,
+    card_hairline_border, compact_progress_bar, compact_progress_bar_with_key, compact_progress_inline,
     count_pill, count_pill_on, drag_stack_badge, error_line, note_status_icons, progress_dot, progress_summary,
-    segmented_progress_rail, status_dot, subtask_progress, subtask_progress_measure_w, tag_badge, tag_badge_measure_w,
+    rail_ticks, segmented_progress_rail, segmented_progress_rail_full, stage_pips, status_dot,
+    subtask_progress, tag_badge, tag_hue_color, tag_pill, tag_pill_measure_w,
 };
 pub use button::{Button, ButtonSize, ButtonVariant};
 pub use canvas_overview::{CanvasOverview, CanvasOverviewSize, OverviewItem};
@@ -46,7 +49,7 @@ pub use choice::{
     CheckboxSize, checkbox_box, checkbox_box_sized, checkbox_box_typeset, checkbox_control, choice_card, choice_pill,
     tonal_card_bg, tonal_choice_card,
 };
-pub use chrome::{Control, DOTS_W, MARK, MARK_ON_INK, bar_sep, dots, label, name_tip, padded};
+pub use chrome::{Control, DOTS_W, MARK, MARK_ON_INK, bar_sep, dots, label, name_tip};
 pub use connection_dot::ConnectionDot;
 pub use dialog::{
     BLOOM_MAX_W, BLOOM_PAD, SCROLL_FADE,
@@ -74,6 +77,10 @@ pub use panel_card::{
     CARD_BORDER, active_bar, branch_bar, panel_card, panel_scroll, section_header,
 };
 pub use picker_modal::{PICKER_FOOTER_H, PICKER_TOP_FRAC, PickerModal};
+pub use progress_circle::{
+    ProgressCircleSize, column_progress_color, progress_circle, progress_circle_labeled, progress_circle_toggle,
+    progress_pct_label, task_progress_color,
+};
 pub use search_field::SearchField;
 pub use segmented::{SegmentedSize, seg, segmented, segmented_sm, settings_seg, settings_seg_literal};
 pub use selection::{

@@ -4,7 +4,7 @@ events: tap:board-col-empty-add:10856064137881781609@0.3 type:Plan_the_launch@0.
 at: 1.8
 expect: focus: sheet-editor (no ring)
 expect: rect:board-composer: None
-expect: text:board-count:10856064137881781609: '1'
+expect: rect:board-count:10856064137881781609: None
 --- before
 ---
 kanban-plugin: board

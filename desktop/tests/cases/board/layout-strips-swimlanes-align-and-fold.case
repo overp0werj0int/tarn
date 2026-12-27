@@ -1,0 +1,29 @@
+In Strips (B3) Swimlanes mode, no footer is rendered, lane header progress rails align vertically with task strip subtask rails on the 114 pt right column, tag pills omit #, and folding a swimlane hides its strips.
+state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.2 tap:board-lane-fold:tag:eng@0.6
+expect: rect:board-strips-cmd: None
+expect: rect:board-lane-rail:tag:ui-rail: ~[1017.0, 130.0, 72.0, 2.0] +-2.0
+expect: rect:board-strip-subrail:11537383467503632949-rail: ~[1018.0, 162.0, 72.0, 2.0] +-2.0
+expect: rect:board-fold:11537383467503632949: ~[985.77, 152.0, 110.23, 22.0] +-4.0
+expect: rect:board-card:13795361429954053773: None
+expect: rect:board-card:11537383467503632949: present
+expect: text:board-lane-title:tag:ui: 'ui'
+expect: text:board-lane-title:tag:eng: 'eng'
+--- before
+---
+kanban-plugin: board
+kanban-layout: strips
+---
+
+# Strips Board
+
+## Todo
+
+- [ ] Strip parent #ui
+  - [x] Sub one
+  - [ ] Sub two
+- [ ] Delete strip #eng
+
+## Doing
+
+- [ ] Active strip #ui

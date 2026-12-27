@@ -1,0 +1,16 @@
+Navigating down a curved Map branch mounts map-sel-mask keyed per selected node so no opaque mask glides across the branch curve.
+state: {"mode": "map", "left_open": false, "right_open": false}
+events: key:Right@0.2
+expect: rect:map-sel-mask: None
+expect: selected: map-node:3
+--- before
+# Root Topic
+
+## First Branch
+
+- Child A
+- Child B
+
+## Second Branch
+
+- Child C

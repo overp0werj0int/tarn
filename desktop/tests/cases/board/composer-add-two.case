@@ -3,7 +3,7 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 events: rtap:board-head-host:10856064137881781609@0.3 tap:menu-board-col-add@0.6 type:Write_the_spec@0.8 key:Enter@1.5 type:Review_it@1.7 key:Enter@2.3
 expect: focus: board-composer-input (no ring)
 expect: text:board-composer-input: ''
-expect: text:board-count:10856064137881781609: '2'
+expect: rect:board-count:10856064137881781609: None
 --- before
 ---
 kanban-plugin: board

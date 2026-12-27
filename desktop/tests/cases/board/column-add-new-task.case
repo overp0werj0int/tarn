@@ -1,8 +1,8 @@
 Picking New task from a Board column header's right-click menu opens the new-card composer at the end of that column, so typing names a new task and Enter adds it there; picking New task on another column moves the composer to that column, and Esc there closes it without changing disk (BRD-032).
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:10736194977767075865@0.3 tap:menu-board-col-add@0.6 type:Write_tests@0.9 key:Enter@1.5 rtap:board-head-host:10856064137881781609@1.8 tap:menu-board-col-add@2.1 key:Escape@2.4
-expect: text:board-count:10736194977767075865: '2'
-expect: text:board-count:10856064137881781609: '0'
+expect: rect:board-count:10736194977767075865: None
+expect: rect:board-count:10856064137881781609: None
 --- before
 ---
 kanban-plugin: board

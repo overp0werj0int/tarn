@@ -1,0 +1,47 @@
+Renaming a note, folder, or canvas rewrites wikilinks, embeds, and Markdown links across the vault immediately on disk while leaving code spans untouched.
+note: Index.md
+state: {"left_open": true}
+events: tap:dir:Sub@0.15 rtap:file:Sub|Old.md@0.35 key:Down@0.5 key:Down@0.6 key:Enter@0.7 type:New@0.9 key:Enter@1.2 rtap:dir:OldDir@1.5 tap:menu-rename-folder@1.7 type:NewDir@1.9 key:Enter@2.2 rtap:canvas:Canvases|Board.canvas@2.5 tap:menu-rename-canvas@2.7 type:Flow@2.9 key:Enter@3.2
+expect: file:Sub/New.md: Sub/New.md (35 bytes)
+expect: file:NewDir/Guide.md: NewDir/Guide.md (42 bytes)
+expect: file:Canvases/Flow.canvas: Canvases/Flow.canvas (24 bytes)
+expect: filehas:Sub/Peer.md=[old](./New.md) and [old2](New.md): true
+--- before
+# Index
+
+Wiki bare: [[Old]] and [[Old#Sec|Alias]] and ![[Old]]
+Wiki path: [[Sub/Old]] and [[Sub/Old.md]]
+Md link: [ref](Sub/Old.md) and [sec](Sub/Old.md#sec "Title")
+Folder: [[OldDir/Guide]] and [guide](OldDir/Guide.md)
+Canvas: [[Canvases/Board.canvas]] and [[Board.canvas]] and [canvas](Canvases/Board.canvas)
+Code: `[[Old]] [ref](Sub/Old.md) [[OldDir/Guide]]`
+
+```
+[[Old]]
+[ref](Sub/Old.md)
+```
+--- file Sub/Old.md
+# Old
+Back to [index](../Index.md)
+--- file Sub/Peer.md
+# Peer
+Relative: [old](./Old.md) and [old2](Old.md)
+--- file OldDir/Guide.md
+# Guide
+Relative root: [idx](../Index.md)
+--- file Canvases/Board.canvas
+{"nodes":[],"edges":[]}
+--- after
+# Index
+
+Wiki bare: [[New]] and [[New#Sec|Alias]] and ![[New]]
+Wiki path: [[Sub/New]] and [[Sub/New.md]]
+Md link: [ref](Sub/New.md) and [sec](Sub/New.md#sec "Title")
+Folder: [[NewDir/Guide]] and [guide](NewDir/Guide.md)
+Canvas: [[Canvases/Flow.canvas]] and [[Flow.canvas]] and [canvas](Canvases/Flow.canvas)
+Code: `[[Old]] [ref](Sub/Old.md) [[OldDir/Guide]]`
+
+```
+[[Old]]
+[ref](Sub/Old.md)
+```

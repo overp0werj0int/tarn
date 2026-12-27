@@ -2,9 +2,12 @@ Heading columns show only task cards with subtask fold handles and dots, excludi
 state: {"mode": "board", "right_open": false}
 events: hover:board-canvas@0.2
 expect: rect:board-col:loose: None
-expect: text:board-count:10736194977767075865: '3'
-expect: text:board-count:10856064137881781609: '1'
-expect: text:board-count:3797247949787526136: '1'
+expect: rect:board-count:10736194977767075865: None
+expect: rect:board-count:10856064137881781609: None
+expect: rect:board-count:3797247949787526136: None
+expect: label:board-col-circle:10736194977767075865: '0%'
+expect: label:board-col-circle:10856064137881781609: '50%'
+expect: label:board-col-circle:3797247949787526136: '100%'
 expect: label:board-dots:8887052920360726499: '1 of 2 subtasks done'
 expect: rect:board-fold:8887052920360726499: [{any}]
 --- before

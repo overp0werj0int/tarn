@@ -214,59 +214,13 @@ pub(super) fn layout_tools(v: V, mut r: El) -> El {
                 }),
         );
     }
-    if s.canvas.parse_error.is_none() && s.canvas_can_undo() {
-        r = r.child(
-            IconButton::new(p, "canvas-undo", &RESET, "Undo (Ctrl+Z)")
-                .size(IconButtonSize::Sm)
-                .zone(Zone::Chrome)
-                .no_window_drag()
-                .on_press(|s: &mut App, tx: &mut Tx| {
-                    s.canvas_undo(tx);
-                }),
-        );
-    }
     r
-}
-
-/// Builds (and caches) a tiny single-dot RGBA alpha mask for 1-quad GPU hardware tiling via
-/// `El::pixels_tile` + `El::pixels_tint`. Eliminates ~2,000–5,000 CPU `Shape::rounded_rect`
-/// instances per frame while keeping crisp device-pixel antialiasing at every zoom and DPI.
-fn canvas_dot_tile(cache: &std::cell::RefCell<Option<(u32, u32, rune::Pixels)>>, step: f32) -> rune::Pixels {
-    let scale = crate::theme::scale().clamp(1.0, 4.0);
-    let tile_px = (step.max(12.0) * scale).round().clamp(16.0, 256.0) as u32;
-    let scale_bits = scale.to_bits();
-    if let Some((cached_px, cached_scale, ref px)) = *cache.borrow()
-        && cached_px == tile_px
-        && cached_scale == scale_bits
-    {
-        return px.clone();
-    }
-    let r = 1.25 * scale;
-    let center = tile_px as f32 * 0.5;
-    let mut rgba = vec![0u8; (tile_px * tile_px * 4) as usize];
-    for y in 0..tile_px {
-        let dy = (y as f32 + 0.5) - center;
-        for x in 0..tile_px {
-            let dx = (x as f32 + 0.5) - center;
-            let cov = (r + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0);
-            if cov > 0.0 {
-                let i = ((y * tile_px + x) * 4) as usize;
-                rgba[i] = 255;
-                rgba[i + 1] = 255;
-                rgba[i + 2] = 255;
-                rgba[i + 3] = (cov * 255.0).round() as u8;
-            }
-        }
-    }
-    let px = rune::Pixels::from_rgba(tile_px, tile_px, rgba);
-    *cache.borrow_mut() = Some((tile_px, scale_bits, px.clone()));
-    px
 }
 
 /// Clean chrome-free canvas view used by offscreen PNG export (`M12`): draws the exact same
 /// live cards (Preview, Map, Board, Source, Edit, stickies, shapes, ink, scenes, links, PDFs,
-/// nested canvases, piles), groups, edges, labels, and dot grid as the live window, without
-/// toolbar, minimap, zoom HUD, sidebar, or titlebar.
+/// nested canvases, piles), groups, edges, and labels as the live window, without toolbar,
+/// minimap, zoom HUD, sidebar, or titlebar.
 pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
     crate::theme::set_scale(cx.env().scale);
     let p = s.palette(cx.system_dark());
@@ -292,21 +246,6 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
     };
     let cam = s.canvas_camera();
     let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.03 } else { 0.025 });
-    let dot_col = if p.dark {
-        crate::roles::mix(p.bg, p.ink, 0.24)
-    } else {
-        crate::roles::mix(p.bg, p.ink, 0.22)
-    };
-    let step = App::canvas_dot_step(cam.zoom);
-    let dot_tile = canvas_dot_tile(&s.canvas.dot_tile_cache, step);
-    let ox = (cam.pan[0] - 0.5 * step).rem_euclid(step);
-    let oy = (cam.pan[1] - 0.5 * step).rem_euclid(step);
-    let dots = el()
-        .key("canvas-export-dots")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .pixels_wrap(&dot_tile, [ox, oy, step, step], rune::PixelsWrap::Repeat)
-        .pixels_tint(dot_col)
-        .inert();
 
     let mut world = el()
         .key("canvas-export-world")
@@ -349,13 +288,12 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
         .h(vh)
         .fill(bg)
         .clip_rounded(0.0)
-        .child(dots)
         .child(world)
 }
 
 /// Main canvas viewport. When the `.canvas` file cannot be parsed, renders a read-only text view
-/// with the failing line named (and never overwrites disk). Otherwise renders the infinite dotted
-/// table with live cards, toolbar, overview minimap, and zoom HUD.
+/// with the failing line named (and never overwrites disk). Otherwise renders the infinite canvas
+/// surface with live cards, toolbar, overview minimap, and zoom HUD.
 pub(super) fn view(v: V) -> El {
     let p = v.p;
     let s = v.s;
@@ -374,39 +312,11 @@ pub(super) fn view(v: V) -> El {
     let sr = s.canvas.stage_rect.get();
     let sw = if sr[2] > 1.0 { sr[2] } else { v.vw }.max(320.0);
     let sh = if sr[3] > 1.0 { sr[3] } else { v.vh }.max(240.0);
-
-    // Dot grid renders as a single hardware-tiled GPU quad (`pixels_tile` + `pixels_tint`)
-    // centered at `(0, 0)` with an integer multiple of `step` on each half-axis so `live_scale`
-    // and `live_offset` shift and zoom the grid on the GPU with 1 instance and zero rebuilds (`N1`).
-    // Reuse the existing anchor `step` while `canvas_pan_can_live_only()` holds so `check_live_only`
-    // and incremental commits never observe a spurious dot-grid rect change.
     let live_ok = s.canvas_pan_can_live_only();
-    let step = if live_ok {
-        s.canvas.dot_anchor_step.get().max(12.0)
-    } else {
-        let st = App::canvas_dot_step(cam.zoom);
-        s.canvas.dot_anchor_step.set(st);
+    if !live_ok {
         s.sync_canvas_live(cam);
-        st
-    };
+    }
     let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.03 } else { 0.025 });
-    let dot_col = if p.dark {
-        p.line.alpha(0.55)
-    } else {
-        crate::roles::mix(p.bg, p.ink, 0.22)
-    };
-    let half_w = ((sw * 2.0 + step * 2.0) / step).ceil() * step;
-    let half_h = ((sh * 2.0 + step * 2.0) / step).ceil() * step;
-    let dot_tile = canvas_dot_tile(&s.canvas.dot_tile_cache, step);
-    let dots = el()
-        .key("canvas-dots")
-        .pin(Some(-half_w), Some(-half_h), None, None)
-        .size(half_w * 2.0, half_h * 2.0)
-        .pixels_tile(&dot_tile, [step, step])
-        .pixels_tint(dot_col)
-        .live_offset(&s.canvas.live_dot_pan)
-        .live_scale(&s.canvas.live_dot_scale)
-        .inert();
 
     // Visible world bounding box + cull margin (`N1`, `S1`, `MF4`):
     // Cull at EVERY card count ("Only cards near the visible area and large enough to read are
@@ -801,7 +711,6 @@ pub(super) fn view(v: V) -> El {
         .child(super::clip_main_edge_fade(
             el().key("canvas-viewport")
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .child(dots)
                 .child(world),
         ));
     // Attach `on_pointer_move_local` only when live polyline drafting or drawn-edge hover

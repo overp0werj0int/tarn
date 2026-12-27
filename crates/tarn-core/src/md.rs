@@ -1388,56 +1388,516 @@ pub fn line_start(text: &str, line: usize) -> usize {
 /// Rewrites `[[old]]`, `[[old#Heading]]`, `[[old|alias]]`, and `[[old#Heading|alias]]` links to `new`, case-insensitively.
 pub fn rewrite_links(text: &str, old: &str, new: &str) -> String {
     let old_l = old.trim().to_lowercase();
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(a) = rest.find("[[") {
-        out.push_str(&rest[..a]);
-        let after = &rest[a + 2..];
-        let Some(e) = after.find("]]") else {
-            out.push_str(&rest[a..]);
-            rest = "";
-            break;
-        };
-        let inner = &after[..e];
-        let (target, suffix) = match inner.find(['#', '|']) {
-            Some(k) => (&inner[..k], &inner[k..]),
-            None => (inner, ""),
-        };
-        if !inner.contains('\n') && target.trim().to_lowercase() == old_l {
-            out.push_str("[[");
-            out.push_str(new);
-            out.push_str(suffix);
-            out.push_str("]]");
-        } else {
-            out.push_str("[[");
-            out.push_str(inner);
-            out.push_str("]]");
-        }
-        rest = &after[e + 2..];
-    }
-    out.push_str(rest);
-    out
+    rewrite_markdown_links_and_wikis(
+        text,
+        |target| target.trim().to_lowercase().eq(&old_l).then(|| new.to_string()),
+        |_| None,
+    )
 }
 
 /// Rewrites wiki links in `text` after moving a note from `old_path` to `new_path`.
 /// Handles both path-qualified links (`[[Drafts/Plan]]`) and bare links (`[[Plan]]`) when the
 /// note's basename also changes, preserving `#Heading` fragments and `|alias` labels.
 pub fn rewrite_links_for_move(text: &str, old_path: &str, new_path: &str, new_base_unique: bool) -> String {
+    rewrite_links_for_rename_in_note(text, "", "", old_path, new_path, true, new_base_unique)
+}
+
+/// Smart link rewriter for renaming or moving any file (`old_path` -> `new_path`, whether `.md`,
+/// `.canvas`, or attachment) across a note currently at `source_old_path` (becoming
+/// `source_new_path`). Updates:
+/// - path-qualified and bare wikilinks & wiki embeds (`[[...]]`, `![[...]]`, with `#Heading` and `|alias`)
+/// - standard Markdown links and image embeds (`[label](path)`, `![alt](path)`, `<path>`, `%20`, `#frag`, `"title"`)
+/// - outbound relative Markdown links inside the moved note itself when its folder changes
+/// Skips fenced code blocks, inline code spans, and external URLs.
+pub fn rewrite_links_for_rename_in_note(
+    text: &str,
+    source_old_path: &str,
+    source_new_path: &str,
+    old_path: &str,
+    new_path: &str,
+    old_base_unique: bool,
+    new_base_unique: bool,
+) -> String {
+    if old_path.eq_ignore_ascii_case(new_path) {
+        return text.to_string();
+    }
     let old_full = strip_md(old_path);
     let new_full = strip_md(new_path);
     let old_base = base(old_path);
     let new_base = base(new_path);
+    let old_file = old_path.rsplit('/').next().unwrap_or(old_path);
+    let new_file = new_path.rsplit('/').next().unwrap_or(new_path);
+    let old_no_ext = strip_ext(old_path);
+    let new_no_ext = strip_ext(new_path);
+    let old_stem = strip_ext(old_file);
+    let new_stem = strip_ext(new_file);
+    let src_old_dir = dir(source_old_path);
+    let src_new_dir = dir(source_new_path);
+    let is_self = !source_old_path.is_empty() && source_old_path.eq_ignore_ascii_case(old_path);
+    let same_dir_as_old = !source_old_path.is_empty() && src_old_dir.eq_ignore_ascii_case(dir(old_path));
+    let can_rewrite_bare = old_base_unique || same_dir_as_old;
+    let is_md = old_path.to_ascii_lowercase().ends_with(".md");
 
-    let mut cur = if old_full.eq_ignore_ascii_case(new_full) {
-        text.to_string()
-    } else {
-        rewrite_links(text, old_full, new_full)
-    };
-    if !old_base.eq_ignore_ascii_case(new_base) && !old_full.eq_ignore_ascii_case(old_base) {
-        let bare_target = if new_base_unique { new_base } else { new_full };
-        cur = rewrite_links(&cur, old_base, bare_target);
+    rewrite_markdown_links_and_wikis(
+        text,
+        |target| {
+            let t = target.trim();
+            if t.is_empty() {
+                return None;
+            }
+            // 1. Exact vault-relative path with extension (e.g. `Sub/Old.md`, `Canvases/A.canvas`).
+            if t.eq_ignore_ascii_case(old_path) {
+                return Some(new_path.to_string());
+            }
+            // 2. Exact vault-relative path without `.md` (or without `.canvas` / extension).
+            if t.eq_ignore_ascii_case(old_full) {
+                return Some(new_full.to_string());
+            }
+            if !is_md && t.eq_ignore_ascii_case(old_no_ext) {
+                return Some(new_no_ext.to_string());
+            }
+            // 3. Relative wikilink (`./Old`, `../Sub/Old`, `../Sub/Old.md`).
+            if (t.starts_with("./") || t.starts_with("../")) && !source_old_path.is_empty() {
+                if let Some(res) = resolve(src_old_dir, t) {
+                    let had_ext = res.eq_ignore_ascii_case(old_path);
+                    let had_no_ext = res.eq_ignore_ascii_case(old_full) || (!is_md && res.eq_ignore_ascii_case(old_no_ext));
+                    if had_ext || had_no_ext {
+                        let dst = if had_ext { new_path } else if is_md { new_full } else { new_no_ext };
+                        let mut rel = relative(src_new_dir, dst);
+                        if t.starts_with("./") && !rel.starts_with("./") && !rel.starts_with("../") {
+                            rel = format!("./{rel}");
+                        }
+                        return Some(rel);
+                    }
+                }
+            }
+            // 4. Bare filename or basename (`[[Old]]`, `[[Old.md]]`, `[[Board.canvas]]`).
+            if !t.contains('/') && can_rewrite_bare {
+                if t.eq_ignore_ascii_case(old_file) {
+                    if !old_file.eq_ignore_ascii_case(new_file) || !new_base_unique {
+                        return Some(if new_base_unique { new_file.to_string() } else { new_path.to_string() });
+                    }
+                } else if t.eq_ignore_ascii_case(old_base) {
+                    if !old_base.eq_ignore_ascii_case(new_base) || !new_base_unique {
+                        return Some(if new_base_unique { new_base.to_string() } else { new_full.to_string() });
+                    }
+                } else if !is_md && t.eq_ignore_ascii_case(old_stem) {
+                    if !old_stem.eq_ignore_ascii_case(new_stem) || !new_base_unique {
+                        return Some(if new_base_unique { new_stem.to_string() } else { new_no_ext.to_string() });
+                    }
+                }
+            }
+            None
+        },
+        |dest| {
+            rewrite_md_dest_for_path_change(
+                dest,
+                src_old_dir,
+                src_new_dir,
+                old_path,
+                new_path,
+                old_full,
+                new_full,
+                is_self,
+            )
+        },
+    )
+}
+
+/// Smart link rewriter when folder `old_folder` is renamed to `new_folder`. Rewrites both
+/// wikilinks (`[[OldDir/Note]]`, `[[OldDir/Note.md]]`, `![[OldDir/img.png]]`) and Markdown links /
+/// image embeds (`[a](OldDir/Note.md)`, `![](../OldDir/img.png)`) referencing anything inside
+/// `old_folder/`, preserving `#Heading`, `|alias`, `"title"`, and relative path style.
+pub fn rewrite_links_for_folder_rename(
+    text: &str,
+    source_old_path: &str,
+    source_new_path: &str,
+    old_folder: &str,
+    new_folder: &str,
+) -> String {
+    if old_folder.is_empty() || old_folder.eq_ignore_ascii_case(new_folder) {
+        return text.to_string();
     }
-    cur
+    let old_pre = format!("{old_folder}/");
+    let new_pre = format!("{new_folder}/");
+    let src_old_dir = dir(source_old_path);
+    let src_new_dir = dir(source_new_path);
+
+    rewrite_markdown_links_and_wikis(
+        text,
+        |target| {
+            let t = target.trim();
+            if t.is_empty() {
+                return None;
+            }
+            if let Some(rest) = strip_prefix_ci(t, &old_pre) {
+                return Some(format!("{new_pre}{rest}"));
+            }
+            if (t.starts_with("./") || t.starts_with("../"))
+                && let Some(res) = resolve(src_old_dir, t)
+                && let Some(rest) = strip_prefix_ci(&res, &old_pre)
+            {
+                let remapped = format!("{new_pre}{rest}");
+                let mut rel = relative(src_new_dir, &remapped);
+                if t.starts_with("./") && !rel.starts_with("./") && !rel.starts_with("../") {
+                    rel = format!("./{rel}");
+                }
+                return Some(rel);
+            }
+            None
+        },
+        |dest| rewrite_md_dest_for_folder_rename(dest, src_old_dir, src_new_dir, &old_pre, &new_pre),
+    )
+}
+
+fn strip_ext(p: &str) -> &str {
+    let fname = p.rsplit('/').next().unwrap_or(p);
+    match fname.rfind('.') {
+        Some(dot) if dot > 0 => &p[..p.len() - (fname.len() - dot)],
+        _ => p,
+    }
+}
+
+fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    if s.len() < prefix.len() || !s.is_char_boundary(prefix.len()) {
+        return None;
+    }
+    s[..prefix.len()].eq_ignore_ascii_case(prefix).then(|| &s[prefix.len()..])
+}
+
+fn is_external_dest(raw: &str) -> bool {
+    if raw.is_empty() || raw.starts_with('#') {
+        return true;
+    }
+    if let Some(colon) = raw.find(':') {
+        let before = &raw[..colon];
+        if !before.is_empty()
+            && !before.contains('/')
+            && before.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Splits a Markdown link destination `(...)` interior into `(lead_ws, angled, path, frag, tail)`.
+fn split_md_dest(raw: &str) -> Option<(&str, bool, &str, &str, &str)> {
+    let lead_len = raw.len() - raw.trim_start().len();
+    let lead = &raw[..lead_len];
+    let rest = &raw[lead_len..];
+    if let Some(after_lt) = rest.strip_prefix('<') {
+        let close = after_lt.find('>')?;
+        let url = &after_lt[..close];
+        let tail = &after_lt[close + 1..];
+        let (path, frag) = match url.find('#') {
+            Some(i) => (&url[..i], &url[i..]),
+            None => (url, ""),
+        };
+        return Some((lead, true, path, frag, tail));
+    }
+    let url_end = rest.find(|c: char| c.is_ascii_whitespace()).unwrap_or(rest.len());
+    let url = &rest[..url_end];
+    let tail = &rest[url_end..];
+    let (path, frag) = match url.find('#') {
+        Some(i) => (&url[..i], &url[i..]),
+        None => (url, ""),
+    };
+    Some((lead, false, path, frag, tail))
+}
+
+fn format_md_dest(lead: &str, angled: bool, new_path: &str, frag: &str, tail: &str, had_leading_slash: bool, had_dot_slash: bool) -> String {
+    let mut path = new_path.to_string();
+    if had_leading_slash && !path.starts_with('/') {
+        path = format!("/{path}");
+    } else if had_dot_slash && !path.starts_with("./") && !path.starts_with("../") {
+        path = format!("./{path}");
+    }
+    if angled {
+        format!("{lead}<{path}{frag}>{tail}")
+    } else {
+        format!("{lead}{}{frag}{tail}", link_path(&path))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_md_dest_for_path_change(
+    dest: &str,
+    src_old_dir: &str,
+    src_new_dir: &str,
+    old_path: &str,
+    new_path: &str,
+    old_full: &str,
+    new_full: &str,
+    is_self: bool,
+) -> Option<String> {
+    let (lead, angled, raw_path, frag, tail) = split_md_dest(dest)?;
+    if is_external_dest(raw_path) {
+        return None;
+    }
+    let had_leading_slash = raw_path.starts_with('/');
+    let had_dot_slash = raw_path.starts_with("./");
+    let decoded = if angled { raw_path.to_string() } else { percent_decode(raw_path) };
+
+    // 1. Check relative resolution from the source note's directory.
+    let resolved_rel = resolve(src_old_dir, &decoded);
+    if let Some(ref res) = resolved_rel {
+        if res.eq_ignore_ascii_case(old_path) {
+            let next = if had_leading_slash { new_path.to_string() } else { relative(src_new_dir, new_path) };
+            return Some(format_md_dest(lead, angled, &next, frag, tail, had_leading_slash, had_dot_slash));
+        }
+        if res.eq_ignore_ascii_case(old_full) {
+            let next = if had_leading_slash { new_full.to_string() } else { relative(src_new_dir, new_full) };
+            return Some(format_md_dest(lead, angled, &next, frag, tail, had_leading_slash, had_dot_slash));
+        }
+    }
+    // 2. Fallback: vault-root-relative path written from inside a subfolder without `../`.
+    if !had_leading_slash && !decoded.starts_with("./") && !decoded.starts_with("../") && !src_old_dir.is_empty() {
+        if decoded.eq_ignore_ascii_case(old_path) {
+            return Some(format_md_dest(lead, angled, new_path, frag, tail, false, false));
+        }
+        if decoded.eq_ignore_ascii_case(old_full) {
+            return Some(format_md_dest(lead, angled, new_full, frag, tail, false, false));
+        }
+    }
+    // 3. Outbound relative link inside a moved note whose directory changed: re-relativize target.
+    if is_self
+        && !had_leading_slash
+        && !src_old_dir.eq_ignore_ascii_case(src_new_dir)
+        && let Some(res) = resolved_rel
+        && !res.is_empty()
+    {
+        let next = relative(src_new_dir, &res);
+        if next != decoded {
+            return Some(format_md_dest(lead, angled, &next, frag, tail, false, had_dot_slash));
+        }
+    }
+    None
+}
+
+fn rewrite_md_dest_for_folder_rename(
+    dest: &str,
+    src_old_dir: &str,
+    src_new_dir: &str,
+    old_pre: &str,
+    new_pre: &str,
+) -> Option<String> {
+    let (lead, angled, raw_path, frag, tail) = split_md_dest(dest)?;
+    if is_external_dest(raw_path) {
+        return None;
+    }
+    let had_leading_slash = raw_path.starts_with('/');
+    let had_dot_slash = raw_path.starts_with("./");
+    let decoded = if angled { raw_path.to_string() } else { percent_decode(raw_path) };
+
+    if let Some(res) = resolve(src_old_dir, &decoded)
+        && let Some(rest) = strip_prefix_ci(&res, old_pre)
+    {
+        let remapped = format!("{new_pre}{rest}");
+        let next = if had_leading_slash { remapped } else { relative(src_new_dir, &remapped) };
+        if next != decoded.trim_start_matches('/') {
+            return Some(format_md_dest(lead, angled, &next, frag, tail, had_leading_slash, had_dot_slash));
+        }
+    }
+    // Vault-root-relative path from inside a subfolder (e.g. `OldDir/Note.md` from `Other/Doc.md`).
+    if !had_leading_slash
+        && !decoded.starts_with("./")
+        && !decoded.starts_with("../")
+        && let Some(rest) = strip_prefix_ci(&decoded, old_pre)
+    {
+        let remapped = format!("{new_pre}{rest}");
+        return Some(format_md_dest(lead, angled, &remapped, frag, tail, false, false));
+    }
+    None
+}
+
+/// Walks Markdown text while skipping fenced code blocks and inline code spans, invoking
+/// `on_wiki` for every `[[target]]` (also inside `![[target]]`) and `on_md` for every
+/// `[...](dest)` (also inside `![...](dest)`).
+fn rewrite_markdown_links_and_wikis(
+    text: &str,
+    mut on_wiki: impl FnMut(&str) -> Option<String>,
+    mut on_md: impl FnMut(&str) -> Option<String>,
+) -> String {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0usize;
+    let mut fence: Option<(u8, usize)> = None;
+    let mut at_line_start = true;
+
+    while i < len {
+        // Track fenced code blocks (``` or ~~~) at line starts.
+        if at_line_start {
+            let mut j = i;
+            let mut spaces = 0usize;
+            while j < len && bytes[j] == b' ' && spaces < 3 {
+                j += 1;
+                spaces += 1;
+            }
+            if j < len && (bytes[j] == b'`' || bytes[j] == b'~') {
+                let ch = bytes[j];
+                let mut n = 0usize;
+                while j + n < len && bytes[j + n] == ch {
+                    n += 1;
+                }
+                if n >= 3 {
+                    let line_end = text[i..].find('\n').map_or(len, |k| i + k + 1);
+                    if let Some((fch, fn_)) = fence {
+                        let rest = text[j + n..line_end].trim();
+                        if ch == fch && n >= fn_ && rest.is_empty() {
+                            fence = None;
+                        }
+                    } else if ch == b'~' || !text[j + n..line_end].contains('`') {
+                        fence = Some((ch, n));
+                    }
+                    out.push_str(&text[i..line_end]);
+                    i = line_end;
+                    at_line_start = true;
+                    continue;
+                }
+            }
+            if fence.is_some() {
+                let line_end = text[i..].find('\n').map_or(len, |k| i + k + 1);
+                out.push_str(&text[i..line_end]);
+                i = line_end;
+                at_line_start = true;
+                continue;
+            }
+        }
+
+        let b = bytes[i];
+        // Skip inline code spans (`...`).
+        if b == b'`' {
+            let mut ticks = 0usize;
+            while i + ticks < len && bytes[i + ticks] == b'`' {
+                ticks += 1;
+            }
+            let start = i;
+            let mut j = i + ticks;
+            let mut closed = None;
+            while j < len {
+                if bytes[j] == b'`' {
+                    let mut m = 0usize;
+                    while j + m < len && bytes[j + m] == b'`' {
+                        m += 1;
+                    }
+                    if m == ticks {
+                        closed = Some(j + m);
+                        break;
+                    }
+                    j += m;
+                } else {
+                    j += 1;
+                }
+            }
+            let end = closed.unwrap_or(i + ticks);
+            out.push_str(&text[start..end]);
+            at_line_start = text[start..end].ends_with('\n');
+            i = end;
+            continue;
+        }
+
+        // Wikilink `[[...]]` (also handles `![[...]]` since `!` was already emitted).
+        if b == b'[' && i + 1 < len && bytes[i + 1] == b'[' {
+            if let Some(rel_end) = text[i + 2..].find("]]") {
+                let inner = &text[i + 2..i + 2 + rel_end];
+                if !inner.contains('\n') {
+                    let (target, suffix) = match inner.find(['#', '|']) {
+                        Some(k) => (&inner[..k], &inner[k..]),
+                        None => (inner, ""),
+                    };
+                    if let Some(next_target) = on_wiki(target) {
+                        out.push_str("[[");
+                        out.push_str(&next_target);
+                        out.push_str(suffix);
+                        out.push_str("]]");
+                    } else {
+                        out.push_str(&text[i..i + 2 + rel_end + 2]);
+                    }
+                    i += 2 + rel_end + 2;
+                    at_line_start = false;
+                    continue;
+                }
+            }
+        }
+
+        // Standard Markdown link / image destination `](...)`.
+        if b == b']' && i + 1 < len && bytes[i + 1] == b'(' {
+            if let Some(close) = find_md_link_close(bytes, i + 2) {
+                let dest = &text[i + 2..close];
+                if !dest.contains('\n') {
+                    if let Some(next_dest) = on_md(dest) {
+                        out.push_str("](");
+                        out.push_str(&next_dest);
+                        out.push(')');
+                    } else {
+                        out.push_str(&text[i..=close]);
+                    }
+                    i = close + 1;
+                    at_line_start = false;
+                    continue;
+                }
+            }
+        }
+
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        at_line_start = ch == '\n';
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// Finds the closing `)` of a Markdown link destination starting at `start` (after `](`),
+/// respecting `<...>` angle destinations, balanced parentheses, and quoted titles.
+fn find_md_link_close(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut i = start;
+    let len = bytes.len();
+    while i < len && bytes[i] == b' ' {
+        i += 1;
+    }
+    let mut depth = 0usize;
+    let mut in_angle = false;
+    let mut quote: Option<u8> = None;
+    while i < len {
+        let b = bytes[i];
+        if b == b'\n' {
+            return None;
+        }
+        if b == b'\\' && i + 1 < len {
+            i += 2;
+            continue;
+        }
+        if let Some(q) = quote {
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if in_angle {
+            if b == b'>' {
+                in_angle = false;
+            }
+            i += 1;
+            continue;
+        }
+        match b {
+            b'<' if i == start || bytes[i - 1] == b' ' => in_angle = true,
+            b'"' | b'\'' => quote = Some(b),
+            b'(' => depth += 1,
+            b')' => {
+                if depth == 0 {
+                    return Some(i);
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// The file types the preview shows as images, and that sync carries next to the notes.

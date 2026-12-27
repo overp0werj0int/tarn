@@ -1,0 +1,50 @@
+Lens layout omits the redundant stage-hint copy and supports dragging distant rail and focused column headers to reorder columns on disk.
+state: {"mode": "board", "right_open": false}
+events: drag:board-head:3797247949787526136>-960,0,0.4@0.3 drag:board-head:5290096467913515200>460,0,0.4@1.1 key:s+cmd@1.9
+expect: rect:board-lens-focus:5290096467913515200: ~[598.0, 109.0, 656.0, 665.0] +-24.0
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Lens Board
+
+## Start Here
+
+- [ ] Alpha #ui
+
+## Next
+
+- [ ] Beta #eng
+
+## Doing
+
+- [ ] Gamma #ui
+
+## Done
+
+- [x] Delta #eng
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Lens Board
+
+## Done
+
+- [x] Delta #eng
+
+## Next
+
+- [ ] Beta #eng
+
+## Doing
+
+- [ ] Gamma #ui
+
+## Start Here
+
+- [ ] Alpha #ui

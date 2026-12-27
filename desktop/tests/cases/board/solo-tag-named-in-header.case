@@ -1,10 +1,12 @@
 Clicking a card's #tag solos it, and the board header names the soloed tag as a chip beside the progress summary.
 state: {"mode": "board", "right_open": false}
 events: tap:board-card-tag:10173445015552079248:0@0.2
-expect: text:board-solo-tag: '#ui'
-expect: label:board-solo-clear: 'Show all tags, not only #ui'
+expect: text:board-solo-tag: 'ui'
+expect: label:board-solo-clear: 'Show all tags, not only ui'
 expect: text:board-progress: '2 of 4 done'
-expect: text:board-count:10736194977767075865: '1/2'
+expect: rect:board-card:10173445015552079248: [{any}]
+expect: rect:board-card:6011136099232642990: None
+expect: rect:board-count:10736194977767075865: None
 --- before
 ---
 kanban-plugin: board

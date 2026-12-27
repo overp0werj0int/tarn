@@ -13,7 +13,7 @@ use super::V;
 use super::components::{
     Button, Control, MAX_SUBTASK_DOTS, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard,
     ProgressRailSize, TagBadge, branch_bar, dots, error_line, key_hint, mini_button, progress_summary, status_toggle,
-    subtask_progress,
+    subtask_progress, task_progress_color,
 };
 use super::icons;
 use super::layer::Card;
@@ -359,20 +359,21 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     };
 
     let nid = card.node;
-    let status_col = if done {
-        Roles::readable_on(c.accent, c.bg, 3.1)
-    } else {
-        c.readable_dim()
-    };
+    let sub_done = subtask_dots.iter().filter(|&&d| d).count();
+    let sub_total = subtask_dots.len();
+    let card_frac = board::card_progress_fraction(done, sub_done, sub_total);
+    let circle_col = task_progress_color(&c, card_frac, c.bg);
+    let status_text_col = if done { circle_col } else { c.readable_dim() };
     let sc_status = v.scope();
     let status_pill = status_toggle(
         v.p,
         "card-sheet-task",
         done,
+        card_frac,
         is_new.then_some("New task"),
         card.editing,
-        status_col,
-        status_col,
+        circle_col,
+        status_text_col,
         move |s: &mut App, tx| {
             s.in_view(&sc_status, |s| {
                 if is_map {
@@ -453,7 +454,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     }
     if let Some((_, _, tags)) = face.as_ref() {
         for (k, tg) in tags.iter().enumerate() {
-            meta = meta.child(TagBadge::new(v.p, tg.clone()).hash().key(format!("card-sheet-tag:{k}")).el());
+            meta = meta.child(TagBadge::tag(v.p, tg.clone()).key(format!("card-sheet-tag:{k}")).el());
         }
         meta = meta.child(
             Button::ghost(v.p, "card-sheet-tags", "Tag")

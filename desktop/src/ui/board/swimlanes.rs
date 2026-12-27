@@ -32,7 +32,7 @@ pub(super) fn swimlanes_board_row(
     let SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad } = metrics;
     let c = &rc.cx.look.c;
     let t = rc.t;
-    let panel_surf = c.on_page(c.panel);
+    let col_count = model.columns.len();
 
     let open_cols: Vec<(usize, &Column)> = model
         .columns
@@ -52,15 +52,16 @@ pub(super) fn swimlanes_board_row(
     } else {
         widths.iter().sum::<f32>() + (widths.len() - 1) as f32 * col_gap
     };
-    let head_h = 32.0 + 2.0 * COL_PAD;
+    let head_h = crate::page::BOARD_HEAD_H;
 
-    // 1. Sticky top column headers row matching the exact open-column header grammar. A rail
+    // 1. Sticky top column headers row directly on `c.bg` (A1 Hairline, zero panel slabs). A rail
     // keeps the headers' height and hangs down over the lanes, so this row paints over them.
     let mut headers_row = row()
         .key(rc.key("board-lane-headers"))
         .w(row_inner_w)
         .gap(col_gap)
         .pb(space::PX_8)
+        .fill(c.bg)
         .paint_order(1)
         .motion(rc.glide_spring())
         .child_exit(Transition::none());
@@ -85,7 +86,7 @@ pub(super) fn swimlanes_board_row(
         let h_key = rc.key(&head_key(hid));
         let head_selected = rc.sel == Some(hid) && !col_settling;
         let visible_cards = col_data.filtered_cards(t, rc.filters);
-        let header = column_header(rc, col_data, &h_key, head_selected, hid, visible_cards.len());
+        let header = column_header(rc, ci, col_count, col_data, &h_key, head_selected, hid, visible_cards.len());
         let sc_col = rc.scope();
         let bounds_marker = el()
             .key(rc.key(&if col_settling { format!("board-col-seat:{hid}") } else { col_key(hid) }))
@@ -95,12 +96,10 @@ pub(super) fn swimlanes_board_row(
         let mut head_box = col()
             .key(rc.key(&if col_settling { format!("board-col-seat-host:{hid}") } else { format!("board-col-host:{hid}") }))
             .w(col_w)
-            .py(COL_PAD)
-            .radius(radius::COLUMN)
-            .fill(panel_surf)
+            .fill(c.bg)
             .child_exit(Transition::none())
             .child(bounds_marker)
-            .child(el().w_full().px(space::PX_8).child(header));
+            .child(header);
         // Swimlanes split a column's cards across lanes, so its composer sits under its header,
         // unless it was opened in one lane's cell.
         if rc.v.s.board_composer_col_of(rc.v.view) == Some(hid)
@@ -108,13 +107,13 @@ pub(super) fn swimlanes_board_row(
             && !rc.holding
             && let Some(cm) = &rc.v.board().composer
         {
-            head_box = head_box.child(el().w_full().px(space::PX_8).pt(space::PX_8).child(composer_el(rc, &cm.edit)));
+            head_box = head_box.child(el().w_full().pt(space::PX_6).child(composer_el(rc, &cm.edit)));
         }
         if col_settling {
             head_box = head_box.opacity(0.0);
         }
         if rc.fold_gliding(hid) {
-            head_box = head_box.clip_rounded(radius::COLUMN);
+            head_box = head_box.clip_rounded(radius::CONTROL);
         }
         headers_row = headers_row.child(head_box);
     }
@@ -125,12 +124,14 @@ pub(super) fn swimlanes_board_row(
         headers_row = headers_row.child(new_column_header_box(rc, model.columns.len(), col_w, &nc.edit));
     }
 
-    // 2. Vertically scrollable cross-board swimlanes stack with left-sticky Inter Variable tag chips
-    // and collapsible disclosure headers matching the top board section (`board-title-fold`).
-    let chip_size = page::r(rc.cx.look.b * 0.86);
-    let chip_h = page::r(chip_size * 1.5).max(size::CONTROL_BAR);
-    let lane_font = styles::ui(chip_size, styles::weight::MEDIUM, page::line(chip_size, 1.3))
-        .features(styles::INTER_FEATURES_TNUM);
+    // 2. Vertically scrollable cross-board swimlanes stack (A1 Hairline): 36 pt lane rules with
+    // left-sticky unified tag pill and right-pinned per-lane compact progress bar;
+    // cells sit directly on `c.bg` with zero panel slabs.
+    let title_sz = page::r(rc.cx.look.b * 0.86);
+    let lane_h = 36.0;
+    let pill_h = size::CONTROL_PANEL;
+    let lane_untagged_font = styles::ui(title_sz, styles::weight::MEDIUM, page::line(title_sz, 1.3));
+    let lane_count_font = styles::tabular(styles::ui(title_sz, styles::weight::REGULAR, page::line(title_sz, 1.3)));
     let hover_anim = rc.hover_anim();
     let sub_t = rc.sub_transition();
 
@@ -138,8 +139,8 @@ pub(super) fn swimlanes_board_row(
     let mut lanes_stack = col()
         .key(rc.key("board-lanes-stack"))
         .w(row_inner_w)
-        .gap(space::PX_12)
-        .pt(space::PX_6)
+        .gap(space::PX_4)
+        .pt(space::PX_4)
         .pb(outer_pad)
         .motion(rc.glide_spring())
         .child_exit(Transition::none())
@@ -149,26 +150,29 @@ pub(super) fn swimlanes_board_row(
         let lane_key = lane.key();
         let lane_title = lane.title();
         let is_expanded = !folded_lanes.contains(&lane_key);
-        let lane_total: usize = open_cols
-            .iter()
-            .map(|(_, col_data)| {
-                col_data
-                    .cards
-                    .iter()
-                    .filter(|card| lane.matches_card(t, card) && card.matches_filters(t, rc.filters))
-                    .count()
-            })
-            .sum();
+        let (lane_done, lane_total) = open_cols.iter().fold((0usize, 0usize), |(done, tot), (_, col_data)| {
+            col_data
+                .cards
+                .iter()
+                .filter(|card| lane.matches_card(t, card) && card.matches_filters(t, rc.filters))
+                .fold((done, tot), |(d, n), card| {
+                    let is_done = usize::from(board::task_state(t, card.node) == Some(Task::Done));
+                    (d + is_done, n + 1)
+                })
+        });
 
-        let lane_badge = if lane.tag.is_some() {
-            super::super::components::TagBadge::new(rc.v.p, lane_title.clone())
+        let lane_tag_el = if let Some(ref tag) = lane.tag {
+            TagBadge::tag(rc.v.p, tag)
                 .key(rc.key(&format!("board-lane-title:{lane_key}")))
+                .on_surface(c.bg)
                 .el()
         } else {
-            super::super::components::TagBadge::new(rc.v.p, lane_title.clone())
-                .tone(super::super::components::TagTone::Neutral)
-                .key(rc.key(&format!("board-lane-title:{lane_key}")))
-                .el()
+            row().center_y().child(
+                text(lane_title.clone())
+                    .key(rc.key(&format!("board-lane-title:{lane_key}")))
+                    .font(lane_untagged_font)
+                    .color(c.dim),
+            )
         };
 
         let fold_key = rc.key(&format!("board-lane-fold:{lane_key}"));
@@ -214,30 +218,43 @@ pub(super) fn swimlanes_board_row(
                 })
             });
 
-        // Full-width horizontal hairline with the foldable chevron + standard tag chip + `·` +
-        // count pinned on the left edge and held in view with `sticky_left(0.0)` during horizontal
-        // scrolling (`pl` masks the outer-pad margin on the left so no hairline stub peeks past,
-        // while the hoverable label pill starts flush with the column grid).
+        let lane_prog = row()
+            .pin(None, Some(0.0), Some(0.0), None)
+            .h(lane_h)
+            .pl(space::PX_8)
+            .center_y()
+            .fill(c.bg)
+            .paint_order(2)
+            .child(super::super::components::compact_progress_bar(
+                rc.v.p,
+                rc.key(&format!("board-lane-progress:{lane_key}")),
+                lane_done,
+                lane_total,
+                c.dim,
+                format!("{lane_done} of {lane_total} done"),
+            ));
+
+        // Full-width 1.0 pt horizontal hairline with left-sticky quiet hue dot + semibold `#tag`
+        // + tabular count on the left and a compact segmented progress rail on the right.
         let lane_head = el()
             .key(rc.key(&format!("board-lane-head:{lane_key}")))
             .w_full()
-            .pb(if is_expanded { space::PX_8 } else { space::PX_2 })
+            .h(lane_h)
             .child(
                 row()
                     .w_full()
-                    .h(chip_h)
+                    .h(lane_h)
                     .center_y()
                     .child(el().w_full().h(1.0).fill(c.hairline)),
             )
             .child(
                 row()
                     .pin(Some(-outer_pad), Some(0.0), None, None)
-                    .h(chip_h)
+                    .h(lane_h)
                     // Shift the 24 pt chevron target left by 6 pt so its 12 pt glyph sits flush on
-                    // `outer_pad` and the `#tag` chip starts at `outer_pad + 20 pt` (aligned with
-                    // the board title, column header bars, and card titles).
+                    // `outer_pad` and the `#tag` label aligns with column headers and cards.
                     .pl((outer_pad - space::PX_6).max(0.0))
-                    .pr(space::PX_4)
+                    .pr(space::PX_8)
                     .center_y()
                     .fill(c.bg)
                     .sticky_left(0.0)
@@ -245,7 +262,7 @@ pub(super) fn swimlanes_board_row(
                     .child(
                         row()
                             .key(rc.key(&format!("board-lane-label:{lane_key}")))
-                            .h(chip_h)
+                            .h(pill_h)
                             .pr(space::PX_8)
                             .gap(space::PX_2)
                             .center_y()
@@ -257,19 +274,19 @@ pub(super) fn swimlanes_board_row(
                             .child(fold_btn)
                             .child(
                                 row()
-                                    .gap(space::PX_6)
+                                    .gap(space::PX_8)
                                     .center_y()
-                                    .child(lane_badge)
-                                    .child(text("·").font(lane_font).color(c.faint))
+                                    .child(lane_tag_el)
                                     .child(
                                         text(lane_total.to_string())
                                             .key(rc.key(&format!("board-lane-count:{lane_key}")))
-                                            .font(lane_font)
-                                            .color(c.faint),
+                                            .font(lane_count_font)
+                                            .color(c.dim),
                                     ),
                             ),
                     ),
-            );
+            )
+            .child(lane_prog);
 
         let lane_body = is_expanded.then(|| {
             let mut lane_row = row()
@@ -298,10 +315,9 @@ pub(super) fn swimlanes_board_row(
                     .key(rc.key(&format!("board-lane-cell:{hid}:{lane_key}")))
                     .w(col_w)
                     .min_h(56.0)
-                    .py(COL_PAD)
-                    .px(space::PX_4)
+                    .pt(space::PX_2)
+                    .pb(space::PX_12)
                     .gap(CARD_GAP)
-                    .radius(radius::COLUMN)
                     .motion(rc.glide_spring())
                     .child_exit(Transition::none())
                     .on_layout_tx({
@@ -351,15 +367,13 @@ pub(super) fn swimlanes_board_row(
                     && !rc.holding
                     && let Some(cm) = &rc.v.board().composer
                 {
-                    cell = cell.child(el().w_full().px(space::PX_4).child(composer_el(rc, &cm.edit)));
+                    cell = cell.child(composer_el(rc, &cm.edit));
                     drawn = true;
                 }
 
-                // An empty cell draws nothing at rest (BRD-009): hovering it offers New task in
-                // this lane, and a card held over it shows the drop zone below.
-                if drawn {
-                    cell = cell.fill(panel_surf);
-                } else if !rc.holding && rc.editable {
+                // Cells paint nothing at rest (A1 Hairline, BRD-009): hovering an empty cell
+                // reveals New task in this lane, and dragging a card over any cell shows drop_zone.
+                if !drawn && !rc.holding && rc.editable {
                     let lt = lane.tag.clone();
                     let sc_add = rc.scope();
                     let add = super::super::components::Button::outline(
@@ -384,7 +398,7 @@ pub(super) fn swimlanes_board_row(
                         super::super::components::drop_zone(
                             rc.v.p,
                             rc.key(&format!("board-lane-drop:{hid}:{lane_key}")),
-                            radius::COLUMN,
+                            radius::FIELD,
                             0.06,
                             0.75,
                         )

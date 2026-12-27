@@ -3,7 +3,7 @@ note: Sprint.md
 state: {"left_open": true}
 size: 1280x800
 events: tap:canvas:Canvases|ZoomBoard.canvas@0.2 tap:canvas-zoom-out@0.5 tap:canvas-zoom-out@0.75 tap:canvas-card:b1@1.0 key:Enter@1.25 drag:cv:b1:board-card:6871280894563426597>220,0,0.5@1.6 key:s+cmd@2.4
-expect: text:cv:b1:board-col-host:3797247949787526136: 'Done 2 Kickoff Write specs'
+expect: text:cv:b1:board-col-host:3797247949787526136: 'Done Kickoff Write specs'
 --- before
 # Sprint
 

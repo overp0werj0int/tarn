@@ -409,7 +409,7 @@ fn actions(v: V, mut r: El) -> El {
                         act(|s, tx| s.board_toggle_hide_done(tx)),
                     ));
                     if !model.primary_tags(&t).is_empty() {
-                        if lay == crate::board::Layout::Columns {
+                        if lay.supports_swimlanes() {
                             r = r.child(bar_toggle(
                                 p,
                                 "board-swimlanes",

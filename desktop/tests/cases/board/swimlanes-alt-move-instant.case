@@ -5,7 +5,7 @@ at: 0.75
 expect: selected: board-card:18051551854686829022
 expect: rect:board-selection: [{any}]
 expect: rect:board-card:16696281313762438076: [{any}]
-expect: text:board-count:10856064137881781609: '3'
+expect: rect:board-count:10856064137881781609: None
 --- before
 ---
 kanban-plugin: board

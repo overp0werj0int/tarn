@@ -79,11 +79,9 @@ impl ViewLayout {
                 "up" => map::Layout::Up,
                 _ => map::Layout::Both,
             })),
-            Mode::Board => Some(ViewLayout::Board(match s.as_str() {
-                "dither" => board::Layout::Dither,
-                "amoeba" => board::Layout::Amoeba,
-                _ => board::Layout::Columns,
-            })),
+            Mode::Board => Some(ViewLayout::Board(
+                board::Layout::parse(&s).unwrap_or(board::Layout::Columns),
+            )),
             Mode::Source | Mode::Edit => None,
         }
     }
@@ -97,9 +95,7 @@ impl ViewLayout {
             ViewLayout::Map(map::Layout::Left) => "left",
             ViewLayout::Map(map::Layout::Down) => "down",
             ViewLayout::Map(map::Layout::Up) => "up",
-            ViewLayout::Board(board::Layout::Columns) => "columns",
-            ViewLayout::Board(board::Layout::Dither) => "dither",
-            ViewLayout::Board(board::Layout::Amoeba) => "amoeba",
+            ViewLayout::Board(l) => l.word(),
         }
     }
 }
@@ -713,7 +709,7 @@ impl App {
                 // Skip idle Column Board cards that have no active drag, fold glide, hold, or
                 // inline undo timer to avoid redundant per-tick `in_view` context swaps.
                 if mode == Mode::Board
-                    && matches!(layout, None | Some(ViewLayout::Board(crate::board::Layout::Columns)))
+                    && matches!(layout, None | Some(ViewLayout::Board(_)) if !matches!(layout, Some(ViewLayout::Board(l)) if l.is_radial()))
                     && let Some(slot) = self.view_slots.get(&id)
                     && slot.board.fold_glide.is_none()
                     && slot.board.new_column.is_none()

@@ -16,18 +16,26 @@ pub(super) fn board_header_el(
     } else {
         outer_pad
     };
+    let layout = rc.v.s.board_layout_of(rc.v.view);
+    let header_cap = match layout {
+        board::Layout::Strips => Some(strips_max_w(rc.cx.look.b)),
+        board::Layout::Lens if model.has_headings() => Some(super::lens::lens_header_max_w(rc, model, outer_pad)),
+        _ => None,
+    };
     let controls = board_controls_el(rc, model);
     let Some(h_node) = model.header else {
         return controls.map(|ctrl| {
-            row()
-                .key(rc.key("board-header"))
+            let mut inner = row().w_full().center_y().child(el().grow(1.0)).child(ctrl);
+            if let Some(mw) = header_cap {
+                inner = inner.max_w(mw);
+            }
+            col().key(rc.key("board-header"))
                 .w_full()
+                .items_center()
                 .pt(header_top)
                 .px(outer_pad)
-                .pb(space::PX_4)
-                .center_y()
-                .child(el().grow(1.0))
-                .child(ctrl)
+                .pb(space::PX_8)
+                .child(inner)
         });
     };
     let (_, preamble) = board::header_preamble(doc, rc.t, model)?;
@@ -36,7 +44,7 @@ pub(super) fn board_header_el(
     let n = &rc.t.nodes[h_node];
     let has_preamble = !preamble.is_empty();
     let is_expanded = has_preamble && rc.v.s.board_header_expanded_of(rc.v.view);
-    let max_body_w = 3.0 * col_w + 2.0 * col_gap;
+    let max_body_w = header_cap.unwrap_or(3.0 * col_w + 2.0 * col_gap);
     let view = rc.v.board().layout.borrow().view;
     let avail_w = if view[2] > 0.0 {
         (view[2] - 2.0 * outer_pad).max(160.0)
@@ -107,6 +115,8 @@ pub(super) fn board_header_el(
         // column header bar and card title text).
         title_row = title_row
             .ml(-space::PX_6)
+            .my(-space::PX_2)
+            .py(space::PX_2)
             .pr(space::PX_8)
             .gap(space::PX_2)
             .cursor(rune::Cursor::Pointer)
@@ -162,16 +172,25 @@ pub(super) fn board_header_el(
         .child_exit(sub_t)
         .children(body_wrap);
 
+    let mut inner = col()
+        .w_full()
+        .child_exit(Transition::none())
+        .child(head_line)
+        .child(body_clip);
+    if let Some(mw) = header_cap {
+        inner = inner.max_w(mw);
+    }
+
     Some(
         col()
             .key(rc.key("board-header"))
             .w_full()
+            .items_center()
             .pt(header_top)
             .px(outer_pad)
-            .pb(space::PX_4)
+            .pb(space::PX_8)
             .child_exit(Transition::none())
-            .child(head_line)
-            .child(body_clip),
+            .child(inner),
     )
 }
 

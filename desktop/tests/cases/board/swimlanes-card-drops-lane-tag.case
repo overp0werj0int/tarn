@@ -1,7 +1,7 @@
 A card in a swimlane leaves the lane's own #tag out of its footer and keeps its other tags; a card whose only tag is the lane's has no tag row, and an empty cell rests with no New task showing (BRD-009).
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: tap:board-swimlanes@0.2 hover:900,600@0.5
-expect: text:board-card-tags:8585621176742130477: '#polish'
+expect: text:board-card-tags:8585621176742130477: 'polish'
 expect: rect:board-card-tags:2124323401153587256: None
 expect: rect:board-card-tags:12268272322120056857: None
 expect: opacity:board-lane-add:10856064137881781609:tag:docs: 0.0

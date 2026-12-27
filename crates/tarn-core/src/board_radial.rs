@@ -18,9 +18,9 @@ pub enum RadialKind {
 impl RadialKind {
     pub fn from_layout(layout: Layout) -> Option<Self> {
         match layout {
-            Layout::Columns => None,
             Layout::Dither => Some(Self::Dither),
             Layout::Amoeba => Some(Self::Amoeba),
+            Layout::Columns | Layout::Dense | Layout::Strips | Layout::Lens => None,
         }
     }
 }

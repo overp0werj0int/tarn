@@ -1,0 +1,56 @@
+In Lens layout, the focused stage caps at 680 pt and centers alongside its neighbor stage and distant rails without pushing them off-screen.
+state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
+events: key:Right@0.2 key:Left@0.5
+at: 1.0
+expect: label:mode-menu-btn: 'Display mode: Board · Lens'
+expect: rect:board-row: ~[0.0, 87.0, 1280.0, 713.0] +-4.0
+expect: rect:board-lane-headers: None
+expect: rect:board-selection: ~[147.0, 160.0, 322.0, 74.0] +-8.0
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Start Here
+
+- [ ] Alpha task #ui
+- [ ] Beta task #eng
+
+## Next
+
+- [ ] Gamma task #ui
+
+## Doing
+
+- [ ] Delta task #eng
+
+## Done
+
+- [x] Shipped item #eng
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Start Here
+
+- [ ] Alpha task #ui
+- [ ] Beta task #eng
+
+## Next
+
+- [ ] Gamma task #ui
+
+## Doing
+
+- [ ] Delta task #eng
+
+## Done
+
+- [x] Shipped item #eng

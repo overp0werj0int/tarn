@@ -8,9 +8,12 @@ use std::collections::HashSet;
 use rune::{Anim, Drag, El, ScrollSpec, Spring, SpringPair, TextHighlight, Transition, Tx, col, el, icon, row, text};
 
 mod column;
+mod dense;
 mod drag;
 mod header;
+mod lens;
 mod radial;
+mod strips;
 mod swimlanes;
 mod tags;
 
@@ -23,7 +26,7 @@ pub(super) use tags::tags_menu;
 
 use super::components::{
     BarAction, Button, EmptyState, Highlight, ProgressRailSize, checkbox_box, popup_frame,
-    TagBadge, progress_summary, subtask_progress, tag_badge,
+    TagBadge, progress_summary,
 };
 use super::icons;
 use super::map as ui_map;
@@ -42,18 +45,19 @@ use crate::roles::Roles;
 
 /// Column inner padding (BRD-008).
 pub(super) const COL_PAD: f32 = crate::page::BOARD_COL_PAD;
-/// Gap between cards inside a column (BRD-010).
-pub(super) const CARD_GAP: f32 = space::GAP_CONTROL;
-/// Card padding: equal `12 pt` (`PAD_CARD`) on all 4 corners (BRD-010).
-pub(super) const CARD_PY: f32 = space::PAD_CARD;
-pub(super) const CARD_PX: f32 = space::PAD_CARD;
+/// Gap between cards inside a column (A1 Hairline: 6 pt tight rhythm).
+pub(super) const CARD_GAP: f32 = space::PX_6;
+/// Card padding: A1 Hairline `10 pt` vertical × `12 pt` horizontal.
+pub(super) const CARD_PY: f32 = space::PX_10;
+pub(super) const CARD_PX: f32 = space::PX_12;
 /// Maximum visible lines on a board card before clipping with triple dots (scrollable on Find).
 pub(super) const CARD_MAX_LINES: f32 = 3.0;
-/// Branch bar in column header: 3 × 14 px (BRD-009).
-pub(super) const BAR_W: f32 = 3.0;
-pub(super) const BAR_H: f32 = 14.0;
 /// Scroll-edge fade height inside columns (matching Edit Sheet / panels).
 pub(super) const COL_FADE: f32 = space::SCROLL_FADE_PANEL;
+/// Controlled reading measure for B3 Strips (`66 × B`, `924 pt` at default `B = 14`).
+pub(super) fn strips_max_w(b: f32) -> f32 {
+    page::r(b * 66.0).max(760.0)
+}
 /// Subtle scale boost on a lifted card, matching Map mode's glass lift.
 pub(super) const LIFT_SCALE: f32 = 1.02;
 
@@ -64,11 +68,18 @@ pub(super) fn card_text_style(b: f32, _prose: rune::Family) -> rune::TextStyle {
     styles::ui(sz, styles::weight::REGULAR, page::line(sz, 1.35))
 }
 
-/// A card's title on the board: regular weight (`400`) matching the label style so dense boards
-/// stay calm; bodies separate via `c.dim` and Card Mini Windows keep their own bold heading.
+/// A card's title on the board (A1 Hairline): Inter Variable Medium (`510`) at `round(B × 0.94)`
+/// so titles clearly separate from `12 pt / 400` excerpts.
 pub(super) fn card_title_style(b: f32) -> rune::TextStyle {
     let sz = page::r(b * 0.94);
-    styles::ui(sz, styles::weight::REGULAR, page::line(sz, 1.35))
+    styles::ui(sz, styles::weight::MEDIUM, page::line(sz, 1.38))
+}
+
+/// A card's excerpt/body text on the board (A1 Hairline): Inter Variable Regular (`400`) at
+/// `round(B × 0.86)` (`12 pt` at default `B = 14`), quieter than the title.
+pub(super) fn card_body_style(b: f32) -> rune::TextStyle {
+    let sz = page::r(b * 0.86);
+    styles::ui(sz, styles::weight::REGULAR, page::line(sz, 1.4))
 }
 
 /// Lines a card's body shows before clipping with triple dots.
@@ -191,11 +202,24 @@ impl RenderCtx<'_> {
 pub(super) fn board(v: V) -> El {
     let s = v.s;
     let board = v.board();
+    let board_layout = s.board_layout_of(v.view);
     let b = v.view.and_then(|sp| sp.size_override).unwrap_or(s.settings().size as f32);
-    let col_w = page::r(b * 20.0);
-    let col_gap = page::r(b * 12.0 / 14.0);
+    let col_w = match board_layout {
+        board::Layout::Dense => page::r(b * 16.5),
+        board::Layout::Columns => page::r(b * 272.0 / 14.0),
+        _ => page::r(b * 20.0),
+    };
+    let col_gap = match board_layout {
+        board::Layout::Columns => page::r(b * 20.0 / 14.0),
+        board::Layout::Dense => 0.0,
+        _ => page::r(b * 12.0 / 14.0),
+    };
     let outer_pad = page::r(b * 16.0 / 14.0);
-    let card_inner_w = (col_w - 2.0 * COL_PAD - 2.0 * CARD_PX - 2.0).max(60.0);
+    let card_inner_w = match board_layout {
+        board::Layout::Columns => (col_w - 2.0 * CARD_PX - 2.0).max(60.0),
+        board::Layout::Dense => (col_w - 2.0 * space::PX_12 - 22.0).max(60.0),
+        _ => (col_w - 2.0 * COL_PAD - 2.0 * CARD_PX - 2.0).max(60.0),
+    };
     let look = board_look(v, card_inner_w);
     let cx = match v.note() {
         Some(rel) if !v.is_primary() => Cx::map(v, &look, None).with_note(rel),
@@ -280,9 +304,28 @@ pub(super) fn board(v: V) -> El {
     };
 
     if model.has_headings()
-        && let Some(kind) = crate::board_radial::RadialKind::from_layout(s.board_layout_of(v.view))
+        && let Some(kind) = crate::board_radial::RadialKind::from_layout(board_layout)
     {
         return radial::radial_board(&rc, &doc, &model, kind);
+    }
+
+    let lanes = swimlanes_on
+        .then(|| model.swimlanes(&t, filters, &ordered_tags))
+        .filter(|l| !l.is_empty());
+    let folded_lanes = s.board_folded_lanes_ref_of(v.view);
+
+    if board_layout == board::Layout::Strips {
+        return strips::strips_board(
+            &rc,
+            &doc,
+            &model,
+            lanes.as_deref(),
+            folded_cols,
+            folded_lanes,
+            col_w,
+            col_gap,
+            outer_pad,
+        );
     }
 
     let header_el = board_header_el(&rc, &doc, &model, col_w, col_gap, outer_pad);
@@ -293,12 +336,28 @@ pub(super) fn board(v: V) -> El {
     } else {
         outer_pad
     };
-    let lanes = swimlanes_on
-        .then(|| model.swimlanes(&t, filters, &ordered_tags))
-        .filter(|l| !l.is_empty());
 
-    let cols_row = if let Some(ref lanes) = lanes {
-        let folded_lanes = s.board_folded_lanes_ref_of(v.view);
+    let cols_row = if board_layout == board::Layout::Dense {
+        dense::dense_board_row(
+            &rc,
+            &model,
+            lanes.as_deref(),
+            folded_cols,
+            folded_lanes,
+            SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w },
+            SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad },
+        )
+    } else if board_layout == board::Layout::Lens {
+        lens::lens_board_row(
+            &rc,
+            &model,
+            lanes.as_deref(),
+            folded_cols,
+            folded_lanes,
+            SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w },
+            SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad },
+        )
+    } else if let Some(ref lanes) = lanes {
         swimlanes_board_row(
             &rc,
             &model,
@@ -381,42 +440,7 @@ pub(super) fn board(v: V) -> El {
         None => cols_row,
     };
 
-    // Single persistent sliding glass selection outline (`components::SelectionGlass`), mounted
-    // once on `board-canvas` so it glides smoothly in both directions across cards, headers and
-    // rails without ever remounting or sliding from origin. Horizontal board scroll and vertical
-    // column scroll update `sel_scroll_offset` live on the GPU with zero view commits.
-    let sel_rim = if !holding
-        && let Some(sid) = sel
-        && settling_card != Some(sid)
-        && settling_col != Some(sid)
-        && let Some((glass_r, glass_rad, anchor, alpha)) = selection_glass_rect(board, sid, folded_cols)
-    {
-        board.sel_col_anchor.set(anchor);
-        board.sel_scroll_opacity.set(alpha);
-        let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
-        Some(
-            Highlight::spatial("board", v.p, c, glass_r)
-                .rim_key(rc.key("board-selection"))
-                .radius(glass_rad)
-                .lit(lit)
-                .rim_el()
-                .live_offset(&board.sel_scroll_offset)
-                .live_opacity(&board.sel_scroll_opacity),
-        )
-    } else {
-        board.sel_scroll_offset.set([0.0, 0.0]);
-        board.sel_col_anchor.set(None);
-        board.sel_scroll_opacity.set(1.0);
-        None
-    };
-    let sel_layer = el()
-        .key(rc.key("board-selection-layer"))
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .motion(rc.glide_spring())
-        .child_exit(Transition::none())
-        .paint_order(25)
-        .inert()
-        .children(sel_rim);
+    let sel_layer = board_selection_layer(&rc, folded_cols);
 
     // Native Rune horizontal scroll viewport: touchpad swipes, inertial throw, fling boost,
     // touchpad hold stop, and Shift+wheel all flow through Rune's single built-in scroll/throw
@@ -513,9 +537,49 @@ pub(super) fn board(v: V) -> El {
         .children(super::editor::ac_popover_for(v, crate::writer::AcTarget::BoardComposer, None))
 }
 
+/// Single persistent sliding selection outline layer (`board-selection-layer`), shared by
+/// `Columns`, `Dense`, `Strips`, and `Lens` layouts.
+pub(super) fn board_selection_layer(rc: &RenderCtx, folded_cols: &HashSet<NodeId>) -> El {
+    let board = rc.v.board();
+    let c = &rc.cx.look.c;
+    let settling_col = board.hold.settling_column();
+    let sel_rim = if !rc.holding
+        && let Some(sid) = rc.sel
+        && rc.settling_card != Some(sid)
+        && settling_col != Some(sid)
+        && let Some((glass_r, glass_rad, anchor, alpha)) = selection_glass_rect(board, sid, folded_cols)
+    {
+        board.sel_col_anchor.set(anchor);
+        board.sel_scroll_opacity.set(alpha);
+        let lit = if rc.v.s.layer().is_none() { 1.0 } else { 0.6 };
+        Some(
+            Highlight::spatial("board", rc.v.p, c, glass_r)
+                .rim_key(rc.key("board-selection"))
+                .radius(glass_rad)
+                .lit(lit)
+                .rim_el()
+                .live_offset(&board.sel_scroll_offset)
+                .live_opacity(&board.sel_scroll_opacity),
+        )
+    } else {
+        board.sel_scroll_offset.set([0.0, 0.0]);
+        board.sel_col_anchor.set(None);
+        board.sel_scroll_opacity.set(1.0);
+        None
+    };
+    el()
+        .key(rc.key("board-selection-layer"))
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .motion(rc.glide_spring())
+        .child_exit(Transition::none())
+        .paint_order(25)
+        .inert()
+        .children(sel_rim)
+}
+
 /// Floating bottom-center batch selection pill (`board-multi-bar`, decision 0016) shown whenever
 /// 1+ cards or columns are explicitly selected (`!multi_sel.is_empty()`).
-fn board_multi_bar(rc: &RenderCtx, model: &board::Board) -> Option<El> {
+pub(super) fn board_multi_bar(rc: &RenderCtx, model: &board::Board) -> Option<El> {
     if rc.holding || rc.v.board().multi_sel.is_empty() {
         return None;
     }
@@ -563,7 +627,7 @@ fn board_multi_bar(rc: &RenderCtx, model: &board::Board) -> Option<El> {
                 s.in_view(&sc_x, |s| s.board_delete(tx))
             })],
         )
-    } else {
+    } else if rc.v.s.board_layout_of(rc.v.view).supports_col_fold() {
         let sc_f = rc.scope();
         let sc_u = rc.scope();
         (
@@ -577,6 +641,8 @@ fn board_multi_bar(rc: &RenderCtx, model: &board::Board) -> Option<El> {
             ],
             Vec::new(),
         )
+    } else {
+        (Vec::new(), Vec::new())
     };
     let sc_c = rc.scope();
     Some(super::components::selection_bar(
@@ -662,6 +728,34 @@ fn selection_glass_rect(
         return Some((rect, rad, Some(anchor), alpha));
     }
     if let Some(&rel) = layout.head_rel.get(&sid) {
+        if let Some(&(cid, laid_scroll)) = layout.head_scroll.get(&sid)
+            && let Some(&r) = layout.heads.get(&sid)
+        {
+            let x = (sv_x - view[0]) + rel[0] - cur_sx;
+            let cur_scroll = board.col_scroll.borrow().get(&cid).copied().unwrap_or(0.0);
+            let y_win = r[1] - (cur_scroll - laid_scroll);
+            let mut rect = [x, y_win - view[1], r[2], r[3]];
+            let (vis_top, col_h, alpha) = if let Some(&cv) = layout.col_views.get(&cid) {
+                let vt = (rect[1] + view[1]) - cv[1];
+                (vt, cv[3], sel_card_alpha(vt, rect[3], cv[3]))
+            } else {
+                (0.0, 0.0, 1.0)
+            };
+            let rad = radius::FIELD.min(rect[3] * 0.5).min(rect[2] * 0.5);
+            rect[0] -= off_x;
+            rect[1] -= off_y;
+            let anchor = crate::board_app::SelColAnchor {
+                base_offset_x: off_x,
+                base_offset_y: off_y,
+                base_scroll_x: cur_sx,
+                col_id: Some(cid),
+                base_scroll: cur_scroll,
+                vis_top,
+                card_h: rect[3],
+                col_h,
+            };
+            return Some((rect, rad, Some(anchor), alpha));
+        }
         let x = (sv_x - view[0]) + rel[0] - cur_sx;
         let y = (layout.row_origin[1] - view[1]) + rel[1];
         let mut rect = [x, y, rel[2], rel[3]];
@@ -687,7 +781,7 @@ fn selection_glass_rect(
 
 /// The board of a note with no columns yet (BRD-006): an `EmptyState` whose one action
 /// starts the first column, after which the new-card composer takes over (BRD-032).
-fn empty_board(rc: &RenderCtx) -> El {
+pub(super) fn empty_board(rc: &RenderCtx) -> El {
     let p = rc.v.p;
     let mut empty = EmptyState::new(p, rc.key("board-empty"), "No columns yet")
         .icon(&icons::KANBAN)
@@ -755,23 +849,37 @@ pub(in crate::ui) fn layout_schematic(p: &'static crate::theme::Pal, l: board::L
         let ink = c.strong;
         let muted = c.dim;
         let panel = c.on_page(c.panel);
+        let hairline = ink.alpha(0.24);
         let mut shape = Shape::new();
         match l {
             board::Layout::Columns => {
+                // A1 Hairline: open ground columns, crisp status dots, hairline-outlined cards.
                 let col_w = 24.0 * sx;
                 let gap = 6.0 * sx;
                 let x0 = (pw - (3.0 * col_w + 2.0 * gap)) * 0.5;
-                let heights = [48.0 * sy, 36.0 * sy, 44.0 * sy];
                 let card_counts = [3usize, 2, 2];
                 for i in 0..3 {
                     let cx = x0 + i as f32 * (col_w + gap);
                     let cy = 9.0 * sy;
-                    shape = shape.rounded_rect([cx, cy, col_w, heights[i]], 4.0 * sw, panel);
-                    shape = shape.rounded_rect([cx + 4.0 * sx, cy + 4.0 * sy, 12.0 * sx, 3.0 * sy], 1.5 * sw, ink);
+                    let dot_col = if i == 1 { accent } else { muted.alpha(0.75) };
+                    shape = shape.rounded_rect([cx + 1.0 * sx, cy + 1.0 * sy, 3.2 * sw, 3.2 * sw], 1.6 * sw, dot_col);
+                    shape = shape.rounded_rect([cx + 6.0 * sx, cy + 1.3 * sy, 12.0 * sx, 2.5 * sy], 1.2 * sw, ink.alpha(0.8));
+                    shape = shape.line([cx, cy + 7.5 * sy], [cx + col_w, cy + 7.5 * sy], 0.75, LineCap::Butt, hairline);
                     for j in 0..card_counts[i] {
-                        let card_y = cy + (11.0 + j as f32 * 11.0) * sy;
-                        let fill = if i == 1 && j == 0 { accent } else { muted.alpha(0.55) };
-                        shape = shape.rounded_rect([cx + 3.0 * sx, card_y, col_w - 6.0 * sx, 8.0 * sy], 2.0 * sw, fill);
+                        let card_y = cy + (10.5 + j as f32 * 12.0) * sy;
+                        let card_h = 9.2 * sy;
+                        let border = if i == 1 && j == 0 { accent } else { hairline };
+                        let fill = if i == 1 && j == 0 { accent.alpha(0.14) } else { panel.alpha(0.35) };
+                        shape = shape.rounded_rect([cx, card_y, col_w, card_h], 2.2 * sw, fill);
+                        let pts = vec![
+                            [cx, card_y],
+                            [cx + col_w, card_y],
+                            [cx + col_w, card_y + card_h],
+                            [cx, card_y + card_h],
+                        ];
+                        shape = shape.stroke_with(pts, true, 0.85, LineCap::Round, border);
+                        let bar = if i == 1 && j == 0 { accent } else { muted.alpha(0.6) };
+                        shape = shape.rounded_rect([cx + 3.0 * sx, card_y + 3.4 * sy, col_w - 8.0 * sx, 2.2 * sy], 1.0 * sw, bar);
                     }
                 }
             }
@@ -829,6 +937,78 @@ pub(in crate::ui) fn layout_schematic(p: &'static crate::theme::Pal, l: board::L
                         2.0 * sw,
                         ink,
                     );
+                }
+            }
+            board::Layout::Dense => {
+                // A4 Dense: 4 compact narrow columns with tight 1-line rows.
+                let col_w = 18.5 * sx;
+                let gap = 3.5 * sx;
+                let x0 = (pw - (4.0 * col_w + 3.0 * gap)) * 0.5;
+                let counts = [5usize, 4, 5, 3];
+                for i in 0..4 {
+                    let cx = x0 + i as f32 * (col_w + gap);
+                    let cy = 8.0 * sy;
+                    shape = shape.rounded_rect([cx, cy, col_w, 3.0 * sy], 1.2 * sw, ink.alpha(0.75));
+                    for j in 0..counts[i] {
+                        let ry = cy + (6.5 + j as f32 * 8.2) * sy;
+                        let fill = if i == 1 && j == 1 { accent } else { muted.alpha(0.45) };
+                        shape = shape.rounded_rect([cx, ry, col_w, 5.6 * sy], 1.5 * sw, fill);
+                    }
+                }
+            }
+            board::Layout::Strips => {
+                // B3 Strips: full-width horizontal stage groups with hairline row dividers.
+                let x0 = 10.0 * sx;
+                let w = pw - 20.0 * sx;
+                let groups: &[(f32, usize, Option<usize>)] = &[(9.0, 2, None), (33.0, 2, Some(0))];
+                for &(gy, rows, active) in groups {
+                    let y0 = gy * sy;
+                    shape = shape.rounded_rect([x0, y0, 3.2 * sw, 3.2 * sw], 1.6 * sw, if active.is_some() { accent } else { muted });
+                    shape = shape.rounded_rect([x0 + 5.5 * sx, y0 + 0.4 * sy, 22.0 * sx, 2.6 * sy], 1.2 * sw, ink.alpha(0.8));
+                    for r in 0..rows {
+                        let ry = y0 + (6.5 + r as f32 * 7.8) * sy;
+                        shape = shape.line([x0, ry], [x0 + w, ry], 0.7, LineCap::Butt, hairline);
+                        let is_act = active == Some(r);
+                        let bar = if is_act { accent } else { muted.alpha(0.55) };
+                        shape = shape.rounded_rect([x0 + 2.0 * sx, ry + 2.2 * sy, if is_act { w * 0.55 } else { w * 0.44 }, 2.6 * sy], 1.1 * sw, bar);
+                        shape = shape.rounded_rect([x0 + w - 12.0 * sx, ry + 2.2 * sy, 10.0 * sx, 2.4 * sy], 1.1 * sw, muted.alpha(0.35));
+                    }
+                }
+            }
+            board::Layout::Lens => {
+                // B4 Lens: narrow side rails + medium neighbors + wide highlighted center stage.
+                let widths = [7.0 * sx, 15.0 * sx, 34.0 * sx, 15.0 * sx, 7.0 * sx];
+                let gap = 3.0 * sx;
+                let total_w: f32 = widths.iter().sum::<f32>() + 4.0 * gap;
+                let mut cx = (pw - total_w) * 0.5;
+                let cy = 9.0 * sy;
+                let h = 48.0 * sy;
+                for (i, &w) in widths.iter().enumerate() {
+                    if i == 0 || i == 4 {
+                        // Collapsed flanking rail
+                        shape = shape.rounded_rect([cx, cy, w, h], 2.0 * sw, panel.alpha(0.8));
+                        shape = shape.rounded_rect([cx + w * 0.3, cy + 6.0 * sy, w * 0.4, 18.0 * sy], 1.0 * sw, muted.alpha(0.45));
+                    } else if i == 2 {
+                        // Focused center stage
+                        shape = shape.rounded_rect([cx, cy, w, h], 3.0 * sw, accent.alpha(0.12));
+                        let pts = vec![[cx, cy], [cx + w, cy], [cx + w, cy + h], [cx, cy + h]];
+                        shape = shape.stroke_with(pts, true, 1.0, LineCap::Round, accent);
+                        shape = shape.rounded_rect([cx + 4.0 * sx, cy + 4.0 * sy, 16.0 * sx, 3.0 * sy], 1.2 * sw, accent);
+                        for j in 0..3 {
+                            let ry = cy + (11.0 + j as f32 * 11.5) * sy;
+                            let fill = if j == 0 { accent } else { muted.alpha(0.6) };
+                            shape = shape.rounded_rect([cx + 3.5 * sx, ry, w - 7.0 * sx, 8.5 * sy], 2.0 * sw, fill);
+                        }
+                    } else {
+                        // Adjacent medium stage
+                        shape = shape.rounded_rect([cx, cy, w, h], 2.5 * sw, panel);
+                        shape = shape.rounded_rect([cx + 2.5 * sx, cy + 4.0 * sy, w - 5.0 * sx, 2.5 * sy], 1.0 * sw, ink.alpha(0.65));
+                        for j in 0..3 {
+                            let ry = cy + (10.5 + j as f32 * 10.5) * sy;
+                            shape = shape.rounded_rect([cx + 2.0 * sx, ry, w - 4.0 * sx, 7.2 * sy], 1.5 * sw, muted.alpha(0.45));
+                        }
+                    }
+                    cx += w + gap;
                 }
             }
         }

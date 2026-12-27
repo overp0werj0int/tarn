@@ -1,10 +1,10 @@
 Swimlanes fold and unfold individually by clicking their fold chevron or lane header label, keeping their tag chip and card count visible while hiding their cards.
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: tap:board-swimlanes@0.2 tap:board-lane-fold:tag:ui@0.6 tap:board-lane-label:tag:backend@1.0
-expect: text:board-lane-title:tag:ui: '#ui'
+expect: text:board-lane-title:tag:ui: 'ui'
 expect: text:board-lane-count:tag:ui: '2'
 expect: rect:board-lane-row:tag:ui: None
-expect: text:board-lane-title:tag:backend: '#backend'
+expect: text:board-lane-title:tag:backend: 'backend'
 expect: text:board-lane-count:tag:backend: '2'
 expect: rect:board-lane-row:tag:backend: None
 expect: text:board-lane-title:untagged: 'Untagged'

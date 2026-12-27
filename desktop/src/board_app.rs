@@ -90,6 +90,9 @@ pub struct BoardLayout {
     pub heads: HashMap<u64, [f32; 4]>,
     /// Scroll-invariant `board-row`-local `[x, y, w, h]` of each column header for change detection.
     pub head_rel: HashMap<u64, [f32; 4]>,
+    /// Owning scroll container id and `col_scroll` when a column header sits inside a vertical
+    /// scroller (`board::Layout::Strips` inside `LANES_SCROLL_ID`).
+    pub head_scroll: HashMap<u64, (u64, f32)>,
     /// Column scroll-area rects by column heading `NodeId`.
     pub col_views: HashMap<u64, [f32; 4]>,
     /// Column card-stack content height by column heading `NodeId`, for clamping vertical scroll.
@@ -293,6 +296,8 @@ pub struct BoardState {
     pub radial_breathe_scale: Live<f32>,
     pub radial_breathe_rot: Live<f32>,
     pub radial_legend_expanded: HashSet<String>,
+    /// Explicitly focused workflow stage column heading `NodeId` per note in `Layout::Lens`.
+    pub lens_focus_col: HashMap<String, NodeId>,
 }
 
 impl Default for BoardState {
@@ -349,6 +354,7 @@ impl Default for BoardState {
             radial_breathe_scale: Live::new(1.0),
             radial_breathe_rot: Live::new(0.0),
             radial_legend_expanded: HashSet::new(),
+            lens_focus_col: HashMap::new(),
         }
     }
 }
@@ -393,6 +399,109 @@ impl App {
 
     pub fn board_is_radial(&self) -> bool {
         self.board_layout().is_radial()
+    }
+
+    /// Resolves the focused column index for `Layout::Lens`:
+    /// 1. Explicit `lens_focus_col` stored for this note if it matches a column in `model`.
+    /// 2. Column containing the current selection (`board_selected_of(view)`).
+    /// 3. First non-empty non-done column (else first non-empty column, else `0`).
+    pub fn board_lens_focus_col_of(
+        &self,
+        view: Option<&crate::note_view::NoteViewSpec>,
+        t: &map::Tree,
+        model: &Board,
+    ) -> usize {
+        if model.columns.is_empty() {
+            return 0;
+        }
+        let held_col = self.board_of(view).hold.held_column();
+        if let Some(rel) = self.note_of(view)
+            && let Some(&hid) = self.board_of(view).lens_focus_col.get(rel)
+            && held_col != Some(hid)
+            && let Some(ci) = model.columns.iter().position(|c| c.key_id(t) == hid)
+        {
+            return ci;
+        }
+        if let Some(sid) = self.board_selected_of(view)
+            && held_col != Some(sid)
+            && let Some(i) = t.find(sid)
+            && let Some(ci) = model.find_column(i).or_else(|| model.find_card_column(i))
+        {
+            return ci;
+        }
+        let done_ci = board::done_column_index(self.text_of(view), t, model);
+        let filters = self.board_filters_of(view);
+        if let Some(ci) = model
+            .columns
+            .iter()
+            .enumerate()
+            .position(|(ci, c)| Some(ci) != done_ci && !c.filtered_cards(t, filters).is_empty())
+        {
+            return ci;
+        }
+        if let Some(ci) = model
+            .columns
+            .iter()
+            .enumerate()
+            .position(|(ci, c)| Some(ci) != done_ci && !c.cards.is_empty())
+        {
+            return ci;
+        }
+        model
+            .columns
+            .iter()
+            .position(|c| !c.cards.is_empty())
+            .unwrap_or(0)
+    }
+
+    /// Synchronizes `lens_focus_col` to the column owning node `i` while in `Layout::Lens`.
+    fn board_sync_lens_focus_for_node(&mut self, i: usize, t: &map::Tree, model: &Board) {
+        if self.board_layout() != board::Layout::Lens {
+            return;
+        }
+        let Some(ci) = model.find_column(i).or_else(|| model.find_card_column(i)) else { return };
+        let Some(rel) = self.active.clone() else { return };
+        let hid = model.columns[ci].key_id(t);
+        self.board.lens_focus_col.insert(rel, hid);
+    }
+
+    /// Sets the focused workflow stage in `Layout::Lens`, selecting its first visible card (or
+    /// header if empty) when current selection is elsewhere.
+    pub fn board_set_lens_focus(&mut self, col_hid: NodeId, tx: &mut Tx) {
+        if !self.board_editable() {
+            return;
+        }
+        self.board_clear_drafts();
+        self.board_clear_multi();
+        if let Some(rel) = self.active.clone() {
+            self.board.lens_focus_col.insert(rel, col_hid);
+        }
+        let (t, model) = self.board_model();
+        if let Some(ci) = model.columns.iter().position(|c| c.key_id(&t) == col_hid) {
+            let cur_ci = self
+                .board_selected_index(&t)
+                .and_then(|i| model.find_column(i).or_else(|| model.find_card_column(i)));
+            if cur_ci != Some(ci) {
+                let expanded = self.board_expanded();
+                let filters = self.board_filters();
+                let tag_order = self.board_ordered_tags(&t, &model);
+                let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
+                let first_card = match &lanes {
+                    Some(ls) => model.columns[ci]
+                        .visible_cards_in_lanes(&t, &expanded, None, filters, ls)
+                        .first()
+                        .map(|&(n, _)| n),
+                    None => model.columns[ci]
+                        .visible_cards_filtered(&t, &expanded, None, filters)
+                        .first()
+                        .map(|&(n, _)| n),
+                };
+                let target = first_card.unwrap_or(model.columns[ci].heading);
+                self.board_select(t.nodes[target].id);
+            }
+        }
+        self.keys_to_note(tx);
+        tx.animated();
     }
 
     pub fn board_set_layout(&mut self, layout: board::Layout, tx: &mut Tx) {
@@ -703,8 +812,13 @@ impl App {
     }
 
     /// Borrowed folded column heading `NodeId`s for `view` (zero allocation on view frames).
+    /// Empty in layouts that do not support column folding (Lens, Dither, Amoeba), preserving
+    /// stored fold state for when the user switches back to Columns, Dense, or Strips.
     pub fn board_folded_cols_ref_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> &HashSet<NodeId> {
         static EMPTY: std::sync::OnceLock<HashSet<NodeId>> = std::sync::OnceLock::new();
+        if !self.board_layout_of(view).supports_col_fold() {
+            return EMPTY.get_or_init(HashSet::new);
+        }
         self.note_of(view)
             .and_then(|rel| self.board_of(view).folded_cols.get(rel))
             .unwrap_or_else(|| EMPTY.get_or_init(HashSet::new))
@@ -733,6 +847,10 @@ impl App {
     /// Folds column `id` to a rail in its own place in the row, or opens its rail back into the
     /// column (BRD-033).
     pub fn board_toggle_fold_column(&mut self, id: NodeId, tx: &mut Tx) {
+        if self.board_layout() == board::Layout::Strips {
+            self.board_clear_drafts();
+            self.board_select(id);
+        }
         let fold = !self.board_is_col_folded(id);
         self.board_set_columns_folded(&[id], fold, tx);
     }
@@ -804,6 +922,25 @@ impl App {
         }
     }
 
+    /// Laid-out scroll-invariant rects for visible cards/subtasks inside one stage column.
+    fn board_stage_nav_rects(&self, t: &map::Tree, vis: &[(usize, usize)]) -> Vec<board::NavRect> {
+        let layout = self.board.layout.borrow();
+        vis.iter()
+            .filter_map(|&(node, _)| {
+                let id = t.nodes[node].id;
+                let r = *layout.cards.get(&id)?;
+                if r[2] <= 0.0 || r[3] <= 0.0 {
+                    return None;
+                }
+                let laid_y = layout.card_scroll.get(&id).map_or(0.0, |&(_, y)| y);
+                Some(board::NavRect {
+                    node,
+                    rect: [r[0], r[1] + laid_y, r[2], r[3]],
+                })
+            })
+            .collect()
+    }
+
     /// Vertical arrow movement inside open Kanban columns; on a rail it stays put. Clears any
     /// active multi-selection.
     pub fn board_move_sel_v_open(&mut self, dir: isize, tx: &mut Tx) {
@@ -814,8 +951,9 @@ impl App {
         let t = self.map_tree();
         let model = board::build(&t);
         let radial = self.board_is_radial();
+        let topology = self.board_layout().nav_topology();
         let expanded = if radial { HashSet::new() } else { self.board_expanded() };
-        let folded = if radial { HashSet::new() } else { self.board_folded_cols() };
+        let folded = self.board_folded_cols();
         let filters = self.board_filters();
         let tag_order = self.board_ordered_tags(&t, &model);
         let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
@@ -826,6 +964,38 @@ impl App {
             }
         };
         let Some(cur) = self.board_selected_index(&t) else { return };
+        if topology == board::NavTopology::VerticalList && !radial {
+            let mut flat: Vec<usize> = Vec::new();
+            if let Some(ls) = &lanes {
+                for lane in ls {
+                    for col in &model.columns {
+                        for (n, _) in col.visible_cards_in_lanes(&t, &expanded, None, filters, std::slice::from_ref(lane)) {
+                            flat.push(n);
+                        }
+                    }
+                }
+            } else {
+                for (ci, col) in model.columns.iter().enumerate() {
+                    flat.push(col.heading);
+                    if !folded.contains(&col.key_id(&t)) {
+                        for (n, _) in col_vis(ci) {
+                            flat.push(n);
+                        }
+                    }
+                }
+            }
+            if flat.is_empty() {
+                return;
+            }
+            let target = match flat.iter().position(|&n| n == cur) {
+                Some(pos) => pos.checked_add_signed(dir).and_then(|k| flat.get(k).copied()),
+                None => if dir > 0 { flat.first().copied() } else { flat.last().copied() },
+            };
+            if let Some(next) = target {
+                self.board_select_and_show(next, &t, tx);
+            }
+            return;
+        }
         if let Some(ci) = model.find_column(cur) {
             if folded.contains(&model.columns[ci].key_id(&t)) {
                 return;
@@ -839,6 +1009,55 @@ impl App {
         }
         let Some(ci) = model.find_card_column(cur) else { return };
         let vis = col_vis(ci);
+        if topology == board::NavTopology::Spatial2D {
+            let rects = self.board_stage_nav_rects(&t, &vis);
+            if !rects.is_empty() {
+                let nav_dir = if dir > 0 { board::NavDir::Down } else { board::NavDir::Up };
+                if let Some(next) = board::step_2d(&rects, cur, nav_dir) {
+                    self.board_select_and_show(next, &t, tx);
+                    return;
+                }
+                let cur_rect = rects.iter().find(|r| r.node == cur).map(|r| r.rect);
+                if dir < 0 {
+                    let prev_lane_card = if lanes.is_some()
+                        && let Some(cr) = cur_rect
+                    {
+                        let cur_cx = cr[0] + cr[2] * 0.5;
+                        rects
+                            .iter()
+                            .filter(|r| r.node != cur && r.rect[1] + r.rect[3] <= cr[1] + 2.0)
+                            .max_by(|a, b| {
+                                let a_dx = ((a.rect[0] + a.rect[2] * 0.5) - cur_cx).abs();
+                                let b_dx = ((b.rect[0] + b.rect[2] * 0.5) - cur_cx).abs();
+                                a.rect[1].total_cmp(&b.rect[1]).then_with(|| b_dx.total_cmp(&a_dx))
+                            })
+                            .map(|r| r.node)
+                    } else {
+                        None
+                    };
+                    let target = prev_lane_card.unwrap_or(model.columns[ci].heading);
+                    self.board_select_and_show(target, &t, tx);
+                } else if lanes.is_some()
+                    && let Some(cr) = cur_rect
+                {
+                    let cur_cx = cr[0] + cr[2] * 0.5;
+                    let cur_b = cr[1] + cr[3];
+                    let next_lane_card = rects
+                        .iter()
+                        .filter(|r| r.node != cur && r.rect[1] >= cur_b - 2.0)
+                        .min_by(|a, b| {
+                            let a_dx = ((a.rect[0] + a.rect[2] * 0.5) - cur_cx).abs();
+                            let b_dx = ((b.rect[0] + b.rect[2] * 0.5) - cur_cx).abs();
+                            a.rect[1].total_cmp(&b.rect[1]).then_with(|| a_dx.total_cmp(&b_dx))
+                        })
+                        .map(|r| r.node);
+                    if let Some(next) = next_lane_card {
+                        self.board_select_and_show(next, &t, tx);
+                    }
+                }
+                return;
+            }
+        }
         let Some(pos) = vis.iter().position(|&(n, _)| n == cur) else { return };
         if dir < 0 {
             if pos > 0 {
@@ -1399,6 +1618,7 @@ impl App {
             l.card_scroll.clear();
             l.heads.clear();
             l.head_rel.clear();
+            l.head_scroll.clear();
             l.col_views.clear();
             l.col_content_h.clear();
             l.lane_cells.clear();
@@ -1708,7 +1928,7 @@ impl App {
         let b = board::build(t);
         let radial = self.board_layout_of(view).is_radial();
         let expanded = if radial { HashSet::new() } else { self.board_expanded_ref_of(view).clone() };
-        let folded = if radial { HashSet::new() } else { self.board_folded_cols_ref_of(view).clone() };
+        let folded = self.board_folded_cols_ref_of(view);
         let filters = self.board_filters_of(view);
         let is_open_col = |ci: usize| !folded.contains(&b.columns[ci].key_id(t));
         if let Some(v) = self.map_view_of(view)
@@ -1898,13 +2118,14 @@ impl App {
     /// the columns beside it. A fold keeps the selection on the column (a card in it projects
     /// to its rail); an unfold selects the first column opened and shows it.
     pub fn board_set_columns_folded(&mut self, ids: &[NodeId], fold: bool, tx: &mut Tx) {
-        if !self.board_editable() {
+        if !self.board_editable() || !self.board_layout().supports_col_fold() {
             return;
         }
         let Some(rel) = self.active.clone() else { return };
         let changed: Vec<NodeId> = ids.iter().copied().filter(|&id| self.board_is_col_folded(id) != fold).collect();
         let Some(&first) = changed.first() else { return };
         let reduced = crate::motion::reduced();
+        let is_strips = self.board_layout() == board::Layout::Strips;
         let col_w = crate::page::r(self.settings().size as f32 * 20.0);
         let set = self.board.folded_cols.entry(rel).or_default();
         let mut l = self.board.layout.borrow_mut();
@@ -1914,30 +2135,35 @@ impl App {
             } else {
                 set.remove(&id);
             }
-            // The column's rect changes shape; its header's stays until the rail or header
-            // reports, so the selection glides from one to the other. Under reduced motion
-            // nothing glides: an opening column's rect and header are known now (the rail's
-            // place at the column's width), and a rail's height is not, so the outline waits
-            // for it rather than showing a frame at the header it left.
-            match l.cols.remove(&id) {
-                Some(r) if reduced && !fold => {
-                    l.cols.insert(id, [r[0], r[1], col_w, r[3]]);
-                    l.row_w += col_w - r[2];
-                    let [ox, oy] = l.row_origin;
-                    let pad = crate::page::BOARD_COL_PAD;
-                    l.head_rel.insert(id, [r[0] - ox + pad, r[1] - oy + pad, col_w - 2.0 * pad, crate::page::BOARD_HEAD_H]);
+            if !is_strips {
+                // The column's rect changes shape; its header's stays until the rail or header
+                // reports, so the selection glides from one to the other. Under reduced motion
+                // nothing glides: an opening column's rect and header are known now (the rail's
+                // place at the column's width), and a rail's height is not, so the outline waits
+                // for it rather than showing a frame at the header it left.
+                match l.cols.remove(&id) {
+                    Some(r) if reduced && !fold => {
+                        l.cols.insert(id, [r[0], r[1], col_w, r[3]]);
+                        l.row_w += col_w - r[2];
+                        let [ox, oy] = l.row_origin;
+                        let pad = crate::page::BOARD_COL_PAD;
+                        l.head_rel.insert(id, [r[0] - ox + pad, r[1] - oy + pad, col_w - 2.0 * pad, crate::page::BOARD_HEAD_H]);
+                    }
+                    _ if reduced => {
+                        l.head_rel.remove(&id);
+                        l.head_scroll.remove(&id);
+                    }
+                    _ => {}
                 }
-                _ if reduced => {
-                    l.head_rel.remove(&id);
-                }
-                _ => {}
+                l.col_views.remove(&id);
             }
-            l.col_views.remove(&id);
         }
         drop(l);
         self.board_clear_multi();
         if fold {
-            self.board_hold_row_for_fold(changed.len(), tx);
+            if !is_strips {
+                self.board_hold_row_for_fold(changed.len(), tx);
+            }
             self.board_ensure_selection();
         } else {
             self.board_select(first);
@@ -2065,6 +2291,12 @@ impl App {
         }
         self.board_clear_multi();
         self.board_select(id);
+        if self.board_layout() == board::Layout::Lens {
+            let (t, model) = self.board_model();
+            if let Some(i) = t.find(id) {
+                self.board_sync_lens_focus_for_node(i, &t, &model);
+            }
+        }
         self.keys_to_note(tx);
         if is_head {
             if double {
@@ -2800,14 +3032,16 @@ impl App {
         }
     }
 
-    /// Records the board canvas rect from `El::on_layout_tx`; commits only when height changes
-    /// (`avail_h` depends on it), keeping pure scroll frames commit-free.
+    /// Records the board canvas rect from `El::on_layout_tx`; commits when height changes
+    /// (`avail_h` depends on it), and when width changes in `Strips` / `Lens` so controlled-width
+    /// layouts recompute cleanly without committing on pure scroll frames.
     pub fn board_view_laid_out(&self, r: [f32; 4], tx: &mut Tx) {
+        let responsive_w = matches!(self.board_layout(), board::Layout::Strips | board::Layout::Lens);
         let mut l = self.board.layout.borrow_mut();
-        let height_changed = (l.view[3] - r[3]).abs() > 0.5;
+        let changed = (l.view[3] - r[3]).abs() > 0.5 || (responsive_w && (l.view[2] - r[2]).abs() > 0.5);
         l.view = r;
         l.bounds.record_layout(r);
-        if !height_changed {
+        if !changed {
             tx.live_only();
         }
     }
@@ -2819,13 +3053,15 @@ impl App {
         tx.live_only();
     }
 
-    /// Records `board-scroll`'s viewport rect from `El::on_layout_tx`; commits only when height
-    /// changes (e.g. unfolding/folding the H1 board header) so columns cap to the real scroll height.
+    /// Records `board-scroll`'s viewport rect from `El::on_layout_tx`; commits when height changes
+    /// (e.g. unfolding/folding the H1 board header), and when width changes in `Strips` / `Lens`
+    /// so controlled widths update on resize or sidebar toggles.
     pub fn board_scroll_view_laid_out(&self, r: [f32; 4], tx: &mut Tx) {
+        let responsive_w = matches!(self.board_layout(), board::Layout::Strips | board::Layout::Lens);
         let mut l = self.board.layout.borrow_mut();
-        let height_changed = (l.scroll_view[3] - r[3]).abs() > 0.5;
+        let changed = (l.scroll_view[3] - r[3]).abs() > 0.5 || (responsive_w && (l.scroll_view[2] - r[2]).abs() > 0.5);
         l.scroll_view = r;
-        if !height_changed {
+        if !changed {
             tx.live_only();
         }
     }
@@ -2873,12 +3109,28 @@ impl App {
     }
 
     /// Records a column header's (or rail's) rect from `El::on_layout_tx`; commits only when the
-    /// selected header mounts or changes its row-local rect, never during scroll translation.
+    /// selected header mounts or changes its scroll-invariant rect, never during scroll translation.
     pub fn board_head_laid_out(&self, col_key: u64, r: [f32; 4], tx: &mut Tx) {
+        let strips = self.board_layout() == board::Layout::Strips;
+        let cy = if strips {
+            self.board.col_scroll.borrow().get(&LANES_SCROLL_ID).copied().unwrap_or(0.0)
+        } else {
+            0.0
+        };
         let mut l = self.board.layout.borrow_mut();
-        let rel = [r[0] - l.row_origin[0], r[1] - l.row_origin[1], r[2], r[3]];
+        let rel = if strips {
+            let cv_y = l.col_views.get(&LANES_SCROLL_ID).map_or(l.row_origin[1], |cv| cv[1]);
+            [r[0] - l.row_origin[0], (r[1] - cv_y) + cy, r[2], r[3]]
+        } else {
+            [r[0] - l.row_origin[0], r[1] - l.row_origin[1], r[2], r[3]]
+        };
         let prev = l.head_rel.insert(col_key, rel);
         l.heads.insert(col_key, r);
+        if strips {
+            l.head_scroll.insert(col_key, (LANES_SCROLL_ID, cy));
+        } else {
+            l.head_scroll.remove(&col_key);
+        }
         drop(l);
         let moved = prev.is_none_or(|p| (0..4).any(|k| (p[k] - rel[k]).abs() > 0.5));
         if !(moved && self.board_selected() == Some(col_key)) {
@@ -2945,9 +3197,10 @@ impl App {
         } else {
             model.find_card_column(i).map(|ci| model.columns[ci].key_id(t))
         };
+        let is_strips = self.board_layout() == board::Layout::Strips;
         let cur_x = self.board.scroll_x.get();
         let Some(cid) = col_id else { return };
-        let scroll_cid = if self.board_swimlanes() { LANES_SCROLL_ID } else { cid };
+        let scroll_cid = if is_strips || self.board_swimlanes() { LANES_SCROLL_ID } else { cid };
         let cur_y = self.board.col_scroll.borrow().get(&scroll_cid).copied().unwrap_or(0.0);
         let reduced = crate::motion::reduced();
         let now = self.now.get();
@@ -2988,34 +3241,58 @@ impl App {
                 h_fallback = true;
             }
 
-            // 2. Vertical glide on `board-col-scroll:{cid}` (or `board-lanes-scroll` in swimlanes).
+            // 2. Vertical glide on `board-col-scroll:{cid}` (or `board-lanes-scroll` in swimlanes,
+            // `board-scroll` in Strips where column headings also scroll vertically).
             let mut v_target = None;
             let mut v_fallback = false;
-            if !is_head {
-                let fresh_card = layout
-                    .card_scroll
-                    .get(&n.id)
-                    .filter(|&&(card_cid, _)| card_cid == scroll_cid)
-                    .and_then(|&(_, laid_y)| layout.cards.get(&n.id).map(|&r| (r, laid_y)));
-                if let (Some((card_r, laid_y)), Some(&cv)) = (fresh_card, layout.col_views.get(&scroll_cid)) {
-                    let vpad = crate::page::BOARD_COL_REVEAL_PAD;
-                    let card_top_in_col = (card_r[1] - cv[1]) + laid_y;
-                    let vis_top = card_top_in_col - from_y;
-                    let vis_bot = vis_top + card_r[3];
-                    let delta = if vis_top < vpad {
-                        vis_top - vpad
-                    } else if vis_bot > cv[3] - vpad {
-                        vis_bot - (cv[3] - vpad)
+            if !is_head || is_strips {
+                let fresh_item = if is_head {
+                    layout
+                        .head_scroll
+                        .get(&n.id)
+                        .filter(|&&(head_cid, _)| head_cid == scroll_cid)
+                        .and_then(|&(_, laid_y)| layout.heads.get(&n.id).map(|&r| (r, laid_y)))
+                } else {
+                    layout
+                        .card_scroll
+                        .get(&n.id)
+                        .filter(|&&(card_cid, _)| card_cid == scroll_cid)
+                        .and_then(|&(_, laid_y)| layout.cards.get(&n.id).map(|&r| (r, laid_y)))
+                };
+                if let (Some((item_r, laid_y)), Some(&cv)) = (fresh_item, layout.col_views.get(&scroll_cid)) {
+                    let vpad = if is_strips {
+                        crate::page::BOARD_COL_REVEAL_PAD.max(28.0)
                     } else {
-                        0.0
+                        crate::page::BOARD_COL_REVEAL_PAD
                     };
-                    if delta.abs() > 0.5 {
-                        let content_h = layout.col_content_h.get(&scroll_cid).copied().unwrap_or(0.0);
-                        let max_y = (content_h - cv[3]).max(0.0);
-                        let next_y = (from_y + delta).clamp(0.0, max_y);
-                        if (next_y - from_y).abs() > 0.5 {
-                            v_target = Some(next_y);
+                    let item_top_in_col = (item_r[1] - cv[1]) + laid_y;
+                    let vis_top = item_top_in_col - from_y;
+                    let vis_bot = vis_top + item_r[3];
+                    let first_strip_head = is_strips
+                        && is_head
+                        && model.columns.first().is_some_and(|c| c.heading == i);
+                    let next_y = if first_strip_head && vis_top < vpad {
+                        Some(0.0)
+                    } else {
+                        let delta = if vis_top < vpad {
+                            vis_top - vpad
+                        } else if vis_bot > cv[3] - vpad {
+                            vis_bot - (cv[3] - vpad)
+                        } else {
+                            0.0
+                        };
+                        if delta.abs() > 0.5 {
+                            let content_h = layout.col_content_h.get(&scroll_cid).copied().unwrap_or(0.0);
+                            let max_y = (content_h - cv[3]).max(0.0);
+                            Some((from_y + delta).clamp(0.0, max_y))
+                        } else {
+                            None
                         }
+                    };
+                    if let Some(ny) = next_y
+                        && (ny - from_y).abs() > 0.5
+                    {
+                        v_target = Some(ny);
                     }
                 } else {
                     v_fallback = true;
@@ -3041,7 +3318,11 @@ impl App {
 
         if let Some(next_y) = v_target {
             let raw_key = if scroll_cid == LANES_SCROLL_ID {
-                "board-lanes-scroll".to_string()
+                if is_strips {
+                    "board-scroll".to_string()
+                } else {
+                    "board-lanes-scroll".to_string()
+                }
             } else {
                 format!("board-col-scroll:{scroll_cid}")
             };
@@ -3056,8 +3337,13 @@ impl App {
                 tx.scroll_to(key, 0.0, next_y);
             }
         } else if v_fallback {
-            let row = matches!(model.find_card_slot(i), Some((board::SlotParent::Card(_), _)));
-            let raw = if row { format!("board-subtask:{}", n.id) } else { card_key(n.id) };
+            let raw = if is_head {
+                head_key(n.id)
+            } else if matches!(model.find_card_slot(i), Some((board::SlotParent::Card(_), _))) {
+                format!("board-subtask:{}", n.id)
+            } else {
+                card_key(n.id)
+            };
             tx.scroll_into_view(self.vk(&raw));
         }
     }
@@ -3066,6 +3352,10 @@ impl App {
     fn board_select_and_show(&mut self, i: usize, t: &map::Tree, tx: &mut Tx) {
         let id = t.nodes[i].id;
         self.board_select(id);
+        if self.board_layout() == board::Layout::Lens {
+            let model = board::build(t);
+            self.board_sync_lens_focus_for_node(i, t, &model);
+        }
         if crate::focus::on_note(tx) {
             self.keys_to_note(tx);
         }
@@ -3145,9 +3435,45 @@ impl App {
         } else {
             return;
         };
+        match self.board_layout().nav_topology() {
+            board::NavTopology::VerticalList => {
+                let fold = dir < 0;
+                if !is_card {
+                    let hid = model.columns[ci].key_id(&t);
+                    self.board_set_columns_folded(&[hid], fold, tx);
+                } else if model.card(cur).is_some_and(|c| !c.subtasks.is_empty())
+                    && let Some(rel) = self.active.clone()
+                {
+                    let cid = t.nodes[cur].id;
+                    let set = self.board.expanded.entry(rel).or_default();
+                    let changed = if fold { set.remove(&cid) } else { set.insert(cid) };
+                    if changed && self.tx_focused_base(tx) != Some("board-columns") {
+                        self.keys_to_note(tx);
+                    }
+                }
+                return;
+            }
+            board::NavTopology::Spatial2D if is_card => {
+                let expanded = self.board_expanded();
+                let filters = self.board_filters();
+                let tag_order = self.board_ordered_tags(&t, &model);
+                let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
+                let vis = match &lanes {
+                    Some(ls) => model.columns[ci].visible_cards_in_lanes(&t, &expanded, None, filters, ls),
+                    None => model.columns[ci].visible_cards_filtered(&t, &expanded, None, filters),
+                };
+                let rects = self.board_stage_nav_rects(&t, &vis);
+                let nav_dir = if dir > 0 { board::NavDir::Right } else { board::NavDir::Left };
+                if let Some(next) = board::step_2d(&rects, cur, nav_dir) {
+                    self.board_select_and_show(next, &t, tx);
+                    return;
+                }
+            }
+            _ => {}
+        }
         let Some(next_ci) = ci.checked_add_signed(dir).filter(|&k| k < model.columns.len()) else { return };
         let next_col = &model.columns[next_ci];
-        let target = if is_card && (self.board_is_radial() || !self.board_is_col_folded(next_col.key_id(&t))) {
+        let target = if is_card && !self.board_is_col_folded(next_col.key_id(&t)) {
             self.board_adjacent_card_target(&t, &model, ci, cur, next_ci)
                 .unwrap_or(next_col.heading)
         } else {
@@ -3190,7 +3516,8 @@ impl App {
         let reduced = crate::motion::reduced();
         let now = self.now.get();
         let dir = if down { 1.0 } else { -1.0 };
-        let sel_col = if self.board_swimlanes() {
+        let is_strips = self.board_layout() == board::Layout::Strips;
+        let sel_col = if is_strips || self.board_swimlanes() {
             Some(LANES_SCROLL_ID)
         } else {
             self.board_selected_index(&t).and_then(|cur| {
@@ -3213,7 +3540,11 @@ impl App {
                 let to = (from + dir * step).clamp(0.0, max_y);
                 drop(layout);
                 let raw_key = if cid == LANES_SCROLL_ID {
-                    "board-lanes-scroll".to_string()
+                    if is_strips {
+                        "board-scroll".to_string()
+                    } else {
+                        "board-lanes-scroll".to_string()
+                    }
                 } else {
                     format!("board-col-scroll:{cid}")
                 };
@@ -3758,6 +4089,7 @@ impl App {
                     l.cols.remove(&id);
                     l.heads.remove(&id);
                     l.head_rel.remove(&id);
+                    l.head_scroll.remove(&id);
                     l.col_views.remove(&id);
                 }
                 self.board_clear_multi();
@@ -4404,8 +4736,31 @@ impl App {
             self.board_select_and_show(next_node, &t, tx);
             return;
         }
-        // Card cross-column extension: add the height-matched card in the adjacent open column.
+        // Card horizontal extension: in 2D spatial layouts step between sub-columns first,
+        // otherwise add the height-matched card in the adjacent open column.
         let Some(ci) = model.find_card_column(cur) else { return };
+        if self.board_layout().nav_topology() == board::NavTopology::Spatial2D {
+            let expanded = self.board_expanded();
+            let filters = self.board_filters();
+            let tag_order = self.board_ordered_tags(&t, &model);
+            let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
+            let vis = match &lanes {
+                Some(ls) => model.columns[ci].visible_cards_in_lanes(&t, &expanded, None, filters, ls),
+                None => model.columns[ci].visible_cards_filtered(&t, &expanded, None, filters),
+            };
+            let rects = self.board_stage_nav_rects(&t, &vis);
+            let nav_dir = if dir > 0 { board::NavDir::Right } else { board::NavDir::Left };
+            if let Some(target) = board::step_2d(&rects, cur, nav_dir) {
+                let cur_id = t.nodes[cur].id;
+                let target_id = t.nodes[target].id;
+                self.board_enforce_multi_kind(&t, &model, false);
+                self.board.multi_anchor.get_or_insert(cur_id);
+                self.board.multi_sel.insert(cur_id);
+                self.board.multi_sel.insert(target_id);
+                self.board_select_and_show(target, &t, tx);
+                return;
+            }
+        }
         let mut step_ci = ci;
         let next_ci = loop {
             let Some(cand) = step_ci.checked_add_signed(dir) else { return };

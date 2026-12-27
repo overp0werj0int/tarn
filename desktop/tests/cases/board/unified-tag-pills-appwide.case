@@ -1,0 +1,29 @@
+Unified tag pills omit the # prefix consistently across board cards, swimlane headers, board solo filter chips, card mini-editor headers, and the tag picker.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: tap:board-card-tag:15451129985465663467:0@0.2 tap:board-swimlanes@0.5 tap:board-card-title:15451129985465663467@0.9 tap:card-sheet-tags@1.3
+expect: text:board-card-tag:15451129985465663467:0: 'eng'
+expect: text:board-lane-title:tag:ui: 'ui'
+expect: text:board-solo-tag: 'ui'
+expect: label:board-solo-clear: 'Show all tags, not only ui'
+expect: text:card-sheet-tag:0: 'ui'
+expect: text:card-sheet-tag:1: 'eng'
+expect: text:tag-picker-pill:0: 'ui'
+expect: text:tag-picker-pill:1: 'eng'
+expect: text:tag-picker-row:0: 'ui 2'
+expect: text:tag-picker-row:1: 'eng 1'
+expect: text:tag-picker-row:2: 'ops 1'
+--- before
+---
+kanban-plugin: board
+---
+
+# Tag Audit
+
+## Todo
+
+- [ ] Audit pills #ui #eng
+- [ ] Follow up #ops
+
+## Done
+
+- [x] Shipped #ui

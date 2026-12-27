@@ -1,8 +1,11 @@
 A #tag chip on a card stays clickable after leaving the Tab order: clicking it filters the board.
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: tap:board-card-tag:12815290882365083043:0@0.3
-expect: text:board-count:10736194977767075865: '1/2'
-expect: text:board-count:10856064137881781609: '1'
+expect: rect:board-card:12815290882365083043: [{any}]
+expect: rect:board-card:6011136099232642990: None
+expect: rect:board-card:8531682651034911333: [{any}]
+expect: rect:board-count:10736194977767075865: None
+expect: rect:board-count:10856064137881781609: None
 --- before
 ---
 kanban-plugin: board

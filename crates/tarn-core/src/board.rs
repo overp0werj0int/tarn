@@ -38,10 +38,20 @@ pub enum Layout {
     Columns,
     Dither,
     Amoeba,
+    Dense,
+    Strips,
+    Lens,
 }
 
 impl Layout {
-    pub const ALL: [Layout; 3] = [Layout::Columns, Layout::Dither, Layout::Amoeba];
+    pub const ALL: [Layout; 6] = [
+        Layout::Columns,
+        Layout::Dither,
+        Layout::Amoeba,
+        Layout::Dense,
+        Layout::Strips,
+        Layout::Lens,
+    ];
 
     /// Front matter value written under `kanban-layout`.
     pub fn word(self) -> &'static str {
@@ -49,6 +59,9 @@ impl Layout {
             Layout::Columns => "columns",
             Layout::Dither => "dither",
             Layout::Amoeba => "amoeba",
+            Layout::Dense => "dense",
+            Layout::Strips => "strips",
+            Layout::Lens => "lens",
         }
     }
 
@@ -57,6 +70,9 @@ impl Layout {
             Layout::Columns => "Columns",
             Layout::Dither => "Dither",
             Layout::Amoeba => "Amoeba",
+            Layout::Dense => "Dense",
+            Layout::Strips => "Strips",
+            Layout::Lens => "Lens",
         }
     }
 
@@ -67,7 +83,253 @@ impl Layout {
     }
 
     pub fn is_radial(self) -> bool {
-        !matches!(self, Layout::Columns)
+        matches!(self, Layout::Dither | Layout::Amoeba)
+    }
+
+    pub fn supports_swimlanes(self) -> bool {
+        !self.is_radial()
+    }
+
+    /// True when this layout renders user-folded columns (rails or collapsed groups).
+    /// Radial layouts and Lens manage stage compression themselves and never fold columns.
+    pub const fn supports_col_fold(self) -> bool {
+        matches!(self, Layout::Columns | Layout::Dense | Layout::Strips)
+    }
+
+    /// Spatial navigation topology of this layout.
+    pub const fn nav_topology(self) -> NavTopology {
+        match self {
+            Layout::Columns | Layout::Dense => NavTopology::Columns,
+            Layout::Strips => NavTopology::VerticalList,
+            Layout::Lens => NavTopology::Spatial2D,
+            Layout::Dither | Layout::Amoeba => NavTopology::Radial2D,
+        }
+    }
+
+    /// True when cards in this layout are arranged in two dimensions.
+    pub const fn is_2d(self) -> bool {
+        matches!(self.nav_topology(), NavTopology::Spatial2D | NavTopology::Radial2D)
+    }
+}
+
+/// Spatial navigation topology of a Kanban board layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavTopology {
+    /// Horizontal columns of 1D vertical card stacks (Columns, Dense).
+    Columns,
+    /// Single vertical stream of stacked collapsible groups (Strips).
+    VerticalList,
+    /// 2D spatial card layout inside a stage, flanked by adjacent stages (Lens).
+    Spatial2D,
+    /// 2D radial workflow canvas (Dither, Amoeba).
+    Radial2D,
+}
+
+/// Cardinal direction for 2D spatial cursor movement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavDir {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// Laid-out bounding rectangle `[x, y, w, h]` for one navigable board node.
+#[derive(Clone, Copy, Debug)]
+pub struct NavRect {
+    pub node: usize,
+    pub rect: [f32; 4],
+}
+
+/// Pure 2D spatial cursor movement among laid-out sibling items in one stage/container.
+/// - `Left`/`Right`: picks the nearest item strictly to the left/right (separate sub-column),
+///   preferring items whose vertical span overlaps the current item, else minimum vertical gap.
+/// - `Up`/`Down`: picks the nearest item strictly above/below in the same horizontal sub-column
+///   (horizontal span overlap), preferring closest vertical edge/center.
+pub fn step_2d(items: &[NavRect], cur_node: usize, dir: NavDir) -> Option<usize> {
+    let cur = items.iter().find(|it| it.node == cur_node)?;
+    let [cur_l, cur_t, cur_w, cur_h] = cur.rect;
+    if cur_w <= 0.0 || cur_h <= 0.0 {
+        return None;
+    }
+    let cur_r = cur_l + cur_w;
+    let cur_b = cur_t + cur_h;
+    let cur_cx = cur_l + cur_w * 0.5;
+    let cur_cy = cur_t + cur_h * 0.5;
+
+    match dir {
+        NavDir::Right | NavDir::Left => {
+            let mut best: Option<(usize, u8, f32, f32)> = None;
+            for cand in items {
+                if cand.node == cur_node {
+                    continue;
+                }
+                let [cand_l, cand_t, cand_w, cand_h] = cand.rect;
+                if cand_w <= 0.0 || cand_h <= 0.0 {
+                    continue;
+                }
+                let cand_r = cand_l + cand_w;
+                let cand_b = cand_t + cand_h;
+                let cand_cx = cand_l + cand_w * 0.5;
+                let cand_cy = cand_t + cand_h * 0.5;
+                let h_overlap = (cur_r.min(cand_r) - cur_l.max(cand_l)).max(0.0);
+                let min_w = cur_w.min(cand_w);
+                let in_dir = match dir {
+                    NavDir::Right => {
+                        cand_l >= cur_r - 4.0 || (cand_cx > cur_cx + 8.0 && h_overlap < 0.25 * min_w)
+                    }
+                    NavDir::Left => {
+                        cand_r <= cur_l + 4.0 || (cand_cx < cur_cx - 8.0 && h_overlap < 0.25 * min_w)
+                    }
+                    _ => false,
+                };
+                if !in_dir {
+                    continue;
+                }
+                let v_overlaps = cand_t < cur_b && cand_b > cur_t;
+                let band = if v_overlaps { 0u8 } else { 1u8 };
+                let v_dist = if v_overlaps {
+                    (cand_cy - cur_cy).abs()
+                } else if cand_t >= cur_b {
+                    cand_t - cur_b
+                } else {
+                    cur_t - cand_b
+                };
+                let h_dist = match dir {
+                    NavDir::Right => (cand_cx - cur_cx).max(0.0),
+                    NavDir::Left => (cur_cx - cand_cx).max(0.0),
+                    _ => 0.0,
+                };
+                let better = match best {
+                    None => true,
+                    Some((_, b_band, b_v, b_h)) => {
+                        band.cmp(&b_band)
+                            .then_with(|| v_dist.total_cmp(&b_v))
+                            .then_with(|| h_dist.total_cmp(&b_h))
+                            .is_lt()
+                    }
+                };
+                if better {
+                    best = Some((cand.node, band, v_dist, h_dist));
+                }
+            }
+            best.map(|(node, _, _, _)| node)
+        }
+        NavDir::Down | NavDir::Up => {
+            let mut best: Option<(usize, f32, f32)> = None;
+            for cand in items {
+                if cand.node == cur_node {
+                    continue;
+                }
+                let [cand_l, cand_t, cand_w, cand_h] = cand.rect;
+                if cand_w <= 0.0 || cand_h <= 0.0 {
+                    continue;
+                }
+                let cand_r = cand_l + cand_w;
+                let cand_cx = cand_l + cand_w * 0.5;
+                if !(cand_l < cur_r - 2.0 && cand_r > cur_l + 2.0) {
+                    continue;
+                }
+                let dy = match dir {
+                    NavDir::Down if cand_t > cur_t + 2.0 => cand_t - cur_t,
+                    NavDir::Up if cand_t < cur_t - 2.0 => cur_t - cand_t,
+                    _ => continue,
+                };
+                let dx = (cand_cx - cur_cx).abs();
+                let better = match best {
+                    None => true,
+                    Some((_, b_dy, b_dx)) => dy.total_cmp(&b_dy).then_with(|| dx.total_cmp(&b_dx)).is_lt(),
+                };
+                if better {
+                    best = Some((cand.node, dy, dx));
+                }
+            }
+            best.map(|(node, _, _)| node)
+        }
+    }
+}
+
+/// Static workflow stage fill fraction (`0.0..=1.0`) for a column at `col_idx` of `col_count`.
+///
+/// Reflects the column's current left-to-right stage position, so swapping or reordering columns
+/// updates each column's stage fill automatically:
+/// - Single column: `1.0` if designated done, else `0.0`.
+/// - Multiple columns: evenly spaced from `0.0` (first stage) through partial sectoral wedges
+///   to `1.0` (final stage).
+pub fn column_stage_fraction(col_idx: usize, col_count: usize, is_done_col: bool) -> f32 {
+    if col_count <= 1 {
+        if is_done_col { 1.0 } else { 0.0 }
+    } else {
+        (col_idx as f32 / (col_count - 1) as f32).clamp(0.0, 1.0)
+    }
+}
+
+/// Deterministic palette hue index (`0..6`: green, orange, magenta, cyan, yellow, blue) for a
+/// column heading, invariant under column reordering.
+pub fn column_hue_index(label: &str, is_done_col: bool) -> usize {
+    let low = label.trim().to_ascii_lowercase();
+    if is_done_col
+        || ["done", "complete", "shipped", "closed", "finished"].iter().any(|k| low.contains(k))
+    {
+        return 0; // green
+    }
+    if ["block", "hold", "wait", "stuck", "pause"].iter().any(|k| low.contains(k)) {
+        return 4; // yellow
+    }
+    if ["review", "qa", "verify", "test", "audit"].iter().any(|k| low.contains(k)) {
+        return 3; // cyan
+    }
+    if ["progress", "doing", "active", "wip", "build", "working"].iter().any(|k| low.contains(k)) {
+        return 2; // magenta
+    }
+    if ["next", "todo", "to do", "queue", "ready", "shaped", "up"].iter().any(|k| low.contains(k)) {
+        return 1; // orange
+    }
+    if ["backlog", "icebox", "triage", "idea", "raw", "inbox", "later"].iter().any(|k| low.contains(k)) {
+        return 5; // blue
+    }
+    // Deterministic FNV-1a hash of the normalized column title (position-independent).
+    let mut h: u32 = 2166136261;
+    for b in low.bytes() {
+        h ^= b as u32;
+        h = h.wrapping_mul(16777619);
+    }
+    (h as usize) % 6
+}
+
+/// Completion fraction (`0.0..=1.0`) for a single-task or multitask card's progress circle:
+/// - Checked parent task (`- [x]`): always `1.0` (solid fill), regardless of column.
+/// - Unchecked single-task card (`sub_total == 0`): always `0.0` (hollow ring), even in Done.
+/// - Unchecked multitask card (`sub_total > 0`): `sub_done / sub_total` (`0.0` hollow, partial
+///   sectoral wedge when `0 < sub_done < sub_total`, `1.0` solid fill when all subtasks are done).
+pub fn card_progress_fraction(checked: bool, sub_done: usize, sub_total: usize) -> f32 {
+    if checked {
+        1.0
+    } else if sub_total > 0 {
+        (sub_done as f32 / sub_total as f32).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Deterministic palette hue index (`0..6`: green, orange, magenta, cyan, yellow, blue) for a tag.
+pub fn tag_hue_index(tag: &str) -> usize {
+    let low = tag.trim().to_ascii_lowercase();
+    match low.as_str() {
+        "research" => 0,
+        "marketing" => 1,
+        "design" => 2,
+        "a11y" => 3,
+        "mobile" => 4,
+        "eng" => 5,
+        _ => {
+            let mut h: u32 = 2166136261;
+            for b in low.bytes() {
+                h ^= u32::from(b);
+                h = h.wrapping_mul(16777619);
+            }
+            (h as usize) % 6
+        }
     }
 }
 
@@ -351,10 +613,10 @@ impl Swimlane {
         }
     }
 
-    /// Display label for this swimlane (`"#ui"` with `#`, or `"Untagged"`).
+    /// Display label for this swimlane (tag name without `#`, or `"Untagged"`).
     pub fn title(&self) -> String {
         match &self.tag {
-            Some(t) => format!("#{t}"),
+            Some(t) => t.clone(),
             None => "Untagged".to_string(),
         }
     }

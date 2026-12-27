@@ -1,0 +1,82 @@
+ProgressCircle reflects single-task toggles (including unchecking inside Done), live multitask subtask updates, column-reorder stage fill swaps, and non-folded column headers omit task counts.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:Right@0.2 key:Up@0.4 tap:board-subtask-check:524081003112193240@0.7 tap:board-dense-toggle:10131370475511794770@1.0 drag:board-head:2546225302909784246>340,0,0.4@1.4 key:s+cmd@2.2
+expect: rect:board-count:2546225302909784246: None
+expect: rect:board-count:10856064137881781609: None
+expect: rect:board-count:3797247949787526136: None
+expect: label:board-col-circle:10856064137881781609: '0%'
+expect: label:board-col-circle:2546225302909784246: '33%'
+expect: label:board-col-circle:9261250868347792638: '67%'
+expect: label:board-col-circle:3797247949787526136: '100%'
+expect: label:board-dense-toggle:10131370475511794770: 'Open'
+expect: label:board-dense-toggle:13967737176303336443: 'Open'
+expect: label:board-dense-toggle:8254440265384799437: '2 of 3 subtasks done'
+expect: label:board-dense-toggle:16608876777378466159: '2 of 2 subtasks done'
+--- before
+---
+kanban-plugin: board
+kanban-layout: dense
+---
+
+# Progress Circle Showcase
+
+## Backlog
+
+- [ ] Plain open task #eng
+- [ ] Multitask zero done #ui
+  - [ ] Sub one
+  - [ ] Sub two
+  - [ ] Sub three
+
+## Doing
+
+- [ ] Multitask partial #design
+  - [x] Draft spec
+  - [ ] Build circle
+  - [ ] Verify views
+- [x] Checked single task in Doing #eng
+
+## Review
+
+- [ ] Multitask all subs done #qa
+  - [x] Check columns
+  - [x] Check dense
+
+## Done
+
+- [x] Shipped feature #ops
+- [ ] Unchecked item in Done #ui
+--- after
+---
+kanban-plugin: board
+kanban-layout: dense
+---
+
+# Progress Circle Showcase
+
+## Doing
+
+- [ ] Multitask partial #design
+  - [x] Draft spec
+  - [x] Build circle
+  - [ ] Verify views
+- [x] Checked single task in Doing #eng
+
+## Backlog
+
+- [ ] Plain open task #eng
+- [ ] Multitask zero done #ui
+  - [ ] Sub one
+  - [ ] Sub two
+  - [ ] Sub three
+
+## Review
+
+- [ ] Multitask all subs done #qa
+  - [x] Check columns
+  - [x] Check dense
+
+## Done
+
+- [ ] Shipped feature #ops
+- [ ] Unchecked item in Done #ui

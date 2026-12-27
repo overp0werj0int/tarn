@@ -4,7 +4,7 @@ events: key:c@0.3 type:Legal_review_#mar@0.5 key:Enter@1.4 key:Enter@1.7 key:Esc
 expect: focus: note-keys (no ring)
 expect: rect:ac-pop: None
 expect: selected: board-card:1011842887133764222
-expect: text:board-card-tags:1011842887133764222: '#marketing'
+expect: text:board-card-tags:1011842887133764222: 'marketing'
 --- before
 ---
 kanban-plugin: board

@@ -32,10 +32,9 @@ pub(super) fn tag_picker(v: V, tp: &TagPicker) -> Card {
     ));
     for (pi, tg) in tp.selected.iter().enumerate() {
         let tg_rm = tg.clone();
-        let pill = super::components::TagBadge::new(p, tg.clone())
-            .hash()
+        let pill = super::components::TagBadge::tag(p, tg.clone())
             .key(format!("tag-picker-pill:{pi}"))
-            .removable(format!("tag-picker-pill-rm:{pi}"), format!("Remove #{tg}"), move |s: &mut App, tx| {
+            .removable(format!("tag-picker-pill-rm:{pi}"), format!("Remove {tg}"), move |s: &mut App, tx| {
                 s.tag_picker_toggle(&tg_rm, false);
                 tx.focus("tag-picker-input", false);
             });
@@ -161,17 +160,17 @@ fn tag_row(
         .cursor(rune::Cursor::Pointer)
         .role("option")
         .focus_selected(checked)
-        .label(format!("#{}", item.tag));
+        .label(item.tag.clone());
 
     if item.kind == TagRowKind::Create {
         inner = inner
             .child(icon(&PLUS, 13.0).color(p.acc))
-            .child(text(format!("Create #{}", item.tag)).font(nav(styles::scale::CONTROL, true)).color(p.acc))
+            .child(text(format!("Create {}", item.tag)).font(nav(styles::scale::CONTROL, true)).color(p.acc))
             .child(el().grow(1.0));
     } else {
         inner = inner
             .child(checkbox_box(p, checked))
-            .child(tag_badge(p, format!("#{}", item.tag)))
+            .child(super::components::TagBadge::tag(p, item.tag.clone()).el())
             .child(el().grow(1.0));
         if let Some(n) = item.count {
             inner = inner.child(

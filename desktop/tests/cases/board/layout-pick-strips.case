@@ -1,0 +1,35 @@
+Pressing L and digit 5 in Board mode writes kanban-layout: strips to front matter, updates the mode pill label, keeps Swimlanes available, and omits the removed Strips command-line footer.
+state: {"mode": "board", "right_open": false}
+events: key:L@0.2 key:5@0.6 key:s+cmd@1.2
+expect: label:mode-menu-btn: 'Display mode: Board · Strips'
+expect: label:board-swimlanes: 'Swimlanes by tag'
+expect: rect:board-strips-cmd: None
+--- before
+---
+kanban-plugin: board
+---
+
+# Ideas
+
+## Raw
+
+- [ ] Voice capture #Product
+
+## Shaped
+
+- [ ] Async standup #Process
+--- after
+---
+kanban-plugin: board
+kanban-layout: strips
+---
+
+# Ideas
+
+## Raw
+
+- [ ] Voice capture #Product
+
+## Shaped
+
+- [ ] Async standup #Process

@@ -1,9 +1,9 @@
 Toggling Swimlanes splits all open columns horizontally by #tag with left-sticky standard #tag chips and matching-font counts, and dragging a card across columns and swimlanes moves it and updates its #tag on disk.
 state: {"mode": "board", "right_open": false}
 events: tap:board-swimlanes@0.2 drag:board-card:10173445015552079248>292,350,0.4@0.6 key:s+cmd@1.2
-expect: text:board-lane-title:tag:ui: '#ui'
-expect: text:board-lane-title:tag:docs: '#docs'
-expect: text:board-lane-title:tag:ux: '#ux'
+expect: text:board-lane-title:tag:ui: 'ui'
+expect: text:board-lane-title:tag:docs: 'docs'
+expect: text:board-lane-title:tag:ux: 'ux'
 expect: text:board-lane-count:tag:ui: '3'
 expect: text:board-lane-count:tag:ux: '3'
 --- before

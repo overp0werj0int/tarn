@@ -244,22 +244,39 @@ def components():
          ("choice_card & tonal_choice_card", "Bordered radio card (choice_card: Settings themes, fonts, sync providers) and borderless tonal grid card (tonal_choice_card: unified mode & layout popover, opaque tonal_card_bg idle surface, accent wash + flush 1.5 pt readable accent border when active)"),
          ("choice_pill", "28 pt selectable pill (radius CONTROL, radio or multi-select): Settings accent theme, sync regions, MCP folders")]))
     c.append(comp("status.toggle", "Task status toggle pill", "ui/components/status_toggle.rs status_toggle",
-        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px"><i style="display:inline-block;width:6px;height:6px;border-radius:999px;border:1.5px solid var(--q-mute)"></i>Open</span>'
-        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px;color:var(--q-acc)"><i style="display:inline-block;width:6px;height:6px;border-radius:999px;background:var(--q-acc)"></i>Done</span>',
-        [("Purpose", "Dedicated status indicator pill (distinct from square checkboxes) in the Card Mini-Window header"),
+        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px"><i style="display:inline-block;width:10px;height:10px;border-radius:999px;border:1.5px solid #4c82c9"></i>Open</span>'
+        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px;color:#3d8b40"><i style="display:inline-block;width:10px;height:10px;border-radius:999px;background:#3d8b40"></i>Done</span>',
+        [("Purpose", "Dedicated status indicator pill (ProgressCircle Sm + Open/Done/New task, distinct from square checkboxes) in the Card Mini-Window header"),
          ("Height", "24 (CONTROL_BAR), radius CONTROL, Highlight::chrome, role checkbox"), ("Disabled", "38% opacity while card is in edit mode")]))
+    c.append(comp("progress.circle", "Progress circle", "ui/components/progress_circle.rs ProgressCircleSize / progress_circle / progress_circle_labeled / progress_circle_toggle / column_progress_color / task_progress_color",
+        '<span style="display:inline-flex;align-items:center;gap:10px">'
+        '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #4c82c9"></i>'
+        '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #c46d25;background:conic-gradient(#c46d25 0 120deg,transparent 120deg 360deg)"></i>'
+        '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #9d4edd;background:conic-gradient(#9d4edd 0 240deg,transparent 240deg 360deg)"></i>'
+        '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;background:#3d8b40"></i>'
+        '</span>',
+        [("ProgressCircleSize (max 2)", "Sm 12 pt (task rows, subtask footers, Card Mini-Window pill); Md 14 pt (column headers, folded rails, open dense titles, done rich cards)"),
+         ("Zero checkmarks", "0% hollow ring, 0%<frac<100% outer ring + clockwise 12-o'clock sectoral wedge, 100% solid filled circle"),
+         ("Column rules", "Static stage fill by column order (column_stage_fraction, updating when columns are swapped) + deterministic title-derived 6-hue color (column_hue_index, invariant on reorder)"),
+         ("Card rules", "Single-task cards flip 0% blue <-> 100% green on check; multitask cards reflect done/total subtasks as an orange sectoral wedge (100% green when all subtasks or parent are done)")]))
     c.append(comp("action.card", "Action card", "ui/components/action_card.rs action_card",
         '<span class="q-dialog" style="width:240px;padding:12px 14px;gap:2px;box-shadow:none;flex-direction:row;align-items:center">'
         '<span style="flex:1"><b style="display:block;font-size:13px">Create a new folder</b><small style="font-size:11.5px;color:var(--q-mute)">Start an empty folder of notes.</small></span>'
         '<span style="color:var(--q-mute)">→</span></span>',
         [("Purpose", "Clickable bordered push-button card (role button, distinct from radio choice_card)"),
          ("Highlight", "Highlight::chrome with flush ink outline on focus"), ("Used in", "Welcome screen primary entry cards")]))
-    c.append(comp("badge", "Tag badge, counts, dots and status icons", "ui/components/badge.rs TagBadge / tag_badge / count_pill / error_line",
-        '<span class="q-tag">#design</span><span class="q-tag" style="background:var(--q-hover);color:var(--q-ink2)">untagged</span>'
-        '<span class="q-tag">custom</span><span class="q-tag" style="color:var(--q-err);background:color-mix(in srgb,var(--q-err) 12%,transparent)">Error line</span>',
-        [("TagBadge", "Borderless radius::INNER pill (12 pt Inter Variable 400) with TagTone::{Accent, Neutral, Tinted}, optional # prefix, leading icon, dropdown chevron, clickable on_press(), and removable ×"),
-         ("Unified across", "Preview YAML frontmatter, Board cards/swimlanes/tags, Tag Picker header pills, Palette mode dropdown, Settings ('custom', 'writes')"),
-         ("Extras", "count_pill (tabular), status_dot, progress_dot, subtask_progress (<= 5 dots), drag_stack_badge, note_status_icons (lock/conflict), error_line (>= 5.0:1)")]))
+    c.append(comp("badge", "Tag badge, stage pips, progress rails and status icons", "ui/components/badge.rs TagBadge::tag / tag_pill / stage_pips / rail_ticks / compact_progress_bar / segmented_progress_rail_full / count_pill / error_line",
+        '<span class="q-tagpill"><i style="background:#3d8b40"></i>design</span>'
+        '<span class="q-tagpill"><i style="background:#c46d25"></i>ops</span>'
+        '<span class="q-tag" style="background:var(--q-hover);color:var(--q-ink2)">untagged</span>'
+        '<span class="q-tag">custom</span>'
+        '<span class="q-prog"><span>3/5</span><i><b style="width:60%"></b></i></span>'
+        '<span class="q-tag" style="color:var(--q-err);background:color-mix(in srgb,var(--q-err) 12%,transparent)">Error line</span>',
+        [("TagBadge::tag", "Fixed 20 pt (TAG_PILL_H) unified rounded pill across static, clickable, and removable forms (radius::PILL, 0.5 pt border::HAIRLINE border, concentric 6 pt deterministic 6-hue color dot [green, orange, magenta, cyan, yellow, blue] contrast-lifted >= 3.2:1 via tag_hue_color, optically centered 11 pt Inter Variable with pl 6 / pr 8 and pb 2 lowercase lift, zero # symbols, zero tag icons); measured via tag_pill_measure_w for +N overflow"),
+         ("Unified across", "Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker removable chips, Sidebar tag search rows, Preview tag lines & frontmatter, Map inline tags (TagBadge::inline) — with Preview Typeset layout as the sole editorial Latin Modern small-caps exception; non-tag TagBadge::new (radius::INNER) serves mode/capability/status chips"),
+         ("Stage & rail glyphs", "stage_pips, rail_ticks (Sm 12x2 / Md 16x3), and card_hairline_border (circular progress indicators live in components/progress_circle.rs)"),
+         ("Progress rails", "segmented_progress_rail (Sm 72 / Md 96 × 2 pt), full-width segmented_progress_rail_full (Dense WIP rails), fixed-width compact_progress_bar (COMPACT_PROGRESS_W = 114 pt: 34 pt right-aligned tabular count + 8 pt gap + 72 pt Sm rail), progress_summary, and subtask_progress (<= 5 progress_dot circles)"),
+         ("Extras", "count_pill / count_pill_on (tabular), status_dot, drag_stack_badge, note_status_icons (lock/conflict), error_line (>= 5.0:1)")]))
     c.append(comp("kbd", "Key cap", "ui/components/kbd.rs Keycap / kbd / key_hint / normalize_label; ui/icons.rs keycap_icon",
         '<span class="q-kbd">B</span><span class="q-kbd-row"><span class="q-kbd">⇧</span><span class="q-kbd">B</span></span><span class="q-kbd-row"><span class="q-kbd">⌃</span><span class="q-kbd">⇧</span><span class="q-kbd">K</span></span><span class="q-kbd-row"><span class="q-kbd">↑</span><span class="q-kbd">↓</span></span><span class="q-kbd">⇥</span><span class="q-kbd">␣</span><span class="q-kbd">⏎</span><span class="q-kbd">⎋</span>',
         [("Split rounded squares", "20 × 20 pt exact squares (18 × 18 pt inner box, 3 pt gap between split keys); multi-char keys share 20 pt height with 5 pt horizontal padding"),
@@ -517,6 +534,8 @@ table{border-collapse:collapse;font-size:12.5px}th,td{text-align:left;vertical-a
 .q-page{display:flex;flex-direction:column;gap:8px;font-family:var(--q-font-serif);--b:16px;width:100%}.q-h1{font-size:calc(var(--b)*1.953);line-height:1.25;font-weight:600}.q-h2{font-size:calc(var(--b)*1.5625);line-height:1.25;font-weight:600}
 .q-h3{font-size:calc(var(--b)*1.25);line-height:1.35;font-weight:600}.q-p{font-size:var(--b);line-height:1.6}.q-quote{font-size:calc(var(--b)*.94);line-height:1.6;padding-left:12px;border-left:2px solid var(--q-mark);color:var(--q-ink2)}
 .q-pre{font:calc(var(--b)*.84)/1.5 var(--q-font-panel);background:var(--q-code);padding:10px 12px;border-radius:4px}.q-code,.q-tag{font:calc(var(--b)*.86) var(--q-font-panel);background:var(--q-code);padding:1px 4px;border-radius:4px}.q-tag{color:var(--q-acc)}
+.q-tagpill{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:999px;border:0.5px solid var(--q-line);background:color-mix(in srgb,var(--q-ink) 3%,transparent);font:400 11px/1.3 var(--q-font-ui);color:var(--q-ink2)}.q-tagpill i{width:6px;height:6px;border-radius:999px;display:inline-block}
+.q-prog{display:inline-flex;align-items:center;gap:8px;width:114px;font:400 11px var(--q-font-ui);font-feature-settings:var(--q-font-ui-tnum);color:var(--q-mute)}.q-prog span{width:34px;text-align:right}.q-prog i{width:72px;height:2px;border-radius:999px;background:var(--q-line);overflow:hidden;display:block}.q-prog i b{display:block;height:100%;background:var(--q-ink);border-radius:999px}
 .q-task{display:flex;align-items:center;gap:8px;font-size:var(--b)}.q-task i{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--q-mute)}.q-task.is-done i{background:var(--q-button);border-color:var(--q-button)}.q-task.is-done{color:var(--q-mute)}
 .q-map{display:flex;align-items:center;gap:8px;width:100%}.q-node{padding:4px 8px;border-radius:4px;font:600 13px var(--q-font-ui)}.q-node.is-sel{outline:2px solid var(--q-ink);outline-offset:3px}
 .q-link{width:28px;border-top:1.5px solid var(--q-mark)}.q-card{padding:8px 10px;border-radius:4px;border:1px solid var(--q-line);background:var(--q-code);font:400 var(--q-fs-mono-sm)/1.45 var(--q-font-mono);letter-spacing:-0.013em;font-feature-settings:var(--q-font-mono-code-features)}

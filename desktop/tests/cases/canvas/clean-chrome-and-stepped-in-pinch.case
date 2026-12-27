@@ -1,0 +1,19 @@
+Canvas omits the topbar undo button and dot-grid backdrop, and pinch-zoom inside a stepped-in card does not zoom the canvas or card.
+note: Note.md
+state: {"left_open": true}
+events: tap:canvas:Canvases|Clean.canvas@0.2 tap:canvas-card:m@0.5 key:Enter@0.8 pinch:0.35,700,400@1.1
+expect: rect:canvas-undo: None
+expect: rect:canvas-dots: None
+expect: text:canvas-zoom-pct: '125%'
+--- before
+# Root
+
+## Branch A
+--- file Canvases/Clean.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"m","type":"file","file":"Note.md","x":0,"y":0,"width":460,"height":320,"props":{"view":"map"}}
+ ],
+ "edges": []
+}

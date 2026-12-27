@@ -9,16 +9,19 @@ use rune::{El, TextEdit, Tx, col, el, icon, row, text, text_input};
 use super::V;
 use super::components::{
     Hint, Button, ButtonSize, CheckboxSize, DiffLineKind, DiffRow, DiffView, EmptyState, IconButton,
-    IconButtonSize, InputSize, Keycap, MiniCard, ProgressRailSize, SearchField, SegmentedSize, Selectable, TagBadge,
-    TagTone, ToggleKind, UndoRow, checkbox_box_sized, checkbox_control, choice_card, choice_pill, count_pill, dialog_frame,
+    IconButtonSize, InputSize, Keycap, MiniCard, ProgressCircleSize, ProgressRailSize, SearchField, SegmentedSize,
+    Selectable, TagBadge, TagTone, ToggleKind, UndoRow, checkbox_box_sized, checkbox_control, choice_card, choice_pill,
+    column_progress_color, compact_progress_bar, compact_progress_bar_with_key, count_pill, dialog_frame,
     diff_line_colors, error_line, input_frame, kbd, key_hint, label, mini_bar, mini_button, mono_box, panel_card,
-    panel_scroll, popup_frame, progress_dot, progress_summary, section_header, seg, segmented,
-    segmented_progress_rail, segmented_sm, status_dot, status_toggle, stepper, switch, toast_bar,
+    panel_scroll, popup_frame, progress_circle, progress_dot, progress_summary, section_header, seg, segmented,
+    segmented_progress_rail, segmented_progress_rail_full, segmented_sm, stage_pips, status_dot, status_toggle,
+    stepper, switch, tag_hue_color, tag_pill, task_progress_color, toast_bar,
 };
 use super::icons::{CHECK, COPY, EXPAND, EYE, FILE_TEXT, FOLDER, PENCIL, PLUS, SEARCH, TAG, TRASH};
 use super::styles;
 use super::tokens::{Elevation, Zone, radius, space};
 use crate::app::App;
+use crate::board;
 use crate::roles::Roles;
 use crate::theme::Pal;
 
@@ -394,9 +397,10 @@ fn choices_and_toggles_section(v: V) -> El {
             p,
             "gallery-status-toggle",
             g.checkbox_on,
+            if g.checkbox_on { 1.0 } else { 0.0 },
             None,
             false,
-            if g.checkbox_on { p.acc } else { p.mute },
+            task_progress_color(&c, if g.checkbox_on { 1.0 } else { 0.0 }, c.bg),
             c.text,
             |s, _| s.gallery.checkbox_on = !s.gallery.checkbox_on,
         ));
@@ -480,21 +484,57 @@ fn badges_and_keycaps_section(v: V) -> El {
         .gap(space::GAP_CONTROL)
         .center_y()
         .wrap()
-        .child(TagBadge::new(p, "design").key("gallery-tag-accent").hash().tone(TagTone::Accent).el())
+        .child(TagBadge::tag(p, "design").key("gallery-tag-accent").el())
+        .child(tag_pill(p, "eng").key("gallery-tag-eng"))
         .child(TagBadge::new(p, "neutral").key("gallery-tag-neutral").tone(TagTone::Neutral).el())
         .child(TagBadge::new(p, "Active").key("gallery-tag-tinted").leading_icon(&TAG).tone(TagTone::Tinted(c.green)).el())
         .child(count_pill(p, "gallery-count-pill", 42))
-        .child(row().gap(space::PX_6).center_y().child(status_dot(p.acc)).child(sub_label(p, "status_dot")));
+        .child(
+            row()
+                .gap(space::PX_6)
+                .center_y()
+                .child(status_dot(tag_hue_color(&c, "design", c.bg)))
+                .child(sub_label(p, "status_dot")),
+        );
 
     if !v.s.gallery.tag_removed {
         tag_row = tag_row.child(
-            TagBadge::new(p, "removable")
+            TagBadge::tag(p, "removable")
                 .key("gallery-tag-removable")
-                .hash()
-                .tone(TagTone::Accent)
-                .removable("gallery-tag-rm", "Remove tag", |s, _| s.gallery.tag_removed = true),
+                .removable("gallery-tag-rm", "Remove removable", |s, _| s.gallery.tag_removed = true),
         );
     }
+
+    let status_row = row()
+        .gap(space::GAP_GROUP)
+        .center_y()
+        .wrap()
+        .child(
+            row()
+                .gap(space::PX_6)
+                .center_y()
+                .child(progress_circle(board::column_stage_fraction(0, 4, false), column_progress_color(&c, "Backlog", false, c.bg), ProgressCircleSize::Md))
+                .child(progress_circle(board::column_stage_fraction(1, 4, false), column_progress_color(&c, "Next", false, c.bg), ProgressCircleSize::Md))
+                .child(progress_circle(board::column_stage_fraction(2, 4, false), column_progress_color(&c, "Doing", false, c.bg), ProgressCircleSize::Md))
+                .child(progress_circle(board::column_stage_fraction(3, 4, true), column_progress_color(&c, "Done", true, c.bg), ProgressCircleSize::Md))
+                .child(sub_label(p, "ProgressCircle Md (stages)")),
+        )
+        .child(
+            row()
+                .gap(space::PX_6)
+                .center_y()
+                .child(progress_circle(0.0, task_progress_color(&c, 0.0, c.bg), ProgressCircleSize::Sm))
+                .child(progress_circle(0.5, task_progress_color(&c, 0.5, c.bg), ProgressCircleSize::Sm))
+                .child(progress_circle(1.0, task_progress_color(&c, 1.0, c.bg), ProgressCircleSize::Sm))
+                .child(sub_label(p, "ProgressCircle Sm (tasks)")),
+        )
+        .child(
+            row()
+                .gap(space::PX_6)
+                .center_y()
+                .child(stage_pips(&c, 2, 5, column_progress_color(&c, "Doing", false, c.bg)))
+                .child(sub_label(p, "stage_pips")),
+        );
 
     let progress_row = row()
         .gap(space::PX_24)
@@ -515,6 +555,27 @@ fn badges_and_keycaps_section(v: V) -> El {
                 .center_y()
                 .child(segmented_progress_rail(p, "gallery-rail-sm", 3, 5, ProgressRailSize::Sm))
                 .child(sub_label(p, "Sm 72×2")),
+        )
+        .child(compact_progress_bar(
+            p,
+            "gallery-compact-progress",
+            3,
+            5,
+            c.dim,
+            "3 of 5 subtasks done",
+        ))
+        .child(compact_progress_bar_with_key(
+            p,
+            "gallery-compact-progress-done",
+            Some("gallery-compact-count".into()),
+            5,
+            5,
+            c.dim,
+            "5 of 5 subtasks done",
+        ))
+        .child(
+            el().w(120.0)
+                .child(segmented_progress_rail_full(p, "gallery-rail-full", 4, 6, 120.0)),
         )
         .child(progress_summary(
             p,
@@ -541,10 +602,11 @@ fn badges_and_keycaps_section(v: V) -> El {
         p,
         "gallery-sec-badges",
         "Badges, Progress & Keycaps",
-        "TagBadge tones & removable chip, count_pill, status_dot, segmented_progress_rail, and Keycap / key_hint.",
+        "Unified TagBadge::tag pills, ProgressCircle (stage & task), stage_pips, compact_progress_bar, segmented_progress_rail, and Keycap / key_hint.",
         col()
             .gap(space::GAP_GROUP)
             .child(tag_row)
+            .child(status_row)
             .child(progress_row)
             .child(kbd_row),
     )

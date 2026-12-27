@@ -1,7 +1,7 @@
 Dragging a folded column's rail to the left moves the column there in the note, and it stays folded (BRD-033).
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:3797247949787526136@0.2 tap:menu-board-col-fold@0.4 drag:board-folded-col:3797247949787526136>-300,0,0.5@0.9 key:s+cmd@1.9
-expect: rect:board-folded-col:3797247949787526136: [557.0, 104.0, 40.0, 100.0]
+expect: rect:board-folded-col:3797247949787526136: [557.0, 108.0, 40.0, 127.0]
 --- before
 ---
 kanban-plugin: board

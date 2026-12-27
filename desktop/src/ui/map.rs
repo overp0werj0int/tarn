@@ -108,7 +108,7 @@ fn tags_last(runs: &[Run]) -> Vec<Run> {
     }
     for tag in tags {
         out.push(Run { t: " ".into(), ..Run::default() });
-        out.push(Run { t: format!("#{tag}"), link: Some(crate::blocks::Link::Tag(tag)), ..Run::default() });
+        out.push(Run { t: tag.clone(), link: Some(crate::blocks::Link::Tag(tag)), ..Run::default() });
     }
     if let Some(k) = k {
         out.push(Run { t: "\n".into(), br: true, ..Run::default() });
@@ -316,15 +316,16 @@ pub(super) fn canvas(v: V) -> El {
                 .child(shape),
         );
     }
-    // Mask branch underlines and vertical curly brackets inside selection borders while letting
-    // node text, borders, and fold rings paint cleanly above.
+    // Mask branch underlines and vertical curly brackets inside the selected node's own border
+    // without sliding an opaque box across the curved branch between nodes when focus moves.
     if let Some(([x, y, w, h], rad)) = glass {
         world = world.child(
-            el().key(v.key("map-sel-mask"))
+            el().key(v.key(&format!("map-sel-mask:{}", t.nodes[sel].id)))
                 .pin(Some(x + W), Some(y + W), None, None)
                 .size(w, h)
                 .radius(rad)
                 .fill(c.bg)
+                .transition(rune::Transition::none())
                 .inert(),
         );
     }
@@ -589,7 +590,8 @@ pub(super) fn canvas(v: V) -> El {
     } else {
         world
     };
-    el().key(v.key("map-canvas"))
+    let is_card_view = matches!(v.view.map(|sp| &sp.id), Some(crate::note_view::ViewId::Card(_)));
+    let mut canvas_el = el().key(v.key("map-canvas"))
         .grow(1.0)
         .min_w(0.0)
         .min_h(0.0)
@@ -615,20 +617,23 @@ pub(super) fn canvas(v: V) -> El {
                 true
             })
         })
-        .on_magnify(move |s: &mut App, e: MagnifyEvent, tx: &mut Tx| {
-            s.touch_activity();
-            s.in_view(&sc_mag, |s| {
-                s.map_zoom_about(e.x, e.y, 1.0 + e.delta, tx);
-                true
-            })
-        })
         .pointer_buttons([PointerButton::Middle])
         .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
             if matches!(d.phase, rune::Phase::Down | rune::Phase::Up) {
                 s.touch_activity();
             }
             s.in_view(&sc_drg, |s| s.map_pan_drag(d, tx));
-        })
+        });
+    if !is_card_view {
+        canvas_el = canvas_el.on_magnify(move |s: &mut App, e: MagnifyEvent, tx: &mut Tx| {
+            s.touch_activity();
+            s.in_view(&sc_mag, |s| {
+                s.map_zoom_about(e.x, e.y, 1.0 + e.delta, tx);
+                true
+            })
+        });
+    }
+    canvas_el
 }
 
 /// The branch into node `i` and its underline as its last stroke, so the curve runs on into the
