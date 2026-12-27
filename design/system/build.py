@@ -245,7 +245,7 @@ def components():
          ("choice_pill", "28 pt selectable pill (radius CONTROL, radio or multi-select): Settings accent theme, sync regions, MCP folders")]))
     c.append(comp("status.toggle", "Task status toggle pill", "ui/components/status_toggle.rs status_toggle",
         '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px"><i style="display:inline-block;width:10px;height:10px;border-radius:999px;border:1.5px solid #4c82c9"></i>Open</span>'
-        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px;color:#3d8b40"><i style="display:inline-block;width:10px;height:10px;border-radius:999px;background:#3d8b40"></i>Done</span>',
+        '<span class="q-pillbtn" style="background:transparent;border:1px solid var(--q-line);gap:6px;color:#3d8b40"><i style="display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:999px;border:1.2px solid #3d8b40;box-sizing:border-box"><b style="width:6px;height:6px;border-radius:999px;background:#3d8b40"></b></i>Done</span>',
         [("Purpose", "Dedicated status indicator pill (ProgressCircle Sm + Open/Done/New task, distinct from square checkboxes) in the Card Mini-Window header"),
          ("Height", "24 (CONTROL_BAR), radius CONTROL, Highlight::chrome, role checkbox"), ("Disabled", "38% opacity while card is in edit mode")]))
     c.append(comp("progress.circle", "Progress circle", "ui/components/progress_circle.rs ProgressCircleSize / progress_circle / progress_circle_labeled / progress_circle_toggle / column_progress_color / task_progress_color",
@@ -253,10 +253,10 @@ def components():
         '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #4c82c9"></i>'
         '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #c46d25;background:conic-gradient(#c46d25 0 120deg,transparent 120deg 360deg)"></i>'
         '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;border:1.5px solid #9d4edd;background:conic-gradient(#9d4edd 0 240deg,transparent 240deg 360deg)"></i>'
-        '<i style="display:inline-block;width:14px;height:14px;border-radius:999px;background:#3d8b40"></i>'
+        '<i style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:999px;border:1.4px solid #3d8b40;box-sizing:border-box"><b style="width:7px;height:7px;border-radius:999px;background:#3d8b40"></b></i>'
         '</span>',
         [("ProgressCircleSize (max 2)", "Sm 12 pt (task rows, subtask footers, Card Mini-Window pill); Md 14 pt (column headers, folded rails, open dense titles, done rich cards)"),
-         ("Zero checkmarks", "0% hollow ring, 0%<frac<100% outer ring + clockwise 12-o'clock sectoral wedge, 100% solid filled circle"),
+         ("Zero checkmarks", "0% hollow outer ring, 0%<frac<100% outer ring + clockwise 12-o'clock inner sectoral wedge, 100% outer ring + full inner filled circle"),
          ("Column rules", "Static stage fill by column order (column_stage_fraction, updating when columns are swapped) + deterministic title-derived 6-hue color (column_hue_index, invariant on reorder)"),
          ("Card rules", "Single-task cards flip 0% blue <-> 100% green on check; multitask cards reflect done/total subtasks as an orange sectoral wedge (100% green when all subtasks or parent are done)")]))
     c.append(comp("action.card", "Action card", "ui/components/action_card.rs action_card",

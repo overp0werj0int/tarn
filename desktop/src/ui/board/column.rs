@@ -1129,7 +1129,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, _col_branch: usize, is
             .child(super::super::components::overflow_dots_row(rc.key(&format!("board-card-more:{id}")), c.faint))
     };
 
-    // A done card is dimmed and led by a solid ProgressCircle (no checkmark, never struck through, BRD-011).
+    // A done card is dimmed and led by a 100% ProgressCircle (outer ring + filled inner circle, no checkmark, never struck through, BRD-011).
     let title_box = if checked {
         let done_col = super::super::components::task_progress_color(c, 1.0, c.bg);
         let tick = row()

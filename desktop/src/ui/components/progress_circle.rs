@@ -5,9 +5,9 @@
 //! multitask subtask completion.
 //!
 //! Visual contract (zero checkmarks anywhere):
-//! - `0%` (`fraction <= 0.001`): hollow ring.
-//! - `0% < fraction < 100%`: outer ring + clockwise sectoral wedge starting at 12 o'clock.
-//! - `100%` (`fraction >= 0.999`): solid filled circle.
+//! - `0%` (`fraction <= 0.001`): hollow outer ring.
+//! - `0% < fraction < 100%`: outer ring + clockwise inner sectoral wedge starting at 12 o'clock.
+//! - `100%` (`fraction >= 0.999`): outer ring + full inner filled circle (concentric with sectors).
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -51,7 +51,7 @@ pub fn column_progress_color(c: &Roles, label: &str, is_done_col: bool, bg: Colo
 }
 
 /// Semantic color for a task/card progress circle (`0%` blue hollow, partial orange sectoral
-/// wedge, `100%` green solid), contrast-lifted to `>= 3.2:1` on `bg`.
+/// wedge, `100%` green ring + filled inner circle), contrast-lifted to `>= 3.2:1` on `bg`.
 pub fn task_progress_color(c: &Roles, fraction: f32, bg: Color) -> Color {
     let raw = if fraction >= 0.999 {
         c.green
@@ -78,9 +78,9 @@ fn circle_points(cx: f32, cy: f32, r: f32, steps: usize) -> Vec<[f32; 2]> {
 }
 
 /// Renders a crisp vector [`ProgressCircle`] with zero checkmarks:
-/// - `<= 0.001`: hollow ring
-/// - `0.001..0.999`: outer ring + clockwise 12-o'clock sectoral wedge
-/// - `>= 0.999`: solid filled circle
+/// - `<= 0.001`: hollow outer ring
+/// - `0.001..0.999`: outer ring + clockwise 12-o'clock inner sectoral wedge
+/// - `>= 0.999`: outer ring + full inner filled circle
 pub fn progress_circle(fraction: f32, color: Color, size: ProgressCircleSize) -> El {
     let frac = fraction.clamp(0.0, 1.0);
     let sz = size.px();
@@ -91,22 +91,19 @@ pub fn progress_circle(fraction: f32, color: Color, size: ProgressCircleSize) ->
     let r_in = 3.5 * k;
     let sw = 1.4 * k;
 
-    let mut shape = Shape::new();
+    let mut shape = Shape::new().stroke_with(circle_points(cx, cy, r, 32), true, sw, LineCap::Round, color);
     if frac >= 0.999 {
-        shape = shape.fill(circle_points(cx, cy, 6.2 * k, 32), color);
-    } else {
-        shape = shape.stroke_with(circle_points(cx, cy, r, 32), true, sw, LineCap::Round, color);
-        if frac > 0.001 {
-            let sweep = frac * TAU;
-            let steps = ((frac * 28.0).ceil() as usize).max(4);
-            let mut pts = Vec::with_capacity(steps + 2);
-            pts.push([cx, cy]);
-            for i in 0..=steps {
-                let a = -FRAC_PI_2 + sweep * (i as f32 / steps as f32);
-                pts.push([cx + r_in * a.cos(), cy + r_in * a.sin()]);
-            }
-            shape = shape.fill(pts, color);
+        shape = shape.fill(circle_points(cx, cy, r_in, 32), color);
+    } else if frac > 0.001 {
+        let sweep = frac * TAU;
+        let steps = ((frac * 28.0).ceil() as usize).max(4);
+        let mut pts = Vec::with_capacity(steps + 2);
+        pts.push([cx, cy]);
+        for i in 0..=steps {
+            let a = -FRAC_PI_2 + sweep * (i as f32 / steps as f32);
+            pts.push([cx + r_in * a.cos(), cy + r_in * a.sin()]);
         }
+        shape = shape.fill(pts, color);
     }
 
     rune::canvas(shape).size(sz, sz).inert()
