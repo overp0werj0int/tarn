@@ -97,6 +97,8 @@ fn header_bar(v: V) -> El {
     col()
         .key("gallery-header")
         .w_full()
+        .h(64.0)
+        .justify_center()
         .fill(p.bg)
         .child(
             row()
@@ -686,9 +688,13 @@ fn surfaces_and_elevation_section(v: V) -> El {
 
     let dialog_demo = dialog_frame(p, "gallery-dialog-demo", Some(280.0))
         .padding(space::PAD_CARD_MODAL)
-        .gap(space::PX_6)
-        .child(label("dialog_frame", styles::row_title(), p.ink))
-        .child(text("Modal card surface with Elevation::Dialog and radius::DIALOG.").font(styles::desc()).color(p.mute).wrap());
+        .child(
+            col()
+                .w_full()
+                .gap(space::PX_6)
+                .child(label("dialog_frame", styles::row_title(), p.ink))
+                .child(text("Modal card surface with Elevation::Dialog and radius::DIALOG.").font(styles::desc()).color(p.mute).wrap()),
+        );
 
     let mini_card_demo = MiniCard::new(p, "gallery-minicard", "gallery-minicard-hover", "MiniCard specimen")
         .width(300.0)
@@ -835,7 +841,7 @@ pub fn gallery(v: V) -> El {
         .child(data_and_feedback_section(v))
         .child(el().h(56.0));
 
-    let scroller = panel_scroll("gallery-scroll", row().w_full().justify_center().child(body));
+    let scroller = panel_scroll("gallery-scroll", row().w_full().justify_center().child(body)).grow(1.0);
 
     let mut page = col()
         .key("gallery-root")

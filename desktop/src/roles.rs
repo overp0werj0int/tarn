@@ -277,6 +277,9 @@ impl Roles {
     }
 
     fn compute_new(p: &Pal) -> Roles {
+        if crate::theme::wireframe() {
+            return Self::wireframe();
+        }
         let (fg, bg, accent, dark, n) = (p.ink, p.bg, p.acc, p.dark, p.named);
         let ld = |light: f32, dark_v: f32| if dark { dark_v } else { light };
         let flat = |c: Color, a: f32| mix(bg, c, a);
@@ -352,6 +355,9 @@ impl Roles {
     }
 
     fn compute_panel(p: &Pal) -> Roles {
+        if crate::theme::wireframe() {
+            return Self::wireframe();
+        }
         let mut r = Roles::new(p);
         // The sidebar's four surface steps (shelf, panel, hover, selected) stay clearly apart in
         // every theme so only the active tab or filled result reads as filled (SB-02, SB-03) while
@@ -400,6 +406,50 @@ impl Roles {
         r.text = lift(r.text, extreme, &|f| contrast(dim, f) * PANEL_TEXT);
         r.accent_text = lift(r.accent, r.text, &|_| PANEL_FAINT);
         r
+    }
+
+    fn wireframe() -> Roles {
+        Roles {
+            bg: Color::WHITE,
+            accent: Color::BLACK,
+            text: Color::BLACK,
+            strong: Color::BLACK,
+            dim: Color::BLACK,
+            faint: Color::BLACK,
+            ghost: Color::BLACK,
+            raised: Color::WHITE,
+            panel: Color::WHITE,
+            card: Color::WHITE,
+            wash: Color::TRANSPARENT,
+            hover: Color::TRANSPARENT,
+            shelf: Color::WHITE,
+            selected: Color::TRANSPARENT,
+            accent_text: Color::BLACK,
+            hairline: Color::BLACK,
+            hairline_soft: Color::BLACK,
+            guide: Color::BLACK,
+            guide_active: Color::BLACK,
+            selection: Color::TRANSPARENT,
+            chip_fill: Color::WHITE,
+            chip_edge: Color::BLACK,
+            green: Color::BLACK,
+            red: Color::BLACK,
+            yellow: Color::BLACK,
+            blue: Color::BLACK,
+            magenta: Color::BLACK,
+            cyan: Color::BLACK,
+            orange: Color::BLACK,
+            link: Color::BLACK,
+            mark: Color::BLACK,
+            editor_ghost: Color::BLACK,
+            code_text: Color::BLACK,
+            code_bg: Color::WHITE,
+            code_dim: Color::BLACK,
+            code_faint: Color::BLACK,
+            find: Color::WHITE,
+            find_current: Color::WHITE,
+            find_current_text: Color::BLACK,
+        }
     }
 
     /// Every fill the side panels' text sits on: the window, the sidebar, the outline's wash,

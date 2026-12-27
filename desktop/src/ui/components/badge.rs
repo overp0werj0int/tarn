@@ -357,12 +357,14 @@ impl<'a> TagBadge<'a> {
                 .pr(space::PX_8 * k)
                 .gap(space::PX_4 * k)
                 .center_y()
+                .shrink()
+                .min_w(0.0)
                 .radius(radius::PILL)
                 .fill(fill)
                 .border(border_w * k, border_col)
                 .border_layout()
                 .child(dot)
-                .child(label(text_str, style, ink).pb(2.0 * k));
+                .child(label(text_str, style, ink).pb(2.0 * k).truncate().shrink().min_w(0.0));
             if let Some(k_id) = self.key {
                 chip = chip.key(k_id);
             }
@@ -382,12 +384,14 @@ impl<'a> TagBadge<'a> {
             .px(space::PX_6 * k)
             .gap(space::PX_4 * k)
             .center_y()
+            .shrink()
+            .min_w(0.0)
             .radius(radius::INNER * k)
             .fill(fill);
         if let Some(ic) = self.leading {
             chip = chip.child(icon(ic, 10.0 * k).color(ink));
         }
-        chip = chip.child(label(text_str, style, ink).pb(1.5 * k));
+        chip = chip.child(label(text_str, style, ink).pb(1.5 * k).truncate().shrink().min_w(0.0));
         if let Some(k_id) = self.key {
             chip = chip.key(k_id);
         }

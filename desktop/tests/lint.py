@@ -81,7 +81,7 @@ def check_tarn_core_ui_free() -> list[str]:
         "crates/tarn-core/src",
         [
             "lib.rs", "front_matter.rs", "md.rs", "blocks.rs", "format.rs", "writer.rs",
-            "map.rs", "map_geom.rs", "map_fold.rs", "board.rs", "board_radial.rs",
+            "map.rs", "map_geom.rs", "map_fold.rs", "board.rs",
             "canvas.rs", "lock.rs", "vault.rs",
             "sync/mod.rs", "sync/store.rs", "sync/sign.rs", "sync/crypto.rs",
         ],
@@ -133,7 +133,7 @@ def check_layer_boundaries() -> list[str]:
         [
             "map_find.rs", "board_app.rs", "ui/map.rs",
             "ui/board/mod.rs", "ui/board/column.rs", "ui/board/drag.rs",
-            "ui/board/header.rs", "ui/board/radial.rs", "ui/board/swimlanes.rs", "ui/board/tags.rs",
+            "ui/board/header.rs", "ui/board/swimlanes.rs", "ui/board/tags.rs",
         ],
         ["crate::writer_app"],
     )

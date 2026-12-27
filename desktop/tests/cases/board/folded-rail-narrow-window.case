@@ -4,8 +4,8 @@ size: 560x700
 at: 1.8
 events: key:End@0.3 key:[@0.6
 expect: selected: board-folded-col:3797247949787526136
-expect: rect:board-folded-col:3797247949787526136: [512.0, 99.0, 40.0, 127.0]
-expect: rect:board-row: [-88.0, 91.0, 656.0, 609.0]
+expect: rect:board-folded-col:3797247949787526136: [512.0, 104.0, 40.0, 127.0]
+expect: rect:board-row: [-88.0, 96.0, 656.0, 604.0]
 --- before
 ---
 kanban-plugin: board

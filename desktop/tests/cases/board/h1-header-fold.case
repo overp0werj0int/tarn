@@ -4,7 +4,7 @@ events: tap:board-title-fold@0.3
 at: 0.9
 expect: rect:board-title-fold: [{any}, {any}, {any}, 24.0]
 expect: rect:board-title: [{any}]
-expect: rect:board-title-body: [16.0, 83.0, 856.0, 139.0]
+expect: rect:board-title-body: [16.0, 88.0, 856.0, 143.0]
 --- before
 ---
 kanban-plugin: board

@@ -724,6 +724,9 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
     let dirty = sh.edit.text != sh.orig;
     let title = row()
         .key("sheet-title")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
         .gap(space::PX_8)
         .pr(MiniCard::actions_reserve(2))
         .center_y()

@@ -16,7 +16,7 @@ use crate::md;
 use crate::note_view::{ViewId, ViewLayout};
 use crate::vault::Op;
 
-/// World half-extent matching Map and Board radial worlds so negative world coordinates sit
+/// World half-extent matching Map worlds so negative world coordinates sit
 /// comfortably inside a positive Rune container.
 pub const WORLD_HALF: f32 = 16_384.0;
 /// Effective on-screen text size below which stepping into a canvas card auto-zooms in so text
@@ -4320,7 +4320,6 @@ impl App {
             if let Some(slot) = self.view_slots.get_mut(&ViewId::Card(id.to_string())) {
                 slot.reader.text_zoom = None;
                 slot.map.views.clear();
-                slot.board.radial_cam.clear();
             }
             self.push_canvas_undo(before);
             self.save_active_canvas();

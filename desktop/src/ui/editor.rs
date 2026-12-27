@@ -45,7 +45,7 @@ pub fn body(v: V) -> El {
         }
     }
     if !focus {
-        sheet = sheet.border_sides([1.0, 0.0, 0.0, 0.0], topbar_border(p)).border_layout();
+        sheet = sheet.border_sides([super::tokens::border::HAIRLINE, 0.0, 0.0, 0.0], topbar_border(p));
     }
     // Where no editor shows, the reader's keyboard anchor takes focus that lost its element.
     let layout = v.layout();
@@ -137,7 +137,10 @@ pub fn body(v: V) -> El {
     if spec.is_some_and(|sp| sp.supports_find) && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked()) {
         main_area = main_area.child(super::reader::find_bar(v));
     }
-    let toast = if let Some(d) = &v.s.deleted {
+    // Hide floating toasts while a context menu is open so they never paint over menu items.
+    let toast = if v.s.menu().is_some() {
+        None
+    } else if let Some(d) = &v.s.deleted {
         Some(super::reader::undo_toast(v, d))
     } else {
         v.s.reader.toast.as_ref().map(|(msg, _)| super::reader::toast(v, msg))
@@ -540,7 +543,11 @@ fn doc_scroll(v: V) -> El {
         }
         let mode_t = if s.mode_swapped { super::swap() } else { rune::Transition::none() };
         if bar {
-            let tb = if wysiwym { toolbar(v).ml(page.gutter + if compact_toolbar(v) { FIND_NARROW_X - page.gutter } else { TOOLBAR_X }) } else { toolbar(v) };
+            let tb = if wysiwym {
+                toolbar(v).ml(page.gutter + if compact_toolbar(v) { FIND_NARROW_X - page.gutter } else { toolbar_offset(page) })
+            } else {
+                toolbar(v)
+            };
             column = column.child(tb.transition(mode_t));
             // A find bar too wide to sit beside the toolbar takes its own row under it, and the
             // text starts below that row.
@@ -718,6 +725,12 @@ pub(super) fn find_top(v: V) -> f32 {
     }
 }
 
+/// Horizontal offset of the formatting toolbar relative to the text column's left edge:
+/// centered symmetrically over the reading/writing column when it fits cleanly.
+fn toolbar_offset(col: crate::page::Column) -> f32 {
+    ((col.width - TOOLBAR_W) * 0.5).floor().max(TOOLBAR_X)
+}
+
 /// The open find bar takes its own row under the formatting toolbar: the window is too narrow
 /// for it to sit beside the toolbar with `FIND_CLEAR` between them.
 pub(super) fn find_row(v: V) -> bool {
@@ -725,8 +738,8 @@ pub(super) fn find_row(v: V) -> bool {
     if !v.s.reader.find.open || !shows_toolbar(v) {
         return false;
     }
-    let gutter = if v.s.mode == Mode::Edit { preview::column(v).gutter } else { source_column(v).gutter };
-    let toolbar_right = gutter + TOOLBAR_X + TOOLBAR_W;
+    let col = if v.s.mode == Mode::Edit { preview::column(v) } else { source_column(v) };
+    let toolbar_right = col.gutter + toolbar_offset(col) + TOOLBAR_W;
     narrow_find(v) || toolbar_right + FIND_CLEAR > doc_width(v) - FIND_RIGHT - FIND_W
 }
 
@@ -746,9 +759,9 @@ pub(super) const TOOLBAR_TOP: f32 = crate::page::TOOLBAR_TOP;
 const TOOLBAR_GAP: f32 = 24.0;
 /// The height of the floating toolbar: the find bar's, so the two share one row edge to edge.
 const TOOLBAR_H: f32 = super::reader::FIND_H;
-/// The toolbar's width: 13 buttons of 28, 4 separators of 11, 16 gaps of 2 and 4 of padding
-/// at each end.
-pub(crate) const TOOLBAR_W: f32 = 448.0;
+/// The toolbar's width (`toolbar_bar_w(13, 4)`): 13 buttons of 28, 4 hairline separators of 8.5,
+/// 16 gaps of 2 and 4 of padding at each end = 438 pt.
+pub(crate) const TOOLBAR_W: f32 = 438.0;
 /// From the text column's left edge to the toolbar's: its 4 points of padding and the 6 from a
 /// button's edge to its icon, so the first icon's box starts on the column's edge (C4).
 pub(crate) const TOOLBAR_X: f32 = -10.0;
@@ -823,9 +836,9 @@ fn toolbar(v: V) -> El {
     .stuck_reveal(8.0);
     let tb_top = toolbar_top(v);
     let tb_h = toolbar_h(v);
-    // Align the narrow Source toolbar's left edge with the full-width Find bar (`FIND_NARROW_X`)
-    // when both stack, eliminating asymmetric stair-stepping (`FINDPOLISH`).
-    let tb_ml = if compact_toolbar(v) { FIND_NARROW_X - source_column(v).gutter } else { TOOLBAR_X };
+    let col = source_column(v);
+    // Center the formatting toolbar over the text column (or align with `FIND_NARROW_X` when stacked).
+    let tb_ml = if compact_toolbar(v) { FIND_NARROW_X - col.gutter } else { toolbar_offset(col) };
     // With the find bar on its own row, the stuck toolbar hangs a band of the page's colour
     // from the view's top edge to that row's foot, the width of the note area, which eases out
     // across the row's foot. Text scrolling up goes under the band, never beside the bar.

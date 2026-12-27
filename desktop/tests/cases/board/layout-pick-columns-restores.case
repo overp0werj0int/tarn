@@ -1,11 +1,11 @@
-Picking Columns (digit 1) from a radial board removes kanban-layout from front matter while keeping kanban-plugin intact.
+Picking Columns (digit 1) from a Dense board removes kanban-layout from front matter while keeping kanban-plugin intact.
 state: {"mode": "board", "right_open": false}
 events: key:L@0.2 key:1@0.6 key:s+cmd@1.2
 expect: label:board-swimlanes: 'Swimlanes by tag'
 --- before
 ---
 kanban-plugin: board
-kanban-layout: dither
+kanban-layout: dense
 ---
 
 # Ideas

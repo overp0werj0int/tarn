@@ -99,13 +99,6 @@ pub enum Hold {
         tick: f64,
         /// Deferred re-aim after an edge auto-scroll step, applied on the next frame's fresh layout (C6).
         reaim: bool,
-        /// Previous pointer position in radial reference coordinates.
-        radial_prev: [f32; 2],
-        /// Smoothed radial pointer velocity in `ref_units / ms`.
-        radial_v: [f32; 2],
-        /// Frame-clock timestamp (seconds) of the last radial pointer move.
-        radial_t: f64,
-        radial_cell: Option<(usize, usize)>,
     },
     /// Gliding from release position to target slot while turning upright over `SETTLE_SECS`.
     Settling {
@@ -209,13 +202,6 @@ impl Hold {
     pub fn col_slot(&self) -> Option<usize> {
         match self {
             Hold::Held { col_slot, .. } => *col_slot,
-            _ => None,
-        }
-    }
-
-    pub fn radial_cell(&self) -> Option<(usize, usize)> {
-        match self {
-            Hold::Held { radial_cell, .. } => *radial_cell,
             _ => None,
         }
     }
@@ -371,17 +357,6 @@ impl App {
                     return;
                 }
                 let reduced = crate::motion::reduced();
-                let is_radial = self.board_layout().is_radial();
-                let radial_win_pt = if is_radial {
-                    let l = self.board.layout.borrow();
-                    Some(crate::board_radial::view_to_ref(
-                        [l.view[0] + pt[0], l.view[1] + pt[1]],
-                        l.radial_origin,
-                        l.radial_scale,
-                    ))
-                } else {
-                    None
-                };
                 match &mut self.board.hold {
                     Hold::Pressed { what: Held::Card(cid), origin, start, grab, size, origin_pos } if *cid == id => {
                         if (pt[0] - start[0]).hypot(pt[1] - start[1]) <= THRESHOLD {
@@ -409,21 +384,9 @@ impl App {
                                 vec![id]
                             }
                         };
-                        let radial_kind = crate::board_radial::RadialKind::from_layout(self.board_layout());
-                        let (lean, sign, radial_prev) = if let Some(kind) = radial_kind {
-                            let l = self.board.layout.borrow();
-                            let win_pt = [l.view[0] + pt[0], l.view[1] + pt[1]];
-                            let rp = crate::board_radial::view_to_ref(win_pt, l.radial_origin, l.radial_scale);
-                            let angle = match kind {
-                                crate::board_radial::RadialKind::Dither => (-3.0_f32).to_radians(),
-                                crate::board_radial::RadialKind::Amoeba => 4.0_f32.to_radians(),
-                            };
-                            (angle, if angle >= 0.0 { 1.0 } else { -1.0 }, rp)
-                        } else {
-                            (BASE_DEG.to_radians(), 1.0, [0.0, 0.0])
-                        };
+                        let lean = BASE_DEG.to_radians();
+                        let sign = 1.0;
                         self.board_clear_hover();
-                        self.board.hovered_radial_card = None;
                         self.board.hold = Hold::Held {
                             what: Held::Card(id),
                             stack,
@@ -443,10 +406,6 @@ impl App {
                             vx: 0.0,
                             tick: now,
                             reaim: false,
-                            radial_prev,
-                            radial_v: [0.0, 0.0],
-                            radial_t: now,
-                            radial_cell: None,
                         };
                         if let Some(v) = self.map_view_mut() {
                             v.selected = id;
@@ -454,14 +413,8 @@ impl App {
                         self.board_aim_card();
                         tx.wake_after(Duration::from_millis(16));
                     }
-                    Hold::Held { what: Held::Card(cid), at, lean, sign, sign_x, vx, radial_prev, radial_v, radial_t, .. } if *cid == id => {
-                        if let Some(rp) = radial_win_pt {
-                            let dt_ms = ((now - *radial_t) * 1000.0).max(1.0) as f32;
-                            radial_v[0] = 0.6 * radial_v[0] + 0.4 * (rp[0] - radial_prev[0]) / dt_ms;
-                            radial_v[1] = 0.6 * radial_v[1] + 0.4 * (rp[1] - radial_prev[1]) / dt_ms;
-                            *radial_prev = rp;
-                            *radial_t = now;
-                        } else if !reduced {
+                    Hold::Held { what: Held::Card(cid), at, lean, sign, sign_x, vx, .. } if *cid == id => {
+                        if !reduced {
                             let (new_sign, new_sign_x) = advance_sign(*sign, *sign_x, pt[0]);
                             if new_sign != *sign {
                                 *sign = new_sign;
@@ -485,7 +438,7 @@ impl App {
                     Hold::Held { what: Held::Card(cid), .. } if *cid == id => {}
                     _ => return,
                 }
-                let Hold::Held { what: Held::Card(cid), stack, origin, grab, at, size, origin_pos, mut slot, mut target_lane, mut refused, lean, radial_v, radial_t, .. } = std::mem::take(&mut self.board.hold) else {
+                let Hold::Held { what: Held::Card(cid), stack, origin, grab, at, size, origin_pos, slot, target_lane, refused, lean, .. } = std::mem::take(&mut self.board.hold) else {
                     return;
                 };
                 if !self.board_editable() || !self.layers.is_empty() || !origin.matches(self.active_text_key()) {
@@ -503,30 +456,10 @@ impl App {
                     return;
                 }
                 let model = board::build(&t);
-                let is_radial = self.board_layout().is_radial();
-                if let Some(kind) = crate::board_radial::RadialKind::from_layout(self.board_layout())
-                    && !model.columns.is_empty()
-                {
-                    let (view, r_origin, r_scale, sectors) = {
-                        let l = self.board.layout.borrow();
-                        (l.view, l.radial_origin, l.radial_scale, l.radial_sectors.clone())
-                    };
-                    let spec = crate::board_radial::RadialSpec::new(kind, model.columns.len(), sectors.len().max(1));
-                    let win_pt = [view[0] + release_pt[0], view[1] + release_pt[1]];
-                    let rp = crate::board_radial::view_to_ref(win_pt, r_origin, r_scale);
-                    let idle_ms = ((now - radial_t) * 1000.0).max(0.0);
-                    let (ring, sector) = spec.throw_target(rp[0], rp[1], radial_v[0], radial_v[1], idle_ms);
-                    let resolved = resolve_radial_cell(&model, &t, held_idx, ring, sector, &sectors);
-                    slot = resolved.0;
-                    refused = resolved.1;
-                    target_lane = resolved.2;
-                }
                 if let Some(slot) = slot {
-                    let dropped_into_folded = !is_radial
-                        && matches!(slot.parent, SlotParent::Column(ci) if model.columns.get(ci).is_some_and(|c| self.board_is_col_folded(c.key_id(&t))));
+                    let dropped_into_folded = matches!(slot.parent, SlotParent::Column(ci) if model.columns.get(ci).is_some_and(|c| self.board_is_col_folded(c.key_id(&t))));
                     let target_to = self.slot_local_pos(&model, &t, held_idx, slot).unwrap_or(origin_pos);
                     let mut final_id = cid;
-                    let mut radial_mutated = false;
                     if stack.len() > 1 {
                         let stack_indices: Vec<usize> = stack.iter().filter_map(|&sid| t.find(sid)).collect();
                         if stack_indices.len() > 1 {
@@ -550,22 +483,7 @@ impl App {
                                     if let Some(sel) = self.board_selected() {
                                         final_id = sel;
                                     }
-                                    if is_radial {
-                                        let mut l = self.board.layout.borrow_mut();
-                                        for &sid in &stack {
-                                            l.cards.remove(&sid);
-                                            l.card_scroll.remove(&sid);
-                                        }
-                                        l.cards.remove(&final_id);
-                                        l.card_scroll.remove(&final_id);
-                                        drop(l);
-                                        self.start_settle_awaiting(
-                                            SettleSpec { what: Held::Card(final_id), from, to: origin_pos, size, grab, from_lean: lean },
-                                            tx,
-                                        );
-                                    } else {
-                                        self.start_settle(SettleSpec { what: Held::Card(final_id), from, to: target_to, size, grab, from_lean: lean }, tx);
-                                    }
+                                    self.start_settle(SettleSpec { what: Held::Card(final_id), from, to: target_to, size, grab, from_lean: lean }, tx);
                                     return;
                                 }
                                 Err(Some(why)) => {
@@ -600,7 +518,6 @@ impl App {
                                     *moved_line = board::retag_line(moved_line, old_primary_tag.as_deref(), want_tag.as_deref());
                                 }
                                 self.board_apply(&t, &splice, tx);
-                                radial_mutated = is_radial;
                                 if dropped_into_folded {
                                     {
                                         let mut l = self.board.layout.borrow_mut();
@@ -646,7 +563,6 @@ impl App {
                                     moved: None,
                                 };
                                 self.board_apply(&t, &splice, tx);
-                                radial_mutated = is_radial;
                                 if let Some(sel) = self.board_selected() {
                                     final_id = sel;
                                     let mut l = self.board.layout.borrow_mut();
@@ -659,14 +575,7 @@ impl App {
                             }
                         }
                     }
-                    if radial_mutated {
-                        self.start_settle_awaiting(
-                            SettleSpec { what: Held::Card(final_id), from, to: origin_pos, size, grab, from_lean: lean },
-                            tx,
-                        );
-                    } else {
-                        self.start_settle(SettleSpec { what: Held::Card(final_id), from, to: target_to, size, grab, from_lean: lean }, tx);
-                    }
+                    self.start_settle(SettleSpec { what: Held::Card(final_id), from, to: target_to, size, grab, from_lean: lean }, tx);
                 } else {
                     if let Some(reason) = refused {
                         self.toast(reason, tx);
@@ -679,10 +588,6 @@ impl App {
 
     fn start_settle(&mut self, spec: SettleSpec, tx: &mut Tx) {
         self.start_settle_inner(spec, false, tx);
-    }
-
-    fn start_settle_awaiting(&mut self, spec: SettleSpec, tx: &mut Tx) {
-        self.start_settle_inner(spec, true, tx);
     }
 
     fn start_settle_inner(&mut self, spec: SettleSpec, awaiting_target: bool, tx: &mut Tx) {
@@ -777,25 +682,6 @@ impl App {
         let px = view[0] + at[0];
         let py = view[1] + at[1];
         let mid_y = view[1] + (at[1] - grab[1]) + size[1] * 0.5;
-
-        if let Some(kind) = crate::board_radial::RadialKind::from_layout(self.board_layout()) {
-            let r_origin = layout.radial_origin;
-            let r_scale = layout.radial_scale;
-            let sectors = layout.radial_sectors.clone();
-            drop(layout);
-            let spec = crate::board_radial::RadialSpec::new(kind, model.columns.len(), sectors.len().max(1));
-            let rp = crate::board_radial::view_to_ref([px, py], r_origin, r_scale);
-            let (ring, sector) = spec.cell_at(rp[0], rp[1]);
-            let ring = ring.min(model.columns.len() - 1);
-            let (allowed, refused, lane) = resolve_radial_cell(&model, &t, held_idx, ring, sector, &sectors);
-            if let Hold::Held { slot, target_lane, refused: r, radial_cell, .. } = &mut self.board.hold {
-                *slot = allowed;
-                *target_lane = lane;
-                *r = refused;
-                *radial_cell = Some((ring, sector));
-            }
-            return;
-        }
 
         // 0. A rail takes a card held anywhere over its own slice of the row, at any height, and
         // half the gap either side of it: it is narrow, and its column sits there whole.
@@ -1047,10 +933,6 @@ impl App {
                             vx: 0.0,
                             tick: now,
                             reaim: false,
-                            radial_prev: [0.0, 0.0],
-                            radial_v: [0.0, 0.0],
-                            radial_t: now,
-                            radial_cell: None,
                         };
                         if let Some(v) = self.map_view_mut() {
                             v.selected = id;
@@ -1270,54 +1152,6 @@ impl App {
         let mut changed = undo_changed || row_released;
         let mut keep_waking = false;
         let in_swimlanes = self.board_swimlanes();
-        let board_lay = self.board_layout();
-
-        if board_lay.is_radial() && self.board_editable() && self.board.layout.borrow().radial_scale > 0.0 {
-            let cur = self.board_radial_camera();
-            if let Some(step) = self.board.radial_viewport.step(crate::viewport::Camera2D::new(cur.pan, cur.zoom), now, tx) {
-                self.board_radial_set_camera(crate::board_app::RadialCamera { pan: step.camera.pan, zoom: step.camera.zoom });
-            }
-            let pause_bg = self.layer().is_some()
-                || self.board.composer.is_some()
-                || self.board.new_column.is_some();
-            if crate::motion::reduced() {
-                if self.board.radial_scan_rot.get() != 0.0 {
-                    self.board.radial_scan_rot.set(0.0);
-                }
-                if (self.board.radial_breathe_scale.get() - 1.0).abs() > 1e-6 {
-                    self.board.radial_breathe_scale.set(1.0);
-                }
-                if self.board.radial_breathe_rot.get() != 0.0 {
-                    self.board.radial_breathe_rot.set(0.0);
-                }
-            } else if !pause_bg {
-                match board_lay {
-                    board::Layout::Dither => {
-                        const SCAN_PERIOD: f64 = 30.0 / 150.0;
-                        let scan_step = ((now % 30.0) / SCAN_PERIOD).floor();
-                        let next_scan_rot = (scan_step / 150.0) as f32 * std::f32::consts::TAU;
-                        if (self.board.radial_scan_rot.get() - next_scan_rot).abs() > 1e-6 {
-                            self.board.radial_scan_rot.set(next_scan_rot);
-                        }
-                        let wait = (SCAN_PERIOD - (now % SCAN_PERIOD)).clamp(0.05, SCAN_PERIOD);
-                        tx.wake_after(Duration::from_secs_f64(wait));
-                    }
-                    board::Layout::Amoeba => {
-                        let breath = (0.5 - 0.5 * (now * std::f64::consts::TAU / 7.0).cos()) as f32;
-                        let next_scale = 1.0 + 0.012 * breath;
-                        let next_rot = (0.6 * breath).to_radians();
-                        if (self.board.radial_breathe_scale.get() - next_scale).abs() > 1e-4 {
-                            self.board.radial_breathe_scale.set(next_scale);
-                        }
-                        if (self.board.radial_breathe_rot.get() - next_rot).abs() > 1e-4 {
-                            self.board.radial_breathe_rot.set(next_rot);
-                        }
-                        tx.wake_after(Duration::from_millis(66));
-                    }
-                    board::Layout::Columns | board::Layout::Dense | board::Layout::Strips | board::Layout::Lens => {}
-                }
-            }
-        }
 
         match &mut self.board.hold {
             Hold::Settling { what, to, start, awaiting_target, .. } => {
@@ -1344,14 +1178,14 @@ impl App {
                         return true;
                     };
                     let cid = model.columns[ci].key_id(&t);
-                    if !board_lay.is_radial() && self.board_is_col_folded(cid) {
+                    if self.board_is_col_folded(cid) {
                         self.board.hold = Hold::None;
                         if self.board.pending_reveal.is_some() {
                             tx.wake_after(Duration::ZERO);
                         }
                         return true;
                     }
-                    let scroll_cid = if in_swimlanes && !board_lay.is_radial() {
+                    let scroll_cid = if in_swimlanes {
                         crate::board_app::LANES_SCROLL_ID
                     } else {
                         cid
@@ -1414,7 +1248,7 @@ impl App {
 
                 // 1. Poll-interval smoothed velocity and still-hand relaxation to 3 deg (BRD-015, B2).
                 let reduced = crate::motion::reduced();
-                if !board_lay.is_radial() && raw_dt > 1e-4 {
+                if raw_dt > 1e-4 {
                     let dx = at[0] - *poll_x;
                     *poll_x = at[0];
                     let inst_vx = dx / raw_dt as f32;
@@ -1431,7 +1265,7 @@ impl App {
                     if !reduced && vx.abs() > 0.0 {
                         keep_waking = true;
                     }
-                } else if !board_lay.is_radial() && reduced {
+                } else if reduced {
                     let (target_lean, _) = tilt_radians(1.0, 0.0, 0.0, true, what.is_column());
                     if (target_lean - *lean).abs() > 1e-4 {
                         *lean = target_lean;
@@ -1440,7 +1274,6 @@ impl App {
                 }
 
                 // 2. Edge auto-scroll (BRD-018): within 36 px of board left/right or column top/bottom.
-                if !board_lay.is_radial() {
                 let layout = self.board.layout.borrow();
                 let view = layout.view;
                 let max_x = (layout.row_w - view[2]).max(0.0);
@@ -1531,7 +1364,6 @@ impl App {
                     *reaim = true;
                     keep_waking = true;
                 }
-                }
             }
             Hold::None => {
                 if self.board.new_column.as_ref().is_some_and(|nc| nc.scroll_pending)
@@ -1582,23 +1414,4 @@ impl App {
         }
         changed
     }
-}
-
-fn resolve_radial_cell(
-    model: &board::Board,
-    t: &map::Tree,
-    held_idx: usize,
-    ring: usize,
-    sector: usize,
-    sectors: &[Option<String>],
-) -> (Option<Slot>, Option<&'static str>, Option<Option<String>>) {
-    let ring = ring.min(model.columns.len() - 1);
-    let col = &model.columns[ring];
-    let cur_idx = col.cards.iter().position(|c| c.node == held_idx);
-    let idx = cur_idx.unwrap_or_else(|| col.cards.iter().filter(|c| c.node != held_idx).count());
-    let want = Slot { parent: SlotParent::Column(ring), index: idx };
-    let allowed = board::nearest_allowed(model, t, held_idx, want);
-    let refused = if allowed.is_none() { board::slot_refusal(model, t, held_idx, want) } else { None };
-    let lane = if sectors.len() >= 2 { sectors.get(sector).cloned() } else { None };
-    (allowed, refused, lane)
 }

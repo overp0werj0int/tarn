@@ -151,6 +151,7 @@ fn header(v: V) -> El {
         .no_window_drag()
         .on_press(|s: &mut App, tx| s.new_note(None, tx));
     let actions = row()
+        .key("side-head-actions")
         .gap(4.0)
         .center_y()
         .child(head_control(v, "side-search-btn", search_btn))

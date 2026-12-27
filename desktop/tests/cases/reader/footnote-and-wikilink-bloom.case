@@ -3,8 +3,8 @@ state: {"mode": "preview", "left_open": false, "right_open": false}
 events: hover:anchor:fn-1@0.2 tap:bloom-open@0.5 key:Home@0.8 key:Tab@1.1 key:Tab@1.2 key:Tab@1.3 type:_@1.4
 at: 1.6
 expect: focus: wiki:Glossary#Measure (ring shown)
-expect: rect:bloom-card: [351.0, 180.8, 360.0, 96.0]
-expect: rect:bloom-rule: [363.0, 224.8, 2.0, 40.0]
+expect: rect:bloom-card: [351.0, 179.8, 360.0, 96.0]
+expect: rect:bloom-rule: [363.0, 223.8, 2.0, 40.0]
 expect: text:bloom-title: 'Glossary · #Measure'
 expect: text:bloom-excerpt: 'Keep prose around 68 characters per line so the eye tracks cleanly.'
 expect: opacity:bloom-card: 1.0

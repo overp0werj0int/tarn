@@ -238,11 +238,12 @@ pub(super) fn gallery(v: V) -> El {
         .child(rows_col)
         .child(sel_layer);
 
+    let pad_t = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
     let content = col()
         .key("att-gallery")
         .w_full()
         .px(pad_x)
-        .pt(GRID_PAD)
+        .pt(pad_t)
         .pb(pad_x + 48.0)
         .child(grid_inner);
 
@@ -410,14 +411,15 @@ fn tile(v: V, c: &Roles, item: &AttachmentItem, idx: usize, selected: bool, dimm
     }
 
     let name_style = if selected { control_medium() } else { control() };
-    let name_max_w = TILE_W - 2.0 * space::PX_6 - 2.0;
+    let name_max_w = TILE_W - 2.0 * space::PX_8;
     let elided = elide_middle(&item.name, name_max_w, |t| rune::text::measure(t, &[], name_style, None).0);
     let name_row = row()
         .key(format!("att-name-wrap:{idx}"))
         .w_full()
         .h(NAME_H)
-        .px(space::PX_6)
+        .px(space::PX_8)
         .radius(radius::CONTROL)
+        .clip_rounded(radius::CONTROL)
         .center()
         .child(
             text(elided)

@@ -188,7 +188,7 @@ impl PickerTarget {
                             pick: Box::new(move |s: &mut App, tx: &mut Tx| s.board_set_layout(l, tx)),
                         })
                         .collect(),
-                    3,
+                    2,
                 ),
                 Mode::Map => (
                     MapLayout::ALL
@@ -246,7 +246,7 @@ impl PickerTarget {
                             }
                         })
                         .collect(),
-                    3,
+                    2,
                 ),
                 Mode::Map => (
                     MapLayout::ALL

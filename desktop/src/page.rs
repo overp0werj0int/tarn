@@ -14,7 +14,7 @@ pub const FIND_REPLACE_H: f32 = 36.0;
 pub const FIND_ERR_H: f32 = 28.0;
 pub const FIND_NARROW_H: f32 = 36.0;
 pub const FIND_BACKING_PAD: f32 = 8.0;
-pub const TOOLBAR_TOP: f32 = 10.0;
+pub const TOOLBAR_TOP: f32 = 8.0;
 /// The band under a canvas that its bottom toolbar takes: a 16 px gap and the 40 px bar.
 pub const CANVAS_BOTTOM_CHROME: f32 = 56.0;
 /// Top/bottom scroll reveal cushion inside a Kanban column (`SCROLL_FADE_PANEL` 14 + `PX_6` 6).
@@ -169,16 +169,14 @@ pub struct Column {
     pub width: f32,
 }
 
-/// The column in a page area `view` wide (PAGE-21 to PAGE-27). `lean` is the left panel's width
-/// minus the right panel's.
-pub fn column(view: f32, b: f32, avg: f32, wide: bool, lean: f32) -> Column {
+/// The column in a page area `view` wide (PAGE-21 to PAGE-27), centered symmetrically inside the
+/// framed main workspace (`main-frame`), matching Typeset Preview and Board Strips.
+pub fn column(view: f32, b: f32, avg: f32, wide: bool, _lean: f32) -> Column {
     let measure = r(avg * b * if wide { 100.0 } else { 68.0 });
     let side = 24f32.max(56f32.min(view * 0.06));
     let width = 200f32.max(measure.min(view - 2.0 * side));
     let free = view - width;
-    let limit = (free / 2.0 - free / 2.618).max(0.0);
-    let shift = lean.signum() * (lean.abs() / 2.0).min(limit);
-    let gutter = r(side.max((free - side).min(free / 2.0 - shift)));
+    let gutter = r(side.max((free - side).min(free * 0.5)));
     Column { gutter, width }
 }
 

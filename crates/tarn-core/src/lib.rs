@@ -5,7 +5,6 @@
 
 pub mod blocks;
 pub mod board;
-pub mod board_radial;
 pub mod canvas;
 pub mod disk_sync;
 pub mod format;

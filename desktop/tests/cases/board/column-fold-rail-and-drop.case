@@ -1,7 +1,7 @@
 Folding a Board column leaves it in its place in the row as a narrow rail with its card count, and dragging a card onto the rail moves the card into that column on disk (BRD-033).
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:3797247949787526136@0.2 tap:menu-board-col-fold@0.4 drag:board-card:1902670188444756756>172,20,0.4@0.9 key:s+cmd@1.7
-expect: rect:board-folded-col:3797247949787526136: [849.0, 108.0, 40.0, 134.0]
+expect: rect:board-folded-col:3797247949787526136: [849.0, 113.0, 40.0, 134.0]
 expect: text:board-folded-count:3797247949787526136: '3'
 expect: rect:board-count:10856064137881781609: None
 --- before

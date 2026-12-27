@@ -395,6 +395,58 @@ pub fn scrim(bg: Color, dark: bool) -> Color {
 }
 
 static SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+static WIREFRAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Refreshes the cached `TARN_WIREFRAME` flag from the process environment (called at startup
+/// and before each headless `probe-worker` request).
+pub fn refresh_wireframe() {
+    let on = matches!(std::env::var("TARN_WIREFRAME").as_deref(), Ok("1" | "true" | "TRUE" | "yes"));
+    WIREFRAME.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// True when pure monochrome geometric wireframe rendering (`TARN_WIREFRAME=1`) is active.
+pub fn wireframe() -> bool {
+    WIREFRAME.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Pure black-on-white wireframe palette with zero gray washes, scrims, or tinted fills.
+pub fn wireframe_pal() -> &'static Pal {
+    static PAL: OnceLock<Pal> = OnceLock::new();
+    PAL.get_or_init(|| Pal {
+        dark: false,
+        bg: Color::WHITE,
+        side: Color::WHITE,
+        ink: Color::BLACK,
+        ink2: Color::BLACK,
+        mute: Color::BLACK,
+        mark: Color::BLACK,
+        line: Color::BLACK,
+        hover: Color::TRANSPARENT,
+        act: Color::TRANSPARENT,
+        acc: Color::BLACK,
+        soft: Color::WHITE,
+        code: Color::WHITE,
+        err: Color::BLACK,
+        button: Color::WHITE,
+        button_hover: Color::WHITE,
+        link_line: Color::BLACK,
+        on_acc: Color::BLACK,
+        sel: Color::TRANSPARENT,
+        sel_editor: Color::TRANSPARENT,
+        scrim: Color::TRANSPARENT,
+        named: Named {
+            green: Some(Color::BLACK),
+            red: Some(Color::BLACK),
+            yellow: Some(Color::BLACK),
+            blue: Some(Color::BLACK),
+            magenta: Some(Color::BLACK),
+            cyan: Some(Color::BLACK),
+            orange: Some(Color::BLACK),
+            strong: Some(Color::BLACK),
+            panel: Some(Color::WHITE),
+        },
+    })
+}
 
 /// The window's backing scale, set by the view before it builds.
 pub fn set_scale(s: f32) {
@@ -679,6 +731,9 @@ pub fn theme_pal(id: &str, dark: bool) -> &'static Pal {
 
 /// `theme_pal` with the accent from the settings, if one is set. Each new pair is made once.
 pub fn themed(id: &str, dark: bool, accent: &str) -> &'static Pal {
+    if wireframe() {
+        return wireframe_pal();
+    }
     let base = theme_pal(id, dark);
     let Some(c) = parse_accent(accent).filter(|_| !accent.trim().is_empty()) else { return base };
     type Cache = std::collections::HashMap<(String, String, bool), &'static Pal>;

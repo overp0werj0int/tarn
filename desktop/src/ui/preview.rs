@@ -289,7 +289,9 @@ impl Rich {
                 continue;
             }
             let linked = matches!(run.link, Some(Link::Url(_) | Link::Wiki(_) | Link::Anchor(_))) && run.img.is_none();
-            let mark_wash = if look.typeset {
+            let mark_wash = if crate::theme::wireframe() {
+                Color::TRANSPARENT
+            } else if look.typeset {
                 c.yellow.alpha(look.ld(0.30, 0.20))
             } else {
                 c.accent.alpha(look.ld(0.22, 0.28))
@@ -1743,6 +1745,7 @@ impl Cx<'_> {
                         .el(st, self.look.c.dim, self.sel())
                         .key("typeset-byline")
                         .w_full()
+                        .wrap_anywhere()
                         .align(rune::Align::Center),
                     true,
                 )
@@ -1759,7 +1762,8 @@ impl Cx<'_> {
                     self.rich_at_opts(runs, tone, bl.pid, true, true)
                         .el(self.look.prose(tone.size, tone.lead), tone.color, self.sel())
                         .key("typeset-opening")
-                        .w_full(),
+                        .w_full()
+                        .wrap_anywhere(),
                     true,
                 )
             } else if let Kind::Image { img, .. } = &bl.kind {
@@ -1827,11 +1831,10 @@ impl Cx<'_> {
                 self.paragraph_with_images(runs, bl.lines.clone(), bl.pid, tone)
             }
             Kind::Paragraph { runs } => {
-                let mut e = self.rich_at(runs, tone, bl.pid).el(self.look.prose(tone.size, tone.lead), tone.color, self.sel()).w_full();
-                if self.doc.is_none() {
-                    e = e.wrap_anywhere();
-                }
-                e
+                self.rich_at(runs, tone, bl.pid)
+                    .el(self.look.prose(tone.size, tone.lead), tone.color, self.sel())
+                    .w_full()
+                    .wrap_anywhere()
             }
             Kind::List(l) => list::list(self, l, tone),
             Kind::Quote { blocks } => self.quote(blocks, tone),
@@ -1879,6 +1882,7 @@ impl Cx<'_> {
                 .rich_at_opts(runs, Tone { size: ts_size, ..tone }, pid, false, false)
                 .el(style, color, self.sel())
                 .w_full()
+                .wrap_anywhere()
                 .role("heading")
                 .level(level as u32)
                 .label(label.to_string());
@@ -1898,10 +1902,7 @@ impl Cx<'_> {
         if level == 6 {
             style = style.tracking(0.6);
         }
-        let mut e = self.rich_at(runs, Tone { size, ..tone }, pid).el(style, color, self.sel()).w_full().role("heading").level(level as u32).label(label.to_string());
-        if self.doc.is_none() {
-            e = e.wrap_anywhere();
-        }
+        let mut e = self.rich_at(runs, Tone { size, ..tone }, pid).el(style, color, self.sel()).w_full().wrap_anywhere().role("heading").level(level as u32).label(label.to_string());
         if level == 6 {
             e = e.text_case(TextCase::Uppercase);
         }
@@ -2985,8 +2986,8 @@ impl Cx<'_> {
         let size = r(b * 0.78);
         let sn_lead = 1.38;
         let sup_sz = r(size * 0.80);
-        let gap = r(b * 0.55);
-        let num_w = r(b * 1.0);
+        let gap = r(b * 0.75);
+        let num_w = r(b * 1.15);
         let tone = Tone { color: c.text, size, lead: sn_lead, contained: true, quote_depth: 0 };
         let body_w = (width - num_w).max(80.0);
         let side_look = Look { width: body_w, ..*look };
@@ -3351,7 +3352,6 @@ pub fn bloom_card(v: V) -> Option<El> {
                 .key("bloom-badge")
                 .tone(TagTone::Accent)
                 .aria_label(action_tip.clone())
-                .help(action_tip.clone())
                 .on_press("button", |s: &mut App, tx| s.bloom_activate(tx)),
         );
         head = head.child(badge);
@@ -3361,7 +3361,6 @@ pub fn bloom_card(v: V) -> Option<El> {
         .truncate()
         .zone(Zone::Page)
         .aria_label(action_tip.clone())
-        .help(action_tip.clone())
         .focus_stop();
     if let Some(ic) = lead_icon {
         let ic_color = if matches!(content, BloomContent::Wiki { .. }) { c.readable_link() } else { c.readable_dim() };

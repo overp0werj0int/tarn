@@ -70,6 +70,7 @@ pub(super) fn board_header_el(
     let mut title_row = row()
         .key(rc.key("board-title-row"))
         .self_start()
+        .min_h(32.0)
         .max_w(max_body_w)
         .gap(space::PX_6)
         .center_y()
@@ -115,7 +116,6 @@ pub(super) fn board_header_el(
         // column header bar and card title text).
         title_row = title_row
             .ml(-space::PX_6)
-            .my(-space::PX_2)
             .py(space::PX_2)
             .pr(space::PX_8)
             .gap(space::PX_2)
@@ -155,7 +155,7 @@ pub(super) fn board_header_el(
             .max_w(max_body_w)
             .pl(indent_x)
             .pt(space::PX_8)
-            .pb(space::PX_4)
+            .pb(space::PX_8)
             .max_h(max_body_h)
             .scroll(ScrollSpec { stick_bottom: false })
             .scroll_fade(super::super::main_edge_scroll_fade())

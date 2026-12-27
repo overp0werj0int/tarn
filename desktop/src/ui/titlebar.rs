@@ -177,7 +177,7 @@ fn bar(v: V) -> El {
         .grow(1.0)
         .min_w(0.0)
         .h(BAR_H)
-        .pl(if left_visible { 20.0 } else { 6.0 })
+        .pl(if left_visible { 8.0 } else { 6.0 })
         .pr(8.0)
         .gap(6.0)
         .center_y()

@@ -1,4 +1,4 @@
-//! Unified 2D infinite-viewport base shared by Map mode, Canvas mode, and Radial Board.
+//! Unified 2D infinite-viewport base shared by Map mode and Canvas mode.
 //!
 //! Owns the 2D affine camera math (`Camera2D`), ease-out cubic camera glides (`CameraGlide`),
 //! touchpad fling/throw physics (`Throw`: Chromium's `PhysicsBasedFlingCurve` + `FlingBooster` +
@@ -387,7 +387,7 @@ pub struct ViewportStep {
     pub glide_finished: bool,
 }
 
-/// Shared pan/throw/glide controller embedded in Map, Canvas, and Radial Board state.
+/// Shared pan/throw/glide controller embedded in Map and Canvas state.
 #[derive(Default)]
 pub struct ViewportMotion {
     throw: Throw,

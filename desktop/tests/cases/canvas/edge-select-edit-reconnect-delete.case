@@ -2,7 +2,7 @@ Clicking, double-clicking, and right-clicking anywhere along a connecting line s
 note: Note.md
 state: {"left_open": true}
 at: 3.4
-events: tap:canvas:Canvases|Lines.canvas@0.2 tap:685.0,261.5@0.6 tap:685.0,261.5@0.7 type:connects@1.0 key:Enter@1.25 drag:canvas-edge-to:e1>100,250,0.3@1.5 rtap:700.0,320.0@2.0 tap:canvas-edge-menu-reverse@2.25 tap:685.0,511.5@2.55 key:Delete@2.8 key:s+cmd@3.1
+events: tap:canvas:Canvases|Lines.canvas@0.2 tap:685.0,260.5@0.6 tap:685.0,260.5@0.7 type:connects@1.0 key:Enter@1.25 drag:canvas-edge-to:e1>100,250,0.3@1.5 rtap:700.0,319.0@2.0 tap:canvas-edge-menu-reverse@2.25 tap:685.0,510.5@2.55 key:Delete@2.8 key:s+cmd@3.1
 expect: text:canvas-edge-label:e1: 'connects'
 expect: rect:canvas-edge-label:e2: None
 expect: filehas:Canvases/Lines.canvas="label":"connects": true

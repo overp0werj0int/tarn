@@ -3,7 +3,7 @@ state: {"mode": "source", "right_open": false}
 events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 key:2@0.8 tap:mode-menu-btn@1.1 tap:mode-board@1.4 key:2@1.7 key:s+cmd@2.1
 expect: rect:layouts: None
 expect: state:mode: "board"
-expect: label:mode-menu-btn: 'Display mode: Board · Dither'
+expect: label:mode-menu-btn: 'Display mode: Board · Dense'
 expect: rect:mode-pill-sep: [{any}]
 --- before
 ---
@@ -22,7 +22,7 @@ kanban-plugin: board
 --- after
 ---
 kanban-plugin: board
-kanban-layout: dither
+kanban-layout: dense
 preview-layout: typeset
 ---
 

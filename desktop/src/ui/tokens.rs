@@ -447,6 +447,9 @@ impl Elevation {
     /// Unified neutral drop shadows for this elevation tier (pure soft shadows; borders are drawn
     /// once via [`Self::border_spec`] / [`Self::frame`], never duplicated as 0-blur black rings).
     pub fn shadows(self, p: &Pal, k: f32) -> Vec<Shadow> {
+        if crate::theme::wireframe() {
+            return Vec::new();
+        }
         match self {
             Elevation::Toolbar => vec![Shadow {
                 x: 0.0,
@@ -523,6 +526,9 @@ impl Elevation {
 
 /// Side-drawer shadow aligned with Linear's compact shadow spread.
 pub fn drawer_shadow(p: &Pal, x: f32) -> Shadow {
+    if crate::theme::wireframe() {
+        return Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 0.0, color: Color::TRANSPARENT, inset: false };
+    }
     Shadow {
         x: x.signum() * 4.0,
         y: 0.0,
@@ -535,6 +541,9 @@ pub fn drawer_shadow(p: &Pal, x: f32) -> Shadow {
 
 /// Subtle Fey-style diffused outer accent edge glow for unified selection frames.
 pub fn selection_glow(stroke: Color, dark: bool, blur: f32, alpha_dark: f32, alpha_light: f32) -> Shadow {
+    if crate::theme::wireframe() {
+        return Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 0.0, color: Color::TRANSPARENT, inset: false };
+    }
     Shadow {
         x: 0.0,
         y: 0.0,

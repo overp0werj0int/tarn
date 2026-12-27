@@ -4,9 +4,9 @@ events: key:f@0.2 key:Down@0.4 key:Down@0.55 key:Down@0.7 key:Right+alt@0.9 key:
 expect: selected: board-head:10736194977767075865
 expect: rect:board-title-row: ~[10.0, 57.0, 166.0, 26.0] +-8.0
 expect: rect:board-title-body: present
-expect: rect:board-head:10736194977767075865: ~[16.0, 133.0, 272.0, 32.0] +-4.0
-expect: rect:board-selection: ~[16.0, 133.0, 272.0, 32.0] +-4.0
-expect: rect:board-card:10970523120207857643: ~[16.0, 173.0, 272.0, 126.5] +-4.0
+expect: rect:board-head:10736194977767075865: [16.0, 142.0, 272.0, 32.0]
+expect: rect:board-selection: [16.0, 142.0, 272.0, 32.0]
+expect: rect:board-card:10970523120207857643: [16.0, 182.0, 272.0, 128.5]
 expect: rect:board-subs:10970523120207857643: present
 expect: rect:board-folded-col:10856064137881781609: present
 expect: rect:board-folded-ticks:10856064137881781609: present

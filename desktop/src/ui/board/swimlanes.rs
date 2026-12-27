@@ -249,11 +249,8 @@ pub(super) fn swimlanes_board_row(
             )
             .child(
                 row()
-                    .pin(Some(-outer_pad), Some(0.0), None, None)
+                    .pin(Some(0.0), Some(0.0), None, None)
                     .h(lane_h)
-                    // Shift the 24 pt chevron target left by 6 pt so its 12 pt glyph sits flush on
-                    // `outer_pad` and the `#tag` label aligns with column headers and cards.
-                    .pl((outer_pad - space::PX_6).max(0.0))
                     .pr(space::PX_8)
                     .center_y()
                     .fill(c.bg)

@@ -4,10 +4,10 @@ state: {"mode": "map", "left_open": false, "right_open": false}
 size: 1280x800
 events: hover:10,10@0.0
 at: 2.0
-expect: rect:map-card:5: [640.0, 272.0, 586.0, 114.0]
-expect: rect:map-diagram:5: [658.0, 290.0, 550.0, 78.0]
+expect: rect:map-card:5: [640.0, 271.5, 586.0, 114.0]
+expect: rect:map-diagram:5: [658.0, 289.5, 550.0, 78.0]
 expect: text:map-diagram:5: 'Invite Install Daily'
-expect: rect:map-card:10: [640.0, 425.5, 300.0, 132.0]
+expect: rect:map-card:10: [640.0, 425.0, 300.0, 132.0]
 expect: rect:map-diagram:10: None
 --- before
 # Flow

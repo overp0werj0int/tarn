@@ -12,7 +12,6 @@ mod dense;
 mod drag;
 mod header;
 mod lens;
-mod radial;
 mod strips;
 mod swimlanes;
 mod tags;
@@ -302,12 +301,6 @@ pub(super) fn board(v: V) -> El {
         editable,
         done_col_heading,
     };
-
-    if model.has_headings()
-        && let Some(kind) = crate::board_radial::RadialKind::from_layout(board_layout)
-    {
-        return radial::radial_board(&rc, &doc, &model, kind);
-    }
 
     let lanes = swimlanes_on
         .then(|| model.swimlanes(&t, filters, &ordered_tags))
@@ -881,62 +874,6 @@ pub(in crate::ui) fn layout_schematic(p: &'static crate::theme::Pal, l: board::L
                         let bar = if i == 1 && j == 0 { accent } else { muted.alpha(0.6) };
                         shape = shape.rounded_rect([cx + 3.0 * sx, card_y + 3.4 * sy, col_w - 8.0 * sx, 2.2 * sy], 1.0 * sw, bar);
                     }
-                }
-            }
-            board::Layout::Dither => {
-                let spec = crate::board_radial::RadialSpec::new(crate::board_radial::RadialKind::Dither, 4, 5);
-                let scale = (ph - 8.0) / (spec.rings[0] * 2.0);
-                let map_pt = |[x, y]: [f32; 2]| [pw * 0.5 + (x - spec.cx) * scale, ph * 0.5 + (y - spec.cy) * scale];
-                for (r_idx, &r) in spec.rings.iter().take(4).enumerate() {
-                    let rv = r * scale;
-                    let segs = (24 - r_idx * 4).max(10);
-                    let col_ink = if r_idx == 0 { ink.alpha(0.75) } else { muted.alpha(0.65) };
-                    for k in 0..segs {
-                        let a0 = (k as f32 / segs as f32) * std::f32::consts::TAU;
-                        let a1 = ((k as f32 + 0.45) / segs as f32) * std::f32::consts::TAU;
-                        shape = shape.line(
-                            [pw * 0.5 + rv * a0.cos(), ph * 0.5 + rv * a0.sin()],
-                            [pw * 0.5 + rv * a1.cos(), ph * 0.5 + rv * a1.sin()],
-                            1.0,
-                            LineCap::Butt,
-                            col_ink,
-                        );
-                    }
-                }
-                for (a, b) in spec.spokes() {
-                    shape = shape.line(map_pt(a), map_pt(b), 0.85, LineCap::Butt, muted.alpha(0.5));
-                }
-                let core: Vec<[f32; 2]> = spec.ring_contour(4, 24).into_iter().map(map_pt).collect();
-                shape = shape.fill(core, ink);
-                for (idx, (ring, sec)) in [(0, 0), (0, 2), (1, 1), (1, 4), (2, 3)].into_iter().enumerate() {
-                    let pt = map_pt(spec.slot_pos(ring, sec, 0, 1));
-                    let fill = if idx == 2 { accent } else { ink };
-                    shape = shape.rect([pt[0] - 3.5 * sw, pt[1] - 1.8 * sw, 7.0 * sw, 3.6 * sw], fill);
-                }
-            }
-            board::Layout::Amoeba => {
-                let spec = crate::board_radial::RadialSpec::new(crate::board_radial::RadialKind::Amoeba, 4, 5);
-                let scale = (ph - 8.0) / (spec.rings[0] * 2.25);
-                let map_pt = |[x, y]: [f32; 2]| [pw * 0.5 + (x - spec.cx) * scale, ph * 0.5 + (y - spec.cy) * scale];
-                for r_idx in 0..4 {
-                    let contour: Vec<[f32; 2]> = spec.ring_contour(r_idx, 32).into_iter().map(map_pt).collect();
-                    let dot_ink = if r_idx == 0 { ink.alpha(0.8) } else { muted.alpha(0.7) };
-                    for pt in contour {
-                        shape = shape.line(pt, [pt[0] + 0.01, pt[1]], 1.3, LineCap::Round, dot_ink);
-                    }
-                }
-                for (a, b) in spec.spokes() {
-                    shape = shape.line(map_pt(a), map_pt(b), 0.75, LineCap::Round, muted.alpha(0.45));
-                }
-                let core: Vec<[f32; 2]> = spec.ring_contour(4, 28).into_iter().map(map_pt).collect();
-                shape = shape.fill(core, accent);
-                for (ring, sec) in [(0, 0), (0, 3), (1, 1), (2, 2)] {
-                    let pt = map_pt(spec.slot_pos(ring, sec, 0, 1));
-                    shape = shape.rounded_rect(
-                        [pt[0] - 4.0 * sw, pt[1] - 2.0 * sw, 8.0 * sw, 4.0 * sw],
-                        2.0 * sw,
-                        ink,
-                    );
                 }
             }
             board::Layout::Dense => {

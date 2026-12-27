@@ -36,18 +36,14 @@ pub fn is_kanban_text(src: &str) -> bool {
 pub enum Layout {
     #[default]
     Columns,
-    Dither,
-    Amoeba,
     Dense,
     Strips,
     Lens,
 }
 
 impl Layout {
-    pub const ALL: [Layout; 6] = [
+    pub const ALL: [Layout; 4] = [
         Layout::Columns,
-        Layout::Dither,
-        Layout::Amoeba,
         Layout::Dense,
         Layout::Strips,
         Layout::Lens,
@@ -57,8 +53,6 @@ impl Layout {
     pub fn word(self) -> &'static str {
         match self {
             Layout::Columns => "columns",
-            Layout::Dither => "dither",
-            Layout::Amoeba => "amoeba",
             Layout::Dense => "dense",
             Layout::Strips => "strips",
             Layout::Lens => "lens",
@@ -68,8 +62,6 @@ impl Layout {
     pub fn name(self) -> &'static str {
         match self {
             Layout::Columns => "Columns",
-            Layout::Dither => "Dither",
-            Layout::Amoeba => "Amoeba",
             Layout::Dense => "Dense",
             Layout::Strips => "Strips",
             Layout::Lens => "Lens",
@@ -82,16 +74,12 @@ impl Layout {
         Layout::ALL.into_iter().find(|l| l.word().eq_ignore_ascii_case(trimmed))
     }
 
-    pub fn is_radial(self) -> bool {
-        matches!(self, Layout::Dither | Layout::Amoeba)
-    }
-
     pub fn supports_swimlanes(self) -> bool {
-        !self.is_radial()
+        true
     }
 
     /// True when this layout renders user-folded columns (rails or collapsed groups).
-    /// Radial layouts and Lens manage stage compression themselves and never fold columns.
+    /// Lens manages stage compression itself and never folds columns.
     pub const fn supports_col_fold(self) -> bool {
         matches!(self, Layout::Columns | Layout::Dense | Layout::Strips)
     }
@@ -102,13 +90,12 @@ impl Layout {
             Layout::Columns | Layout::Dense => NavTopology::Columns,
             Layout::Strips => NavTopology::VerticalList,
             Layout::Lens => NavTopology::Spatial2D,
-            Layout::Dither | Layout::Amoeba => NavTopology::Radial2D,
         }
     }
 
     /// True when cards in this layout are arranged in two dimensions.
     pub const fn is_2d(self) -> bool {
-        matches!(self.nav_topology(), NavTopology::Spatial2D | NavTopology::Radial2D)
+        matches!(self.nav_topology(), NavTopology::Spatial2D)
     }
 }
 
@@ -121,8 +108,6 @@ pub enum NavTopology {
     VerticalList,
     /// 2D spatial card layout inside a stage, flanked by adjacent stages (Lens).
     Spatial2D,
-    /// 2D radial workflow canvas (Dither, Amoeba).
-    Radial2D,
 }
 
 /// Cardinal direction for 2D spatial cursor movement.

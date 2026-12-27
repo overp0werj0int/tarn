@@ -1470,16 +1470,14 @@ impl App {
     }
 
     /// A trackpad's fingers landed (Wayland hold gesture): stops every active 2D viewport coast
-    /// (Map, Canvas, Radial Board, and any mounted canvas card views) and opens the 50 ms boost
+    /// (Map, Canvas, and any mounted canvas card views) and opens the 50 ms boost
     /// window, matching Rune's built-in flings.
     pub fn touchpad_hold(&mut self) {
         let now = self.now.get();
         self.map.viewport.touchpad_hold(now);
-        self.board.radial_viewport.touchpad_hold(now);
         self.canvas.viewport.touchpad_hold(now);
         for slot in self.view_slots.values_mut() {
             slot.map.viewport.touchpad_hold(now);
-            slot.board.radial_viewport.touchpad_hold(now);
         }
     }
 

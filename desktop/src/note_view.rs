@@ -444,11 +444,6 @@ impl App {
                 .glide
                 .map(|g| (g.to.pan, g.to.zoom))
                 .or_else(|| self.map.views.get(note).filter(|v| v.user_zoomed).map(|v| (v.pan, v.zoom))),
-            ViewId::Card(_) if *mode == Mode::Board => self
-                .board
-                .radial_cam
-                .get(note)
-                .map(|c| (c.pan, c.zoom)),
             _ => None,
         };
 
@@ -465,10 +460,6 @@ impl App {
                         .or_else(|| self.map.views.get(note).map(|v| (v.pan, v.zoom)))
                 }).flatten();
                 Some((cam, zoomed))
-            }
-            ViewId::Card(_) if *mode == Mode::Board => {
-                let cam = self.board.radial_cam.get(note).map(|c| (c.pan, c.zoom));
-                Some((cam, cam.is_some()))
             }
             _ => None,
         };
@@ -621,24 +612,13 @@ impl App {
                 (ViewId::Card(n.id.clone()), n.file.clone().unwrap_or_default(), m, l, z, pan)
             })
             .collect();
-        for (id, rel, mode, layout, saved_z, saved_pan) in specs {
+        for (id, _rel, mode, _layout, saved_z, _saved_pan) in specs {
             let slot = self.view_slots.entry(id).or_default();
-            if let Some(z) = saved_z {
-                let is_radial_board = mode == Mode::Board
-                    && matches!(layout, Some(ViewLayout::Board(board::Layout::Dither | board::Layout::Amoeba)));
-                if is_radial_board {
-                    if !rel.is_empty() && !slot.board.radial_cam.contains_key(&rel) {
-                        let cam = crate::board_app::RadialCamera {
-                            pan: saved_pan.unwrap_or([0.0, 0.0]),
-                            zoom: z.clamp(0.4, 2.5),
-                        };
-                        slot.board.radial_live_pan.set(cam.pan);
-                        slot.board.radial_live_zoom.set(cam.zoom);
-                        slot.board.radial_cam.insert(rel, cam);
-                    }
-                } else if mode != Mode::Map && slot.reader.text_zoom.is_none() {
-                    slot.reader.text_zoom = Some(z.clamp(0.5, 2.5));
-                }
+            if let Some(z) = saved_z
+                && mode != Mode::Map
+                && slot.reader.text_zoom.is_none()
+            {
+                slot.reader.text_zoom = Some(z.clamp(0.5, 2.5));
             }
         }
     }
@@ -662,12 +642,8 @@ impl App {
         layout: Option<ViewLayout>,
     ) -> Option<f32> {
         let style = crate::canvas_app::CanvasNodeStyle::from_node_with_sketchy(node, self.settings().canvas_sketchy);
-        let is_radial_board = mode == Mode::Board
-            && matches!(
-                layout,
-                Some(ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba))
-            );
-        let view_zoom = if mode == Mode::Map || is_radial_board {
+        let _ = layout;
+        let view_zoom = if mode == Mode::Map {
             1.0
         } else {
             self.view_slots
@@ -684,7 +660,7 @@ impl App {
         }
     }
 
-    /// Ticks active mounted note views on the current canvas (drag settle, glides, radial throw,
+    /// Ticks active mounted note views on the current canvas (drag settle, glides,
     /// inline undo expiry) and applies any deferred cross-note navigation from a clicked link.
     pub fn poll_canvas_views(&mut self, t: f64, tx: &mut rune::Tx) -> bool {
         let mut changed = self.flush_pending_view_nav(tx);
@@ -709,7 +685,6 @@ impl App {
                 // Skip idle Column Board cards that have no active drag, fold glide, hold, or
                 // inline undo timer to avoid redundant per-tick `in_view` context swaps.
                 if mode == Mode::Board
-                    && matches!(layout, None | Some(ViewLayout::Board(_)) if !matches!(layout, Some(ViewLayout::Board(l)) if l.is_radial()))
                     && let Some(slot) = self.view_slots.get(&id)
                     && slot.board.fold_glide.is_none()
                     && slot.board.new_column.is_none()
@@ -1213,9 +1188,6 @@ impl App {
             }
             if let Some(fc) = slot.board.folded_cols.remove(from) {
                 slot.board.folded_cols.insert(to.to_string(), fc);
-            }
-            if let Some(rc) = slot.board.radial_cam.remove(from) {
-                slot.board.radial_cam.insert(to.to_string(), rc);
             }
             if let Some(c) = slot.board.composer.as_mut()
                 && c.rel == from

@@ -299,7 +299,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
         }));
     }
     if has && s.mode == Mode::Board && !s.active_locked() {
-        v.push(cmd("Choose board layout…", "board.layout", CmdIcon::Layout, &["radial", "dither", "amoeba", "kanban layout", "columns"], |s, tx| s.open_layouts(tx)));
+        v.push(cmd("Choose board layout…", "board.layout", CmdIcon::Layout, &["kanban layout", "columns", "dense", "strips", "lens"], |s, tx| s.open_layouts(tx)));
         v.push(cmd("Add board column", "", CmdIcon::Plus, &["new column", "kanban column", "list"], |s, tx| s.board_start_add_column(tx)));
     }
     if has {

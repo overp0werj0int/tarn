@@ -2,10 +2,10 @@ In Dense (A4) Zen mode, selecting a column header clears its WIP rail below, fol
 state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
 events: key:Down@0.15 key:Right+alt@0.35 key:Left@0.55 key:Down@0.7 key:Backspace@0.9 key:c@1.15 type:Created_dense_#ui@1.35 key:Enter@2.2 key:Enter@2.4 key:Escape@2.7 key:Right@2.9 key:Up@3.05 key:Up@3.2 key:f@3.4 key:Right@3.6 key:Up@3.75 key:f@3.95 key:f@4.15 key:Left@4.35 key:Left@4.55 key:Up@4.7 key:Up@4.85 key:s+cmd@5.0
 expect: selected: board-head:10736194977767075865
-expect: rect:board-head:10736194977767075865: ~[22.0, 99.0, 219.0, 32.0] +-4.0
-expect: rect:board-selection: ~[22.0, 99.0, 219.0, 32.0] +-4.0
-expect: rect:board-dense-wip:10736194977767075865: ~[22.0, 131.0, 219.0, 16.0] +-4.0
-expect: rect:board-dense-wip-rail:10736194977767075865: ~[32.0, 137.0, 199.0, 2.0] +-4.0
+expect: rect:board-head:10736194977767075865: [22.0, 104.0, 219.0, 32.0]
+expect: rect:board-selection: [22.0, 104.0, 219.0, 32.0]
+expect: rect:board-dense-wip:10736194977767075865: [22.0, 136.0, 219.0, 16.0]
+expect: rect:board-dense-wip-rail:10736194977767075865: [32.0, 142.0, 199.0, 2.0]
 expect: rect:board-folded-col:10856064137881781609: present
 expect: rect:board-folded-ticks:10856064137881781609: present
 expect: rect:board-folded-col:3797247949787526136: None

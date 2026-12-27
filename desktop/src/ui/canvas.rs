@@ -11,7 +11,7 @@ use rune::{
 use super::V;
 use super::components::{
     BarAction, Button, CanvasOverview, CanvasOverviewSize, ConnectionDot, Hint, IconButton,
-    IconButtonSize, InputSize, OverviewItem, TOOLBAR_H, ToggleKind, bar_sep, checkbox_box,
+    IconButtonSize, InputSize, MINI_BAR_H, OverviewItem, TOOLBAR_H, ToggleKind, bar_sep, checkbox_box,
     choice_pill, dialog_frame, input_focus_ring_when, input_frame, mini_bar, popup_frame,
     section_header, selection_bar, selection_overlay, toolbar_bar, toolbar_bar_w, toolbar_sep,
 };
@@ -1034,7 +1034,12 @@ pub(super) fn view(v: V) -> El {
         .child(bar_sep(p, "canvas-zoom-sep", 14.0).mx(2.0))
         .child(zoom_icon("canvas-zoom-reset", &RESET, "Zoom 100%", pct_is_100, |s, tx| s.canvas_zoom_reset(tx)))
         .child(zoom_icon("canvas-fit", &FIT, "Fit to view", false, |s, tx| s.canvas_fit_glide(true, tx)));
-    let zoom_bottom = if stack_zoom_hud { space::FLOAT_EDGE + TOOLBAR_H + space::PX_8 } else { space::FLOAT_EDGE };
+    // Vertically center the 28 pt zoom pill with the 40 pt bottom toolbar when side-by-side.
+    let zoom_bottom = if stack_zoom_hud {
+        space::FLOAT_EDGE + TOOLBAR_H + space::PX_8
+    } else {
+        space::FLOAT_EDGE + (TOOLBAR_H - MINI_BAR_H) * 0.5
+    };
     stage = stage.child(
         el().key("canvas-zoom-hud-wrap")
             .pin(None, None, Some(space::FLOAT_EDGE), Some(zoom_bottom))
@@ -1159,7 +1164,6 @@ fn peek_overlay(v: V, pv: &crate::canvas_app::CanvasSideView, sw: f32, sh: f32) 
     let body_h = (ph - 48.0).max(160.0);
     let mut spec = NoteViewSpec::peek(pv.file.clone(), pv.mode, pv.layout, [pw, body_h]);
     if pv.mode != Mode::Map
-        && !matches!(pv.layout, Some(crate::note_view::ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba)))
         && let Some(tz) = v.s.view_slots.get(&crate::note_view::ViewId::Peek).and_then(|sl| sl.reader.text_zoom)
     {
         spec.size_override = Some((v.s.settings().size as f32 * tz).clamp(8.0, 48.0));
@@ -1291,7 +1295,6 @@ fn beside_pane(v: V, bv: &crate::canvas_app::CanvasSideView, bw: f32, sh: f32) -
     let body_h = (sh - 68.0).max(160.0);
     let mut spec = NoteViewSpec::beside(bv.file.clone(), bv.mode, bv.layout, [bw, body_h]);
     if bv.mode != Mode::Map
-        && !matches!(bv.layout, Some(crate::note_view::ViewLayout::Board(crate::board::Layout::Dither | crate::board::Layout::Amoeba)))
         && let Some(tz) = v.s.view_slots.get(&crate::note_view::ViewId::Beside).and_then(|sl| sl.reader.text_zoom)
     {
         spec.size_override = Some((v.s.settings().size as f32 * tz).clamp(8.0, 48.0));
@@ -2264,7 +2267,6 @@ fn hash_card_slot_state(
             let bl = slot.board.layout.borrow();
             bl.view[2].to_bits().hash(h);
             bl.view[3].to_bits().hash(h);
-            bl.radial_scale.to_bits().hash(h);
             (!matches!(slot.board.hold, crate::board_drag::Hold::None)).hash(h);
             slot.board.expanded.get(rel).map_or(0usize, |m| m.len()).hash(h);
             slot.board.folded_cols.get(rel).map_or(0usize, |m| m.len()).hash(h);
@@ -2280,15 +2282,6 @@ fn hash_card_slot_state(
             slot.board.new_column.is_some().hash(h);
             slot.board.composer.is_some().hash(h);
             slot.board.inline_undo.is_some().hash(h);
-            slot.board.radial_legend_expanded.contains(rel).hash(h);
-            if let Some(rc) = slot.board.radial_cam.get(rel) {
-                1u8.hash(h);
-                rc.pan[0].to_bits().hash(h);
-                rc.pan[1].to_bits().hash(h);
-                rc.zoom.to_bits().hash(h);
-            } else {
-                0u8.hash(h);
-            }
         }
         Mode::Preview | Mode::Edit | Mode::Source => {
             slot.reader.text_zoom.map(f32::to_bits).hash(h);

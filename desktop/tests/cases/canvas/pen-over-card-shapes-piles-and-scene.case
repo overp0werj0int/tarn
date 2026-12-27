@@ -7,9 +7,9 @@ events: tap:canvas:Canvases|Board.canvas@0.2 key:p@0.55 drag:420,220>140,60,0.15
 expect: text:canvas-pile-count:p1: '1 note'
 expect: text:canvas-pile-names:p1: 'One'
 expect: filehas:Canvases/Board.canvas="image":"Attachments/pic.png": true
-expect: rect:canvas-ink:k1: [331.55, 298.09, 121.48, 63.06]
-expect: rect:canvas-card:a: [313.0, 319.42, 296.77, 222.58]
-expect: rect:canvas-scene:sc1: [992.78, 369.5, 213.3, 172.5]
+expect: rect:canvas-ink:k1: [331.55, 297.59, 121.48, 63.06]
+expect: rect:canvas-card:a: [313.0, 318.92, 296.77, 222.58]
+expect: rect:canvas-scene:sc1: [992.78, 369.0, 213.3, 172.5]
 --- before
 # One
 

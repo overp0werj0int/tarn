@@ -625,10 +625,14 @@ pub fn outline(v: V) -> El {
     if back.is_empty() {
         list = list.child(text("No notes link here yet.").font(styles::nav(panel::BODY_SMALL, false)).color(c.faint).pl(panel::TEXT_X));
     }
-    let mut footers = vec![counts(v)];
-    if let Some(f) = footer(v, line_col) {
-        footers.push(f);
-    }
+    let footers = if let Some(f) = footer(v, line_col) {
+        // Keep one unified 40 pt footer bar aligned with `side-foot`, placing word/read counts
+        // cleanly at the end of the outline scroll list in Source/Edit mode.
+        list = list.child(counts(v).pt(space::PX_12));
+        vec![f]
+    } else {
+        vec![counts(v)]
+    };
     outline_shell(v, Some(outline_header(v, section_title, boarding, first_key, first_line)), list, footers)
 }
 
@@ -712,6 +716,8 @@ fn attachments_inspector(v: V) -> El {
                 row()
                     .key(format!("insp-detail-{slug}"))
                     .w_full()
+                    .min_h(space::PX_20)
+                    .py(space::PX_2)
                     .gap(space::PX_8)
                     .center_y()
                     .child(text(k).font(mono_style).color(c.faint).w(72.0))

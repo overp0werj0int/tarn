@@ -126,29 +126,6 @@ pub struct BoardLayout {
     pub tag_slot_rel: Option<[f32; 4]>,
     /// Laid-out window rect of the inline new-column draft (`board-new-col`), for smooth reveal.
     pub new_col: Option<[f32; 4]>,
-    /// Window-space origin `[x, y]` of the `900×900` radial reference frame when a radial layout is active.
-    pub radial_origin: [f32; 2],
-    pub radial_scale: f32,
-    pub radial_base_origin: [f32; 2],
-    pub radial_base_center: [f32; 2],
-    pub radial_base_scale: f32,
-    /// Ordered sector tag slots (`Some("ui")` or `None` for untagged) rendered in the radial layout.
-    pub radial_sectors: Vec<Option<String>>,
-}
-
-pub const RADIAL_ZOOM_MIN: f32 = 0.45;
-pub const RADIAL_ZOOM_MAX: f32 = 3.0;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RadialCamera {
-    pub pan: [f32; 2],
-    pub zoom: f32,
-}
-
-impl Default for RadialCamera {
-    fn default() -> Self {
-        Self { pan: [0.0, 0.0], zoom: 1.0 }
-    }
 }
 
 /// Active pointer drag state for reordering a tag row inside the Tags dropdown.
@@ -286,16 +263,6 @@ pub struct BoardState {
     pub hovered_card: Option<NodeId>,
     /// Unfolded subtask row currently hovered by the pointer in Column Kanban layout (`live_only`).
     pub hovered_subtask: Option<NodeId>,
-    pub hovered_radial_card: Option<NodeId>,
-    pub radial_cam: HashMap<String, RadialCamera>,
-    pub radial_pan_drag: Option<[f32; 2]>,
-    pub radial_viewport: crate::viewport::ViewportMotion,
-    pub radial_live_pan: Live<[f32; 2]>,
-    pub radial_live_zoom: Live<f32>,
-    pub radial_scan_rot: Live<f32>,
-    pub radial_breathe_scale: Live<f32>,
-    pub radial_breathe_rot: Live<f32>,
-    pub radial_legend_expanded: HashSet<String>,
     /// Explicitly focused workflow stage column heading `NodeId` per note in `Layout::Lens`.
     pub lens_focus_col: HashMap<String, NodeId>,
 }
@@ -344,16 +311,6 @@ impl Default for BoardState {
             inline_undo: None,
             hovered_card: None,
             hovered_subtask: None,
-            hovered_radial_card: None,
-            radial_cam: HashMap::new(),
-            radial_pan_drag: None,
-            radial_viewport: crate::viewport::ViewportMotion::default(),
-            radial_live_pan: Live::new([0.0, 0.0]),
-            radial_live_zoom: Live::new(1.0),
-            radial_scan_rot: Live::new(0.0),
-            radial_breathe_scale: Live::new(1.0),
-            radial_breathe_rot: Live::new(0.0),
-            radial_legend_expanded: HashSet::new(),
             lens_focus_col: HashMap::new(),
         }
     }
@@ -395,10 +352,6 @@ impl App {
 
     pub fn board_layout(&self) -> board::Layout {
         self.board_layout_of(None)
-    }
-
-    pub fn board_is_radial(&self) -> bool {
-        self.board_layout().is_radial()
     }
 
     /// Resolves the focused column index for `Layout::Lens`:
@@ -513,27 +466,11 @@ impl App {
         self.board_clear_drafts();
         self.board_cancel_hold();
         self.board_clear_hover();
-        self.board.hovered_radial_card = None;
-        self.board.radial_viewport.stop();
-        self.board.radial_pan_drag = None;
-        self.board.radial_live_pan.set([0.0, 0.0]);
-        self.board.radial_live_zoom.set(1.0);
-        if let Some(rel) = self.active.as_deref() {
-            self.board.radial_cam.remove(rel);
-        }
         let (t, _) = self.board_model();
         match board::layout_splice(self.active_text(), layout) {
             Ok(s) => self.board_apply(&t, &s, tx),
             Err(Some(msg)) => self.toast(msg, tx),
             Err(None) => {}
-        }
-    }
-
-    pub fn board_hover_radial_card(&mut self, id: NodeId, inside: bool) {
-        if inside {
-            self.board.hovered_radial_card = Some(id);
-        } else if self.board.hovered_radial_card == Some(id) {
-            self.board.hovered_radial_card = None;
         }
     }
 
@@ -568,161 +505,6 @@ impl App {
         self.board.hovered_subtask.or(self.board.hovered_card)
     }
 
-    pub fn board_radial_camera_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> RadialCamera {
-        self.note_of(view)
-            .and_then(|rel| self.board_of(view).radial_cam.get(rel).copied())
-            .unwrap_or_default()
-    }
-
-    pub fn board_radial_camera(&self) -> RadialCamera {
-        self.board_radial_camera_of(None)
-    }
-
-    pub fn board_radial_set_camera(&mut self, mut cam: RadialCamera) {
-        cam.zoom = cam.zoom.clamp(RADIAL_ZOOM_MIN, RADIAL_ZOOM_MAX);
-        {
-            let mut l = self.board.layout.borrow_mut();
-            let view = l.view;
-            let base_scale = l.radial_base_scale.max(0.5);
-            let base_center = l.radial_base_center;
-            let r_bound = 450.0 * base_scale * cam.zoom;
-            let cx_screen = (base_center[0] * cam.zoom + cam.pan[0]).clamp(-r_bound, view[2].max(320.0) + r_bound);
-            let cy_screen = (base_center[1] * cam.zoom + cam.pan[1]).clamp(-r_bound, view[3].max(240.0) + r_bound);
-            cam.pan = [cx_screen - base_center[0] * cam.zoom, cy_screen - base_center[1] * cam.zoom];
-            l.radial_origin = [
-                view[0] + cam.pan[0] + l.radial_base_origin[0] * cam.zoom,
-                view[1] + cam.pan[1] + l.radial_base_origin[1] * cam.zoom,
-            ];
-            l.radial_scale = base_scale * cam.zoom;
-        }
-        self.board.radial_live_pan.set(cam.pan);
-        self.board.radial_live_zoom.set(cam.zoom);
-        if let Some(rel) = self.active.clone() {
-            self.board.radial_cam.insert(rel, cam);
-        }
-    }
-
-    pub fn board_radial_zoom_about(&mut self, canvas_x: f32, canvas_y: f32, factor: f32, tx: &mut Tx) {
-        if !self.board_editable() || !self.board_is_radial() || !factor.is_finite() || factor <= 0.0 {
-            return;
-        }
-        self.board.radial_viewport.stop();
-        let cam = self.board_radial_camera();
-        let next2d = crate::viewport::Camera2D::new(cam.pan, cam.zoom)
-            .zoom_about([canvas_x, canvas_y], factor, (RADIAL_ZOOM_MIN, RADIAL_ZOOM_MAX));
-        if (next2d.zoom - cam.zoom).abs() < 1e-5 {
-            tx.live_only();
-            return;
-        }
-        let old_pct = (cam.zoom * 100.0).round() as i32;
-        let new_pct = (next2d.zoom * 100.0).round() as i32;
-        self.board_radial_set_camera(RadialCamera { pan: next2d.pan, zoom: next2d.zoom });
-        if old_pct == new_pct {
-            tx.live_only();
-        }
-    }
-
-    pub fn board_radial_zoom_step(&mut self, factor: f32, tx: &mut Tx) {
-        let view = self.board.layout.borrow().view;
-        let cx = if view[2] > 1.0 { view[2] * 0.5 } else { 640.0 };
-        let cy = if view[3] > 1.0 { view[3] * 0.5 } else { 400.0 };
-        self.board_radial_zoom_about(cx, cy, factor, tx);
-    }
-
-    pub fn board_radial_zoom_reset(&mut self, _tx: &mut Tx) {
-        self.board.radial_viewport.stop();
-        self.board.radial_pan_drag = None;
-        self.board_radial_set_camera(RadialCamera::default());
-        if let Some(rel) = self.active.as_deref() {
-            self.board.radial_cam.remove(rel);
-        }
-    }
-
-    pub fn board_radial_wheel(&mut self, e: &rune::WheelEvent, tx: &mut Tx) {
-        if !self.board_editable() || !self.board_is_radial() {
-            return;
-        }
-        let v = self.board.layout.borrow();
-        let extent = [v.view[2].max(320.0), v.view[3].max(240.0)];
-        let scale = v.bounds.screen_scale(self.effective_view_zoom());
-        drop(v);
-        match self.board.radial_viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
-            crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.board_radial_zoom_about(x, y, factor, tx),
-            crate::viewport::WheelOutcome::Pan([dx, dy]) => {
-                let mut cam = self.board_radial_camera();
-                cam.pan[0] += dx;
-                cam.pan[1] += dy;
-                self.board_radial_set_camera(cam);
-                tx.live_only();
-            }
-            crate::viewport::WheelOutcome::Ended => tx.live_only(),
-        }
-    }
-
-    pub fn board_radial_magnify(&mut self, e: &rune::MagnifyEvent, tx: &mut Tx) {
-        self.board_radial_zoom_about(e.x, e.y, 1.0 + e.delta, tx);
-    }
-
-    pub fn board_radial_pan_drag(&mut self, d: &rune::Drag, tx: &mut Tx) {
-        if !self.board_editable() || !self.board_is_radial() || !self.layers.is_empty() {
-            self.board.radial_pan_drag = None;
-            return;
-        }
-        match d.phase {
-            rune::Phase::Down => {
-                self.board.radial_viewport.stop();
-                self.board.radial_pan_drag = Some(self.board_radial_camera().pan);
-                tx.live_only();
-            }
-            rune::Phase::Move => {
-                let Some(start) = self.board.radial_pan_drag else { return };
-                let z = self.board.layout.borrow().bounds.screen_scale(self.effective_view_zoom());
-                let mut cam = self.board_radial_camera();
-                cam.pan = [start[0] + d.dx / z, start[1] + d.dy / z];
-                self.board_radial_set_camera(cam);
-                tx.live_only();
-            }
-            rune::Phase::Up => {
-                self.board.radial_pan_drag = None;
-                tx.live_only();
-            }
-        }
-    }
-
-    pub fn board_radial_double_click(&mut self, tx: &mut Tx) {
-        if !self.board_editable() || !self.layers.is_empty() {
-            return;
-        }
-        let Some(kind) = crate::board_radial::RadialKind::from_layout(self.board_layout()) else {
-            return;
-        };
-        let Some(pt) = tx.press_point() else { return };
-        let (r_origin, r_scale, sectors) = {
-            let l = self.board.layout.borrow();
-            (l.radial_origin, l.radial_scale, l.radial_sectors.clone())
-        };
-        if r_scale <= 1e-4 {
-            return;
-        }
-        let (t, model) = self.board_model();
-        if model.columns.is_empty() {
-            return;
-        }
-        let spec = crate::board_radial::RadialSpec::new(kind, model.columns.len(), sectors.len().max(1));
-        let rp = crate::board_radial::view_to_ref([pt.window_x, pt.window_y], r_origin, r_scale);
-        let dx = rp[0] - spec.cx;
-        let dy = rp[1] - spec.cy;
-        let a = dy.atan2(dx);
-        let dist = dx.hypot(dy) / spec.wobble(a);
-        if dist > spec.rings[0] * 1.08 {
-            return;
-        }
-        let (ring, sector) = spec.cell_at(rp[0], rp[1]);
-        let col_heading = model.columns[ring.min(model.columns.len() - 1)].key_id(&t);
-        let lane = sectors.get(sector).cloned().flatten();
-        self.board_new_card_in_lane(col_heading, lane, tx);
-    }
-
     /// Borrowed expanded parent card `NodeId`s for `view` (zero allocation on view frames).
     pub fn board_expanded_ref_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> &HashSet<NodeId> {
         static EMPTY: std::sync::OnceLock<HashSet<NodeId>> = std::sync::OnceLock::new();
@@ -747,72 +529,8 @@ impl App {
             .is_some_and(|rel| self.board_of(view).header_expanded.contains(rel))
     }
 
-    /// True when the active board's H1 preamble Markdown is unfolded (default folded).
-    pub fn board_header_expanded(&self) -> bool {
-        self.board_header_expanded_of(None)
-    }
-
-    /// True when `view`'s radial top-right Columns legend card is expanded.
-    pub fn board_radial_legend_expanded_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> bool {
-        self.note_of(view)
-            .is_some_and(|rel| self.board_of(view).radial_legend_expanded.contains(rel))
-    }
-
-    /// True when the active radial board's top-right Columns legend card is expanded.
-    pub fn board_radial_legend_expanded(&self) -> bool {
-        self.board_radial_legend_expanded_of(None)
-    }
-
-    /// Sets the active radial board's top-right Columns legend card expanded state explicitly.
-    pub fn board_set_radial_legend_expanded(&mut self, expanded: bool) {
-        let Some(rel) = self.active.clone() else { return };
-        if expanded {
-            self.board.radial_legend_expanded.insert(rel);
-        } else {
-            self.board.radial_legend_expanded.remove(&rel);
-        }
-    }
-
-    /// Toggles the active radial board's top-right Columns legend card, focusing it while open so
-    /// Esc can dismiss it cleanly.
-    pub fn board_toggle_radial_legend(&mut self, tx: &mut Tx) {
-        let Some(rel) = self.active.clone() else { return };
-        let opened = if self.board.radial_legend_expanded.remove(&rel) {
-            false
-        } else {
-            self.board.radial_legend_expanded.insert(rel);
-            true
-        };
-        if opened {
-            tx.focus(self.vk("board-radial-legend-toggle"), tx.by_keys());
-        } else {
-            self.keys_to_note(tx);
-        }
-        tx.animated();
-    }
-
-    /// Toggles the radial board's top-left Header card, focusing it while open so Esc closes it.
-    pub fn board_radial_toggle_header(&mut self, tx: &mut Tx) {
-        if !self.board_editable() {
-            return;
-        }
-        let Some(rel) = self.active.clone() else { return };
-        let opened = if self.board.header_expanded.remove(&rel) {
-            false
-        } else {
-            self.board.header_expanded.insert(rel);
-            true
-        };
-        if opened {
-            tx.focus(self.vk("board-title-fold"), tx.by_keys());
-        } else {
-            self.keys_to_note(tx);
-        }
-        tx.animated();
-    }
-
     /// Borrowed folded column heading `NodeId`s for `view` (zero allocation on view frames).
-    /// Empty in layouts that do not support column folding (Lens, Dither, Amoeba), preserving
+    /// Empty in layouts that do not support column folding (Lens), preserving
     /// stored fold state for when the user switches back to Columns, Dense, or Strips.
     pub fn board_folded_cols_ref_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> &HashSet<NodeId> {
         static EMPTY: std::sync::OnceLock<HashSet<NodeId>> = std::sync::OnceLock::new();
@@ -950,9 +668,8 @@ impl App {
         self.board_clear_multi();
         let t = self.map_tree();
         let model = board::build(&t);
-        let radial = self.board_is_radial();
         let topology = self.board_layout().nav_topology();
-        let expanded = if radial { HashSet::new() } else { self.board_expanded() };
+        let expanded = self.board_expanded();
         let folded = self.board_folded_cols();
         let filters = self.board_filters();
         let tag_order = self.board_ordered_tags(&t, &model);
@@ -964,7 +681,7 @@ impl App {
             }
         };
         let Some(cur) = self.board_selected_index(&t) else { return };
-        if topology == board::NavTopology::VerticalList && !radial {
+        if topology == board::NavTopology::VerticalList {
             let mut flat: Vec<usize> = Vec::new();
             if let Some(ls) = &lanes {
                 for lane in ls {
@@ -1295,7 +1012,7 @@ impl App {
 
     /// Open (non-folded) swimlanes for keyboard navigation when swimlanes are enabled.
     fn board_open_lanes(&self, t: &map::Tree, model: &board::Board, filters: board::BoardFilters<'_>, tag_order: &[String]) -> Option<Vec<board::Swimlane>> {
-        if self.board_is_radial() || !self.board_swimlanes() {
+        if !self.board_swimlanes() {
             return None;
         }
         let folded_lanes = self.board_folded_lanes_ref();
@@ -1891,9 +1608,6 @@ impl App {
         if self.board.header_expanded.remove(from) {
             self.board.header_expanded.insert(to.to_string());
         }
-        if self.board.radial_legend_expanded.remove(from) {
-            self.board.radial_legend_expanded.insert(to.to_string());
-        }
         if let Some(v) = self.board.folded_lanes.remove(from) {
             self.board.folded_lanes.insert(to.to_string(), v);
         }
@@ -1926,8 +1640,7 @@ impl App {
     /// Resolves `MapView::selected` to the currently selected board item index for `view`.
     pub fn board_selected_index_of(&self, view: Option<&crate::note_view::NoteViewSpec>, t: &map::Tree) -> Option<usize> {
         let b = board::build(t);
-        let radial = self.board_layout_of(view).is_radial();
-        let expanded = if radial { HashSet::new() } else { self.board_expanded_ref_of(view).clone() };
+        let expanded = self.board_expanded_ref_of(view).clone();
         let folded = self.board_folded_cols_ref_of(view);
         let filters = self.board_filters_of(view);
         let is_open_col = |ci: usize| !folded.contains(&b.columns[ci].key_id(t));
@@ -2030,7 +1743,7 @@ impl App {
     /// `f` (`board.toggle-fold`): toggles subtask folding on the selected task card(s), or
     /// folds/unfolds the selected column header(s).
     pub fn board_toggle_selected_fold(&mut self, tx: &mut Tx) {
-        if !self.board_editable() || self.board_is_radial() {
+        if !self.board_editable() {
             return;
         }
         let (t, model) = self.board_model();
@@ -2066,7 +1779,7 @@ impl App {
     /// `[` (`board.fold`) / `]` (`board.unfold`): explicitly folds (`fold = true`) or unfolds
     /// (`fold = false`) the selected column header(s) or task card(s)' subtasks.
     pub fn board_set_selected_fold(&mut self, fold: bool, tx: &mut Tx) {
-        if !self.board_editable() || self.board_is_radial() {
+        if !self.board_editable() {
             return;
         }
         let (t, model) = self.board_model();
@@ -2536,7 +2249,7 @@ impl App {
         self.board_clear_multi();
         self.board.composer = None;
         let origin = self.active_text_key().to_owned();
-        let scroll_pending = !self.board_is_radial();
+        let scroll_pending = true;
         if let Some(nc) = self.board.new_column.as_mut() {
             nc.origin = origin;
             nc.edit.focused = true;
@@ -3186,9 +2899,6 @@ impl App {
     /// Smoothly glides the board row and owning column by the least that shows board item `i`
     /// with breathing room (BRD-025, BRD-030), preserving full outer padding on first/last columns.
     pub fn board_scroll_to_item(&mut self, i: usize, t: &map::Tree, tx: &mut Tx) {
-        if self.board_layout().is_radial() {
-            return;
-        }
         let n = &t.nodes[i];
         let is_head = n.parent == Some(map::ROOT) && board::is_heading(t, i);
         let model = board::build(t);
@@ -3379,7 +3089,7 @@ impl App {
         cur: usize,
         next_ci: usize,
     ) -> Option<usize> {
-        let expanded = if self.board_is_radial() { HashSet::new() } else { self.board_expanded() };
+        let expanded = self.board_expanded();
         let filters = self.board_filters();
         let next_col = &model.columns[next_ci];
         let tag_order = self.board_ordered_tags(t, model);
@@ -3647,7 +3357,7 @@ impl App {
         moved: &[usize],
     ) -> Option<NodeId> {
         let col = model.columns.get(src_ci)?;
-        let expanded = if self.board_is_radial() { HashSet::new() } else { self.board_expanded() };
+        let expanded = self.board_expanded();
         let filters = self.board_filters();
         let tag_order = self.board_ordered_tags(t, model);
         let lanes = self.board_open_lanes(t, model, filters, &tag_order);
@@ -4608,7 +4318,7 @@ impl App {
         } else {
             self.board.multi_sel.clear();
         }
-        let expanded = if self.board_is_radial() { HashSet::new() } else { self.board_expanded() };
+        let expanded = self.board_expanded();
         let filters = self.board_filters();
         let tag_order = self.board_ordered_tags(&t, &model);
         let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
@@ -4670,7 +4380,7 @@ impl App {
         let (t, model) = self.board_model();
         let Some(cur) = self.board_selected_index(&t) else { return };
         let Some(ci) = model.find_card_column(cur) else { return };
-        let expanded = if self.board_is_radial() { HashSet::new() } else { self.board_expanded() };
+        let expanded = self.board_expanded();
         let filters = self.board_filters();
         let tag_order = self.board_ordered_tags(&t, &model);
         let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
@@ -4786,7 +4496,7 @@ impl App {
     /// from the mouse-hovered card/subtask in the active column (moving keyboard focus to it) or
     /// from the currently selected item down to the end of the column.
     pub fn board_select_column_down(&mut self, tx: &mut Tx) {
-        if !self.board_editable() || self.board_is_radial() {
+        if !self.board_editable() {
             return;
         }
         let (t, model) = self.board_model();

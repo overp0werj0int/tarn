@@ -40,6 +40,7 @@ pub fn panel(v: V) -> El {
         .w_full()
         .max_w(360.0)
         .mt(56.0)
+        .pb(space::PX_24)
         .gap(space::PX_8)
         .child(icon(&LOCK, 28.0).color(p.mute).mb(space::PX_8))
         .child(label("This note is locked.", styles::title(), p.ink))

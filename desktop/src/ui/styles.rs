@@ -178,20 +178,6 @@ pub fn mono_weight(size: f32, weight: f32, lh: f32) -> TextStyle {
         .features(MONO_FEATURES)
 }
 
-/// Radial board display typeface (`Space Grotesk`, bundled in `assets/fonts/SpaceGrotesk-VF.ttf`).
-pub fn radial_display(size: f32, weight: f32, lh: f32) -> TextStyle {
-    TextStyle::new(size, weight)
-        .family(Family::Named("Space Grotesk"))
-        .lh(lh)
-}
-
-/// Radial board monospace typeface (`IBM Plex Mono`, bundled in `assets/fonts/IBMPlexMono-*.ttf`).
-pub fn radial_mono(size: f32, weight: f32, lh: f32) -> TextStyle {
-    TextStyle::new(size, weight)
-        .family(Family::Named("IBM Plex Mono"))
-        .lh(lh)
-}
-
 /// UI monospace for code blocks, diffs, and inline code (disables ligatures so operators like `->`
 /// stay literal).
 pub fn mono_code(size: f32, lh: f32) -> TextStyle {

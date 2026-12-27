@@ -1,8 +1,8 @@
 //! The "Field Notes" sample folder. Tarn writes it on first launch and on "Restore".
 //!
 //! Includes notes, boards, attachments, and an infinite canvas demonstrating every Tarn mode:
-//! Source, Edit (WYSIWYM), Preview (Default and Typeset), Mind map, Board (Columns, Dither,
-//! Amoeba), Infinite Canvas, and Attachments Gallery.
+//! Source, Edit (WYSIWYM), Preview (Default and Typeset), Mind map, Board (Columns, Dense,
+//! Strips, Lens), Infinite Canvas, and Attachments Gallery.
 
 use std::path::{Path, PathBuf};
 
@@ -64,7 +64,7 @@ Tarn opens a folder of plain Markdown (`.md`) and Canvas (`.canvas`) files on yo
 - **Edit** ({}) renders every block like the preview while keeping the active block editable in place.
 - **Preview** ({}) reads like a page. Press `L` on any note to switch between Default and **Typeset** layout, as in [[On digital typesetting]].
 - **Mind map** ({}) turns headings, lists, and cards into a tidy tree you can edit and fold, as in [[Mind map studio]].
-- **Board** opens any note with `kanban-plugin: board` as Kanban columns or radial **Dither** and **Amoeba** rings. Try [[Release roadmap]] and [[Radial sprint]].
+- **Board** opens any note with `kanban-plugin: board` as Kanban **Columns**, **Dense**, **Strips**, or **Lens** layouts. Try [[Release roadmap]].
 
 ## Space and files
 
@@ -79,7 +79,7 @@ Tarn opens a folder of plain Markdown (`.md`) and Canvas (`.canvas`) files on yo
 - [x] Open this folder
 - [ ] Read [[On digital typesetting]] in Typeset preview
 - [ ] Explore [[Mind map studio]] in Map mode
-- [ ] Drag a card on [[Release roadmap]] or switch to [[Radial sprint]]
+- [ ] Drag a card on [[Release roadmap]] or compare layouts with `L`
 - [ ] Turn on zen mode with {}
 
 > A link to a note that doesn't exist yet, like [[Someday]], creates it when you follow it.
@@ -292,7 +292,7 @@ markmap:
 - **Edit** (`Ctrl+Shift+E`) — live WYSIWYM prose
 - **Preview** (`Ctrl+P`) — Default & Typeset reading
 - **Mind map** (`Ctrl+M`) — tidy tree on a zoomable canvas
-- **Board** — Kanban columns, Dither & Amoeba rings
+- **Board** — Kanban columns, Dense, Strips & Lens layouts
 
 ## Editing Loop
 
@@ -401,56 +401,9 @@ Everything between feature freeze and the v1.0 release. Architecture notes live 
 ## Done
 
 - [x] #eng Infinite `.canvas` files with live note cards
-- [x] #design Radial Dither and Amoeba board layouts
+- [x] #design Dense, Strips, and Lens board layouts
 - [x] #eng Attachments Gallery with unlinked filter
 - [x] #eng Local MCP server (stdio and HTTP)
-"
-            .into(),
-        ),
-        (
-            "Boards/Radial sprint.md",
-            "---
-kanban-plugin: board
-kanban-layout: amoeba
-title: Radial Sprint
-tags:
-  - board
-  - radial
----
-
-# Radial Sprint
-
-Concentric rings by priority, angular sectors by `#tag`. Press `L` to compare **Amoeba**, **Dither**, and **Columns** on the same Markdown file.
-
-## Now
-
-- [ ] #editor Table editing
-- [ ] #canvas Story Paths
-- [ ] #typeset Sidenotes
-- [ ] #design Dark contrast
-
-## Next
-
-- [ ] #editor Smart quotes
-- [ ] #canvas Snap guides
-- [ ] #sync Chunked sync
-- [ ] #typeset PDF export
-- [ ] #design Sector keys
-
-## Later
-
-- [ ] #sync Folder rules
-- [ ] #canvas Pen ink
-- [ ] #editor Fold presets
-- [ ] #design Omarchy UI
-
-## Shipped
-
-- [x] #editor WYSIWYM
-- [x] #canvas Live cards
-- [x] #typeset Tufte layout
-- [x] #sync S3 crypto
-- [x] #design 14 themes
 "
             .into(),
         ),
@@ -465,7 +418,7 @@ Crisp winter morning. Spent an hour revising [[On slow software]] in Zen mode, t
 Laid out the release notes on `Canvases/Studio overview.canvas` with [[Release roadmap]] and [[Mind map studio]] open side by side.
 
 - [x] Review [[System diagrams]] pipeline charts
-- [ ] Finish the [[Radial sprint]] layout pass #todo
+- [ ] Review [[Release roadmap]] layout pass #todo
 - [ ] Cut two paragraphs from [[On slow software]]
 "
             .into(),

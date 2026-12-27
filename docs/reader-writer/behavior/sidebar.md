@@ -220,7 +220,7 @@ layout, or dropped, with why that is safe.
 - **SB-121** [adapted: 0013] [verify: geometry] Below 680 pt the same sidebar opens as the drawer over the page's left edge, 248 wide, over the scrim, sliding in from the edge. The title bar and the window corner stay live, and the drawer closes as today (kept: `ui::drawer`, `App::drop_stale_layers`).
 - **SB-122** [adapted: 0013] [verify: script] In the drawer, a row, tab or result that shows a note closes the drawer and gives the note the keyboard, even when that note showed already. Folding an outline, folding a section and dragging a tab or the handle keep the drawer open (kept: KEY-98, `lists::opener`).
 - **SB-123** [adapted: 0013] [verify: geometry] The toast, its Undo and the notice centre in the part of the note area the drawer leaves, which takes the sidebar's 248 pt (kept: `reader::foot_room`).
-- **SB-124** [adapted: 0013] [verify: geometry] The page leans by the docked sidebar's 249 pt, its width and its line, as PAGE-25 and PAGE-26 say. The width is unchanged, so the column does not move (kept: PAGE-25, PAGE-26).
+- **SB-124** [adapted: 0013] [verify: geometry] With the docked sidebar's 248 pt frame beside `main-frame`, the reading column stays symmetrically centred inside `main-frame` (PAGE-25, PAGE-26).
 
 ## Edge cases
 

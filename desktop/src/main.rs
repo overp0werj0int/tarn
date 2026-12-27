@@ -8,7 +8,6 @@ mod app;
 mod attachments;
 pub(crate) use tarn_core::blocks;
 pub(crate) use tarn_core::board;
-pub(crate) use tarn_core::board_radial;
 pub(crate) use tarn_core::disk_sync;
 mod board_app;
 mod board_drag;
@@ -241,6 +240,7 @@ fn run_probe_worker() {
             touched_keys.push(k.clone());
         }
         motion::set(false);
+        theme::refresh_wireframe();
 
         let result = rune::render::Gpu::try_from_wgpu(
             base_gpu.instance.clone(),
@@ -261,6 +261,7 @@ fn run_probe_worker() {
 
 fn main() {
     crash::install_panic_hook();
+    theme::refresh_wireframe();
     if std::env::args().nth(1).as_deref() == Some("probe-worker") {
         run_probe_worker();
         return;

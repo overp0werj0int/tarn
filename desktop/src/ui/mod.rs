@@ -60,7 +60,7 @@ pub(super) fn main_edge_scroll_fade_top(top_width: f32) -> rune::ScrollFade {
 }
 
 /// Standardized 4-sided edge fade (`left`, `top`, `right`, `bottom`) for non-scrolling 2D pan/zoom
-/// main-area viewports (`Map`, `Canvas`, `Radial Board`), matching [`main_edge_scroll_fade`].
+/// main-area viewports (`Map`, `Canvas`), matching [`main_edge_scroll_fade`].
 pub(super) fn clip_main_edge_fade(e: El) -> El {
     let w = tokens::space::MAIN_EDGE_FADE;
     e.clip_fade_linear(w, w, w, w)
@@ -388,7 +388,18 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let ac_target = s.ac_target();
     let (caret, caret_view) = match ac_target {
         Some(crate::writer::AcTarget::Sheet) => (cx.caret(crate::sheet::EDITOR), Some([0.0, 0.0, vw, vh])),
-        Some(crate::writer::AcTarget::BoardComposer) => (cx.caret(crate::board_app::COMPOSER_FIELD), cx.layout("board-canvas")),
+        Some(crate::writer::AcTarget::BoardComposer) => {
+            let cr = cx.caret(crate::board_app::COMPOSER_FIELD).map(|cr| {
+                // Anchor vertically to the full `board-composer` card so `ac-pop` clears its
+                // key-hint footer row instead of overlapping `Add` / `Done` hints.
+                if let Some(br) = cx.layout(crate::board_app::COMPOSER) {
+                    [cr[0], br[1], cr[2], br[3]]
+                } else {
+                    cr
+                }
+            });
+            (cr, cx.layout("board-canvas"))
+        }
         Some(crate::writer::AcTarget::MapInline) => {
             let vr = cx.layout("map-canvas");
             let cr = cx.caret(crate::map_app::FIELD).and_then(|cr| {

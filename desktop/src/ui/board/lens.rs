@@ -1377,7 +1377,10 @@ fn lens_neighbor_card(
         .w_full()
         .min_w(0.0);
     let title_box = if full_h > max_h + 1.0 && !has_marks {
-        el().w_full().h(max_h).clip_rounded(0.0).child(title_el)
+        col()
+            .w_full()
+            .child(el().w_full().h(max_h).clip_rounded(0.0).child(title_el))
+            .child(super::super::components::overflow_dots_row(rc.key(&format!("board-card-more:{cid}")), c.faint))
     } else {
         title_el
     };
