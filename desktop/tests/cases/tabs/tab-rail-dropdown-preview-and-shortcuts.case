@@ -1,13 +1,13 @@
-Rail pill groups hidden tabs by folder, reveals Close Hidden Tabs on open/hover, lifts the hovered row's rail line to 18 pt, and shows the real Canvas-card 232 pt preview card beside the dropdown.
+Rail pill groups hidden tabs by folder, reveals Close Hidden Tabs on open/hover, lifts the hovered row's rail line to 14 pt, and shows the real Canvas-card 232 pt preview card beside the dropdown.
 note: Root.md
 state: {"mode": "preview", "left_open": true, "right_open": false}
 events: tap:dir:Tarn@0.08 tap:dir:Journal@0.16 'tap:file:Tarn|Kanban board demo.md@0.24' 'tap:file:Tarn|Typeset demo.md@0.32' 'tap:file:Journal|2026-12-27.md@0.40' key:b+shift+cmd@0.50 tap:tabs-menu-btn@0.65 'hover:tabs-item:tab:Tarn|Kanban board demo.md@0.80'
 at: 1.25
-expect: rect:tabs-rail: [{any}, {any}, {any}, 32.0]
+expect: rect:tabs-rail: [{any}, {any}, {any}, 24.0]
 expect: rect:tabs-rail-close-all: [{any}, {any}, 24.0, 24.0]
 expect: rect:tabs-menu: [{any}, {any}, 276.0, {any}]
 expect: rect:tabs-preview-card: [{any}, {any}, 232.0, 180.0]
-expect: rect:rail-line:tab:Tarn|Kanban board demo.md: [{any}, {any}, 3.0, 18.0]
+expect: rect:rail-line:tab:Tarn|Kanban board demo.md: [{any}, {any}, 2.5, 14.0]
 expect: rect:tabs-group:Tarn: [{any}]
 expect: rect:tabs-shortcut:tab:Tarn|Kanban board demo.md: [{any}]
 --- before

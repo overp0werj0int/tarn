@@ -37,7 +37,7 @@ The file and wire contracts are:
 The desktop app uses one state struct and a view function, in the style of the Elm
 architecture.
 
-- `App` in `desktop/src/app.rs` holds all state: the open folder, the open notes (`tabs` + `tab_bar` in `desktop/src/tabs.rs`, rendered by `desktop/src/ui/tabs.rs` as one active `176 × 32 pt` hover-extending pill tab plus a folder-coloured rail pill opening the folder-grouped hidden-tabs dropdown `MenuOf::OpenTabs` with sidebar-style curved branching, a Close Hidden Tabs `×`, and a real Canvas-card scaled hover preview in Folder and Zen modes, and on the Open shelf in Note mode), editors, settings,
+- `App` in `desktop/src/app.rs` holds all state: the open folder, the open notes (`tabs` + `tab_bar` in `desktop/src/tabs.rs`, rendered by `desktop/src/ui/tabs.rs` as one active `176 × 24 pt` borderless hover-extending pill tab plus a `24 pt` borderless folder-coloured rail pill opening the folder-grouped hidden-tabs dropdown `MenuOf::OpenTabs` with sidebar-style curved branching, a Close Hidden Tabs `×`, and a real Canvas-card scaled hover preview in Folder and Zen modes, and on the Open shelf in Note mode), editors, settings,
   dialogs and sync status. The actions that change state are methods on `App`.
 - `ui::view` in `desktop/src/ui/mod.rs` turns `&App` into a Rune element tree. It runs again
   for every frame. The builders in `desktop/src/ui/` only read state. They get it wrapped in

@@ -6,7 +6,7 @@ at: 1.30
 expect: text:crumb-file: 'Alpha'
 expect: rect:tabs-menu: None
 expect: rect:tabs-rail: None
-expect: rect:tab-pill:tab:Alpha.md: [{any}, {any}, 176.0, 32.0]
+expect: rect:tab-pill:tab:Alpha.md: [{any}, {any}, 176.0, 24.0]
 expect: rect:tab-pill:tab:Beta.md: None
 --- before
 # Alpha

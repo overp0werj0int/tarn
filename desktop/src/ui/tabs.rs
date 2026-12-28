@@ -34,16 +34,16 @@ pub(super) const TAB_REST_W: f32 = 176.0;
 const TAB_MIN_W: f32 = 108.0;
 /// Maximum expanded width of the hovered tab pill so it never crushes right-side controls.
 const TAB_EXPAND_MAX_W: f32 = 440.0;
-/// Height of the active pill tab and rail pill (`32 pt` = `size::CONTROL_DIALOG`, centered in 40 pt bar).
-const TAB_H: f32 = size::CONTROL_DIALOG;
+/// Height of the active pill tab and rail pill (`24 pt` = `size::CONTROL_BAR`, matching `mode-menu-btn`).
+const TAB_H: f32 = size::CONTROL_BAR;
 /// Fixed width of the centered folder/note separator slot (`/` at rest, `|` on hover) so the note
 /// title never shifts horizontally on hover when the folder is not truncated.
 const SEP_SLOT_W: f32 = 10.0;
 
-/// Rail line dimensions.
-const RAIL_LINE_W: f32 = 3.0;
-const RAIL_LINE_H_REST: f32 = 12.0;
-const RAIL_LINE_H_HOT: f32 = 18.0;
+/// Rail line dimensions (proportioned for the 24 pt borderless rail pill).
+const RAIL_LINE_W: f32 = 2.5;
+const RAIL_LINE_H_REST: f32 = 10.0;
+const RAIL_LINE_H_HOT: f32 = 14.0;
 const RAIL_MAX_LINES: usize = 24;
 
 /// Dropdown and preview card dimensions.
@@ -112,8 +112,7 @@ fn folder_color_hot(p: &Pal, base: Color, bg: Color) -> Color {
 
 /// Opaque raised pill surface for the hovered expanded tab.
 fn expanded_pill_bg(p: &Pal) -> Color {
-    let t = if p.dark { 0.08 } else { 0.04 };
-    mix(p.bg, p.ink, t)
+    Highlight::active_hover_fill_on(p, p.bg)
 }
 
 /// Computes the truncated `(folder, name)` strings that fit within `avail` points inside a rest
@@ -195,10 +194,9 @@ fn expanded_tab_natural_width(
     let name_style = styles::control_medium();
     let gap = space::PX_2;
     let close_sep_w = border::HAIRLINE + 2.0 * space::PX_2;
-    // Pad (4+4) + border (2) + copy (24) + gap + name + gap + close_seg(sep + gap + close(24))
-    let mut w = 2.0 * space::PX_4
-        + 2.0 * border::CONTROL
-        + size::CONTROL_BAR
+    // copy (24) + gap + name + gap + spacer + gap + close_seg(sep + gap + close(24))
+    let mut w = size::CONTROL_BAR
+        + gap
         + gap
         + gap
         + close_sep_w
@@ -224,7 +222,7 @@ fn expanded_tab_natural_width(
     } else {
         rune::text::measure(&meta.name, &[], name_style, None).0.ceil() + 2.0 * space::PX_4
     };
-    (w + nw + 2.0).ceil()
+    (w + nw).ceil()
 }
 
 /// Main tab strip mounted on the left side of the title bar (and Zen floating top-left bar):
@@ -277,7 +275,6 @@ pub(super) fn tab_bar(v: V) -> El {
     } else {
         rest_w
     };
-    let pad_close_to_right = is_expanded && natural_exp < rest_w;
 
     let mut strip = row()
         .key("tab-bar")
@@ -289,7 +286,7 @@ pub(super) fn tab_bar(v: V) -> El {
         .role("tablist")
         .label("Open tabs");
 
-    let pill = active_tab_pill(v, active_tab, &meta, is_expanded, width, pad_close_to_right);
+    let pill = active_tab_pill(v, active_tab, &meta, is_expanded, width);
     if s.note_mode() {
         let note_pill = Button::pill(p, "note-mode-pill", "Single file")
             .sm()
@@ -372,7 +369,7 @@ fn tab_sep_slot(p: &Pal, key: String, is_expanded: bool) -> El {
                 .center()
                 .opacity(if is_expanded { 1.0 } else { 0.0 })
                 .opacity_motion(fade)
-                .child(bar_sep(p, "tab-sep-line", 14.0)),
+                .child(bar_sep(p, "tab-sep-line", 12.0)),
         )
 }
 
@@ -386,7 +383,6 @@ fn active_tab_pill(
     meta: &TabMeta,
     is_expanded: bool,
     width: f32,
-    pad_close_to_right: bool,
 ) -> El {
     let p = v.p;
     let s = v.s;
@@ -411,13 +407,13 @@ fn active_tab_pill(
     let acc = Roles::readable_on(p.acc, pill_bg_opaque, 3.2);
     let copy_btn = IconButton::new(p, "copy-path", &icons::COPY, "Copy full path")
         .size(IconButtonSize::Sm)
-        .inner_radius()
         .aria_label("Copy full path")
         .tint(acc, acc)
         .focus_stop()
         .keeps_text_selection()
         .no_window_drag()
-        .on_press(super::titlebar::act(|s, tx| s.copy_path(tx)));
+        .on_press(super::titlebar::act(|s, tx| s.copy_path(tx)))
+        .radius(radius::PILL);
 
     let folder_style = styles::control();
     let name_style = styles::control_medium();
@@ -429,12 +425,11 @@ fn active_tab_pill(
         let sep_total = if meta.tab_folder.is_empty() { 0.0 } else { SEP_SLOT_W + 2.0 * space::PX_2 };
         let target_pad = if meta.tab_folder.is_empty() { 8.0 } else { 16.0 };
         let avail = (width
-            - 2.0 * space::PX_4
-            - 2.0 * border::CONTROL
             - size::CONTROL_BAR
             - space::PX_2
             - sep_total
-            - target_pad)
+            - target_pad
+            - space::PX_8)
             .max(24.0);
         tab_fit(&meta.tab_folder, &meta.name, avail, folder_style, name_style)
     };
@@ -443,13 +438,12 @@ fn active_tab_pill(
         .key(format!("tab-pill:{}", tab.key()))
         .w(width)
         .h(TAB_H)
-        .px(space::PX_4)
+        .pl(0.0)
+        .pr(if is_expanded { 0.0 } else { space::PX_8 })
         .gap(space::PX_2)
         .center_y()
         .radius(radius::PILL)
         .fill(pill_bg)
-        .border(border::CONTROL, Highlight::active_border(p))
-        .border_layout()
         .role("tab")
         .a11y_selected(true)
         .label(if meta.tab_folder.is_empty() {
@@ -576,13 +570,10 @@ fn active_tab_pill(
 
     // 5. Trailing `| ×` close segment appended only on hover without shifting earlier children.
     if is_expanded {
-        if pad_close_to_right {
-            inner = inner.child(el().grow(1.0).min_w(0.0));
-        }
+        inner = inner.child(el().grow(1.0).min_w(0.0));
         let close_tab = tab.clone();
         let close_btn = IconButton::new(p, format!("tab-close:{}", tab.key()), &icons::CLOSE, "Close tab")
             .size(IconButtonSize::Sm)
-            .inner_radius()
             .aria_label("Close tab")
             .focus_stop()
             .keeps_text_selection()
@@ -591,13 +582,14 @@ fn active_tab_pill(
                 s.close_layers(tx);
                 s.close_shelved(&close_tab);
                 s.reconcile_tab_bar();
-            });
+            })
+            .radius(radius::PILL);
         let close_seg = row()
             .key(format!("tab-close-seg:{}", tab.key()))
             .gap(space::PX_2)
             .center_y()
             .transition(motion::modal_fade(motion::InputSource::Pointer))
-            .child(bar_sep(p, format!("tab-sep-close:{}", tab.key()), 14.0).mx(space::PX_2))
+            .child(bar_sep(p, format!("tab-sep-close:{}", tab.key()), 12.0).mx(space::PX_2))
             .child(close_btn);
         inner = inner.child(close_seg);
     }
@@ -728,7 +720,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
     };
 
     let expand_anim = motion::tab_expand_anim();
-    let mut lines_row = row().key("tabs-rail-lines").gap(group_gap).center_y().h(20.0);
+    let mut lines_row = row().key("tabs-rail-lines").gap(group_gap).center_y().h(16.0);
     let mut drawn = 0usize;
     for g in &model.groups {
         if drawn >= RAIL_MAX_LINES {
@@ -777,8 +769,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
 
     let trigger = Button::ghost(p, "tabs-menu-btn", "")
         .sm()
-        .compact_px(space::PX_4)
-        .inner_radius()
+        .compact_px(space::PX_8)
         .leading(lines_row)
         .aria_label("Open hidden tabs")
         .help(tip)
@@ -794,19 +785,16 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
             };
             s.toggle_tabs_menu(pos, tx);
         })
+        .radius(radius::PILL)
         .no_window_drag();
 
     let mut pill = row()
         .key("tabs-rail")
         .modal_exempt(menu_open)
         .h(TAB_H)
-        .pl(space::PX_6)
-        .pr(if show_close_hidden { space::PX_4 } else { space::PX_6 })
         .center_y()
         .radius(radius::PILL)
         .fill(pill_bg)
-        .border(border::HAIRLINE, Highlight::active_border(p))
-        .border_layout()
         .frame_motion(expand_anim)
         .no_window_drag()
         .keeps_text_selection()
@@ -822,7 +810,6 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
     if show_close_hidden {
         let close_hidden = IconButton::new(p, "tabs-rail-close-all", &icons::CLOSE, "Close hidden tabs")
             .size(IconButtonSize::Sm)
-            .inner_radius()
             .aria_label("Close hidden tabs")
             .focus_stop()
             .keeps_text_selection()
@@ -835,9 +822,10 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
                     s.close_other_shelved(&keep, tx);
                 }
                 s.reconcile_tab_bar();
-            });
+            })
+            .radius(radius::PILL);
         pill = pill
-            .child(bar_sep(p, "tabs-rail-sep", 14.0).ml(space::PX_6).mr(space::PX_4))
+            .child(bar_sep(p, "tabs-rail-sep", 12.0).mr(space::PX_2))
             .child(close_hidden);
     }
 

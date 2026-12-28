@@ -4,7 +4,7 @@ events: tap:file:Other.md@0.3 tap:tabs-menu-btn@0.75
 expect: rect:shelf: None
 expect: rect:label-shelf: None
 expect: text:label-vault: 'NOTES'
-expect: rect:tab-pill:tab:Other.md: [{any}, {any}, 176.0, 32.0]
+expect: rect:tab-pill:tab:Other.md: [{any}, {any}, 176.0, 24.0]
 expect: rect:tab-pill:tab:Note.md: None
 expect: text:tabs-item:tab:Note.md: 'Note ⌃ 2'
 --- before
