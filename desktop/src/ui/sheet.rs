@@ -93,8 +93,8 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
         .child(el().key("sheet-pad").w_full().py(space::PX_6).child(input))
 }
 
-/// Shared edit-mode footer (problem error line or Esc / Save key hints with right-aligned Modified state).
-fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool, return_to_preview: bool) -> El {
+/// Shared edit-mode footer (problem error line or Save key hint with right-aligned Modified state).
+fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool) -> El {
     let c = Roles::new(v.p);
     let key_of = |id: &str| v.s.keymap.label(id);
     match sh.problem {
@@ -105,13 +105,6 @@ fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool, return_to_preview: bo
             .center_y()
             .child(error_line(v.p, p).grow(1.0)),
         None => {
-            let (cancel, tone) = if armed {
-                ("Again to discard your edit", c.text)
-            } else if return_to_preview {
-                ("Returns to preview", c.faint)
-            } else {
-                ("Cancels", c.faint)
-            };
             let mut hints = row()
                 .key("sheet-keys")
                 .min_h(KEY_ROW)
@@ -119,16 +112,19 @@ fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool, return_to_preview: bo
                 .shrink()
                 .min_w(0.0)
                 .gap(space::PX_12)
-                .center_y()
-                .child(
-                    row()
-                        .gap(space::PX_4)
-                        .center_y()
-                        .child(super::components::kbd(v.p, key_of("sheet.cancel")).key("kbd"))
-                        .child(text(cancel).key("sheet-cancel").font(styles::small()).color(tone).truncate().shrink().min_w(0.0)),
+                .center_y();
+            if armed {
+                hints = hints.child(
+                    text("Press again to discard your edit")
+                        .key("sheet-cancel")
+                        .font(styles::small())
+                        .color(c.text)
+                        .truncate()
+                        .shrink()
+                        .min_w(0.0),
                 );
-            if !armed {
-                hints = hints.child(super::components::key_hint(v.p, key_of("sheet.save"), "Saves", c.faint));
+            } else {
+                hints = hints.child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint));
             }
             if dirty {
                 hints = hints
@@ -630,20 +626,20 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
             .min_w(0.0)
             .gap(space::PX_12)
             .center_y()
-            .child(key_hint(v.p, "e", "Edits", c.faint));
+            .child(key_hint(v.p, "e", "Edit", c.faint));
         if show_status_pill {
-            r = r.child(key_hint(v.p, "x", "Toggles task", c.faint));
+            r = r.child(key_hint(v.p, "x", "Toggle task", c.faint));
         }
         if face.is_some() {
             r = r.child(key_hint(v.p, s.keymap.label("board.tags"), "Tags", c.faint));
         }
         if movable {
             let id = if is_map { "map.move-to-heading" } else { "board.move-to-column" };
-            r = r.child(key_hint(v.p, s.keymap.label(id), "Moves", c.faint));
+            r = r.child(key_hint(v.p, s.keymap.label(id), "Move", c.faint));
         }
-        r.child(key_hint(v.p, s.keymap.label("sheet.cancel"), "Closes", c.faint))
+        r
     } else {
-        edit_footer(v, sh, dirty, armed, card.return_to_preview)
+        edit_footer(v, sh, dirty, armed)
     };
 
     let footer = row()
@@ -758,7 +754,7 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
     // top-right on header or footer hover (`[✓ Save] [× Cancel/Discard]`, `×` rightmost).
     let armed = sh.armed.as_ref().is_some_and(|(_, txt)| *txt == sh.edit.text);
     let (leading_btn, close_btn) = edit_actions(v, sh, dirty, armed);
-    let foot = edit_footer(v, sh, dirty, armed, false);
+    let foot = edit_footer(v, sh, dirty, armed);
 
     let header = row()
         .key("sheet-header")

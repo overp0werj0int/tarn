@@ -949,6 +949,127 @@ def _check_vertical_grid_and_corners(
     return issues
 
 
+def _check_menu_and_keycap_alignment(
+    visible: List[Dict[str, Any]],
+    children_by_parent: Dict[str, List[Dict[str, Any]]],
+    flow_id: str,
+    step_id: str,
+    screenshot: Optional[str],
+) -> List[GeometryIssue]:
+    """Verify menu chevron/keycap shared right-edge alignment and 0 pt ghost keycap chord gaps."""
+    issues: List[GeometryIssue] = []
+
+    # 1. Menu right-edge alignment: in menus without a row carrying BOTH a keycap and a check
+    #    slot (e.g. `MenuOf::Edit`), standalone keycaps and submenu chevrons share one right edge.
+    for el in visible:
+        if el.get("role") != "menu":
+            continue
+        menu_key = el.get("key") or "menu"
+        menu_path = el.get("path") or ""
+        if not menu_path:
+            continue
+        nested_menu_paths = [
+            e.get("path") or ""
+            for e in visible
+            if e.get("role") == "menu" and (e.get("path") or "").startswith(menu_path + "/")
+        ]
+        rows = [
+            e
+            for e in visible
+            if (e.get("path") or "").startswith(menu_path + "/")
+            and not any((e.get("path") or "").startswith(np + "/") for np in nested_menu_paths)
+            and e.get("role") in ("menuitem", "menuitemradio", "menuitemcheckbox")
+        ]
+        if not rows:
+            continue
+        has_mixed_check_and_kbd = False
+        kbd_rights: List[Tuple[str, float]] = []
+        chevron_rights: List[Tuple[str, float]] = []
+        for r_el in rows:
+            rp = r_el.get("path") or ""
+            rk = r_el.get("key") or "row"
+            kids = [e for e in visible if (e.get("path") or "").startswith(rp + "/")]
+            row_kbds = [k for k in kids if k.get("role") == "kbd" and _rect_of(k)]
+            row_slots = [k for k in kids if (k.get("key") or "").startswith("slot:") and _rect_of(k)]
+            if r_el.get("role") in ("menuitemradio", "menuitemcheckbox") and row_kbds and row_slots:
+                has_mixed_check_and_kbd = True
+                break
+            if row_slots and r_el.get("expanded") is not None:
+                sr = _rect_of(row_slots[-1])
+                if sr:
+                    chevron_rights.append((rk, sr[0] + sr[2]))
+            elif row_kbds and not row_slots:
+                kr = _rect_of(row_kbds[-1])
+                if kr:
+                    kbd_rights.append((rk, kr[0] + kr[2]))
+        if has_mixed_check_and_kbd or not kbd_rights or not chevron_rights:
+            continue
+        ref_k, ref_r = kbd_rights[0]
+        for ck, cr in chevron_rights:
+            delta = abs(cr - ref_r)
+            if delta > 1.0:
+                issues.append(
+                    GeometryIssue(
+                        severity="P1",
+                        category="symmetry",
+                        check="menu_chevron_keycap_right_align",
+                        key=f"{menu_key}:{ck}",
+                        flow_id=flow_id,
+                        step_id=step_id,
+                        screenshot=screenshot,
+                        message=(
+                            f"in {menu_key}, chevron {ck} right edge ({cr:.1f}pt) differs from "
+                            f"keycap {ref_k} right edge ({ref_r:.1f}pt) by {delta:.1f}pt"
+                        ),
+                        magnitude_pt=round(delta, 1),
+                        metrics={"chevron_right": round(cr, 1), "kbd_right": round(ref_r, 1)},
+                    )
+                )
+
+    # 2. Ghost keycap intra-chord 0 pt gap check (exclude opt-in `gallery-kbd-surface` specimen).
+    for el in visible:
+        if el.get("role") != "kbd":
+            continue
+        kkey = el.get("key") or ""
+        if "surface" in kkey:
+            continue
+        kids = children_by_parent.get(el.get("path") or "", [])
+        caps = [
+            (k.get("key") or "", _rect_of(k))
+            for k in kids
+            if (k.get("key") or "").startswith("cap-") and _rect_of(k)
+        ]
+        # Only check directly adjacent cap-i and cap-(i+1) pairs (skip across sep-j).
+        for idx in range(len(caps) - 1):
+            k1, r1 = caps[idx]
+            k2, r2 = caps[idx + 1]
+            try:
+                i1 = int(k1.split("-", 1)[1])
+                i2 = int(k2.split("-", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            if i2 != i1 + 1 or not r1 or not r2:
+                continue
+            gap = r2[0] - (r1[0] + r1[2])
+            if abs(gap) > 0.5:
+                issues.append(
+                    GeometryIssue(
+                        severity="P1",
+                        category="padding",
+                        check="ghost_kbd_zero_gap",
+                        key=kkey or (el.get("label") or "kbd"),
+                        flow_id=flow_id,
+                        step_id=step_id,
+                        screenshot=screenshot,
+                        message=f"ghost keycap {el.get('label')!r} has {gap:.1f}pt gap between {k1} and {k2} (expected 0pt)",
+                        magnitude_pt=round(abs(gap), 1),
+                        metrics={"gap": round(gap, 2)},
+                    )
+                )
+
+    return issues
+
+
 def analyze_tree(
     els: Tree,
     viewport: Tuple[int, int],
@@ -965,6 +1086,7 @@ def analyze_tree(
     issues.extend(_check_vertical_grid_and_corners(visible, viewport, flow_id, step_id, screenshot))
     issues.extend(_check_overflows(visible, clip_by_path, children_by_parent, viewport, flow_id, step_id, screenshot))
     issues.extend(_check_sibling_and_overlay_collisions(visible, clip_by_path, children_by_parent, viewport, flow_id, step_id, screenshot))
+    issues.extend(_check_menu_and_keycap_alignment(visible, children_by_parent, flow_id, step_id, screenshot))
     return issues
 
 

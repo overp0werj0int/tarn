@@ -319,13 +319,13 @@ fn shade(v: V, key: &str) -> El {
 }
 
 /// Stroke width of inactive tree connecting lines (`0.5 px`).
-const GUIDE_W: f32 = 0.5;
+pub(in crate::ui) const GUIDE_W: f32 = 0.5;
 /// Stroke width of the active connecting path from top folder to open file (`1.0 px`).
 const GUIDE_ACTIVE_W: f32 = 1.0;
 /// Smooth quarter-circle bend radius where a vertical trunk turns into a child row.
-const GUIDE_BEND_R: f32 = 6.0;
+pub(in crate::ui) const GUIDE_BEND_R: f32 = 6.0;
 /// Horizontal reach from a parent folder's icon centre toward its child row.
-const GUIDE_REACH: f32 = 10.5;
+pub(in crate::ui) const GUIDE_REACH: f32 = 10.5;
 
 /// True when the ancestor folder at level `k` still has another direct child below row `i`.
 fn has_next_sibling_at(depths: &[usize], i: usize, k: usize) -> bool {
@@ -341,7 +341,7 @@ fn has_next_sibling_at(depths: &[usize], i: usize, k: usize) -> bool {
 }
 
 /// Polyline for a smooth circular elbow from `(x, start_y)` curving right to `(x + reach, mid_y)`.
-fn curved_branch(x: f32, start_y: f32, mid_y: f32, bend_r: f32, reach: f32) -> Vec<[f32; 2]> {
+pub(in crate::ui) fn curved_branch(x: f32, start_y: f32, mid_y: f32, bend_r: f32, reach: f32) -> Vec<[f32; 2]> {
     const ARC_STEPS: usize = 8;
     let mut pts = Vec::with_capacity(ARC_STEPS + 3);
     let bend_top = mid_y - bend_r;

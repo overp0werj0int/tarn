@@ -12,7 +12,7 @@ use super::V;
 use super::components::{
     BarAction, Button, CanvasOverview, CanvasOverviewSize, ConnectionDot, Hint, IconButton,
     IconButtonSize, InputSize, MINI_BAR_H, OverviewItem, TOOLBAR_H, ToggleKind, bar_sep, checkbox_box,
-    choice_pill, dialog_frame, input_focus_ring_when, input_frame, mini_bar, popup_frame,
+    choice_pill, dialog_frame, input_frame, mini_bar, popup_frame,
     section_header, selection_bar, selection_overlay, toolbar_bar, toolbar_bar_w, toolbar_sep,
 };
 use super::icons::{
@@ -21,12 +21,13 @@ use super::icons::{
     DOTS_THREE, DRAW_TO_SHAPE, EDGE_ROUND, EDGE_SHARP, EXTERNAL, FILE_PLUS, FILE_TEXT,
     FILL_CROSSHATCH, FILL_HACHURE, FILL_SOLID, FIT, FOLDER, FONT, FONT_SERIF, FRAME_OFF, FRAME_ON,
     HAND, HEAD_ARROW, HEAD_BAR, HEAD_DOT, HEAD_NONE, LAYER_BACK, LAYER_BACKWARD, LAYER_FORWARD,
-    LAYER_FRONT, LINE_SEGMENT, MINIMAP, MINUS, PENCIL, PLAY, PLUS, POLYLINE, RECTANGLE, RESET,
-    ROUGH_ARCHITECT, ROUGH_ARTIST, ROUGH_CARTOONIST, ROWS, SCRIBBLE, SEARCH, SIDEBAR_RIGHT,
-    SLIDERS, STICKY, STROKE_BOLD, STROKE_DASHED, STROKE_DOTTED, STROKE_EXTRA, STROKE_THIN, TRASH,
+    LAYER_FRONT, LAYOUT_RIGHT, LINE_SEGMENT, MINIMAP, MINUS, PENCIL, PLAY, PLUS, POLYLINE,
+    RECTANGLE, RESET, ROUGH_ARCHITECT, ROUGH_ARTIST, ROUGH_CARTOONIST, ROWS, SCRIBBLE, SEARCH,
+    SIDEBAR_RIGHT, SLIDERS, STICKY, STROKE_BOLD, STROKE_DASHED, STROKE_DOTTED, STROKE_EXTRA,
+    STROKE_THIN, TRASH,
 };
 use super::styles::{self, medium, mono, mono_line, sans, scale, weight};
-use super::tokens::{Elevation, Zone, radius, size, space};
+use super::tokens::{Elevation, Zone, border, radius, size, space};
 use crate::app::{App, Mode};
 use crate::canvas::{self, CanvasEdge, CanvasNode};
 use crate::canvas_app::{
@@ -40,113 +41,11 @@ use crate::md;
 use crate::note_view::NoteViewSpec;
 use crate::roles::Roles;
 
-/// Height of the quiet filename header strip on a note/image card.
+/// Height of the lifted block card header strip (`from <Note>` + `Put back`).
 const CARD_HEADER_H: f32 = 28.0;
-
-/// Title bar breadcrumb for an open canvas (`Canvases / <name>`), reusing the shared inline
-/// titlebar rename field (`"rename"`).
-pub(super) fn crumb(v: V) -> El {
-    let p = v.p;
-    let s = v.s;
-    let c = Roles::new(p);
-    let Some(rel) = s.active_canvas() else {
-        return el().key("crumb");
-    };
-    let name = canvas::canvas_name(rel).to_string();
-    let copy_btn = IconButton::new(p, "copy-path", &COPY, "Copy path")
-        .size(IconButtonSize::Sm)
-        .focus_stop()
-        .keeps_text_selection()
-        .no_window_drag()
-        .on_press(super::titlebar::act(|s, tx| s.copy_path(tx)));
-    let folder = text("Canvases")
-        .key("crumb-folder")
-        .font(styles::control())
-        .color(c.faint);
-    let sep = text("/").font(styles::control()).color(c.faint);
-    let title = if let Some(ed) = &s.renaming {
-        let field = super::focus::stop(text_input(ed, styles::control()))
-            .key("rename")
-            .single_line()
-            .w(200.0)
-            .px(space::PX_6)
-            .py(2.0)
-            .color(p.ink)
-            .hint("Canvas name", c.faint)
-            .caret(p.ink, p.sel)
-            .on_edit(|s: &mut App| s.renaming.as_mut().expect("renaming"))
-            .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
-                if crate::keys::esc_again(ev, tx) {
-                    return true;
-                }
-                if ev.mods != Mods::default() {
-                    return false;
-                }
-                match ev.key {
-                    Key::Enter => {
-                        s.commit_rename(tx);
-                        true
-                    }
-                    Key::Escape => {
-                        s.cancel_rename(tx);
-                        true
-                    }
-                    _ => false,
-                }
-            })
-            .on_focus_change(|s: &mut App, focused, _| {
-                if !focused {
-                    s.commit_rename_inline();
-                }
-            });
-        input_focus_ring_when(
-            row()
-                .key("rename-wrap")
-                .h(size::CONTROL_BAR)
-                .center_y()
-                .radius(radius::CONTROL)
-                .fill(p.bg)
-                .border(1.0, p.line)
-                .child(field),
-            p,
-            ed.focused,
-        )
-        .no_window_drag()
-    } else {
-        Button::ghost(p, "crumb-file", name)
-            .sm()
-            .zone(Zone::Chrome)
-            .leading(icon(&CANVAS, 13.0).color(c.dim))
-            .focus_stop()
-            .keeps_text_selection()
-            .on_press(|s: &mut App, tx| s.start_rename(tx))
-            .no_window_drag()
-    };
-    let mut crumb_row = row()
-        .key("crumb")
-        .gap(space::PX_4)
-        .center_y()
-        .role("toolbar")
-        .label("Canvas path")
-        .focus_group()
-        .child(copy_btn)
-        .child(folder)
-        .child(sep);
-    // Stage 8: clickable ancestor trail when zoomed/stepped inside a nested canvas.
-    for (depth, (anc_rel, _)) in s.canvas.canvas_stack.iter().enumerate() {
-        let anc_name = canvas::canvas_name(anc_rel).to_string();
-        crumb_row = crumb_row
-            .child(
-                Button::ghost(p, format!("crumb-anc-{depth}"), anc_name)
-                    .sm()
-                    .zone(Zone::Chrome)
-                    .on_press(move |s: &mut App, tx: &mut Tx| s.canvas_leave_nested(Some(depth), tx))
-                    .no_window_drag(),
-            )
-            .child(text("/").font(styles::control()).color(c.faint));
-    }
-    crumb_row.child(title)
-}
+/// Floating filename pill height (`24 pt`) and vertical clearance (`8 pt`) above a canvas file card.
+const CARD_PILL_H: f32 = size::CONTROL_BAR;
+const CARD_PILL_GAP: f32 = space::PX_8;
 
 /// Top-bar tools for a canvas tab (`Play` when a path exists, `Undo` when history is non-empty).
 pub(super) fn layout_tools(v: V, mut r: El) -> El {
@@ -245,7 +144,7 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
         return el().w_full().h_full().fill(p.bg);
     };
     let cam = s.canvas_camera();
-    let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.03 } else { 0.025 });
+    let bg = p.bg;
 
     let mut world = el()
         .key("canvas-export-world")
@@ -316,7 +215,7 @@ pub(super) fn view(v: V) -> El {
     if !live_ok {
         s.sync_canvas_live(cam);
     }
-    let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.03 } else { 0.025 });
+    let bg = p.bg;
 
     // Visible world bounding box + cull margin (`N1`, `S1`, `MF4`):
     // Cull at EVERY card count ("Only cards near the visible area and large enough to read are
@@ -634,7 +533,7 @@ pub(super) fn view(v: V) -> El {
         }
     }
 
-    // 3. Lines layer: auto-drawn [[wikilinks]], user-drawn edges + labels, and live connect rubber-band.
+    // 3. Lines layer: user-drawn & path edges + labels, lifted trails, and live connect rubber-band.
     // Lines render behind cards (`paint_order(8)` < card `paint_order(10)`), while edge labels sit above.
     let (lines_el, edge_labels) = build_edges_layer(v, doc, &folded_hidden, &node_map, base_hash, "canvas-lines");
     world = world.child(lines_el);
@@ -2171,7 +2070,7 @@ fn push_dashed_bezier(
     s
 }
 
-/// Builds the vector `Shape` for all visible canvas lines (auto wikilinks + user edges + trails home
+/// Builds the vector `Shape` for all visible canvas lines (user/path edges + trails home
 /// + live drag) plus interactive label/midpoint pills for user-drawn edges. Every arrow attaches
 ///   directly to the card's cardinal `ConnectionDot` ports (`route_bezier`), so scrolling or zooming
 ///   inside a card never shifts its connectivity arrows.
@@ -2376,22 +2275,7 @@ fn build_edges_layer(
 
     let build_shape = || -> Shape {
         let mut shape = Shape::new();
-        // 1. Auto-drawn [[wikilink]] lines between notes currently on the canvas (`S18`: cached per vault epoch).
-        if s.canvas.show.note_links {
-            let link_col = c.accent.alpha(if p.dark { 0.55 } else { 0.45 });
-            for (from_id, to_id, _) in s.canvas_wikilinks_with_lines() {
-                if folded_hidden.contains(&from_id) || folded_hidden.contains(&to_id) {
-                    continue;
-                }
-                let (Some(&a), Some(&b)) = (node_map.get(from_id.as_str()), node_map.get(to_id.as_str())) else {
-                    continue;
-                };
-                let (p0, p1, c0, c1) = route_bezier(a, b);
-                (shape, _) = push_bezier_arrow(shape, p0, c0, c1, p1, 1.5, link_col);
-            }
-        }
-
-        // 1b. Stage 6: Faint dashed trails home from lifted cards back to their source note cards.
+        // 1. Stage 6: Faint dashed trails home from lifted cards back to their source note cards.
         if s.canvas.show.lifted_blocks {
             let trail_col = c.faint.alpha(if p.dark { 0.55 } else { 0.65 });
             for lifted in &doc.nodes {
@@ -2487,7 +2371,6 @@ fn build_edges_layer(
         let mut h = std::collections::hash_map::DefaultHasher::new();
         base_hash.hash(&mut h);
         s.canvas.doc_gen.hash(&mut h);
-        s.canvas.show.note_links.hash(&mut h);
         s.canvas.show.lifted_blocks.hash(&mut h);
         s.canvas.show.drawn_lines.hash(&mut h);
         s.canvas.selected_edge.hash(&mut h);
@@ -2499,12 +2382,6 @@ fn build_edges_layer(
             n.y.to_bits().hash(&mut h);
             n.width.to_bits().hash(&mut h);
             n.height.to_bits().hash(&mut h);
-        }
-        if s.canvas.show.note_links {
-            for (f, t, _) in s.canvas_wikilinks_with_lines() {
-                f.hash(&mut h);
-                t.hash(&mut h);
-            }
         }
         rune::memo(lines_key, h.finish(), move || {
             rune::canvas(build_shape())
@@ -2667,8 +2544,38 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         c.bg
     };
 
+    let card_radius = if style.edges == CanvasEdges::Sharp {
+        0.0
+    } else if is_sticky {
+        4.0
+    } else {
+        radius::DIALOG
+    };
+    let inner_radius = (card_radius - rest_border_w).max(0.0);
+
+    let file_pill_title: Option<String> = (node.kind == "file")
+        .then(|| node.file.as_deref().unwrap_or(""))
+        .and_then(|rel| {
+            if md::is_image(rel) {
+                Some(
+                    std::path::Path::new(rel)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or(rel)
+                        .to_string(),
+                )
+            } else if is_note_path(rel)
+                && s.files().contains_key(rel)
+                && (node.blocks().is_none() || s.canvas_lifted_map_branch_node_id(node).is_some())
+            {
+                Some(rel.to_string())
+            } else {
+                None
+            }
+        });
+
     let inner = match node.kind.as_str() {
-        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in, style, card_fill, base_hash),
+        "file" => file_card_body(v, node, doc, nw, nh, zoom, stepped_in, inner_radius, style, card_fill, base_hash),
         "text" => text_card_body(v, node, nw, nh, zoom, style, base_hash),
         "shape" => shape_card_body(v, node, nw, nh, zoom, style, base_hash),
         "ink" => ink_card_body(v, node, nw, nh, style, base_hash),
@@ -2693,13 +2600,6 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     let id_drag = id.clone();
     let id_menu = id.clone();
 
-    let card_radius = if style.edges == CanvasEdges::Sharp {
-        0.0
-    } else if is_sticky {
-        4.0
-    } else {
-        radius::FIELD
-    };
     let active_outline = (active_outline_w > 0.0).then(|| {
         el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .radius(card_radius)
@@ -2718,8 +2618,8 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         .paint_order(if stepped_in { 25 } else { 10 })
         .child(
             el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .radius(card_radius)
-                .clip_rounded(if is_shape_or_ink { 0.0 } else { card_radius })
+                .radius(inner_radius)
+                .clip_rounded(if is_shape_or_ink { 0.0 } else { inner_radius })
                 .child(inner),
         )
         .children(active_outline);
@@ -2731,7 +2631,7 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     let mut card = if is_frameless {
         card_base
     } else {
-        Elevation::Card.apply(card_base, p, 1.0)
+        Elevation::Popup.apply(card_base, p, 1.0)
     };
 
     // When NOT stepped in (and not inline-editing a text card), clicking selects, double-clicking
@@ -2784,7 +2684,9 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
         }
     }
 
-    if let Some(n) = step_num {
+    if let Some(title) = file_pill_title {
+        card = card.child(card_filename_pill(v, &id, &title, nw, step_num, stepped_in, draw_or_pan_tool));
+    } else if let Some(n) = step_num {
         card = card.child(
             el().key(format!("canvas-step-badge:{id}"))
                 .pin(Some(-8.0), Some(-8.0), None, None)
@@ -2805,6 +2707,92 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     card
 }
 
+/// Floating filename pill mounted directly above a canvas file/image card (`canvas-head:{id}`).
+/// When the card belongs to a Story Path (`step_num`), its concentric `16 × 16` step number circle
+/// sits inside the pill's left edge (`4 pt` inset inside `24 pt` pill -> exact `12 - 4 = 8 pt`
+/// concentric radius).
+fn card_filename_pill(
+    v: V,
+    id: &str,
+    title: &str,
+    nw: f32,
+    step_num: Option<usize>,
+    stepped_in: bool,
+    draw_or_pan_tool: bool,
+) -> El {
+    let p = v.p;
+    let c = Roles::new(p);
+    let pill_bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.05 } else { 0.03 });
+    let mut pill = row()
+        .key(format!("canvas-head:{id}"))
+        .pin(Some(0.0), Some(-(CARD_PILL_H + CARD_PILL_GAP)), None, None)
+        .h(CARD_PILL_H)
+        .max_w(nw)
+        .radius(radius::PILL)
+        .fill(pill_bg)
+        .border(border::HAIRLINE, c.hairline)
+        .border_layout()
+        .center_y()
+        .paint_order(32);
+
+    if let Some(n) = step_num {
+        pill = pill
+            .pl(space::PX_4)
+            .pr(space::PX_10)
+            .gap(space::PX_6)
+            .child(
+                el().key(format!("canvas-step-badge:{id}"))
+                    .size(16.0, 16.0)
+                    .radius(8.0)
+                    .fill(c.accent)
+                    .center()
+                    .child(
+                        text(n.to_string())
+                            .font(sans(scale::CAPTION, weight::SEMIBOLD).features(styles::INTER_FEATURES_TNUM))
+                            .color(p.on_acc),
+                    ),
+            );
+    } else {
+        pill = pill.px(space::PX_10);
+    }
+
+    pill = pill.child(
+        text(title.to_string())
+            .font(sans(scale::SMALL, weight::MEDIUM))
+            .color(if stepped_in { c.accent } else { c.dim })
+            .truncate()
+            .shrink()
+            .min_w(0.0),
+    );
+
+    if !draw_or_pan_tool {
+        let id_drag = id.to_string();
+        if stepped_in {
+            pill = pill.on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
+                s.canvas_card_drag(&id_drag, d, tx);
+            });
+        } else {
+            let id_press = id.to_string();
+            let id_dbl = id.to_string();
+            let id_menu = id.to_string();
+            pill = pill
+                .on_press(move |s: &mut App, tx: &mut Tx| {
+                    s.canvas_card_press(&id_press, tx.mods().shift, tx);
+                })
+                .on_double_press(move |s: &mut App, tx: &mut Tx| {
+                    s.canvas_card_double_press(&id_dbl, tx);
+                })
+                .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
+                    s.canvas_card_drag(&id_drag, d, tx);
+                })
+                .on_secondary_press(move |s: &mut App, at, tx: &mut Tx| {
+                    s.canvas_open_card_menu(&id_menu, (at.x, at.y), tx);
+                });
+        }
+    }
+    pill
+}
+
 /// Renders a `type: "file"` card: live note (Source/Edit/Preview/Map/Board), image, attachment,
 /// or missing-note recovery card (always rendered live at every zoom level; no LOD swap).
 #[allow(clippy::too_many_arguments)]
@@ -2816,6 +2804,7 @@ fn file_card_body(
     nh: f32,
     zoom: f32,
     stepped_in: bool,
+    inner_radius: f32,
     style: CanvasNodeStyle,
     card_fill: Color,
     base_hash: u64,
@@ -2840,9 +2829,8 @@ fn file_card_body(
             .vault
             .as_ref()
             .and_then(|vault| s.images.file(&vault.path.join(rel)));
-        let header = card_header_bar(v, &node.id, &display_name, None, stepped_in);
         let box_w = (nw - 16.0).max(24.0);
-        let box_h = (nh - CARD_HEADER_H - 16.0).max(24.0);
+        let box_h = (nh - 16.0).max(24.0);
         let body = if let Some(img) = img_opt
             && let Some([iw, ih]) = img.size().filter(|[w, h]| *w > 0 && *h > 0)
         {
@@ -2850,18 +2838,16 @@ fn file_card_body(
             let w = (iw as f32 * k).round().clamp(1.0, box_w);
             let h = (ih as f32 * k).round().clamp(1.0, box_h);
             el().w_full()
-                .grow(1.0)
-                .shrink()
-                .min_h(0.0)
+                .h_full()
                 .center()
                 .child(el().pixels(img.pixels()).size(w, h).role("img").label(display_name))
         } else {
             el().w_full()
-                .grow(1.0)
+                .h_full()
                 .center()
                 .child(text(display_name).font(sans(scale::CONTROL, weight::REGULAR)).color(c.faint))
         };
-        return col().w_full().h_full().child(header).child(body);
+        return body;
     }
 
     // Stage 9: Dedicated PDF file card (`Objects.dc.html`: PDF badge, filename, page count, Open).
@@ -3011,7 +2997,7 @@ fn file_card_body(
 
     // Live Tarn note view (`Source`, `Edit`, `Preview`, `Map`, `Board` in any layout!).
     let (mode, layout) = node_view_and_layout(node);
-    let view_h = (nh - CARD_HEADER_H).max(40.0);
+    let view_h = nh.max(40.0);
     let mut spec = NoteViewSpec::card(node.id.clone(), rel.to_string(), mode, layout, [nw, view_h]);
     spec.zoom = zoom;
     spec.interactive = stepped_in;
@@ -3047,7 +3033,6 @@ fn file_card_body(
         }
     }
 
-    let header = card_header_bar(v, &node.id, rel, Some(mode), stepped_in);
     let host_key = format!("canvas-live-host:{}", node.id);
     let live_view = if stepped_in {
         el().key(host_key)
@@ -3097,10 +3082,9 @@ fn file_card_body(
     let mut body = el()
         .key(format!("canvas-body:{}", node.id))
         .w_full()
-        .grow(1.0)
-        .shrink()
-        .min_h(0.0)
-        .clip_rounded(0.0)
+        .h_full()
+        .radius(inner_radius)
+        .clip_rounded(inner_radius)
         .on_layout_tx(move |s: &mut App, rect, tx| {
             s.canvas_record_card_body_origin(&id_orig, [rect[0], rect[1]], tx);
         })
@@ -3109,11 +3093,7 @@ fn file_card_body(
         body = body.inert();
     }
 
-    col()
-        .w_full()
-        .h_full()
-        .child(header)
-        .child(body)
+    body
 }
 
 /// Renders a Stage 6 lifted block/section card (`from <Note>` + `Put back` + real Preview lines,
@@ -3306,49 +3286,6 @@ fn lifted_card_body(
         .child(header)
         .child(el().w_full().h(1.0).fill(c.hairline))
         .child(body)
-}
-
-/// Quiet top header strip on a canvas card (`Film brief.md` + optional view/layout chip).
-fn card_header_bar(v: V, id: &str, title: &str, mode: Option<Mode>, stepped_in: bool) -> El {
-    let p = v.p;
-    let c = Roles::new(p);
-    let id_drag = id.to_string();
-    let id_pick = id.to_string();
-    let header_bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.04 } else { 0.02 });
-    let mut bar = row()
-        .key(format!("canvas-head:{id}"))
-        .w_full()
-        .h(CARD_HEADER_H)
-        .px(space::PX_10)
-        .gap(space::PX_6)
-        .center_y()
-        .fill(header_bg)
-        .border_sides([0.0, 0.0, 1.0, 0.0], c.hairline.alpha(0.65))
-        .border_layout()
-        .child(
-            text(title.to_string())
-                .font(sans(scale::SMALL, weight::MEDIUM))
-                .color(if stepped_in { c.accent } else { c.dim })
-                .truncate()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0),
-        );
-    if stepped_in {
-        bar = bar.on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
-            s.canvas_card_drag(&id_drag, d, tx);
-        });
-    }
-    if let Some(m) = mode {
-        bar = bar.child(
-            Button::ghost(p, format!("canvas-view-btn:{id}"), mode_label(m))
-                .sm()
-                .on_press(move |s: &mut App, tx: &mut Tx| {
-                    s.canvas_open_layout_picker(&id_pick, tx);
-                }),
-        );
-    }
-    bar
 }
 
 /// Renders a `type: "text"` card: inline `text_input` when editing, else rendered Tarn Markdown
@@ -4295,6 +4232,37 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
             .filter(|n| CanvasNodeStyle::is_formattable(n))
             .collect();
 
+        if selected_nodes.len() == 1
+            && let Some(&n) = selected_nodes.first()
+            && n.kind == "file"
+            && let Some(rel) = n.file.as_deref().filter(|r| is_note_path(r))
+            && s.files().contains_key(rel)
+            && (n.blocks().is_none() || s.canvas_lifted_map_branch_node_id(n).is_some())
+        {
+            let (mode, _) = node_view_and_layout(n);
+            let mode_glyph = super::titlebar::MODES
+                .iter()
+                .find(|(m, ..)| *m == mode)
+                .map_or(&LAYOUT_RIGHT, |(_, _, g, _)| *g);
+            let sr = s.canvas.stage_rect.get();
+            let bar_right_win = if sr[2] > 1.0 { sr[0] + sr[2] - popout_right } else { v.vw - popout_right };
+            let bar_top_win = if sr[3] > 1.0 { sr[1] + top_y } else { v.shell_frame().bar_bottom() + top_y };
+            let layouts_open = s.layers.iter().any(|o| matches!(o.layer, crate::layer::Layer::Layouts))
+                && s.canvas.picker_node.as_deref() == Some(n.id.as_str());
+            let nid_view = n.id.clone();
+            rail = rail.child(fmt_icon_btn(
+                p,
+                "canvas-fmt-view",
+                mode_glyph,
+                format!("View & layout ({})", mode_label(mode)),
+                Some(ToggleKind::AccentSwitch(layouts_open)),
+                move |s, tx| {
+                    s.canvas.format_sub = None;
+                    s.canvas_open_layout_picker_from_bar(&nid_view, [bar_right_win, bar_top_win], tx);
+                },
+            ));
+        }
+
         if let Some(&first) = formattable.first() {
             let style = CanvasNodeStyle::from_node_with_sketchy(first, s.settings().canvas_sketchy);
             let is_open_line = |n: &CanvasNode| {
@@ -4742,21 +4710,26 @@ fn link_card_body(v: V, node: &CanvasNode, _nw: f32, _nh: f32, _zoom: f32) -> El
         )
 }
 
-/// Renders a Stage 8 `type: "canvas"` nested canvas miniature (`Path.dc.html`), with automatic
-/// cycle protection so a self-containing canvas renders as a clean link card.
-fn nested_canvas_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
+/// Reusable miniature preview of any `.canvas` file (`s.canvas_nested_mini`), shared between
+/// Stage 8 nested canvas cards and the tab dropdown preview card.
+pub(super) fn nested_canvas_miniature(
+    v: V,
+    rel: &str,
+    key: String,
+    preview_w: f32,
+    preview_h: f32,
+    cycle_key: Option<String>,
+) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
-    let rel = node.file.as_deref().unwrap_or("");
-    let name = canvas::canvas_name(rel).to_string();
-    let is_cycle = s.canvas_is_cycle(rel);
-    let preview_h = (nh - 34.0).max(52.0);
-    let preview_w = (nw - 12.0).max(60.0);
     let table_bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.07 } else { 0.04 });
 
-    let miniature = if is_cycle {
-        el().key(format!("canvas-nested-cycle:{}", node.id))
+    if let Some(ckey) = cycle_key
+        && s.canvas_is_cycle(rel)
+    {
+        return el()
+            .key(ckey)
             .w_full()
             .h(preview_h)
             .radius(radius::CONTROL)
@@ -4768,8 +4741,10 @@ fn nested_canvas_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
                     .font(sans(scale::SMALL, weight::REGULAR))
                     .color(c.faint)
                     .wrap(),
-            )
-    } else if let Some(rects) = s.canvas_nested_mini(rel) {
+            );
+    }
+
+    if let Some(rects) = s.canvas_nested_mini(rel) {
         let mut sh = Shape::new();
         if !rects.is_empty() {
             let mut min_x = f32::MAX;
@@ -4803,7 +4778,7 @@ fn nested_canvas_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
                 sh = sh.rounded_rect([x, y, w, h], 2.0, col);
             }
         }
-        el().key(format!("canvas-nested-mini:{}", node.id))
+        el().key(key)
             .w_full()
             .h(preview_h)
             .radius(radius::CONTROL)
@@ -4816,7 +4791,26 @@ fn nested_canvas_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
             .fill(table_bg)
             .center()
             .child(text("Missing canvas").font(sans(scale::SMALL, weight::REGULAR)).color(c.faint))
-    };
+    }
+}
+
+/// Renders a Stage 8 `type: "canvas"` nested canvas miniature (`Path.dc.html`), with automatic
+/// cycle protection so a self-containing canvas renders as a clean link card.
+fn nested_canvas_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32) -> El {
+    let p = v.p;
+    let c = Roles::new(p);
+    let rel = node.file.as_deref().unwrap_or("");
+    let name = canvas::canvas_name(rel).to_string();
+    let preview_h = (nh - 34.0).max(52.0);
+    let preview_w = (nw - 12.0).max(60.0);
+    let miniature = nested_canvas_miniature(
+        v,
+        rel,
+        format!("canvas-nested-mini:{}", node.id),
+        preview_w,
+        preview_h,
+        Some(format!("canvas-nested-cycle:{}", node.id)),
+    );
 
     col()
         .key(format!("canvas-nested:{}", node.id))
@@ -5061,13 +5055,10 @@ pub(super) fn panel(v: V) -> El {
         .child(show_row("canvas-show-lines", "Lines you drew", show.drawn_lines, counts[0], |s| {
             s.canvas.show.drawn_lines = !s.canvas.show.drawn_lines;
         }))
-        .child(show_row("canvas-show-links", "Links between notes", show.note_links, counts[1], |s| {
-            s.canvas.show.note_links = !s.canvas.show.note_links;
-        }))
-        .child(show_row("canvas-show-lifted", "Lifted blocks", show.lifted_blocks, counts[2], |s| {
+        .child(show_row("canvas-show-lifted", "Lifted blocks", show.lifted_blocks, counts[1], |s| {
             s.canvas.show.lifted_blocks = !s.canvas.show.lifted_blocks;
         }))
-        .child(show_row("canvas-show-shapes", "Shapes and stickies", show.shapes_stickies, counts[3], |s| {
+        .child(show_row("canvas-show-shapes", "Shapes and stickies", show.shapes_stickies, counts[2], |s| {
             s.canvas.show.shapes_stickies = !s.canvas.show.shapes_stickies;
         }));
 

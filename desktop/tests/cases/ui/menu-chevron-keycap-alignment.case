@@ -1,0 +1,13 @@
+Menu submenu expansion chevrons align to the same right edge as ghost keycaps (without reserving an extra trailing gutter), and ghost keycap chords have 0 pt gap between split keys.
+note: Note.md
+state: {"mode": "source"}
+at: 1.0
+events: rtap:file:Note.md@0.2
+expect: rect:tree-menu: [{any}]
+expect: rect:menu-export: [{any}, {any}, {any}, 28.0]
+expect: rect:slot:menu-export: [{any}, {any}, 12.0, 16.0]
+expect: rect:slot:menu-move-folder: [{any}, {any}, 12.0, 16.0]
+--- before
+# Hello
+
+Body text.

@@ -56,6 +56,7 @@ mod sheet;
 mod sidebar;
 mod store;
 mod sync;
+mod tabs;
 mod theme;
 mod ui;
 mod vault;
@@ -129,13 +130,14 @@ pub(crate) fn smoothing() -> rune::FontSmoothing {
 }
 
 fn default_smoothing() -> rune::FontSmoothing {
-    // Each platform's browser text, since the design is drawn in a browser.
+    // Each platform's browser text; on Linux use unhinted GPU Slug outlines so TrueType/auto
+    // hinting never squashes or clips monospace glyphs (`iA Writer Mono S`, `IBM Plex Mono`).
     if cfg!(target_os = "macos") {
         rune::FontSmoothing::On
     } else if cfg!(target_os = "windows") {
         rune::FontSmoothing::DirectWrite
     } else {
-        rune::FontSmoothing::HintedGpu
+        rune::FontSmoothing::Slug
     }
 }
 

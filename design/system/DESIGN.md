@@ -117,9 +117,9 @@ radius vocabulary, and hairline border system (while preserving all 15 Tarn colo
 borders and neutral drop shadows across every light and dark Tarn colourscheme (with no hard outer
 black ring shadows): `Toolbar` (`0 2px 4px`, for mini-bars, formatting toolbar, zen pill, toasts,
 tooltips, canvas HUDs), `Card` (`0.5 pt` `border::panel` hairline with zero outer drop shadow for
-embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`0.5 pt` `border::surface`
-hairline + `0 4px 12px` drop shadow for menus, find bar, layout picker,
-top-bar Open tabs dropdown, autocomplete, bloom cards), `Dialog` (`0.5 pt` `border::surface`
+embedded panel cards such as the Note-mode Open tabs shelf), `Popup` (`0.5 pt` `border::surface` hairline + `0 4px 12px` drop shadow for menus, find bar,
+layout picker, top-bar Open tabs dropdown, autocomplete, bloom cards, canvas toolbars, and framed
+canvas cards), `Dialog` (`0.5 pt` `border::surface`
 hairline + `0 4px 32px` shadow for Settings, Lock, Trash, Palette, Help, Edit sheet, Lightbox,
 Peek), `Segment` (`0 1px 2px` for raised active segments and primary CTA buttons), `Knob` (switch
 knob), and `SelectionGlass` (`0 2px 4px`). Docked side panels sit seamlessly on `p.side` with no
@@ -189,9 +189,9 @@ buttons lapse after 2 s in both the edit sheet and Trash.
 | `components/switch.rs` | `switch` | 50 × 28 pill toggle switch with 24 pt `Elevation::Knob` thumb in Settings. |
 | `components/segmented.rs` | `SegmentedSize::{Sm(24), Md(28)}`, `segmented`, `segmented_sm`, `settings_seg`, `settings_seg_literal`, `Seg`, `seg` | Unified segmented controls with a raised `Elevation::Segment` pill on a `p.side` track (Help mode tabs at `Sm`; Settings at `Md`) and a clipped active-ink sweep gliding on `TAB_SLIDE_SPRING` for pointer clicks and snapping instantaneously on keyboard switches (`P-MOT-01`, `P-MOT-04`) and reduced motion. |
 | `components/stepper.rs` | `stepper` | Numeric `− / value / +` stepper composed from `IconButton::text(Sm)` on a `p.side` track (Settings font size). |
-| `components/kbd.rs` | `Keycap` (`.active(bool)`), `kbd`, `kbd_spacer`, `kbd_measure_w`, `key_hint`, `normalize_label` (single `Ctrl+K` golden size) | All `<kbd>` badges and `key + caption` hints across Ctrl-K Palette, Tag Picker, Keyboard Help, Settings → Shortcuts, menus, sidebar, sheets, lightbox, layouts (solid accent `active` cap on the selected layout tile), toasts, and autocomplete. |
+| `components/kbd.rs` | `Keycap` (`KeycapVariant::{Ghost, Surface}`, `.ghost()`, `.surface()`, `.active(bool)`), `KeycapGroup`, `kbd`, `kbd_spacer`, `kbd_measure_w`, `key_hint`, `normalize_label` | All `<kbd>` keycaps (borderless, backgroundless ghost caps with `0 pt` intra-chord gap by default, plus optional `Surface` framed variant) and `key + caption` hints across Ctrl-K Palette, Tag Picker, Keyboard Help, Settings → Shortcuts, menus, sidebar, sheets, lightbox, layouts, toasts, and autocomplete. |
 | `components/badge.rs` | `TAG_PILL_H` (20 pt), `TagBadge`, `TagBadge::tag`, `TagTone::{Accent, Neutral, Tinted, Tag}`, `TagBadge::inline`, `tag_badge`, `tag_pill`, `tag_pill_measure_w`, `tag_hue_color`, `stage_pips`, `RailTick`, `RailTicksSize::{Sm(12×2), Md(16×3)}`, `rail_ticks`, `card_hairline_border`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `segmented_progress_rail_full`, `COMPACT_PROGRESS_W` (114 pt), `compact_progress_bar`, `compact_progress_bar_with_key`, `progress_summary`, `subtask_progress`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified tag display across the entire application via `TagBadge::tag` / `tag_pill` (Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker, Sidebar tag search rows, Preview tag lines & frontmatter, Map inline tags via `TagBadge::inline` — with Preview `Typeset` layout as the sole editorial Latin Modern small-caps exception): fixed `20 pt` (`TAG_PILL_H`) rounded pills (`radius::PILL`, uniform across static, clickable, and removable forms), `0.5 pt` (`border::HAIRLINE`) border, concentric `6 pt` deterministic 6-hue color dot (`[green, orange, magenta, cyan, yellow, blue]`, contrast-lifted `>= 3.2:1` via `tag_hue_color`), optically vertically centered `11 pt` Inter Variable (`pl 6 / pr 8`, `gap 4`, `pb 2` lowercase lift; removable uses concentric `16 × 16` `×` with `pr 1.5` and balanced `2 + 3 pt` inner spacing), zero `#` symbols, zero tag icons, and `tag_pill_measure_w` for `+N` overflow fitting; non-tag `TagBadge::new` (`TAG_PILL_H = 20 pt`, `radius::INNER`, `14%` dark / `12%` light wash, `4.8:1` ink, optically centered `12 pt` Inter Variable) for mode/capability/status chips; `stage_pips`, folded-column & distant-stage task tick stacks (`rail_ticks`: `Sm` `12 × 2 pt` in Dense `32 pt` rails, `Md` `16 × 3 pt` in Columns `40 pt` and Lens `52 pt` rails), `card_hairline_border`, tabular counts, `2 pt` segmented hairline progress rails (`segmented_progress_rail`, full-width `segmented_progress_rail_full`, and fixed-width `114 pt` `compact_progress_bar` = `34 pt` right-aligned tabular count + `8 pt` gap + `72 pt` `Sm` rail), drag stack pill, lock/conflict icons, and WCAG error lines. |
-| `components/menu.rs` | `menu_list`, `menu_rows`, `menu_rows_width`, `menu_row`, `menu_item`, `menu_sep`, `picker_head`, `confirm_popover`, `submenu_pos`, `MenuCheck`, `MenuEntry`, `MenuItem`, `MenuSubmenu`, `MENU_TRAILING_SLOT` | All popup menus (`menuitem`, `menuitemradio`, `menuitemcheckbox` with reserved `16 pt` trailing slots, `MenuCheck::Active` raised-fill radio rows without redundant trailing checkmarks, trigger-aligned submenus with `ArrowRight`/`ArrowLeft` and hover-intent triangle grace, and `vh - 32` `scroll_fade` vertical scroll), embedded mode rows (`Layer::Layouts`), quick-move pickers, Palette mode dropdown, and anchored confirmation popovers. |
+| `components/menu.rs` | `menu_list`, `menu_rows`, `menu_rows_width`, `menu_row`, `menu_item`, `menu_sep`, `picker_head`, `confirm_popover`, `submenu_pos`, `MenuCheck`, `MenuEntry`, `MenuItem`, `MenuSubmenu`, `MENU_TRAILING_SLOT`, `MENU_CHEVRON_SLOT` | All popup menus (`menuitem`, `menuitemradio`, `menuitemcheckbox`, `MenuCheck::Active` raised-fill radio rows without redundant trailing checkmarks, submenu chevrons right-aligned to the same `12 pt` column as ghost keycaps unless a menu mixes keycaps and checkmarks on the same row, trigger-aligned submenus with `ArrowRight`/`ArrowLeft` and hover-intent triangle grace, and `vh - 32` `scroll_fade` vertical scroll), embedded mode rows (`Layer::Layouts`), quick-move pickers, Palette mode dropdown, and anchored confirmation popovers. |
 | `components/picker_modal.rs` | `PickerModal`, `PICKER_TOP_FRAC`, `PICKER_FOOTER_H`, `PICKER_SCROLL_FADE` | Top-anchored (11% offset) modal picker frame with `56 pt` `SearchField::header`, `8 pt`-padded listbox with native scroll fade, and `52 pt` `key_hint` footer aligning all 4 corners to `16 × 16 pt` (Command Palette and Tag Picker). |
 | `components/empty_state.rs` | `EmptyState`, `EmptyStateSize::{Sm, Md}` | Unified empty states (`Sm` compact caption for Help/Settings/Trash/Tag Picker; `Md` 32 × 32 icon tile + title + subtitle + CTA for Sidebar & Main empty vault and the board with no columns). |
 | `components/diff_view.rs` | `DiffView`, `DiffRow`, `DiffLineKind`, `diff_line_colors` | Unified code/conflict diff block (Preview diff fences and Editor sync-conflict comparison). |
@@ -353,22 +353,28 @@ notices, the zen pill, and floating mini-bars:
 ## Keycaps
 
 All keyboard shortcuts shown in UI chrome render through the single canonical `Keycap` component in
-`ui/components/kbd.rs` (`Keycap`, `kbd`, `key_hint`, `kbd_spacer`, `kbd_measure_w`), matching the
-`Ctrl+K` Palette golden standard everywhere (Palette, Tag Picker, Keyboard Help, Settings →
+`ui/components/kbd.rs` (`Keycap`, `KeycapVariant`, `KeycapGroup`, `kbd`, `key_hint`, `kbd_spacer`,
+`kbd_measure_w`), defaulting to borderless, backgroundless **ghost** keycaps with `0 pt` gap
+between keys in a chord across every screen (Palette, Tag Picker, Keyboard Help, Settings →
 Shortcuts, context menus, sidebar search/results, edit/preview sheets, lightbox, layout picker,
 autocomplete popup, formatting toolbar, and undo toasts):
 
-- **Split rounded squares (`KBD_SIDE = 20 pt`)**: multi-key shortcuts split into separate
-  individual rounded squares (`[⌃] [K]`, `[⌃] [⇧] [K]`, `[↑] [↓]`) with `3 pt` gap
-  (`KBD_SPLIT_GAP`). Single-character and symbolic keys are exact `20 × 20 pt` squares (`18 × 18 pt`
-  inner box inside `1 pt` hairline border); multi-character labels (`F1`, `Right-click`) share the
-  exact `20 pt` height with `5 pt` horizontal padding.
+- **Ghost default (`KeycapVariant::Ghost`, `KBD_GHOST_SIDE = 12 pt`, `KBD_SIDE = 20 pt`, `KBD_GHOST_GAP = 0 pt`)**:
+  no border and no background; multi-key chords (`⌃⇧K`, `↑↓`) pack adjacent keycaps with `0 pt`
+  layout gap (`2 pt` optical ink margin per side inside `12 × 20 pt` -> `4 pt` optical spacing
+  between glyphs). Multi-character keys (`F2`, `Right-click`) share `20 pt` height with `2 pt`
+  horizontal padding. Inline chord separators (`/`, `–`, `or`, `,`) use `KeycapGroup` with `4 pt`
+  (`KBD_SEP_PX`) horizontal padding, and `key_hint` separates the keycap from its caption by `6 pt`
+  (`KBD_HINT_GAP`).
+- **Optional framed surface (`KeycapVariant::Surface`)**: opt-in `20 × 20 pt` rounded squares
+  (`radius::INNER` `4 pt`, `panel.raised` fill, `0.5 pt` `panel.hairline` border, `4 pt` split gap;
+  solid `p.button` fill + `p.on_acc` ink when `.active(true)`).
 - **Typography & exact optical ink centering**: characters render in `Inter Variable` Regular
   (`10 pt`, `styles::keys`, `INTER_FEATURES`), whose metrics satisfy `ascent - capHeight == descent`
   (`0.2412 em` each) and `capHeight = 0.7275 em` (`7.28 pt` ink, `~0.92 pt` stem stroke matching
   the `0.96 pt` stroke of the geometric symbols). Every symbolic key (`⌃ ⌘ ⌥ ⇧ ⏎ ⇥ ⎋ ␣ ⌫ ⌦ ↑ ↓ ← → ↖ ↘ ⇞ ⇟`) renders
   as a uniform-stroke centered geometric SVG (`200/256` ink span) at `10.24 pt` (`8.00 pt` exact
-  ink span, `5.00 pt` clearance from square sides).
+  ink span, `2.00 pt` horizontal ink clearance per side in ghost mode).
 - **Automatic normalization & casing**: `components/kbd.rs` (`normalize_label`) and
   `keymap::label_of` enforce two display rules everywhere:
   - Every modifier and special key (`Tab`, `Space`, `Enter`, `Esc`, `Ctrl+K`, arrows, etc.) renders
@@ -377,8 +383,8 @@ autocomplete popup, formatting toolbar, and undo toasts):
     explicitly** (never lowercase `b` or implicit uppercase `B` alone: plain `b` → `B`, shifted `B`
     → `⇧ B`, `g g` → `G G`, `M` → `⇧ M`, `Ctrl+B` → `⌃ B`, `Ctrl+Shift+B` → `⌃ ⇧ B`). Multi-word
     mouse actions such as `Right-click` keep sentence case.
-- **Surface**: `radius::INNER` (`4 pt`), `panel.raised` fill, `1 pt` `panel.hairline` border,
-  `panel.dim` ink (`>= 4.5:1`).
+- **Ink**: `panel.dim` (`>= 4.5:1`) at rest; contrast-lifted `p.acc` (`>= 4.5:1`) for active ghost
+  keycaps (e.g. selected layout tile in `Layer::Layouts`).
 - **Phosphor icons and spacing**: every modifier and special key inside `<kbd>` renders as its
   Phosphor Regular SVG icon (`ui/icons.rs`, `keycap_icon`) sized to match the `10 pt` badge font
   cap-height (`11 pt`), dropping `+` and keeping letters/digits/function keys in `styles::keys`:

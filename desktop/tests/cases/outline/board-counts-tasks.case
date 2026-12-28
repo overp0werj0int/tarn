@@ -1,9 +1,10 @@
-On a board the outline's foot counts the tasks and how many are open, not words and reading time.
+On a board the outline footer omits task/word stats because board progress lives in the top header.
 state: {"mode": "board", "right_open": true}
 events: hover:700,500@0.2
-expect: text:task-count: '4 tasks'
-expect: text:open-count: '2 open'
+expect: text:task-count: None
+expect: text:open-count: None
 expect: text:word-count: None
+expect: text:board-progress: '2 of 4 done'
 --- before
 ---
 kanban-plugin: board

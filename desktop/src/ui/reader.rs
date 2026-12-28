@@ -6,7 +6,8 @@ use rune::{Color, El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text, t
 use super::V;
 use super::components::{
     Hint, Button, Control, EmptyState, Highlight, IconButton, IconButtonSize, MINI_CARD_HEADER_H, MINI_CARD_PAD,
-    MiniCard, SCROLL_FADE, SearchField, ToggleKind, bar_edge, error_line, faded, input_focus_ring_when, kbd, key_hint,
+    KeycapGroup, MiniCard, SCROLL_FADE, SearchField, ToggleKind, bar_edge, error_line, faded, input_focus_ring_when,
+    kbd, key_hint,
     mini_button, popup_frame, seg, segmented_sm, status_dot, toast_bar,
 };
 use super::layer::Card;
@@ -401,13 +402,14 @@ pub(super) fn help_sheet(v: V) -> Card {
     for (gi, (title, rows)) in found.iter().enumerate() {
         let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(caption(title, false, v.p).mb(8.0));
         for (i, r) in rows.iter().enumerate() {
-            let mut keys = row().gap(4.0).w(KEYS_W).flex_wrap().center_y();
+            let mut keys = KeycapGroup::new(v.p).w(KEYS_W).wrap();
             for tok in crate::help::row_tokens(km, r, &search.q.text) {
                 keys = match tok {
-                    crate::help::KeyToken::Kbd(k) => keys.child(kbd(v.p, k)),
-                    crate::help::KeyToken::Sep(sep) => keys.child(text(sep).font(styles::small()).color(help_muted)),
+                    crate::help::KeyToken::Kbd(k) => keys.kbd(k),
+                    crate::help::KeyToken::Sep(sep) => keys.sep(sep, help_muted),
                 };
             }
+            let keys = keys.el();
             let mut line = row()
                 .key(format!("r-{i}"))
                 .min_h(ROW_H)

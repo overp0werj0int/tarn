@@ -1,11 +1,12 @@
-Opening a second note in Folder mode keeps the sidebar free of the Open shelf and lists both tabs in the top bar's tabs dropdown.
+Opening a second note in Folder mode keeps the sidebar free of the Open shelf, shows the active pill tab in the bar, and reveals the rail dropdown listing the hidden tab with Ctrl+2.
 state: {"mode": "source", "left_open": true, "right_open": false}
-events: tap:file:Other.md@0.3 tap:tabs-menu-btn@0.9
+events: tap:file:Other.md@0.3 tap:tabs-menu-btn@0.75
 expect: rect:shelf: None
 expect: rect:label-shelf: None
 expect: text:label-vault: 'NOTES'
-expect: text:tabs-item:tab:Note.md: 'Note'
-expect: text:tabs-item:tab:Other.md: 'Other'
+expect: rect:tab-pill:tab:Other.md: [{any}, {any}, 176.0, 32.0]
+expect: rect:tab-pill:tab:Note.md: None
+expect: text:tabs-item:tab:Note.md: 'Note ⌃ 2'
 --- before
 # Note
 

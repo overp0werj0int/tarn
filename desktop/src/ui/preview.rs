@@ -1501,6 +1501,33 @@ pub fn render_blocks_ui(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {
     cx.stack(blocks, tone, false).w_full()
 }
 
+/// Non-interactive scaled preview renderer for hidden-tab hover preview cards, resolving relative
+/// images against `note_path` rather than the active tab.
+pub(in crate::ui) fn render_blocks_preview_for(
+    v: V,
+    doc: &Doc,
+    blocks: &[Block],
+    width: f32,
+    note_path: Option<&str>,
+) -> El {
+    let look = look_ui_at(v, width);
+    let cx = Cx {
+        v,
+        look: &look,
+        doc: Some(doc),
+        find: None,
+        selectable: false,
+        page_chrome: false,
+        link_line: false,
+        diagrams: true,
+        tags: None,
+        sidenotes_active: false,
+        note_path,
+    };
+    let tone = Tone { color: look.c.text, size: look.b, lead: 1.6, contained: true, quote_depth: 0 };
+    cx.stack(blocks, tone, false).w_full()
+}
+
 /// The compiled find matcher and the current match as (piece, match in the piece).
 pub(super) struct Hl {
     matcher: Rc<crate::md::FindMatcher>,

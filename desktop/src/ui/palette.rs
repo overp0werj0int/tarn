@@ -491,7 +491,6 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
         (a, b) => format!("{a}/{b}"),
     };
     let run_k = km.label("palette.run");
-    let close_k = km.label("palette.close");
     let mut foot_hints = Vec::new();
     if !nav_k.is_empty() {
         foot_hints.push(hint(nav_k, "Navigate"));
@@ -511,8 +510,6 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
     if !single_mode {
         foot_hints.push(hint(crate::keymap::label_of("Ctrl+Enter"), "New tab"));
         foot_hints.push(hint("Tab".into(), "Scope"));
-    } else if !close_k.is_empty() {
-        foot_hints.push(hint(close_k, "Close"));
     }
     let foot_right = (!single_mode && d.total > 0).then(|| {
         label(

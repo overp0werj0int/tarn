@@ -1,0 +1,23 @@
+Clicking Close Hidden Tabs on the rail pill while the hidden-tabs dropdown is open closes only the hidden tabs, keeping the active tab open and closing the dropdown and rail.
+note: Alpha.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:file:Beta.md@0.1 tap:file:Gamma.md@0.2 tap:tabs-menu-btn@0.4 tap:tabs-rail-close-all@0.65
+at: 1.10
+expect: rect:tabs-menu: None
+expect: rect:tabs-rail: None
+expect: text:crumb-file: 'Gamma'
+expect: rect:tab-pill:tab:Gamma.md: [{any}, {any}, 176.0, 32.0]
+expect: rect:tab-pill:tab:Alpha.md: None
+expect: rect:tab-pill:tab:Beta.md: None
+--- before
+# Alpha
+
+First note.
+--- file Beta.md
+# Beta
+
+Second note.
+--- file Gamma.md
+# Gamma
+
+Third note.

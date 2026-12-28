@@ -27,9 +27,12 @@ use crate::ui::tokens::{Zone, motion, radius, size, space, state};
 pub const MENU_PAD: f32 = space::PAD_CARD_COMPACT;
 /// Menu leading icon box (`14 pt`).
 pub const MENU_ICON: f32 = 14.0;
-/// Fixed trailing indicator slot width (`16 pt`) reserved on checkable/radio and submenu menus so
-/// toggling an indicator never shifts text or keycaps horizontally (`P-MOT-02`).
+/// Fixed trailing checkmark slot width (`16 pt`) reserved on checkable/radio menus so toggling
+/// a checkmark never shifts text or keycaps horizontally (`P-MOT-02`).
 pub const MENU_TRAILING_SLOT: f32 = space::PX_16;
+/// Trailing submenu chevron slot width (`12 pt`, matching `KBD_GHOST_SIDE`) so submenu expansion
+/// chevrons align to the exact same right edge and center column as the rightmost ghost keycap.
+pub const MENU_CHEVRON_SLOT: f32 = super::kbd::KBD_GHOST_SIDE;
 /// Horizontal separation between a parent menu and an attached child submenu (`2 pt`).
 pub const MENU_SUB_GAP: f32 = space::PX_2;
 /// Menu horizontal divider height (`8 pt` on 4 pt grid, holding a centered `0.5 pt` hairline).
@@ -204,20 +207,31 @@ struct MeasuredMenu {
     h: f32,
     max_h: f32,
     overflows: bool,
-    reserve_trailing: bool,
+    reserve_check_col: bool,
     any_submenu: bool,
 }
 
 fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> MeasuredMenu {
     let lbl_style = nav(styles::scale::CONTROL, false);
-    let any_check = entries.iter().any(|e| matches!(e, MenuEntry::Row(it) if it.check.is_some_and(MenuCheck::shows_check)));
+    // Only reserve a dedicated trailing check column across all rows when a row carries BOTH a
+    // keycap shortcut and a check indicator (e.g. `MenuOf::Edit`'s `Paragraph focus`). Otherwise
+    // keycaps, chevrons, and checkmarks share the exact same right edge without inflating width.
+    let reserve_check_col = entries.iter().any(|e| {
+        matches!(e, MenuEntry::Row(it) if it.keys.is_some() && it.check.is_some_and(MenuCheck::shows_check))
+    });
     let any_submenu = entries.iter().any(|e| matches!(e, MenuEntry::Row(it) if it.submenu.is_some()));
-    let reserve_trailing = any_check || any_submenu;
 
     let row_need = |it: &MenuItem| -> f32 {
         let lbl_w = rune::text::measure(it.label.as_ref(), &[], lbl_style, None).0;
         let kbd_w = it.keys.as_deref().map_or(0.0, |k| space::GAP_SECTION + kbd_measure_w(k));
-        let trailing_w = if reserve_trailing { space::GAP_CONTROL + MENU_TRAILING_SLOT } else { 0.0 };
+        let show_check_slot = reserve_check_col || it.check.is_some_and(MenuCheck::shows_check);
+        let trailing_w = if show_check_slot {
+            space::GAP_CONTROL + MENU_TRAILING_SLOT
+        } else if it.submenu.is_some() {
+            space::GAP_CONTROL + MENU_CHEVRON_SLOT
+        } else {
+            0.0
+        };
         2.0 * MENU_PAD + 2.0 * space::PX_8 + MENU_ICON + space::GAP_CONTROL + lbl_w + kbd_w + trailing_w + 4.0
     };
     let w = entries
@@ -238,7 +252,7 @@ fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> Measure
     let max_h = popup_max_h(v.vh);
     let overflows = natural_h > max_h;
     let h = natural_h.min(max_h);
-    MeasuredMenu { w, natural_h, h, max_h, overflows, reserve_trailing, any_submenu }
+    MeasuredMenu { w, natural_h, h, max_h, overflows, reserve_check_col, any_submenu }
 }
 
 type DigitRun = (char, bool, std::rc::Rc<dyn Fn(&mut App, &mut Tx)>);
@@ -253,7 +267,7 @@ struct BuiltMenuRows {
 fn build_menu_rows(
     v: V,
     entries: Vec<MenuEntry>,
-    reserve_trailing: bool,
+    reserve_check_col: bool,
     any_submenu: bool,
     is_submenu: bool,
     panel_x: f32,
@@ -341,10 +355,12 @@ fn build_menu_rows(
                     r = r.child(el().ml(space::GAP_CONTROL).child(kbd(p, k)));
                 }
 
-                if reserve_trailing {
+                let show_check_slot = reserve_check_col || it.check.is_some_and(MenuCheck::shows_check);
+                if show_check_slot || has_sub {
+                    let slot_w = if show_check_slot { MENU_TRAILING_SLOT } else { MENU_CHEVRON_SLOT };
                     let mut slot = row()
                         .key(format!("slot:{row_key}"))
-                        .size(MENU_TRAILING_SLOT, MENU_TRAILING_SLOT)
+                        .size(slot_w, MENU_TRAILING_SLOT)
                         .center();
                     if it.check.is_some_and(|c| c.shows_check() && c.is_checked()) {
                         slot = slot.child(icon(&CHECK, 13.0).color(p.acc));
@@ -471,10 +487,10 @@ pub fn menu_rows_width(v: V, min_w: f32, entries: &[MenuEntry]) -> f32 {
 /// icons, `kbd` shortcuts, and optional `16 pt` `MENU_TRAILING_SLOT` checkmarks).
 pub fn menu_rows(v: V, key: &str, entries: Vec<MenuEntry>) -> El {
     let entries = trim_entries(entries);
-    let reserve_trailing = entries.iter().any(|e| {
-        matches!(e, MenuEntry::Row(it) if it.check.is_some_and(MenuCheck::shows_check) || it.submenu.is_some())
+    let reserve_check_col = entries.iter().any(|e| {
+        matches!(e, MenuEntry::Row(it) if it.keys.is_some() && it.check.is_some_and(MenuCheck::shows_check))
     });
-    let built = build_menu_rows(v, entries, reserve_trailing, false, false, 0.0, 0.0, 0.0, None);
+    let built = build_menu_rows(v, entries, reserve_check_col, false, false, 0.0, 0.0, 0.0, None);
     let mut section = built.col.key(key).role("menu").focus_group();
     if !built.digit_runs.is_empty() {
         let digit_runs = built.digit_runs;
@@ -546,7 +562,7 @@ fn render_menu_surface(
     let built = build_menu_rows(
         v,
         entries,
-        m.reserve_trailing,
+        m.reserve_check_col,
         m.any_submenu,
         is_submenu,
         panel_x,

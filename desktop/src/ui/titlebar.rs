@@ -6,7 +6,7 @@ use rune::{El, Tx, el, icon, row};
 use super::V;
 use super::components::{Button, Highlight, IconButton, IconButtonSize, ToggleKind, bar_sep};
 use super::icons::{
-    CHEVRON_DOWN, CIRCLE_DASHED, CODE, COPY, DOTS_THREE, EYE, FIT, FOCUS, FONT, KANBAN, MAP, NARROW, PARAGRAPH, PENCIL,
+    CHEVRON_DOWN, CIRCLE_DASHED, CODE, COPY, EYE, FIT, FOCUS, FONT, KANBAN, MAP, NARROW, PARAGRAPH, PENCIL,
     PLUS, ROWS, SEARCH, SIDEBAR_LEFT, SIDEBAR_RIGHT, TAG, TYPEWRITER, WIDEN,
 };
 use super::components::{DOTS_W, dots, label};
@@ -50,36 +50,6 @@ fn bar_button_disabled(p: &crate::theme::Pal, key: &str, glyph: &'static rune::I
         .size(IconButtonSize::Sm)
         .disabled(true)
         .el()
-}
-
-/// Top-bar `...` button beside the active file name that opens the open-tabs dropdown (`MenuOf::OpenTabs`).
-pub(super) fn tabs_menu_button(v: V) -> El {
-    let p = v.p;
-    let s = v.s;
-    let n = s.shelf().len();
-    let menu_open = s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
-    let tip = if n > 1 { format!("Open tabs ({n})") } else { "Open tabs".to_string() };
-    let bar_bottom = v.shell_frame().bar_bottom();
-    let btn_rect = rune::Live::new([0.0; 4]);
-    let anchor = btn_rect.clone();
-    IconButton::new(p, "tabs-menu-btn", &DOTS_THREE, tip)
-        .size(IconButtonSize::Sm)
-        .toggle(ToggleKind::Switch(menu_open))
-        .expanded(menu_open)
-        .aria_label("Open tabs")
-        .focus_stop()
-        .keeps_text_selection()
-        .no_window_drag()
-        .on_press(move |s: &mut App, tx| {
-            let r = anchor.get();
-            let pos = if r[2] > 0.0 && r[3] > 0.0 {
-                (r[0], r[1] + r[3] + super::tokens::space::PX_4)
-            } else {
-                (80.0, bar_bottom + super::tokens::space::PX_4)
-            };
-            s.toggle_tabs_menu(pos, tx);
-        })
-        .drawn_rect_into(&btn_rect)
 }
 
 /// A title bar button's press, which stays live over a drawer: the drawer closes, then the
@@ -147,43 +117,39 @@ pub fn titlebar(v: V) -> El {
     if v.focus() { focus_bar(v) } else { bar(v) }.transition(super::swap())
 }
 
-/// Shared left-side breadcrumb + open-tabs dropdown trigger used verbatim by both the normal-mode
+/// Shared left-side pill tab bar + hidden-tabs rail trigger used verbatim by both the normal-mode
 /// main-area top bar (`bar`) and Zen mode's top-left floating bar (`focus_bar`).
 fn title_crumb_and_tabs(v: V, r: El) -> El {
-    match v.layout() {
-        Some(Layout::File(_)) => r.child(super::editor::crumb(v)).child(tabs_menu_button(v)),
-        Some(Layout::Canvas) => r.child(super::canvas::crumb(v)).child(tabs_menu_button(v)),
-        Some(Layout::Folder(FolderLayout::Attachments)) => {
-            r.child(super::attachments::crumb(v)).child(tabs_menu_button(v))
-        }
-        None => r,
+    if v.layout().is_some() {
+        r.child(super::tabs::tab_bar(v))
+    } else {
+        r
     }
 }
 
-/// Maximum width of Zen mode's top-left floating breadcrumb/tab-switcher bar (`zen-left-bar`).
+/// Maximum width of Zen mode's top-left floating tab bar (`zen-left-bar`).
 pub(super) fn zen_left_max_w(v: V) -> f32 {
     let edge = super::tokens::space::FLOAT_EDGE;
     let avail = (v.vw - 2.0 * edge - PILL_ROOM - v.trailing - 24.0).max(160.0);
-    (avail * 0.55).clamp(160.0, 380.0)
+    (avail * 0.65).clamp(200.0, 560.0)
 }
 
 fn bar(v: V) -> El {
     let left_visible = v.left_visible();
-    // The note's folder and name start where the page does: after the sidebar, or after the
-    // window corner's buttons when it is closed. `tabs-menu-btn` sits beside `crumb` outside its
-    // focus group so Tab reaches the open-tabs trigger directly in Tab order.
+    // The pill tab strip starts where the page does: after the sidebar, or after the window
+    // corner's buttons when it is closed. Left unclipped so expanded hovered tabs' `Elevation::Popup`
+    // shadows render cleanly without vertical clipping.
     let mut title = row()
         .key("title")
         .grow(1.0)
         .min_w(0.0)
         .h(BAR_H)
-        .pl(if left_visible { 8.0 } else { 6.0 })
+        .pl(if left_visible { 12.0 } else { 6.0 })
         .pr(8.0)
-        .gap(6.0)
-        .center_y()
-        .clip_rounded(0.0);
-    // Hide the crumb while the narrow overlay sidebar drawer covers the left half of the bar
-    // (`FINDMODEL`), so the drawer edge never slices the note path mid-character.
+        .gap(4.0)
+        .center_y();
+    // Hide the tab strip while the narrow overlay sidebar drawer covers the left half of the bar
+    // (`FINDMODEL`), so the drawer edge never slices a tab mid-character.
     if !v.left_over() && v.layout().is_some() {
         title = title_crumb_and_tabs(v, title).child(el().grow(1.0));
     }
@@ -523,24 +489,18 @@ fn focus_bar(v: V) -> El {
     let receded = s.chrome_receded();
     let pill_shown = if receded { 0.0 } else { 1.0 };
 
-    // Top-left floating bar: normal-mode topbar crumb + `tabs-menu-btn` open-tabs switcher.
+    // Top-left floating bar: normal-mode pill tab strip + hidden-tabs rail button.
     let left_pinned = s.renaming.is_some()
+        || s.tab_bar.tab_hovered
         || s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
-    let mut left_pill = super::components::toolbar_surface(
-        row()
-            .key("zen-left-bar")
-            .h(bar_h)
-            .pl(if DOTS_W > 0.0 { 10.0 } else { 6.0 })
-            .pr(4.0)
-            .gap(6.0)
-            .max_w(zen_left_max_w(v))
-            .center_y()
-            .radius(super::tokens::radius::FIELD),
-        p,
-        1.0,
-    )
-    .children((DOTS_W > 0.0).then(|| dots(p)))
-    .no_window_drag();
+    let mut left_pill = row()
+        .key("zen-left-bar")
+        .h(bar_h)
+        .gap(space::PX_4)
+        .max_w(zen_left_max_w(v))
+        .center_y()
+        .children((DOTS_W > 0.0).then(|| dots(p)))
+        .no_window_drag();
     if v.layout().is_some() {
         left_pill = title_crumb_and_tabs(v, left_pill);
     }

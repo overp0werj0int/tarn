@@ -816,12 +816,7 @@ fn counts(v: V) -> El {
     };
     let inner = row().grow(1.0).shrink().min_w(0.0).center_y().clip_rounded(0.0);
     let inner = if s.mode == Mode::Board {
-        let (t, model) = s.board_model();
-        let (done, total) = model.stats(&t);
         inner
-            .child(label(format!("{} {}", group(total), if total == 1 { "task" } else { "tasks" }), style, c.faint).key("task-count"))
-            .child(label("·", style, c.faint).mx(6.0))
-            .child(label(format!("{} open", group(total - done)), style, c.faint).key("open-count"))
     } else {
         let count = s.word_count();
         let wc = count.words;

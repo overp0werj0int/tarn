@@ -715,6 +715,9 @@ impl App {
         if let Some(sc) = self.canvas_beside_scope() {
             scopes.push(sc);
         }
+        if let Some(sc) = self.tab_preview_scope() {
+            scopes.push(sc);
+        }
         for sc in &scopes {
             if let ViewScope::Mounted { mode, .. } = sc {
                 match mode {
@@ -754,6 +757,28 @@ impl App {
             size: [node.width as f32, (node.height as f32 - 28.0).max(80.0)],
             zoom,
             size_override,
+        })
+    }
+
+    /// Returns the `ViewScope` for the hovered hidden-tab preview card (`NoteViewSpec::card`
+    /// reusing the exact same live Canvas-card codepath for `Preview`, `Source`, `Edit`, `Map`,
+    /// and `Board`).
+    pub fn tab_preview_scope(&self) -> Option<ViewScope> {
+        let (tab, _) = self.tab_bar.preview_card_target()?;
+        let crate::app::Shelved::Tab(rel) = tab else { return None };
+        let text = self.note_text_for_preview(tab)?;
+        let mode = self.note_mode_for_preview(rel, &text);
+        if !matches!(mode, Mode::Map | Mode::Board) {
+            return None;
+        }
+        Some(ViewScope::Mounted {
+            id: ViewId::Card(format!("tab-preview:{rel}")),
+            note: rel.clone(),
+            mode,
+            layout: None,
+            size: [640.0, 464.0],
+            zoom: 1.0,
+            size_override: None,
         })
     }
 

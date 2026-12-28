@@ -7,7 +7,6 @@ use rune::{el, row, text};
 
 use super::map_look;
 use crate::app::App;
-use crate::keymap;
 use crate::layer::Lightbox;
 use crate::page::r;
 use crate::roles::Roles;
@@ -60,7 +59,6 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     let min_w = if multi { 480.0 } else { MIN_W };
     let w = pw.max(min_w).min(room[0].max(1.0));
     let b = look.b;
-    let esc_lbl = keymap::label_of("Esc");
 
     let title = file_name(&img.src);
     let has_edit = !lb.lines.is_empty();
@@ -108,7 +106,6 @@ pub(in crate::ui) fn lightbox(v: V, lb: &Lightbox) -> Card {
     if multi {
         hints = hints.child(crate::ui::components::key_hint(v.p, "← →", "Navigate", c.faint));
     }
-    hints = hints.child(crate::ui::components::key_hint(v.p, esc_lbl.clone(), "Closes", c.faint));
     let footer = row()
         .key("lightbox-bar")
         .w_full()

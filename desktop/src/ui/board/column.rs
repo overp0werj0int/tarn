@@ -352,8 +352,7 @@ pub(super) fn composer_el(rc: &RenderCtx, edit: &rune::TextEdit) -> El {
         .gap(space::PX_10)
         .center_y()
         .child(key_hint(p, km.label("field.submit"), "Add", c.faint))
-        .child(key_hint(p, km.label("field.submit-open"), "Add and open", c.faint))
-        .child(key_hint(p, km.label("field.cancel"), "Done", c.faint));
+        .child(key_hint(p, km.label("field.submit-open"), "Add and open", c.faint));
     input_focus_ring(
         col()
             .key(rc.key(crate::board_app::COMPOSER))

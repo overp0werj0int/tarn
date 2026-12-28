@@ -334,14 +334,28 @@ pub(in crate::ui) fn layouts(v: V, source: motion::InputSource) -> Card {
         PickerTarget::CanvasCard { .. } => {
             let max_w = grid_spec.as_ref().map_or(mode_w, |&(_, gw, _)| mode_w.max(gw));
             let total_h = grid_spec.as_ref().map_or(mode_h, |&(_, _, gh)| mode_h + CARD_GAP + gh);
-            let anchor = v
-                .s
-                .canvas
-                .picker_anchor
-                .unwrap_or([v.vw * 0.5 - max_w * 0.5, v.shell_frame().bar_bottom() + 24.0]);
-            let mx = anchor[0].clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
-            let my = anchor[1].clamp(v.shell_frame().bar_bottom() + EDGE, (v.vh - total_h - EDGE).max(EDGE));
-            (mx, my, 0.0)
+            let min_y = v.shell_frame().bar_bottom() + EDGE;
+            let max_y = (v.vh - total_h - EDGE).max(min_y);
+            match v.s.canvas.picker_anchor {
+                Some(crate::canvas_app::CanvasPickerAnchor::RightEdge([right, y])) => {
+                    let mx = (right - mode_w).clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE));
+                    let my = y.clamp(min_y, max_y);
+                    let dx = grid_spec
+                        .as_ref()
+                        .map_or(0.0, |&(_, gw, _)| (right - gw).clamp(EDGE, (v.vw - gw - EDGE).max(EDGE)) - mx);
+                    (mx, my, dx)
+                }
+                Some(crate::canvas_app::CanvasPickerAnchor::LeftEdge([x, y])) => {
+                    let mx = x.clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
+                    let my = y.clamp(min_y, max_y);
+                    (mx, my, 0.0)
+                }
+                None => {
+                    let mx = (v.vw * 0.5 - max_w * 0.5).clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
+                    let my = (v.shell_frame().bar_bottom() + 24.0).clamp(min_y, max_y);
+                    (mx, my, 0.0)
+                }
+            }
         }
     };
 

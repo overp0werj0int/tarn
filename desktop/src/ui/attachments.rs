@@ -19,7 +19,7 @@ use super::components::{
     ToggleKind,
 };
 use super::icons::{CIRCLE_DASHED, FILE_TEXT, FUNNEL, IMAGE, SORT};
-use super::styles::{INTER_FEATURES_TNUM, control, control_medium, sans, scale, weight};
+use super::styles::{INTER_FEATURES_TNUM, control, control_medium};
 use super::tokens::{border, motion, radius, space};
 use crate::app::App;
 use crate::attachments::{
@@ -48,27 +48,6 @@ pub const CELL_H: f32 = THUMB_H + LABEL_GAP + NAME_H;
 
 const FILTER_MENU_W: f32 = 188.0;
 const SORT_MENU_W: f32 = 160.0;
-
-/// Titlebar breadcrumb for the live Attachments Gallery Tab.
-pub(super) fn crumb(v: V) -> El {
-    let p = v.p;
-    let c = Roles::new(p);
-    row()
-        .key("att-crumb")
-        .gap(space::PX_6)
-        .center_y()
-        .shrink()
-        .min_w(0.0)
-        .child(icon(&IMAGE, 14.0).color(c.dim))
-        .child(
-            text(crate::attachments::ATTACHMENTS_TAB)
-                .font(sans(scale::BODY, weight::MEDIUM))
-                .color(p.ink)
-                .truncate()
-                .shrink()
-                .min_w(0.0),
-        )
-}
 
 /// Layout-specific Section 1 tools for the Attachments layout (`[Filter dropdown, Sort dropdown]`),
 /// appended into the shared `titlebar::actions` 3-section bar and Zen floating pill.

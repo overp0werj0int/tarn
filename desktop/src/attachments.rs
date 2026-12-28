@@ -1508,6 +1508,7 @@ impl App {
         self.invalidate_attachments();
         self.attachments_sync_selection();
         self.keys_to_note(tx);
+        self.reconcile_tab_bar();
         self.persist_later();
     }
 

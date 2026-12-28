@@ -9,10 +9,10 @@ use rune::{El, TextEdit, Tx, col, el, icon, row, text, text_input};
 use super::V;
 use super::components::{
     Hint, Button, ButtonSize, CheckboxSize, DiffLineKind, DiffRow, DiffView, EmptyState, IconButton,
-    IconButtonSize, InputSize, Keycap, MiniCard, ProgressCircleSize, ProgressRailSize, SearchField, SegmentedSize,
+    IconButtonSize, InputSize, Keycap, KeycapGroup, MiniCard, ProgressCircleSize, ProgressRailSize, SearchField, SegmentedSize,
     Selectable, TagBadge, TagTone, ToggleKind, UndoRow, checkbox_box_sized, checkbox_control, choice_card, choice_pill,
     column_progress_color, compact_progress_bar, compact_progress_bar_with_key, count_pill, dialog_frame,
-    diff_line_colors, error_line, input_frame, kbd, key_hint, label, mini_bar, mini_button, mono_box, panel_card,
+    diff_line_colors, error_line, input_frame, key_hint, label, mini_bar, mini_button, mono_box, panel_card,
     panel_scroll, popup_frame, progress_circle, progress_dot, progress_summary, section_header, seg, segmented,
     segmented_progress_rail, segmented_progress_rail_full, segmented_sm, stage_pips, status_dot, status_toggle,
     stepper, switch, tag_hue_color, tag_pill, task_progress_color, toast_bar,
@@ -593,10 +593,9 @@ fn badges_and_keycaps_section(v: V) -> El {
         .gap(space::GAP_GROUP)
         .center_y()
         .wrap()
-        .child(Keycap::new(p, "Ctrl+K").key("gallery-kbd-cmdk").el())
-        .child(kbd(p, "Tab"))
-        .child(kbd(p, "Enter"))
-        .child(kbd(p, "Esc"))
+        .child(Keycap::new(p, "Ctrl+K").ghost().key("gallery-kbd-cmdk").el())
+        .child(Keycap::new(p, "Ctrl+Shift+K").surface().key("gallery-kbd-surface").el())
+        .child(KeycapGroup::new(p).kbd("Tab").sep("/", p.mute).kbd("Enter").el())
         .child(key_hint(p, "Up Down", "Navigate", p.mute))
         .child(key_hint(p, "Space", "Toggle", p.mute));
 
@@ -727,7 +726,7 @@ fn surfaces_and_elevation_section(v: V) -> El {
                         .px(super::components::MINI_CARD_PAD)
                         .py(super::components::MINI_CARD_PAD)
                         .center_y()
-                        .child(key_hint(p, "Esc", "Close", p.mute)),
+                        .child(key_hint(p, "Enter", "Save", p.mute)),
                 ),
         );
 

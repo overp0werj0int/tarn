@@ -111,7 +111,7 @@ def check_layer_boundaries() -> list[str]:
             "sync/mod.rs", "sync/app.rs", "lock_app.rs", "layer.rs", "layout.rs",
             "keys.rs", "commands.rs", "focus.rs", "writer_app.rs", "wysiwym.rs",
             "reader.rs", "board_app.rs", "board_drag.rs", "attachments.rs",
-            "canvas_app.rs", "note_view.rs",
+            "canvas_app.rs", "note_view.rs", "tabs.rs",
         ],
         ["crate::ui::"],
     )

@@ -11,12 +11,11 @@ use super::code::copied;
 use super::{Cx, Look, Rich, Tone};
 use crate::app::App;
 use crate::blocks::{Align, Table};
-use crate::keymap;
 use crate::layer::{ExpandedTable, MenuOf};
 use crate::page::{self, line, r};
 use crate::roles::Roles;
 use crate::ui::V;
-use crate::ui::components::{Control, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, key_hint, mini_button};
+use crate::ui::components::{Control, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, mini_button};
 use crate::ui::icons;
 use crate::ui::layer::Card;
 use crate::ui::styles::{self, sans};
@@ -385,15 +384,13 @@ pub(in crate::ui) fn expanded_card(v: V, et: &ExpandedTable) -> Card {
         .py(space::PX_8)
         .child(framed.el);
 
-    let esc_lbl = keymap::label_of("Esc");
     let footer = row()
         .key("table-modal-footer")
         .w_full()
         .min_h(FOOTER_H)
         .px(PAD_X)
         .py(PAD_X)
-        .center_y()
-        .child(key_hint(v.p, esc_lbl, "Closes", c.faint));
+        .center_y();
 
     let focus_anchor = el()
         .key("table-modal-focus")

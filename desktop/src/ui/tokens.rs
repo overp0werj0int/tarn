@@ -218,6 +218,8 @@ pub mod motion {
     pub const SWAP_SPRING: f32 = 0.16;
     /// Sidebar and outline drawer slide spring (160 ms).
     pub const DRAWER_SPRING: f32 = 0.16;
+    /// Tab and rail pill hover expansion duration in seconds (200 ms, Emil Kowalski ease-out).
+    pub const TAB_EXPAND_DURATION: f32 = 0.20;
     /// Tab switch slide spring (180 ms).
     pub const TAB_SLIDE_SPRING: f32 = 0.18;
     /// Board card/column layout glide and settle duration (180 ms, BRD-016, BRD-019).
@@ -231,7 +233,18 @@ pub mod motion {
     /// Draining hairline duration for inline no-hole `UndoRow` list deletions (4 s, `P-MOT-05`).
     pub const INLINE_UNDO_SECS: f64 = crate::motion::INLINE_UNDO_SECS;
 
-    /// The hover colour fade, gated by [`hover`].
+    /// Emil Kowalski strong ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`, 200 ms) with proportional
+    /// mid-flight reversal (`Curve::tween_proportional`) for responsive, interruptible tab pill
+    /// and rail expansion; snaps instantaneously under reduced motion.
+    pub fn tab_expand_anim() -> Anim {
+        if crate::motion::reduced() {
+            Anim::INSTANT
+        } else {
+            Curve::tween_proportional(TAB_EXPAND_DURATION, rune::Easing::cubic(0.23, 1.0, 0.32, 1.0))
+        }
+    }
+
+    /// Hover colour fade duration helper, gated by [`hover`].
     pub fn hover_fade() -> Anim {
         hover(Curve::linear(HOVER_FADE))
     }

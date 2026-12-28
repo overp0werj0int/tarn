@@ -1,0 +1,23 @@
+Tab bar shows one active 176 pt pill tab plus the rail pill for hidden tabs, extends smoothly on hover with zero delay to reveal truncated text and close button without shifting internal alignment.
+note: Root.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:dir:Projects%20boards@0.10 tap:dir:Tarn@0.20 tap:file:Projects%20boards|Tarn.md@0.32 tap:file:Tarn|Kanban%20board%20demo.md@0.44 key:b+shift+cmd@0.56 hover:tab-pill:tab:Tarn|Kanban%20board%20demo.md@0.68
+at: 0.95
+expect: rect:tab-pill:tab:Projects boards|Tarn.md: None
+expect: rect:tab-pill:tab:Tarn|Kanban board demo.md: [{any}, {any}, {any}, 32.0]
+expect: rect:tab-close:tab:Tarn|Kanban board demo.md: [{any}, {any}, 24.0, 24.0]
+expect: rect:tabs-rail: [{any}, {any}, {any}, 32.0]
+expect: text:crumb-folder: 'Tarn'
+expect: text:crumb-file: 'Kanban board demo'
+--- before
+# Root
+
+Root note.
+--- file Projects boards/Tarn.md
+# Tarn
+
+Project overview.
+--- file Tarn/Kanban board demo.md
+# Kanban board demo
+
+Board body text.

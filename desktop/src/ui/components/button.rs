@@ -95,6 +95,10 @@ pub struct Button<'a> {
     leading: Option<El>,
     trailing: Option<El>,
     fill_override: Option<Color>,
+    text_color_override: Option<Color>,
+    medium_weight: bool,
+    px_override: Option<f32>,
+    inner_radius: bool,
     focus_stop: bool,
     keeps_selection: bool,
     autofocus: bool,
@@ -120,6 +124,10 @@ impl<'a> Button<'a> {
             leading: None,
             trailing: None,
             fill_override: None,
+            text_color_override: None,
+            medium_weight: false,
+            px_override: None,
+            inner_radius: false,
             focus_stop: false,
             keeps_selection: false,
             autofocus: false,
@@ -216,6 +224,30 @@ impl<'a> Button<'a> {
         self
     }
 
+    /// Overrides the button label ink (e.g. muted folder name or folder-tinted segment in a tab).
+    pub fn text_color(mut self, color: Color) -> Self {
+        self.text_color_override = Some(color);
+        self
+    }
+
+    /// Uses medium optical weight (`510`) for compact ghost/pill labels.
+    pub fn medium(mut self) -> Self {
+        self.medium_weight = true;
+        self
+    }
+
+    /// Uses compact horizontal padding (e.g. `space::PX_4` inside a fixed-width tab pill).
+    pub fn compact_px(mut self, px: f32) -> Self {
+        self.px_override = Some(px);
+        self
+    }
+
+    /// Uses concentric `radius::INNER` (4 pt) when nested inside a rounded pill or track.
+    pub fn inner_radius(mut self) -> Self {
+        self.inner_radius = true;
+        self
+    }
+
     /// Marks the button as a page/pane focus stop (`focus::stop`) with a visible focus ring.
     pub fn focus_stop(mut self) -> Self {
         self.focus_stop = true;
@@ -258,7 +290,7 @@ impl<'a> Button<'a> {
         let zone_edge = if matches!(self.zone, Zone::Panel) { c.hairline } else { p.line };
         let zone_ink = if matches!(self.zone, Zone::Panel) { c.text } else { p.ink };
 
-        let (text_style, text_color) = if let Some(ts) = self.typeset_size {
+        let (mut text_style, mut text_color) = if let Some(ts) = self.typeset_size {
             let rc = Roles::new(p);
             (
                 styles::typeset_italic(ts),
@@ -312,6 +344,15 @@ impl<'a> Button<'a> {
             }
         };
 
+        if self.medium_weight && self.typeset_size.is_none() {
+            text_style = styles::sans(text_style.size, styles::weight::MEDIUM);
+        }
+        if let Some(ink) = self.text_color_override
+            && !self.disabled
+        {
+            text_color = ink;
+        }
+        let has_text = !self.text.is_empty();
         let mut text_el = label(self.text, text_style, text_color);
         if self.truncate {
             text_el = text_el.truncate().shrink().min_w(0.0);
@@ -324,13 +365,23 @@ impl<'a> Button<'a> {
 
         let key = self.key;
         let base = if self.focus_stop { focus::stop(row()) } else { row() };
+        let px_val = self.px_override.unwrap_or_else(|| {
+            if self.typeset_size.is_some() { space::PX_4 } else { self.size.px(self.variant) }
+        });
+        let rad = if self.typeset_size.is_some() {
+            2.0
+        } else if self.inner_radius {
+            radius::INNER
+        } else {
+            self.size.radius(self.variant)
+        };
         let mut e = base
             .key(key.clone())
             .h(self.size.height())
-            .px(if self.typeset_size.is_some() { space::PX_4 } else { self.size.px(self.variant) })
+            .px(px_val)
             .gap(space::GAP_CONTROL)
             .center()
-            .radius(if self.typeset_size.is_some() { 2.0 } else { self.size.radius(self.variant) })
+            .radius(rad)
             .role("button")
             .label(a11y);
 
@@ -456,10 +507,13 @@ impl<'a> Button<'a> {
             e = e.autofocus();
         }
 
+        let has_lead = self.leading.is_some();
         if let Some(lead) = self.leading {
             e = e.child(lead);
         }
-        e = e.child(text_el);
+        if has_text || !has_lead {
+            e = e.child(text_el);
+        }
         if let Some(tail) = self.trailing {
             e = e.child(tail);
         }

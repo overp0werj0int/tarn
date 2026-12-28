@@ -1,0 +1,18 @@
+Ctrl+2 switches to the first hidden tab in dropdown order (replacing the single active tab), and closing the last hidden tab from the dropdown closes the dropdown and rail automatically.
+note: Alpha.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:file:Beta.md@0.15 key:2+cmd@0.35 tap:tabs-menu-btn@0.55 hover:tabs-item:tab:Beta.md@0.70 tap:tabs-close:tab:Beta.md@0.90
+at: 1.30
+expect: text:crumb-file: 'Alpha'
+expect: rect:tabs-menu: None
+expect: rect:tabs-rail: None
+expect: rect:tab-pill:tab:Alpha.md: [{any}, {any}, 176.0, 32.0]
+expect: rect:tab-pill:tab:Beta.md: None
+--- before
+# Alpha
+
+First note.
+--- file Beta.md
+# Beta
+
+Second note.

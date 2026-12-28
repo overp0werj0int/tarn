@@ -37,7 +37,7 @@ The file and wire contracts are:
 The desktop app uses one state struct and a view function, in the style of the Elm
 architecture.
 
-- `App` in `desktop/src/app.rs` holds all state: the open folder, the open notes (`tabs`, listed in the top bar's `tabs-menu-btn` dropdown in Folder mode, on the Open shelf in Note mode, and on the floating left-edge card in Zen mode), editors, settings,
+- `App` in `desktop/src/app.rs` holds all state: the open folder, the open notes (`tabs` + `tab_bar` in `desktop/src/tabs.rs`, rendered by `desktop/src/ui/tabs.rs` as one active `176 × 32 pt` hover-extending pill tab plus a folder-coloured rail pill opening the folder-grouped hidden-tabs dropdown `MenuOf::OpenTabs` with sidebar-style curved branching, a Close Hidden Tabs `×`, and a real Canvas-card scaled hover preview in Folder and Zen modes, and on the Open shelf in Note mode), editors, settings,
   dialogs and sync status. The actions that change state are methods on `App`.
 - `ui::view` in `desktop/src/ui/mod.rs` turns `&App` into a Rune element tree. It runs again
   for every frame. The builders in `desktop/src/ui/` only read state. They get it wrapped in
@@ -349,7 +349,7 @@ what the layer holds shows whole on the frame of the key too: under a plane with
   take focus.
 - Zen-mode chrome uses a corner-aligned floating bar grid (`ui::titlebar::focus_bar`) anchored
   at `tokens::space::FLOAT_EDGE` (`12 pt`) from the top-left and top-right corners (`zen-left-bar`
-  reusing the normal-mode breadcrumb + `tabs-menu-btn` switcher, and `zen-actions` holding the
+  reusing the normal-mode pill tab strip + `tabs-menu-btn` hidden-tabs rail, and `zen-actions` holding the
   3-section mode/global actions, with the centered `focus-hint-pill` aligned to the same `12..44 pt`
   row). Each corner bar reveals on corner hover via `hover_group_shared` and stays pinned visible
   while its own menu or inline rename is open. Floating HUDs, toolbars, zoom pills, find bars,
@@ -378,8 +378,10 @@ what the layer holds shows whole on the frame of the key too: under a plane with
   on the first press), and swaps without fade lag under reduced motion (`motion::quiet_chrome_anim`).
 - The menus (`ui::menu`, backed by `ui::components::menu` and `ui::components::dialog`) are Rune
   `menu` focus groups. Up and Down move and wrap, a letter jumps to its item, and Enter or Space
-  picks one. Checkable/radio rows (`menuitemcheckbox` / `menuitemradio`) reserve a fixed `16 pt`
-  trailing indicator slot (`MENU_TRAILING_SLOT`) so toggling never shifts labels or keycaps.
+  picks one. Submenu expansion chevrons (`MENU_CHEVRON_SLOT`, `12 pt`, matching ghost keycap width
+  `KBD_GHOST_SIDE`) align to the same right edge as ghost keycaps so menus with both never reserve
+  a wasted trailing gutter; a dedicated `16 pt` trailing checkmark column (`MENU_TRAILING_SLOT`) is
+  reserved across all rows only when a menu combines keycaps and checkmarks on the same row.
   Trigger-aligned submenus (`Move to ›`, `Export › Markdown / HTML`) align their first item's top
   edge with the parent trigger row (`y_sub = y_trigger - pad`), open/close via `ArrowRight` /
   `ArrowLeft` (snapping instantly per `P-MOT-01`) or pointer hover with safe-triangle hover-intent

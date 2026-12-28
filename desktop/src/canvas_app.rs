@@ -532,7 +532,6 @@ pub enum PortSide {
 #[derive(Clone, Copy, Debug)]
 pub struct CanvasShow {
     pub drawn_lines: bool,
-    pub note_links: bool,
     pub lifted_blocks: bool,
     pub shapes_stickies: bool,
 }
@@ -541,7 +540,6 @@ impl Default for CanvasShow {
     fn default() -> Self {
         Self {
             drawn_lines: true,
-            note_links: true,
             lifted_blocks: true,
             shapes_stickies: true,
         }
@@ -1306,7 +1304,6 @@ pub struct CanvasPlay {
 
 type NestedMiniCache = HashMap<(u64, u64, String), Option<Vec<NestedMiniRect>>>;
 type BlocksCache = HashMap<(u64, u64, String), Rc<Vec<canvas::IndexedBlock>>>;
-type WikilinksCache = ((u64, u64, u64), Vec<(String, String, Option<usize>)>);
 
 /// Runtime state for canvas mode on `App`.
 pub struct CanvasState {
@@ -1404,8 +1401,8 @@ pub struct CanvasState {
     pub last_layout: Option<ViewLayout>,
     /// Card ID currently being configured in `Layer::Layouts`.
     pub picker_node: Option<String>,
-    /// Window-space anchor `[x, y]` for the canvas layout picker.
-    pub picker_anchor: Option<[f32; 2]>,
+    /// Window-space anchor for the canvas layout picker.
+    pub picker_anchor: Option<CanvasPickerAnchor>,
 
     /// Per-canvas unified undo/redo history.
     history: HashMap<String, CanvasHistory>,
@@ -1445,13 +1442,20 @@ pub struct CanvasState {
     nested_mini_cache: RefCell<NestedMiniCache>,
     pile_matches_cache: RefCell<HashMap<(u64, u64, String), Vec<String>>>,
     blocks_cache: RefCell<BlocksCache>,
-    /// `(from_card_id, to_card_id, source_block_line)` (`m5`, `S18`).
-    wikilinks_cache: RefCell<Option<WikilinksCache>>,
     /// Real laid-out block rects per canvas card in unscaled layout coords (`S3`, `m5`, `MF4`):
     /// `card_id -> (0-based line -> [x, y, w, h])`.
     pub card_block_rects: RefCell<HashMap<String, BTreeMap<usize, [f32; 4]>>>,
     /// Unscaled layout-space origins of each card's `canvas-body:{id}` container (`MF4`).
     pub card_body_origins: RefCell<HashMap<String, [f32; 2]>>,
+}
+
+/// Window-space anchor for the canvas card mode & layout picker (`Layer::Layouts`).
+#[derive(Clone, Copy, Debug)]
+pub enum CanvasPickerAnchor {
+    /// Anchor left edge at `[x, y]` (opened beside the card via `L` or card context menu).
+    LeftEdge([f32; 2]),
+    /// Right-align to `[right_x, y]` (opened from the right-edge `canvas-format-bar`).
+    RightEdge([f32; 2]),
 }
 
 impl Default for CanvasState {
@@ -1523,7 +1527,6 @@ impl Default for CanvasState {
             nested_mini_cache: RefCell::new(HashMap::new()),
             pile_matches_cache: RefCell::new(HashMap::new()),
             blocks_cache: RefCell::new(HashMap::new()),
-            wikilinks_cache: RefCell::new(None),
             card_block_rects: RefCell::new(HashMap::new()),
             card_body_origins: RefCell::new(HashMap::new()),
         }
@@ -2297,6 +2300,7 @@ impl App {
             };
         }
         self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
         // m3: hydrate remembered last view/layout from persisted state.
         if let Some(ref v_str) = self.persist.canvas_last_view {
@@ -4531,13 +4535,26 @@ impl App {
         changed
     }
 
-    /// Opens the unified mode & layout popover (`Layer::Layouts`) configured for canvas card `id`.
+    /// Opens the unified mode & layout popover (`Layer::Layouts`) configured for canvas card `id`,
+    /// anchored beside the card.
     pub fn canvas_open_layout_picker(&mut self, id: &str, tx: &mut Tx) {
+        let Some(doc) = &self.canvas.doc else { return };
+        let Some(n) = doc.nodes.iter().find(|n| n.id == id && n.kind == "file") else { return };
+        let anchor = CanvasPickerAnchor::LeftEdge(self.canvas_world_to_win([(n.x + n.width) as f32 + 12.0, n.y as f32]));
+        self.canvas_open_layout_picker_at(id, anchor, tx);
+    }
+
+    /// Opens the unified mode & layout popover (`Layer::Layouts`) for canvas card `id` right-aligned
+    /// beside the right-edge formatting rail (`canvas-format-bar`).
+    pub fn canvas_open_layout_picker_from_bar(&mut self, id: &str, right_top: [f32; 2], tx: &mut Tx) {
+        self.canvas_open_layout_picker_at(id, CanvasPickerAnchor::RightEdge(right_top), tx);
+    }
+
+    fn canvas_open_layout_picker_at(&mut self, id: &str, anchor: CanvasPickerAnchor, tx: &mut Tx) {
         let Some(doc) = &self.canvas.doc else { return };
         let Some(n) = doc.nodes.iter().find(|n| n.id == id && n.kind == "file") else { return };
         let (mode, cur_layout) = node_view_and_layout(n);
         let rel = n.file.as_deref().unwrap_or("").to_string();
-        let anchor = self.canvas_world_to_win([(n.x + n.width) as f32 + 12.0, n.y as f32]);
         let note_text = self.note_text_for(&rel);
         let focus_key = match mode {
             Mode::Preview => {
@@ -4684,7 +4701,7 @@ impl App {
     }
 
     // -------------------------------------------------------------------------
-    // Stage 4: Lines, Wikilink threads, Groups, Selection Bar & Show list
+    // Stage 4: Lines, Groups, Selection Bar & Show list
     // -------------------------------------------------------------------------
 
     /// Adds a directed edge between `from` and `to` (skips self-loops & duplicate pairs).
@@ -4793,7 +4810,7 @@ impl App {
     }
 
     /// S18: Cached indexed blocks for `rel`, invalidated by `(vault_id, vault_writes, rel)` so
-    /// anchors, wikilinks, and lifted cards never re-index Markdown every frame.
+    /// anchors and lifted cards never re-index Markdown every frame.
     pub fn canvas_indexed_blocks(&self, rel: &str) -> Rc<Vec<canvas::IndexedBlock>> {
         let (vid, vw) = self.canvas_cache_epoch();
         let key = (vid, vw, rel.to_string());
@@ -4864,7 +4881,7 @@ impl App {
                     .view_slots
                     .get(&ViewId::Card(node.id.clone()))
                     .map_or(0.0, |sl| sl.reader.scroll.get()[0]);
-                Some([raw[0] - origin[0], 28.0 + (raw[1] - origin[1]) - scroll_y, raw[2], raw[3]])
+                Some([raw[0] - origin[0], (raw[1] - origin[1]) - scroll_y, raw[2], raw[3]])
             }
             Mode::Board => {
                 let rel = node.file.as_deref()?;
@@ -4879,7 +4896,7 @@ impl App {
                     .or_else(|| bl.heads.get(&nid))
                     .copied()?;
                 let _ = z;
-                Some([r[0] - bl.view[0], 28.0 + (r[1] - bl.view[1]), r[2], r[3]])
+                Some([r[0] - bl.view[0], r[1] - bl.view[1], r[2], r[3]])
             }
             Mode::Map => {
                 let rel = node.file.as_deref()?;
@@ -4891,7 +4908,7 @@ impl App {
                 let view = slot.map.views.get(rel);
                 let (pan, mz) = view.map(|v| (v.pan, v.zoom)).unwrap_or(([0.0, 0.0], 1.0));
                 let lx = pan[0] + place.x * mz;
-                let ly = 28.0 + pan[1] + place.y * mz;
+                let ly = pan[1] + place.y * mz;
                 Some([lx, ly, place.w * mz, place.h * mz])
             }
             Mode::Source => {
@@ -4901,7 +4918,7 @@ impl App {
                     .get(&ViewId::Card(node.id.clone()))
                     .map(|sl| sl.reader.scroll.get()[0])
                     .unwrap_or(0.0);
-                let ly = 28.0 + 16.0 + line as f32 * lh - scroll_y;
+                let ly = 16.0 + line as f32 * lh - scroll_y;
                 Some([16.0, ly, (node.width as f32 - 32.0).max(40.0), lh])
             }
         }
@@ -4919,7 +4936,7 @@ impl App {
         if !is_note_path(rel) || self.is_note_locked_file(rel) {
             return None;
         }
-        let header_h = 28.0f32;
+        let header_h = 0.0f32;
         let ly = world_pt[1] - node.y as f32;
         let lx = world_pt[0] - node.x as f32;
         let card_h = node.height as f32;
@@ -5621,66 +5638,6 @@ impl App {
         parsed
     }
 
-    /// Computes live `[[wikilink]]` connections between Markdown notes currently on the active
-    /// canvas along with the exact 0-based source line containing the `[[link]]` (`m5`, `S18`:
-    /// cached per `(vault_id, vault_writes, doc_gen)` so builders never scan notes per frame).
-    pub fn canvas_wikilinks_with_lines(&self) -> Vec<(String, String, Option<usize>)> {
-        let (vid, vw) = self.canvas_cache_epoch();
-        let epoch = (vid, vw, self.canvas.doc_gen);
-        if let Some((cached_epoch, ref list)) = *self.canvas.wikilinks_cache.borrow()
-            && cached_epoch == epoch
-        {
-            return list.clone();
-        }
-        let Some(doc) = &self.canvas.doc else { return Vec::new() };
-        let mut by_file: HashMap<&str, Vec<&str>> = HashMap::new();
-        for n in &doc.nodes {
-            if n.kind == "file"
-                && let Some(f) = n.file.as_deref()
-                && is_note_path(f)
-            {
-                by_file.entry(f).or_default().push(n.id.as_str());
-            }
-        }
-        let mut out = Vec::new();
-        let mut seen: HashSet<(String, String)> = HashSet::new();
-        for n in &doc.nodes {
-            if n.kind != "file" {
-                continue;
-            }
-            let Some(rel) = n.file.as_deref() else { continue };
-            if !is_note_path(rel) || self.note_locked(rel) {
-                continue;
-            }
-            let txt = self.note_text_for(rel);
-            let lines: Vec<&str> = txt.lines().collect();
-            for (line_idx, line_text) in lines.iter().enumerate() {
-                for raw_target in md::wiki_links(line_text) {
-                    let target_clean = md::link_target(raw_target);
-                    if let Some(resolved) = self.names.resolve(&target_clean)
-                        && let Some(dst_ids) = by_file.get(resolved)
-                    {
-                        for &dst in dst_ids {
-                            if dst != n.id && seen.insert((n.id.clone(), dst.to_string())) {
-                                out.push((n.id.clone(), dst.to_string(), Some(line_idx)));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        *self.canvas.wikilinks_cache.borrow_mut() = Some((epoch, out.clone()));
-        out
-    }
-
-    /// Pair-only view of `canvas_wikilinks_with_lines`.
-    pub fn canvas_wikilinks(&self) -> Vec<(String, String)> {
-        self.canvas_wikilinks_with_lines()
-            .into_iter()
-            .map(|(f, t, _)| (f, t))
-            .collect()
-    }
-
     /// S12: Toggles `props.folded` on a `type: "group"` node (folds/unfolds members as a unit).
     pub fn canvas_toggle_group_fold(&mut self, id: &str) {
         let Some(before) = self.canvas.doc.clone() else { return };
@@ -6080,18 +6037,17 @@ impl App {
         }
     }
 
-    /// Counts for the right-panel `Show` list: `[drawn_lines, note_links, lifted_blocks, shapes_stickies]`.
-    pub fn canvas_show_counts(&self) -> [usize; 4] {
-        let Some(doc) = &self.canvas.doc else { return [0; 4] };
+    /// Counts for the right-panel `Show` list: `[drawn_lines, lifted_blocks, shapes_stickies]`.
+    pub fn canvas_show_counts(&self) -> [usize; 3] {
+        let Some(doc) = &self.canvas.doc else { return [0; 3] };
         let drawn = doc.edges.len();
-        let links = self.canvas_wikilinks().len();
         let lifted = doc.nodes.iter().filter(|n| n.blocks().is_some()).count();
         let shapes = doc
             .nodes
             .iter()
             .filter(|n| matches!(n.kind.as_str(), "shape" | "ink") || (n.kind == "text" && n.prop_bool("sticky") == Some(true)))
             .count();
-        [drawn, links, lifted, shapes]
+        [drawn, lifted, shapes]
     }
 
     /// Nudges all selected cards by `(dx, dy)` world points.
@@ -6927,6 +6883,7 @@ impl App {
         }
         if self.active_canvas() == Some(rel) {
             self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
         }
     }
@@ -6968,6 +6925,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
     }
 
@@ -7007,6 +6965,7 @@ impl App {
             });
         }
         self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
     }
 
@@ -9294,6 +9253,7 @@ impl App {
         self.active = Some(target_rel.to_string());
         self.canvas.clear();
         self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
         // S8: start slightly zoomed out and glide smoothly into the nested canvas's fitted camera.
         self.canvas_fit_all(false);
@@ -9337,6 +9297,7 @@ impl App {
         self.active = Some(parent_rel.clone());
         self.canvas.clear();
         self.sync_active_canvas_parse();
+        self.reconcile_tab_bar();
         self.canvas_prefit_if_unfitted();
         if !crate::motion::reduced() {
             let sr = self.canvas.stage_rect.get();

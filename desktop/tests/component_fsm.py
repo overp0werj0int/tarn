@@ -610,39 +610,46 @@ def fsm_welcome_action_card_and_inputs(tmp, fast, bin_path):
 
 
 def fsm_diff_view_and_panel_card(tmp, fast, bin_path):
-    """Verify DiffView (Preview diff block), PanelCard (Zen/Note shelf + active_bar), and top-bar tabs dropdown."""
-    note = write_temp_note(tmp, "diff.md", DIFF_NOTE)
-    # 1. DiffView (Preview) + top-bar tabs dropdown in Folder mode (no sidebar Open shelf).
+    """Verify DiffView (Preview diff block), PanelCard (Note shelf + active_bar), and redesigned top-bar tabs + rail dropdown."""
+    folder = os.path.join(tmp, "diff_tabs_vault")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "diff.md"), "w") as f:
+        f.write(DIFF_NOTE)
+    with open(os.path.join(folder, "second.md"), "w") as f:
+        f.write("# Second\n\nSecond note.\n")
+    with open(os.path.join(folder, "third.md"), "w") as f:
+        f.write("# Third\n\nThird note.\n")
+    # 1. DiffView (Preview) + single active pill tab & hidden-tabs rail dropdown in Folder mode (2+ tabs).
     r, _ = run_probe(
-        "tap:tabs-menu-btn@0.3",
-        ["rect:added", "rect:removed", "rect:shelf", "rect:tabs-menu-btn", "rect:tabs-menu", "rect:tabs-active-bar"],
-        ["--note", note, "--state", '{"mode":"preview"}', "--at", "0.7"],
+        "tap:file:second.md@0.15 tap:file:diff.md@0.35 tap:tabs-menu-btn@0.55 hover:tabs-item:tab:second.md@0.75",
+        ["rect:added", "rect:removed", "rect:shelf", "rect:tabs-rail", "rect:tabs-menu-btn", "rect:tabs-menu", "rect:tabs-preview-card"],
+        ["--folder", folder, "--open", "diff.md", "--state", '{"mode":"preview","left_open":true}', "--at", "1.25"],
         fast=fast,
         bin_path=bin_path,
     )
     check(parse_rect(r.get("rect:added")) is not None and parse_rect(r.get("rect:removed")) is not None, f"diff_view expected visible, got {r}")
     check(parse_rect(r.get("rect:shelf")) is None, f"Folder-mode sidebar must not mount shelf: {r}")
-    check(parse_rect(r.get("rect:tabs-menu")) is not None, f"tabs-menu dropdown expected visible: {r}")
-    tbar_r = parse_rect(r.get("rect:tabs-active-bar"))
-    check(tbar_r is not None and approx(tbar_r[2], 2.0), f"tabs active_bar width expected 2.0, got {tbar_r}")
+    check(parse_rect(r.get("rect:tabs-rail")) is not None, f"tabs-rail expected visible with 2 tabs: {r}")
+    menu_r = parse_rect(r.get("rect:tabs-menu"))
+    check(menu_r is not None and approx(menu_r[2], 276.0), f"tabs-menu dropdown expected width 276, got {menu_r}")
+    prev_r = parse_rect(r.get("rect:tabs-preview-card"))
+    check(prev_r is not None and approx(prev_r[2], 232.0), f"tabs-preview-card expected width 232, got {prev_r}")
 
     # 2. Zen mode top-left corner floating bar (`zen-left-bar` + `tabs-menu-btn` -> `tabs-menu`)
     #    at consistent 12 pt corner padding (`FLOAT_EDGE`).
     r2, _ = run_probe(
-        "tap:focus@0.2 hover:24,24@0.5 tap:tabs-menu-btn@0.8",
-        ["rect:zen-left-bar", "rect:zen-actions", "rect:tabs-menu", "rect:tabs-active-bar"],
-        ["--note", note, "--at", "1.1"],
+        "tap:file:second.md@0.15 tap:focus@0.35 hover:24,24@0.6 tap:tabs-menu-btn@0.9",
+        ["rect:zen-left-bar", "rect:zen-actions", "rect:tabs-menu"],
+        ["--folder", folder, "--open", "diff.md", "--state", '{"left_open":true}', "--at", "1.2"],
         fast=fast,
         bin_path=bin_path,
     )
     zl_r = parse_rect(r2.get("rect:zen-left-bar"))
     za_r = parse_rect(r2.get("rect:zen-actions"))
     zm_r = parse_rect(r2.get("rect:tabs-menu"))
-    zb_r = parse_rect(r2.get("rect:tabs-active-bar"))
     check(zl_r is not None and approx(zl_r[0], 12.0) and approx(zl_r[1], 12.0), f"zen-left-bar expected at [12, 12], got {zl_r}")
     check(za_r is not None and approx(za_r[1], 12.0) and approx(1280.0 - (za_r[0] + za_r[2]), 12.0), f"zen-actions expected 12 pt from top-right, got {za_r}")
     check(zm_r is not None and zm_r[3] > 30.0, f"zen tabs-menu expected visible, got {zm_r}")
-    check(zb_r is not None and approx(zb_r[2], 2.0), f"zen tabs active_bar width expected 2.0, got {zb_r}")
 
     # 3. PanelCard (`shelf`) + `active-tab-bar` in Note mode.
     r3, _ = run_probe(

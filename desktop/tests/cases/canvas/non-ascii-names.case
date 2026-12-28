@@ -3,8 +3,8 @@ note: 日本語.md
 state: {"left_open": true}
 at: 1.5
 events: tap:canvas:Canvases|Blå.canvas@0.3
-expect: text:canvas-head:n1: 'Blå.md Preview'
-expect: text:canvas-head:n2: '日本語.md Preview'
+expect: text:canvas-head:n1: 'Blå.md'
+expect: text:canvas-head:n2: '日本語.md'
 expect: text:canvas-zoom-pct: '125%'
 --- before
 # 日本語

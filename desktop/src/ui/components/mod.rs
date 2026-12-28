@@ -61,10 +61,10 @@ pub use empty_state::EmptyState;
 pub use highlight::{GLASS_R, Highlight, Selectable};
 pub use icon_button::{IconButton, IconButtonSize, ToggleKind};
 pub use input::{Hint, InputSize, area_frame, input_frame, literal_field, mono_box, password_field, secret_display};
-pub use kbd::{Keycap, kbd, kbd_measure_w, kbd_spacer, key_hint};
+pub use kbd::{Keycap, KeycapGroup, kbd, kbd_measure_w, kbd_spacer, key_hint};
 pub use menu::{
-    MENU_PAD, MENU_SEP_H, MenuAction, MenuCheck, MenuEntry, MenuItem, MenuSubmenu,
-    confirm_popover, menu_item, menu_list, menu_pos, menu_row, menu_rows, menu_rows_width, menu_sep, picker_head,
+    MENU_PAD, MenuAction, MenuCheck, MenuEntry, MenuItem, MenuSubmenu,
+    confirm_popover, menu_item, menu_list, menu_pos, menu_row, menu_rows, menu_rows_width, picker_head,
     push_menu_sep,
 };
 pub use mini_bar::{

@@ -120,7 +120,6 @@ pub(super) fn tag_picker(v: V, tp: &TagPicker) -> Card {
         key_hint(p, "Tab", "Complete", p.mute),
         key_hint(p, "Space", "Toggle", p.mute),
         key_hint(p, "Enter", "Add / apply", p.mute),
-        key_hint(p, "Esc", "Cancel", p.mute),
     ])
     .footer_right(
         Button::primary(p, "tag-picker-apply", "Apply")

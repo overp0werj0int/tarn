@@ -763,6 +763,8 @@ pub struct App {
     pub active_view_zoom: f32,
     /// Deferred cross-note navigation triggered from inside a mounted card (e.g. clicking a link).
     pub pending_view_nav: Option<String>,
+    /// Top tab bar state: remembered bar slots (max 2), tab hover-expand & dropdown preview FSMs.
+    pub(crate) tab_bar: crate::tabs::TabBarState,
 }
 
 pub use crate::disk_sync::ExternalConflict;
@@ -1031,6 +1033,7 @@ pub fn init() -> App {
         active_size_override: None,
         active_view_zoom: 1.0,
         pending_view_nav: None,
+        tab_bar: crate::tabs::TabBarState::default(),
     };
     crate::theme::reload_omarchy();
     if crate::cli::wants_components() {
@@ -1372,6 +1375,7 @@ impl App {
         let mut changed = false;
         changed |= self.poll_quiet_typing(t, tx);
         changed |= self.poll_bloom(t, tx);
+        changed |= self.poll_tab_bar(t, tx);
         changed |= self.poll_selection_bar(tx);
         changed |= self.poll_write_outcomes();
         changed |= self.apply_outside_changes();
@@ -2258,6 +2262,7 @@ impl App {
                     self.wysiwym_ensure_active();
                 }
                 self.want_editor_focus = matches!(self.mode, Mode::Source | Mode::Edit) || (matches!(self.mode, Mode::Map | Mode::Board) && self.active_locked());
+                self.reconcile_tab_bar();
                 true
             }
             Err(e) => {
@@ -2315,6 +2320,7 @@ impl App {
         // A closed note forgets its undo history and locks again.
         self.parked.remove(file);
         if !shown {
+            self.reconcile_tab_bar();
             return;
         }
         while let Some(next_i) = crate::sidebar::next_active(i, self.notes.len()) {
@@ -2336,6 +2342,7 @@ impl App {
         self.active = None;
         self.bump_tab(0);
         self.focus = false;
+        self.reconcile_tab_bar();
     }
 
     /// The full path of the note shown in Note mode.
@@ -2605,6 +2612,7 @@ impl App {
         }
         self.disk_sync.reset_from_vault(v.files().iter());
         self.conflict_diff = None;
+        self.tab_bar.reset();
         self.vault = Some(v);
         self.sync_active_canvas_parse();
         self.edits.clear();
@@ -3022,6 +3030,7 @@ impl App {
             }
         }
         self.focus_editor(tx);
+        self.reconcile_tab_bar();
         self.persist_later();
     }
 
@@ -3074,6 +3083,7 @@ impl App {
             }
         }
         self.renaming = None;
+        self.reconcile_tab_bar();
         self.persist_later();
     }
 
@@ -3187,40 +3197,163 @@ impl App {
         self.keys_to_note(tx);
     }
 
+    /// Canonical projection of the open tabs into the single active bar pill + folder-grouped hidden tabs.
+    pub fn tab_bar_model(&self) -> crate::tabs::TabBarModel {
+        let shelf = self.shelf();
+        let active = self.shelved();
+        let vault_name = self.vault.as_ref().map_or("", |v| v.name.as_str());
+        crate::tabs::TabBarModel::build(&shelf, active.as_ref(), vault_name)
+    }
+
+    /// Synchronously reconciles tab-bar hover state against `shelf()` and `active`.
+    pub fn reconcile_tab_bar(&mut self) {
+        let shelf = self.shelf();
+        let active = self.shelved();
+        self.tab_bar.reconcile(&shelf, active.as_ref());
+    }
+
+    /// Advances dropdown preview-card timers.
+    fn poll_tab_bar(&mut self, t: f64, tx: &mut Tx) -> bool {
+        let menu_open = self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
+        let shelf = self.shelf();
+        let active = self.shelved();
+        let (changed, wake) = self.tab_bar.poll(t, menu_open, &shelf, active.as_ref());
+        if let Some(secs) = wake {
+            tx.wake_after(Duration::from_secs_f64(secs));
+        }
+        changed
+    }
+
+    pub fn tab_bar_hover(&mut self, inside: bool) {
+        self.tab_bar.on_tab_hover(inside);
+    }
+
+    pub fn tab_bar_rail_hover(&mut self, inside: bool) {
+        self.tab_bar.rail_hovered = inside;
+    }
+
+    pub fn tabs_dropdown_row_hover(&mut self, tab: Shelved, rect: [f32; 4], inside: bool, tx: &mut Tx) {
+        if let Some(secs) = self.tab_bar.on_dropdown_row_hover(tab, rect, inside, self.now.get()) {
+            tx.wake_after(Duration::from_secs_f64(secs));
+        }
+    }
+
+    pub fn tabs_dropdown_row_focus(&mut self, tab: Shelved, rect: [f32; 4]) {
+        self.tab_bar.on_dropdown_row_focus(tab, rect);
+    }
+
+    pub fn tabs_dropdown_record_rect(&mut self, rect: [f32; 4], tx: &mut Tx) {
+        let moved = (0..4).any(|i| (self.tab_bar.dropdown_rect[i] - rect[i]).abs() > 0.5);
+        self.tab_bar.dropdown_rect = rect;
+        if !(moved && self.tab_bar.preview_card_target().is_some()) {
+            tx.live_only();
+        }
+    }
+
+    /// Whether `t` is currently encrypted and locked (Folder mode or Note mode).
+    pub fn shelved_locked(&self, t: &Shelved) -> bool {
+        match t {
+            Shelved::Tab(rel) => self.note_locked(rel),
+            Shelved::File(path) => {
+                if self.note_path().as_ref() == Some(path) {
+                    return self.active_locked();
+                }
+                self.parked
+                    .get(path)
+                    .is_some_and(|pk| pk.unlocked.is_none() && crate::lock::is_locked(&pk.text))
+            }
+            Shelved::Canvas(_) | Shelved::Attachments => false,
+        }
+    }
+
+    /// Reads the live or stored Markdown text of `t` for the non-interactive dropdown preview card.
+    /// Never returns encrypted ciphertext for a locked note.
+    pub fn note_text_for_preview(&self, t: &Shelved) -> Option<String> {
+        if self.shelved_locked(t) {
+            return None;
+        }
+        match t {
+            Shelved::Tab(rel) => {
+                if let Some(ed) = self.edits.get(rel) {
+                    return Some(ed.text.clone());
+                }
+                if let Some(u) = self.unlocked.get(rel) {
+                    return Some(u.text.clone());
+                }
+                self.files().get(rel).cloned()
+            }
+            Shelved::File(path) => {
+                if self.note_path().as_ref() == Some(path) {
+                    return Some(self.active_text().to_string());
+                }
+                if let Some(pk) = self.parked.get(path) {
+                    if let Some(u) = &pk.unlocked {
+                        return Some(u.text.clone());
+                    }
+                    if let Some(ed) = &pk.edit {
+                        return Some(ed.text.clone());
+                    }
+                    return Some(pk.text.clone());
+                }
+                None
+            }
+            Shelved::Canvas(_) | Shelved::Attachments => None,
+        }
+    }
+
+    /// Returns the display mode a hidden note tab would open in (Board, Map, Preview, etc.).
+    pub fn note_mode_for_preview(&self, rel: &str, text: &str) -> Mode {
+        if let Some(&m) = self.board.note_modes.get(rel) {
+            if m != Mode::Board || crate::board::is_kanban_text(text) {
+                return m;
+            }
+        }
+        if crate::board::is_kanban_text(text) {
+            return Mode::Board;
+        }
+        if self.mode == Mode::Board { self.board.back } else { self.mode }
+    }
+
     /// Opens or toggles the top-bar open tabs dropdown anchored at `pos`.
     pub fn toggle_tabs_menu(&mut self, pos: (f32, f32), tx: &mut Tx) {
         if self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs)) {
+            self.tab_bar.clear_dropdown();
             self.close_layer(tx);
-        } else if !self.shelf().is_empty() {
+        } else if !self.tab_bar_model().groups.is_empty() {
+            self.tab_bar.clear_dropdown();
             self.open_menu(crate::layer::MenuOf::OpenTabs, pos, tx);
         }
     }
 
     /// Closes `t` from inside `MenuOf::OpenTabs`. Closes the menu and hands keys to the note if
-    /// no tabs remain; otherwise keeps the dropdown open over the updated page context and, when
-    /// `focus_next` is true (keyboard Delete/Backspace), focuses the replacement tab row.
+    /// no hidden tabs remain; otherwise keeps the dropdown open over the updated page context and,
+    /// when `focus_next` is true (keyboard Delete/Backspace), focuses the replacement hidden row.
     pub fn close_tab_in_dropdown(&mut self, t: &Shelved, focus_next: bool, tx: &mut Tx) {
-        let Some(i) = self.shelf().iter().position(|x| x == t) else { return };
+        let before = self.tab_bar_model().hidden_tabs();
+        let Some(i) = before.iter().position(|x| x == t) else { return };
         self.close_shelved(t);
-        let shelf = self.shelf();
-        if shelf.is_empty() {
+        self.reconcile_tab_bar();
+        let after = self.tab_bar_model().hidden_tabs();
+        if after.is_empty() {
+            self.tab_bar.clear_dropdown();
             self.close_layer(tx);
             self.keys_to_note(tx);
         } else {
             self.refresh_open_tabs_menu_context();
             if focus_next
-                && let Some(n) = crate::sidebar::next_active(i, shelf.len())
+                && let Some(n) = crate::sidebar::next_active(i, after.len())
             {
-                tx.focus(format!("tabs-item:{}", shelf[n].key()), true);
+                tx.focus(format!("tabs-item:{}", after[n].key()), true);
             }
         }
     }
 
-    /// Switches to the 0-based tab `index` in the Open shelf (`Ctrl+1`..`Ctrl+9`).
+    /// Switches to the 0-based tab `index` (`Ctrl+1`..`Ctrl+9`): the two bar tabs are `Ctrl+1`
+    /// and `Ctrl+2`; hidden tabs continue from `Ctrl+3` in dropdown order.
     pub fn switch_tab_index(&mut self, index: usize, tx: &mut Tx) {
-        let shelf = self.shelf();
-        let Some(target) = shelf.get(index).cloned() else { return };
+        let Some(target) = self.tab_bar_model().shortcut_target(index) else { return };
         self.activate_shelved(&target, tx);
+        self.reconcile_tab_bar();
     }
 
     /// Switches to the next (`forward`) or previous tab in the Open shelf, wrapping around

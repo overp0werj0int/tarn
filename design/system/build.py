@@ -277,13 +277,14 @@ def components():
          ("Stage & rail glyphs", "stage_pips, rail_ticks (Sm 12x2 / Md 16x3), and card_hairline_border (circular progress indicators live in components/progress_circle.rs)"),
          ("Progress rails", "segmented_progress_rail (Sm 72 / Md 96 × 2 pt), full-width segmented_progress_rail_full (Dense WIP rails), fixed-width compact_progress_bar (COMPACT_PROGRESS_W = 114 pt: 34 pt right-aligned tabular count + 8 pt gap + 72 pt Sm rail), progress_summary, and subtask_progress (<= 5 progress_dot circles)"),
          ("Extras", "count_pill / count_pill_on (tabular), status_dot, drag_stack_badge, note_status_icons (lock/conflict), error_line (>= 5.0:1)")]))
-    c.append(comp("kbd", "Key cap", "ui/components/kbd.rs Keycap / kbd / key_hint / normalize_label; ui/icons.rs keycap_icon",
-        '<span class="q-kbd">B</span><span class="q-kbd-row"><span class="q-kbd">⇧</span><span class="q-kbd">B</span></span><span class="q-kbd-row"><span class="q-kbd">⌃</span><span class="q-kbd">⇧</span><span class="q-kbd">K</span></span><span class="q-kbd-row"><span class="q-kbd">↑</span><span class="q-kbd">↓</span></span><span class="q-kbd">⇥</span><span class="q-kbd">␣</span><span class="q-kbd">⏎</span><span class="q-kbd">⎋</span>',
-        [("Split rounded squares", "20 × 20 pt exact squares (18 × 18 pt inner box, 3 pt gap between split keys); multi-char keys share 20 pt height with 5 pt horizontal padding"),
+    c.append(comp("kbd", "Key cap", "ui/components/kbd.rs Keycap / KeycapVariant / KeycapGroup / kbd / key_hint / normalize_label; ui/icons.rs keycap_icon",
+        '<span class="q-kbd">B</span><span class="q-kbd-row"><span class="q-kbd">⇧</span><span class="q-kbd">B</span></span><span class="q-kbd-row"><span class="q-kbd">⌃</span><span class="q-kbd">⇧</span><span class="q-kbd">K</span></span><span class="q-kbd-row"><span class="q-kbd">↑</span><span class="q-kbd">↓</span></span><span class="q-kbd">⇥</span><span class="q-kbd">␣</span><span class="q-kbd">⏎</span><span class="q-kbd">⎋</span><span class="q-kbd-row q-kbd-surface-row"><span class="q-kbd q-kbd-surface">⌃</span><span class="q-kbd q-kbd-surface">K</span></span>',
+        [("Ghost default", "Borderless, backgroundless 12 × 20 pt caps with 0 pt gap between split keys (2 pt horizontal padding on multi-char keys)"),
+         ("Optional Surface variant", "20 × 20 pt rounded squares (radius 4 INNER, panel.raised fill, 0.5 pt panel.hairline border, 4 pt split gap)"),
          ("Typography & ink parity", "10 pt Inter Variable Regular (7.28 pt cap-height, ~0.92 pt stroke, symmetric asc-cap == desc) paired with 10.24 pt centered geometric keycap SVGs (200/256 ink = 8.00 pt, 0.96 pt stroke)"),
          ("Casing & Shift rule", "All letter keycaps display as uppercase capitals, and any shifted shortcut displays the ⇧ icon explicitly (b → B, B → ⇧ B, g g → G G, M → ⇧ M); never bare lowercase or implicit Shift"),
-         ("Radius", "4 (INNER)"), ("Fill and edge", "raised; 1 hairline"), ("Ink", "panel dim, at least 4.5:1"),
-         ("Helpers", "Keycap::new(), Keycap::active(bool) (solid p.button fill + p.on_acc numeral for active layout tile badges), kbd(), kbd_spacer(), kbd_measure_w(), key_hint()")]))
+         ("Ink", "panel dim, at least 4.5:1 (contrast-lifted accent for active ghost caps)"),
+         ("Helpers", "Keycap::new() (Ghost default), Keycap::ghost(), Keycap::surface(), Keycap::active(bool), KeycapGroup, kbd(), kbd_spacer(), kbd_measure_w(), key_hint()")]))
     c.append(comp("tooltip", "Tooltip", "ui/components/tooltip.rs tooltip_look",
         '<span class="q-tooltip">Find in note</span><span class="q-tooltip">Show preview</span><span class="q-tooltip">Reveal folder in sidebar</span>',
         [("Surface", "floating pill surface: opaque page colour, 1 pt p.line border, Elevation::Toolbar"),
@@ -498,9 +499,11 @@ table{border-collapse:collapse;font-size:12.5px}th,td{text-align:left;vertical-a
 .q-seg{display:inline-flex;gap:var(--q-sp-track);padding:var(--q-sp-track);border-radius:var(--q-r-field);background:var(--q-side)}
 .q-seg span{display:inline-flex;align-items:center;height:var(--q-h-seg);padding:0 var(--q-sp-button-x);border-radius:var(--q-r-control);font-size:var(--q-fs-control);color:var(--q-mute)}
 .q-seg .is-on{background:var(--q-bg);color:var(--q-ink);box-shadow:var(--q-sh-seg)}.q-modes span{height:22px;padding:0 9px;font-size:11.5px}
-.q-kbd-row{display:inline-flex;align-items:center;gap:3px}
-.q-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:var(--q-r-inner);border:1px solid var(--q-line);background:var(--q-side);font:510 11px/14px var(--q-font-sans);font-feature-settings:var(--q-font-sans-features);color:var(--q-ink2)}
-.q-kbd-c{min-width:20px;height:20px}
+.q-kbd-row{display:inline-flex;align-items:center;gap:0}
+.q-kbd-surface-row{gap:4px}
+.q-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:12px;height:20px;padding:0 2px;box-sizing:border-box;font:400 10px/13px var(--q-font-sans);font-feature-settings:var(--q-font-sans-features);color:var(--q-ink2)}
+.q-kbd-surface{min-width:20px;padding:0 4px;border-radius:var(--q-r-inner);border:0.5px solid var(--q-line);background:var(--q-side)}
+.q-kbd-c{min-width:12px;height:20px}
 .q-tooltip{display:inline-flex;align-items:center;padding:4px 8px;border-radius:var(--q-r-control);border:1px solid var(--q-line);background:var(--q-bg);box-shadow:var(--q-sh-toolbar);font:11.5px/15px var(--q-font-panel);color:var(--q-ink)}
 .q-input{display:inline-flex;align-items:center;height:var(--q-h-control-dialog);padding:0 var(--q-sp-input-x);border-radius:var(--q-r-field);border:1px solid var(--q-line);background:var(--q-bg);color:var(--q-mute);font:var(--q-fs-body) var(--q-font-ui)}
 .q-input.is-focus{outline:1.5px solid var(--q-mute);outline-offset:-2.5px}.q-search{height:var(--q-h-control-panel);border-radius:var(--q-r-control);background:var(--q-side);border-color:transparent;font-size:12.5px}.q-bare{border:0;height:24px;padding:0 6px}

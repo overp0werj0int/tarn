@@ -2,12 +2,13 @@ Connect two cards with C tool, label the edge, Tab follows the line, and right-p
 note: Note.md
 state: {"left_open": true}
 at: 3.6
-events: tap:canvas:Canvases|Threads.canvas@0.2 tap:toggle-right@0.75 tap:canvas-card:n1@1.0 key:c@1.2 tap:canvas-card:n2@1.4 tap:canvas-edge-label:l1@1.65 tap:canvas-edge-label:l1@1.75 type:backs_up@2.0 key:Enter@2.45 tap:canvas-card:n1@2.65 key:Tab@2.85 tap:canvas-show-links@3.1 key:s+cmd@3.3
+events: tap:canvas:Canvases|Threads.canvas@0.2 tap:toggle-right@0.75 tap:canvas-card:n1@1.0 key:c@1.2 tap:canvas-card:n2@1.4 tap:canvas-edge-label:l1@1.65 tap:canvas-edge-label:l1@1.75 type:backs_up@2.0 key:Enter@2.45 tap:canvas-card:n1@2.65 key:Tab@2.85 tap:canvas-show-lines@3.0 tap:canvas-show-lines@3.15 key:s+cmd@3.3
 expect: rect:canvas-edge-label:l1: [721.27, 372.25, 74.97, 22.5]
 expect: text:canvas-edge-label:l1: 'backs up'
 expect: rect:canvas-port-n2-e: [1188.75, 379.75, 15.0, 15.0]
 expect: rect:canvas-show-lines: [1060.0, 48.5, 204.0, 28.0]
-expect: rect:canvas-show-links: [1060.0, 78.5, 204.0, 28.0]
+expect: rect:canvas-show-links: None
+expect: rect:canvas-show-lifted: [1060.0, 78.5, 204.0, 28.0]
 --- before
 # Note
 --- file Alpha.md

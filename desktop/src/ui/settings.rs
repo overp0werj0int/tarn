@@ -5,7 +5,7 @@ use rune::{Color, El, Key, ScrollSpec, Tx, col, el, row, text, text_input};
 use super::V;
 use super::components::{
     Hint, Button, ButtonVariant, Control, EmptyState, InputSize, SCROLL_FADE, SearchField, choice_pill, dialog_frame, faded,
-    kbd, label, section_header, seg, segmented_sm, settings_seg, stepper, switch, tag_badge,
+    KeycapGroup, label, section_header, seg, segmented_sm, settings_seg, stepper, switch, tag_badge,
 };
 use super::layer::Card;
 use super::tokens::{border, radius, size, space};
@@ -924,19 +924,20 @@ fn keys(v: V) -> El {
                     .child(Button::outline(p, format!("key-clear-{id}"), "Clear").sm().on_press(move |s: &mut App, _: &mut Tx| s.clear_key_binding(id)))
                     .child(Button::outline(p, format!("key-cancel-{id}"), "Cancel").sm().on_press(|s: &mut App, _: &mut Tx| s.cancel_key_edit()))
             } else {
-                let mut chips = row().gap(5.0).center_y().flex_wrap();
                 let labels = km.display_labels(id);
-                if labels.is_empty() {
-                    chips = chips.child(label("Unbound", sans(12.0, 400.0), p.mute));
+                let chips = if labels.is_empty() {
+                    row().center_y().child(label("Unbound", sans(12.0, 400.0), p.mute))
                 } else {
                     let sep = if labels.len() == 2 { "or" } else { "," };
+                    let mut group = KeycapGroup::new(p).wrap();
                     for (idx, kb) in labels.into_iter().enumerate() {
                         if idx > 0 {
-                            chips = chips.child(text(sep).font(styles::small()).color(p.mute));
+                            group = group.sep(sep, p.mute);
                         }
-                        chips = chips.child(kbd(p, kb));
+                        group = group.kbd(kb);
                     }
-                }
+                    group.el()
+                };
                 let trigger = if mouse_only {
                     chips
                 } else {
@@ -983,10 +984,14 @@ fn keys(v: V) -> El {
         total_shown += sb_shown.len();
         c = c.child(section_header(p, SIDEBAR_TITLE, false).key("keys-sidebar").pt(18.0).pb(6.0));
         for (i, name, chords) in sb_shown {
-            let mut chips = row().gap(5.0).center_y().flex_wrap();
-            for ch in chords {
-                chips = chips.child(kbd(p, keymap::label_of(ch)));
+            let mut chips = KeycapGroup::new(p).wrap();
+            for (idx, ch) in chords.iter().enumerate() {
+                if idx > 0 && ch.contains('+') {
+                    chips = chips.sep("/", p.mute);
+                }
+                chips = chips.kbd(keymap::label_of(ch));
             }
+            let chips = chips.el();
             c = c.child(
                 row()
                     .key(format!("key-sidebar-{i}"))

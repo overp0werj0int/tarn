@@ -12,6 +12,7 @@ mod shelf;
 mod tree;
 
 pub use tree::drag_ghost;
+pub(in crate::ui) use tree::{GUIDE_BEND_R, GUIDE_REACH, GUIDE_W, curved_branch};
 
 use rune::{El, Key, KeyEvent, Mods, Tx, col, el, icon, row, text, text_input};
 

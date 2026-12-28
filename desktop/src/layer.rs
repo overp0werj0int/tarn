@@ -996,8 +996,10 @@ impl App {
         let mark = tx.by_keys() || matches!(of, MenuOf::RecentVault(_));
         let focus_target = match of {
             MenuOf::OpenTabs => self
-                .shelved()
-                .or_else(|| self.shelf().into_iter().next())
+                .tab_bar_model()
+                .hidden_tabs()
+                .into_iter()
+                .next()
                 .map(|t| format!("tabs-item:{}", t.key()))
                 .unwrap_or_else(|| of.key().to_string()),
             _ => of.key().to_string(),

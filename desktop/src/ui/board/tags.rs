@@ -332,13 +332,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
         .center_y()
         .child(super::super::components::key_hint(p, "Space", "Toggle", p.mute));
     if ordered_tags.len() > 1 {
-        foot = foot.child(
-            row()
-                .gap(space::PX_4)
-                .center_y()
-                .child(super::super::components::kbd(p, "Alt+Up"))
-                .child(super::super::components::key_hint(p, "Alt+Down", "Reorder", p.mute)),
-        );
+        foot = foot.child(super::super::components::key_hint(p, "Alt+Up/Alt+Down", "Reorder", p.mute));
     }
 
     popup_frame(

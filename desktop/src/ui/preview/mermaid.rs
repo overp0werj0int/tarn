@@ -10,7 +10,6 @@ use rune::{El, ScrollFade, ScrollSpec, col, el, row, text};
 use super::code::{badge, copied, top_clearance};
 use super::{Cx, Look};
 use crate::app::App;
-use crate::keymap;
 use crate::layer::ExpandedMermaid;
 use crate::page::r;
 use crate::roles::{Roles, mix};
@@ -246,7 +245,6 @@ pub(in crate::ui) fn expanded_card(v: V, em: &ExpandedMermaid) -> Card {
         .py(space::PX_8)
         .child(diagram_body);
 
-    let esc_lbl = keymap::label_of("Esc");
     let footer = row()
         .key("mermaid-modal-footer")
         .w_full()
@@ -257,9 +255,7 @@ pub(in crate::ui) fn expanded_card(v: V, em: &ExpandedMermaid) -> Card {
         .center_y()
         .child(key_hint(v.p, "+", "Zoom in", c.faint))
         .child(key_hint(v.p, "-", "Zoom out", c.faint))
-        .child(key_hint(v.p, "0", "Reset", c.faint))
-        .child(el().grow(1.0))
-        .child(key_hint(v.p, esc_lbl, "Closes", c.faint));
+        .child(key_hint(v.p, "0", "Reset", c.faint));
 
     let focus_anchor = el()
         .key("mermaid-modal-focus")
