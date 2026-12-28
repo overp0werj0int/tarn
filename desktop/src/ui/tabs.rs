@@ -183,7 +183,7 @@ fn cut_end(t: &str, w: f32, fits: &dyn Fn(&str, f32) -> bool) -> String {
 }
 
 /// Measures the exact natural expanded width of the active pill tab (keeping the exact same left
-/// padding, gap, and internal slots as at rest, plus the trailing `| ×` close segment).
+/// padding, gap, and internal slots as at rest, plus the trailing `×` close button).
 fn expanded_tab_natural_width(
     v: V,
     tab: &Shelved,
@@ -193,15 +193,8 @@ fn expanded_tab_natural_width(
     let folder_style = styles::control();
     let name_style = styles::control_medium();
     let gap = space::PX_2;
-    let close_sep_w = border::HAIRLINE + 2.0 * space::PX_2;
-    // copy (24) + gap + name + gap + spacer + gap + close_seg(sep + gap + close(24))
-    let mut w = size::CONTROL_BAR
-        + gap
-        + gap
-        + gap
-        + close_sep_w
-        + gap
-        + size::CONTROL_BAR;
+    // copy (24) + gap + name + gap + spacer + gap + close (24)
+    let mut w = size::CONTROL_BAR + 3.0 * gap + size::CONTROL_BAR;
 
     if !meta.tab_folder.is_empty() {
         let fw = rune::text::measure(&meta.tab_folder, &[], folder_style, None).0.ceil();
@@ -374,8 +367,8 @@ fn tab_sep_slot(p: &Pal, key: String, is_expanded: bool) -> El {
 }
 
 /// Single active pill tab with ONE stable child structure at rest and on hover:
-/// `[Copy] [Folder] [sep-slot] [Note] ([| ×] appended on hover)`.
-/// Internal paddings, border thickness, gaps, and element alignment never shift when expanding;
+/// `[Copy] [Folder] [sep-slot] [Note] ([×] appended on hover)`.
+/// Internal paddings, gaps, and element alignment never shift when expanding;
 /// the pill simply extends rightward on Emil Kowalski's strong ease-out curve.
 fn active_tab_pill(
     v: V,
@@ -568,7 +561,7 @@ fn active_tab_pill(
     };
     inner = inner.child(name_el);
 
-    // 5. Trailing `| ×` close segment appended only on hover without shifting earlier children.
+    // 5. Trailing `×` close button appended only on hover without shifting earlier children.
     if is_expanded {
         inner = inner.child(el().grow(1.0).min_w(0.0));
         let close_tab = tab.clone();
@@ -583,15 +576,9 @@ fn active_tab_pill(
                 s.close_shelved(&close_tab);
                 s.reconcile_tab_bar();
             })
-            .radius(radius::PILL);
-        let close_seg = row()
-            .key(format!("tab-close-seg:{}", tab.key()))
-            .gap(space::PX_2)
-            .center_y()
-            .transition(motion::modal_fade(motion::InputSource::Pointer))
-            .child(bar_sep(p, format!("tab-sep-close:{}", tab.key()), 12.0).mx(space::PX_2))
-            .child(close_btn);
-        inner = inner.child(close_seg);
+            .radius(radius::PILL)
+            .transition(motion::modal_fade(motion::InputSource::Pointer));
+        inner = inner.child(close_btn);
     }
 
     inner
@@ -824,9 +811,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
                 s.reconcile_tab_bar();
             })
             .radius(radius::PILL);
-        pill = pill
-            .child(bar_sep(p, "tabs-rail-sep", 12.0).mr(space::PX_2))
-            .child(close_hidden);
+        pill = pill.child(close_hidden);
     }
 
     pill
