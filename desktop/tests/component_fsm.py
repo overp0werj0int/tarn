@@ -622,7 +622,19 @@ def fsm_diff_view_and_panel_card(tmp, fast, bin_path):
     # 1. DiffView (Preview) + single active pill tab & hidden-tabs rail dropdown in Folder mode (2+ tabs).
     r, _ = run_probe(
         "tap:file:second.md@0.15 tap:file:diff.md@0.35 tap:tabs-menu-btn@0.55 hover:tabs-item:tab:second.md@0.75",
-        ["rect:added", "rect:removed", "rect:shelf", "rect:tabs-rail", "rect:tabs-menu-btn", "rect:tabs-menu", "rect:tabs-preview-card"],
+        [
+            "rect:added",
+            "rect:removed",
+            "rect:shelf",
+            "rect:tabs-rail",
+            "rect:tabs-menu-btn",
+            "rect:tabs-menu",
+            "rect:tabs-group:",
+            "rect:tabs-item:tab:second.md",
+            "rect:tabs-shortcut:tab:second.md",
+            "role:tabs-item:tab:second.md",
+            "rect:tabs-preview-card",
+        ],
         ["--folder", folder, "--open", "diff.md", "--state", '{"mode":"preview","left_open":true}', "--at", "1.25"],
         fast=fast,
         bin_path=bin_path,
@@ -632,6 +644,24 @@ def fsm_diff_view_and_panel_card(tmp, fast, bin_path):
     check(parse_rect(r.get("rect:tabs-rail")) is not None, f"tabs-rail expected visible with 2 tabs: {r}")
     menu_r = parse_rect(r.get("rect:tabs-menu"))
     check(menu_r is not None and approx(menu_r[2], 276.0), f"tabs-menu dropdown expected width 276, got {menu_r}")
+    grp_r = parse_rect(r.get("rect:tabs-group:"))
+    item_r = parse_rect(r.get("rect:tabs-item:tab:second.md"))
+    sc_r = parse_rect(r.get("rect:tabs-shortcut:tab:second.md"))
+    check(
+        grp_r is not None and approx(grp_r[0] - menu_r[0], 8.0) and approx(grp_r[1] - menu_r[1], 8.0),
+        f"tabs-menu expected canonical 8 pt MENU_PAD top/left, got menu={menu_r} group={grp_r}",
+    )
+    check(
+        item_r is not None
+        and approx((menu_r[0] + menu_r[2]) - (item_r[0] + item_r[2]), 8.0)
+        and approx((menu_r[1] + menu_r[3]) - (item_r[1] + item_r[3]), 8.0),
+        f"tabs-menu expected canonical 8 pt MENU_PAD bottom/right, got menu={menu_r} item={item_r}",
+    )
+    check(
+        sc_r is not None and approx((menu_r[0] + menu_r[2]) - (sc_r[0] + sc_r[2]), 16.0),
+        f"tabs-shortcut expected canonical 16 pt (MENU_PAD + MENU_ROW_PX) right inset, got menu={menu_r} sc={sc_r}",
+    )
+    check(r.get("role:tabs-item:tab:second.md") == "menuitem", f"tabs-item expected role menuitem, got {r.get('role:tabs-item:tab:second.md')}")
     prev_r = parse_rect(r.get("rect:tabs-preview-card"))
     check(prev_r is not None and approx(prev_r[2], 232.0), f"tabs-preview-card expected width 232, got {prev_r}")
 

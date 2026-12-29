@@ -25,6 +25,9 @@ use crate::ui::tokens::{Zone, motion, radius, size, space, state};
 /// Menu panel inner padding (`8 pt` — equal X/Y corner clearance at all 4 corners so `6 pt`
 /// rounded menu rows cleanly clear the `12 pt` outer `radius::DIALOG` corner).
 pub const MENU_PAD: f32 = space::PAD_CARD_COMPACT;
+/// Menu row horizontal padding (`8 pt` on both sides so leading icon/dot and trailing keycap sit
+/// `MENU_PAD + MENU_ROW_PX = 16 pt` from the popup border).
+pub const MENU_ROW_PX: f32 = space::PX_8;
 /// Menu leading icon box (`14 pt`).
 pub const MENU_ICON: f32 = 14.0;
 /// Fixed trailing checkmark slot width (`16 pt`) reserved on checkable/radio menus so toggling
@@ -205,7 +208,6 @@ struct MeasuredMenu {
     w: f32,
     natural_h: f32,
     h: f32,
-    max_h: f32,
     overflows: bool,
     reserve_check_col: bool,
     any_submenu: bool,
@@ -232,7 +234,7 @@ fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> Measure
         } else {
             0.0
         };
-        2.0 * MENU_PAD + 2.0 * space::PX_8 + MENU_ICON + space::GAP_CONTROL + lbl_w + kbd_w + trailing_w + 4.0
+        2.0 * MENU_PAD + 2.0 * MENU_ROW_PX + MENU_ICON + space::GAP_CONTROL + lbl_w + kbd_w + trailing_w + 4.0
     };
     let w = entries
         .iter()
@@ -252,7 +254,7 @@ fn measure_menu(v: V, min_w: f32, head_h: f32, entries: &[MenuEntry]) -> Measure
     let max_h = popup_max_h(v.vh);
     let overflows = natural_h > max_h;
     let h = natural_h.min(max_h);
-    MeasuredMenu { w, natural_h, h, max_h, overflows, reserve_check_col, any_submenu }
+    MeasuredMenu { w, natural_h, h, overflows, reserve_check_col, any_submenu }
 }
 
 type DigitRun = (char, bool, std::rc::Rc<dyn Fn(&mut App, &mut Tx)>);
@@ -322,15 +324,7 @@ fn build_menu_rows(
                     icon(it.icon, MENU_ICON).color(ic_ink)
                 };
 
-                let mut r = row()
-                    .key(row_key.clone())
-                    .w_full()
-                    .h(size::MENU_ROW)
-                    .px(space::PX_8)
-                    .gap(space::GAP_CONTROL)
-                    .center_y()
-                    .radius(radius::CONTROL)
-                    .label(it.label.as_ref())
+                let mut r = menu_row_frame(row_key.clone(), it.label.as_ref())
                     .child(lead)
                     .child(label(it.label.as_ref(), lbl_style, text_ink).key(format!("lbl:{row_key}")).grow(1.0).min_w(0.0).truncate());
 
@@ -514,6 +508,81 @@ pub fn menu_rows(v: V, key: &str, entries: Vec<MenuEntry>) -> El {
     section
 }
 
+/// Canonical popup menu row shell (`30 pt` height, `8 pt` horizontal padding, `8 pt` gap, `6 pt`
+/// corner radius) shared by [`menu_list`] and structured menus such as Open Tabs.
+pub fn menu_row_frame(key: impl Into<String>, label_text: &str) -> El {
+    row()
+        .key(key.into())
+        .w_full()
+        .h(size::MENU_ROW)
+        .px(MENU_ROW_PX)
+        .gap(space::GAP_CONTROL)
+        .center_y()
+        .radius(radius::CONTROL)
+        .role("menuitem")
+        .label(label_text)
+}
+
+/// Built canonical popup menu surface returned by [`menu_surface`].
+pub struct MenuSurface {
+    pub el: El,
+    pub origin: (f32, f32),
+    pub h: f32,
+}
+
+/// Shared popup menu frame, placement, and `vh - 32` scroll cap used by both [`menu_list`] and
+/// structured menus (such as Open Tabs) so outer `MENU_PAD` (`8 pt`), corner radius, and scroll
+/// clamping always flow through one code path.
+#[allow(clippy::too_many_arguments)]
+pub fn menu_surface(
+    v: V,
+    key: &str,
+    at: Option<(f32, f32)>,
+    w: f32,
+    head: Option<El>,
+    head_h: f32,
+    body_h: f32,
+    body: El,
+    decorate_body: impl FnOnce(El) -> El,
+) -> MenuSurface {
+    let head_gap = if head_h > 0.0 && body_h > 0.0 { space::GAP_MICRO } else { 0.0 };
+    let natural_h = (2.0 * MENU_PAD + head_h + head_gap + body_h).ceil();
+    let max_h = popup_max_h(v.vh);
+    let overflows = natural_h > max_h;
+    let h = natural_h.min(max_h);
+    let placed = at.map(|pos| {
+        if overflows {
+            (pos.0.min(v.vw - w - space::PX_8).max(space::PX_8), space::PX_16)
+        } else {
+            menu_pos(v.vw, v.vh, pos, w, h)
+        }
+    });
+    let origin = placed.unwrap_or((0.0, 0.0));
+    let scroll_max_h = (max_h - 2.0 * MENU_PAD - head_h - head_gap).max(size::MENU_ROW);
+    let body = if overflows { popup_scroll(format!("{key}-scroll"), scroll_max_h, body) } else { body };
+    let body = decorate_body(body);
+
+    let mut panel_el = popup_frame(col(), v.p)
+        .key(key)
+        .w(w)
+        .padding(MENU_PAD)
+        .gap(space::GAP_MICRO)
+        .radius(radius::DIALOG)
+        .role("menu")
+        .focus_group()
+        .children(head)
+        .child(body);
+
+    if overflows {
+        panel_el = panel_el.max_h(max_h);
+    }
+    if let Some((x, y)) = placed {
+        panel_el = panel_el.absolute(x, y);
+    }
+
+    MenuSurface { el: panel_el, origin, h }
+}
+
 /// Renders the unified popup menu surface (`popup_frame`, `role("menu").focus_group()`,
 /// `Highlight::menu`, `MENU_ROW` rows, fixed `16 pt` trailing check/submenu slots, trigger-aligned
 /// submenus, `vh - 32` scroll cap with native `El::scroll_fade`, and `1..9` digit shortcuts).
@@ -543,7 +612,6 @@ fn render_menu_surface(
     entries: Vec<MenuEntry>,
     is_submenu: bool,
 ) -> El {
-    let p = v.p;
     let entries = trim_entries(entries);
     let m = measure_menu(v, min_w, head_h, &entries);
 
@@ -574,33 +642,16 @@ fn render_menu_surface(
     let digit_runs = built.digit_runs;
     let open_submenu_spec = built.open_submenu_spec;
 
-    let mut body = if m.overflows {
-        let scroll_max_h = (m.max_h - 2.0 * MENU_PAD - head_h - head_gap).max(size::MENU_ROW);
-        popup_scroll(format!("{key}-scroll"), scroll_max_h, items_col)
-    } else {
-        items_col
-    };
-    if !is_submenu && m.any_submenu {
-        body = body.on_pointer_move_local(|s: &mut App, ev, tx| s.menu_pointer_move(ev.window_x, ev.window_y, tx));
-    }
+    let body_h = (m.natural_h - 2.0 * MENU_PAD - head_h - head_gap).max(0.0);
+    let surface = menu_surface(v, key, at, m.w, head, head_h, body_h, items_col, |body| {
+        if !is_submenu && m.any_submenu {
+            body.on_pointer_move_local(|s: &mut App, ev, tx| s.menu_pointer_move(ev.window_x, ev.window_y, tx))
+        } else {
+            body
+        }
+    });
+    let mut panel_el = surface.el;
 
-    let mut panel_el = popup_frame(col(), p)
-        .key(key)
-        .w(m.w)
-        .padding(MENU_PAD)
-        .gap(space::GAP_MICRO)
-        .radius(radius::DIALOG)
-        .role("menu")
-        .focus_group()
-        .children(head)
-        .child(body);
-
-    if m.overflows {
-        panel_el = panel_el.max_h(m.max_h);
-    }
-    if let Some((x, y)) = placed {
-        panel_el = panel_el.absolute(x, y);
-    }
     if !is_submenu && m.any_submenu {
         panel_el = panel_el.on_layout_tx(|s: &mut App, rect, tx| s.menu_record_parent_rect(rect, tx));
         if v.s.menu().is_some_and(|menu| menu.sub_instant_exit) {

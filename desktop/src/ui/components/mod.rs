@@ -63,9 +63,9 @@ pub use icon_button::{IconButton, IconButtonSize, ToggleKind};
 pub use input::{Hint, InputSize, area_frame, input_frame, literal_field, mono_box, password_field, secret_display};
 pub use kbd::{Keycap, KeycapGroup, kbd, kbd_measure_w, kbd_spacer, key_hint};
 pub use menu::{
-    MENU_PAD, MenuAction, MenuCheck, MenuEntry, MenuItem, MenuSubmenu,
-    confirm_popover, menu_item, menu_list, menu_pos, menu_row, menu_rows, menu_rows_width, picker_head,
-    push_menu_sep,
+    MENU_PAD, MENU_ROW_PX, MenuAction, MenuCheck, MenuEntry, MenuItem, MenuSubmenu,
+    confirm_popover, menu_item, menu_list, menu_row, menu_row_frame, menu_rows, menu_rows_width,
+    menu_surface, picker_head, push_menu_sep,
 };
 pub use mini_bar::{
     MINI_BAR_GAP, MINI_BAR_H, MINI_BAR_PX, MINI_BAR_RADIUS, MINI_BTN, MINI_BTN_RADIUS,

@@ -13,8 +13,8 @@ use rune::{
 
 use super::V;
 use super::components::{
-    Button, Highlight, IconButton, IconButtonSize, Keycap, bar_sep, input_focus_ring, label, menu_pos, name_tip,
-    note_status_icons, popup_frame, popup_max_h, popup_scroll,
+    Button, Highlight, IconButton, IconButtonSize, MENU_ROW_PX, bar_sep, input_focus_ring, kbd, kbd_measure_w, label,
+    menu_row_frame, menu_surface, name_tip, note_status_icons, popup_frame,
 };
 use super::icons;
 use super::sidebar::{GUIDE_BEND_R, GUIDE_REACH, GUIDE_W, curved_branch};
@@ -47,7 +47,6 @@ const RAIL_MAX_LINES: usize = 24;
 
 /// Dropdown and preview card dimensions.
 const DROPDOWN_W: f32 = 276.0;
-const DROPDOWN_PAD: f32 = space::PX_6;
 const DROPDOWN_BRANCH_W: f32 = 24.0;
 const PREVIEW_W: f32 = 232.0;
 const PREVIEW_H: f32 = 180.0;
@@ -801,7 +800,7 @@ pub(super) fn open_tabs_dropdown(v: V, key: &str, at: (f32, f32)) -> El {
     let panel_roles = Roles::panel(p);
     let model = s.tab_bar_model();
 
-    let mut groups_col = col().w_full().gap(space::PX_2);
+    let mut groups_col = col().w_full().gap(space::GAP_MICRO);
     let mut group_count = 0usize;
     let mut row_count = 0usize;
 
@@ -811,35 +810,16 @@ pub(super) fn open_tabs_dropdown(v: V, key: &str, at: (f32, f32)) -> El {
         groups_col = groups_col.child(dropdown_group(v, g, &c, &panel_roles));
     }
 
-    let natural_h = (2.0 * DROPDOWN_PAD
-        + (group_count + row_count) as f32 * size::MENU_ROW
+    let body_h = (group_count + row_count) as f32 * size::MENU_ROW
         + row_count.saturating_sub(group_count) as f32 * space::GAP_MICRO
-        + group_count.saturating_sub(1) as f32 * space::PX_2)
-        .ceil();
-    let max_h = popup_max_h(v.vh);
-    let overflows = natural_h > max_h;
-    let menu_h = natural_h.min(max_h);
-    let (x, y) = if overflows {
-        (at.0.min(v.vw - DROPDOWN_W - space::PX_8).max(space::PX_8), space::PX_16)
-    } else {
-        menu_pos(v.vw, v.vh, at, DROPDOWN_W, menu_h)
-    };
+        + group_count.saturating_sub(1) as f32 * space::GAP_MICRO;
+    let surface = menu_surface(v, key, Some(at), DROPDOWN_W, None, 0.0, body_h, groups_col, |b| b);
+    let (x, y) = surface.origin;
+    let menu_h = surface.h;
 
-    let body = if overflows {
-        popup_scroll(format!("{key}-scroll"), (max_h - 2.0 * DROPDOWN_PAD).max(size::MENU_ROW), groups_col)
-    } else {
-        groups_col
-    };
-
-    let mut panel = popup_frame(col(), p)
-        .key(key)
-        .absolute(x, y)
-        .w(DROPDOWN_W)
-        .padding(DROPDOWN_PAD)
-        .radius(radius::DIALOG)
-        .role("menu")
+    let mut panel = surface
+        .el
         .label("Hidden tabs")
-        .focus_group()
         .on_layout_tx(|s: &mut App, rect, tx| s.tabs_dropdown_record_rect(rect, tx))
         .on_key(|s: &mut App, ev: &KeyEvent, tx| {
             if let Key::Text(ch) = &ev.key
@@ -856,12 +836,7 @@ pub(super) fn open_tabs_dropdown(v: V, key: &str, at: (f32, f32)) -> El {
                 }
             }
             false
-        })
-        .child(body);
-
-    if overflows {
-        panel = panel.max_h(max_h);
-    }
+        });
 
     if let Some((preview_tab, row_rect)) = s.tab_bar.preview_card_target() {
         let live_dd = if s.tab_bar.dropdown_rect[2] > 0.0 {
@@ -885,13 +860,13 @@ fn dropdown_group(v: V, g: &TabGroup, c: &Roles, panel_roles: &Roles) -> El {
         .key(format!("tabs-group:{}", g.key))
         .w_full()
         .h(size::MENU_ROW)
-        .px(space::PX_8)
-        .gap(space::PX_8)
+        .px(MENU_ROW_PX)
+        .gap(space::GAP_CONTROL)
         .center_y()
         .child(el().size(7.0, 7.0).radius(radius::PILL).fill(dot_col))
         .child(
             text(g.label.clone())
-                .font(styles::control_medium())
+                .font(styles::medium(styles::scale::CONTROL))
                 .color(p.ink2)
                 .truncate()
                 .shrink()
@@ -921,7 +896,7 @@ fn dropdown_group(v: V, g: &TabGroup, c: &Roles, panel_roles: &Roles) -> El {
 /// Reuses `ui::sidebar::curved_branch` (`GUIDE_W`, `GUIDE_BEND_R`, `GUIDE_REACH`) to draw the
 /// sidebar's exact curved elbow and vertical trunk centered under the 7 pt folder dot (`x = 11.5`).
 fn branch_elbow(stroke: Color, first_child: bool, has_more: bool) -> El {
-    let x = space::PX_8 + 3.5;
+    let x = MENU_ROW_PX + 3.5;
     let mid_y = size::MENU_ROW * 0.5;
     let bottom_y = size::MENU_ROW + space::GAP_MICRO;
     let start_y = if first_child { (mid_y - GUIDE_REACH).max(0.0) } else { 0.0 };
@@ -961,10 +936,7 @@ fn dropdown_tab_row(v: V, t: &Shelved, name: &str, shortcut: Option<u8>) -> El {
         .or_else(|| lock_state.as_ref().map(|(path, _)| path.as_str()));
 
     let mut name_row = row().grow(1.0).shrink().min_w(0.0).gap(space::PX_6).center_y().child(
-        text(name.to_string())
-            .font(styles::control())
-            .color(p.ink2)
-            .group_color(p.ink)
+        label(name, styles::nav(styles::scale::CONTROL, false), p.ink)
             .truncate()
             .shrink()
             .min_w(0.0)
@@ -988,19 +960,17 @@ fn dropdown_tab_row(v: V, t: &Shelved, name: &str, shortcut: Option<u8>) -> El {
         .group_opacity(0.0, 1.0)
         .on_press_pointer(move |s: &mut App, tx| s.close_tab_in_dropdown(&close_t, false, tx));
 
-    let mut trailing = el().size(28.0, size::CONTROL_BAR);
+    let trailing_w = kbd_measure_w("Ctrl+9").max(size::CONTROL_BAR);
+    let mut trailing = el().size(trailing_w, size::CONTROL_BAR);
     if let Some(n) = shortcut {
-        let cap = Keycap::new(p, format!("Ctrl+{n}"))
+        let cap = kbd(p, format!("Ctrl+{n}"))
             .key(format!("tabs-shortcut:{}", t.key()))
-            .ghost()
-            .el()
             .group_opacity(1.0, 0.0);
         trailing = trailing.child(
             row()
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .justify_end()
                 .center_y()
-                .pr(space::PX_2)
                 .inert()
                 .child(cap),
         );
@@ -1014,19 +984,10 @@ fn dropdown_tab_row(v: V, t: &Shelved, name: &str, shortcut: Option<u8>) -> El {
     );
 
     let (hover_t, focus_t, press_t, key_t) = (t.clone(), t.clone(), t.clone(), t.clone());
-    let r = row()
-        .key(format!("tabs-item:{}", t.key()))
+    let r = menu_row_frame(format!("tabs-item:{}", t.key()), name)
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .h(size::MENU_ROW)
-        .pl(space::PX_8)
-        .pr(space::PX_4)
-        .gap(space::PX_8)
-        .center_y()
-        .radius(radius::CONTROL)
-        .role("listitem")
-        .label(name.to_string())
         .focusable(true)
         .hover_group()
         .cursor(Cursor::Pointer)
