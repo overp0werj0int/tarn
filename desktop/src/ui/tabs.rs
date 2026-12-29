@@ -53,9 +53,10 @@ const PREVIEW_H: f32 = 180.0;
 const PREVIEW_GAP: f32 = space::PX_6;
 const PREVIEW_ROW_OFFSET_Y: f32 = 45.0;
 /// Virtual window dimensions for the real `NoteViewSpec::card` preview render (matching
-/// `PREVIEW_W × PREVIEW_H` = `232 × 180` exact aspect ratio).
-const PREVIEW_VIRTUAL_W: f32 = 640.0;
-const PREVIEW_VIRTUAL_H: f32 = 496.0;
+/// `PREVIEW_W × PREVIEW_H` = `232 × 180` exact aspect ratio, where `page::column` yields
+/// `gutter = 34 pt` and `mounted_top_pad = 34 pt` -> symmetric `14 pt` left/top/right inset).
+const PREVIEW_VIRTUAL_W: f32 = 560.0;
+const PREVIEW_VIRTUAL_H: f32 = 434.0;
 
 /// Deterministic, collision-avoiding folder colour derived from Tarn's theme `Roles` palette
 /// (`[orange, cyan, magenta, green, yellow, blue]`), contrast-lifted to `min_contrast` on `bg`.
@@ -1061,18 +1062,26 @@ fn preview_card(
     let anchor_y = if row_rect[3] > 0.0 { row_rect[1] } else { dropdown_rect[1] + 45.0 };
     let card_y = (anchor_y - PREVIEW_ROW_OFFSET_Y).clamp(margin, (v.vh - PREVIEW_H - margin).max(margin));
 
-    let inner_w = (PREVIEW_W - 2.0 * border::HAIRLINE).max(1.0);
-    let inner_h = (PREVIEW_H - 2.0 * border::HAIRLINE).max(1.0);
-    let inner_r = (radius::DIALOG - border::HAIRLINE).max(0.0);
+    let b = border::HAIRLINE;
+    let inner_w = (PREVIEW_W - 2.0 * b).max(1.0);
+    let inner_h = (PREVIEW_H - 2.0 * b).max(1.0);
+    let inner_r = (radius::DIALOG - b).max(0.0);
     let content = preview_content(v, tab, inner_w, inner_h);
 
     let clip = el()
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .pin(Some(b), Some(b), Some(b), Some(b))
         .radius(inner_r)
         .clip_rounded(inner_r)
         .fill(c.bg)
         .inert()
         .child(content);
+
+    let rim = el()
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .radius(radius::DIALOG)
+        .border(b, border::surface(p))
+        .paint_order(1)
+        .inert();
 
     popup_frame(el(), p)
         .key("tabs-preview-card")
@@ -1085,6 +1094,7 @@ fn preview_card(
         .label("Tab preview")
         .inert()
         .child(clip)
+        .child(rim)
 }
 
 /// Renders the real scaled-down view of `tab` using the exact Canvas-card rendering codepaths:
@@ -1191,12 +1201,12 @@ fn preview_content(v: V, tab: &Shelved, inner_w: f32, inner_h: f32) -> El {
                 v,
                 &doc,
                 &doc.blocks[..cap],
-                PREVIEW_VIRTUAL_W - 48.0,
+                PREVIEW_VIRTUAL_W - 68.0,
                 None,
             );
             el().size(PREVIEW_VIRTUAL_W, PREVIEW_VIRTUAL_H)
-                .px(24.0)
-                .py(20.0)
+                .px(34.0)
+                .py(34.0)
                 .scale(scale)
                 .origin(0.0, 0.0)
                 .inert()

@@ -14,6 +14,7 @@ Run from `desktop/`:
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
+import re
 import sys
 import tempfile
 import time
@@ -826,6 +827,187 @@ def fsm_canvas_toolbar_and_overview(tmp, fast=False, bin_path=None):
     check(r.get("role:canvas-port-n1-e") == "button", f"canvas-port-n1-e role expected button: {r}")
 
 
+# Every workspace view/layout variant verified for Sidebar, Outline/Inspector, and Zen mode
+# toggles (both titlebar buttons and keyboard shortcuts). Self-checked against `enum Layout`,
+# `enum FolderLayout`, and `enum Mode` so any newly added view must be covered here.
+VERIFIED_LAYOUTS = {
+    "File::Source",
+    "File::Edit",
+    "File::Preview",
+    "File::Map",
+    "File::Board",
+    "Canvas",
+    "Folder::Attachments",
+    "Folder::Trash",
+}
+
+
+def discover_layout_variants():
+    """Parses `enum Layout`, `enum FolderLayout` (layout.rs) and `enum Mode` (app.rs) to produce
+    the complete set of workspace view keys that must be verified for chrome toggles."""
+    layout_src = open(os.path.join(DESKTOP, "src", "layout.rs"), encoding="utf-8").read()
+    app_src = open(os.path.join(DESKTOP, "src", "app.rs"), encoding="utf-8").read()
+
+    def enum_variants(src, name):
+        m = re.search(rf"pub\s+enum\s+{name}\s*\{{([^}}]*)\}}", src, re.S)
+        assert m, f"could not locate pub enum {name}"
+        out = []
+        for raw in m.group(1).splitlines():
+            line = raw.split("//", 1)[0].strip()
+            if not line or line.startswith("#"):
+                continue
+            vm = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", line)
+            if vm:
+                out.append(vm.group(1))
+        return out
+
+    layouts = enum_variants(layout_src, "Layout")
+    folders = enum_variants(layout_src, "FolderLayout")
+    modes = enum_variants(app_src, "Mode")
+    found = set()
+    for lv in layouts:
+        if lv == "File":
+            for mv in modes:
+                found.add(f"File::{mv}")
+        elif lv == "Folder":
+            for fv in folders:
+                found.add(f"Folder::{fv}")
+        else:
+            found.add(lv)
+    return found
+
+
+def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
+    """Cross-view chrome contract: Show/hide sidebar, Show/hide outline/inspector, and Zen mode
+    work via both titlebar buttons and keyboard shortcuts across EVERY workspace view
+    (Source, Edit, Preview, Map, Board, Canvas, Attachments, Trash)."""
+    folder = os.path.join(tmp, "chrome-all-views")
+    os.makedirs(os.path.join(folder, "Canvases"), exist_ok=True)
+    os.makedirs(os.path.join(folder, "Attachments"), exist_ok=True)
+    os.makedirs(os.path.join(folder, ".trash"), exist_ok=True)
+    with open(os.path.join(folder, "Note.md"), "w") as f:
+        f.write("---\nkanban-plugin: list\n---\n\n# Note\n\n## Todo\n\n- [ ] Task one\n")
+    with open(os.path.join(folder, "Canvases", "Studio.canvas"), "w") as f:
+        f.write('{"version":1,"nodes":[{"id":"n1","type":"file","file":"Note.md","x":40,"y":40,"width":320,"height":240,"props":{"view":"preview"}}],"edges":[]}\n')
+    small_png = os.path.join(DESKTOP, "tests", "cases", "map", "fixtures", "small.png")
+    with open(small_png, "rb") as src, open(os.path.join(folder, "Attachments", "pic.png"), "wb") as dst:
+        dst.write(src.read())
+    with open(os.path.join(folder, ".trash", "Old.md"), "w") as f:
+        f.write("# Old\n\nTrashed.\n")
+    with open(os.path.join(folder, ".trash", ".meta.json"), "w") as f:
+        f.write('{"Old.md":{"orig":"Old.md","deleted_at":10000000010}}\n')
+
+    # Each entry: (view_id, init_state, open_events, supports_outline, plain_sidebar, plain_outline, plain_zen, init_outline_open)
+    views = [
+        ("File::Source", '{"mode":"source","left_open":true,"right_open":false}', "", True, False, False, False, False),
+        ("File::Edit", '{"mode":"edit","left_open":true,"right_open":false}', "", True, False, False, False, False),
+        ("File::Preview", '{"mode":"preview","left_open":true,"right_open":false}', "", True, True, True, True, False),
+        ("File::Map", '{"mode":"map","left_open":true,"right_open":false}', "", True, True, True, True, False),
+        ("File::Board", '{"mode":"board","left_open":true,"right_open":false}', "", True, True, True, True, False),
+        ("Canvas", '{"mode":"preview","left_open":true,"right_open":false}', "tap:canvas:Canvases|Studio.canvas@0.15", True, True, False, True, False),
+        ("Folder::Attachments", '{"mode":"preview","left_open":true,"right_open":false}', "tap:dir:Attachments@0.15", True, True, True, True, True),
+        ("Folder::Trash", '{"mode":"preview","left_open":true,"right_open":false}', "tap:dir:.trash@0.15", False, True, False, True, False),
+    ]
+    check({v[0] for v in views} == VERIFIED_LAYOUTS, "views list must match VERIFIED_LAYOUTS")
+
+    for view_id, state, open_ev, has_outline, plain_b, plain_o, plain_z, init_ol in views:
+        t0 = 0.45 if open_ev else 0.15
+        prefix = f"{open_ev} " if open_ev else ""
+
+        # 1. Titlebar buttons: sidebar hides, outline toggles, zen activates (and hides sidebars).
+        r_btn, _ = run_probe(
+            f"{prefix}tap:toggle-left@{t0:.2f}",
+            ["rect:sidebar", "rect:outline"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            fast=fast,
+            bin_path=bin_path,
+        )
+        check(parse_rect(r_btn.get("rect:sidebar")) is None, f"{view_id}: tap:toggle-left did not hide sidebar: {r_btn}")
+
+        if has_outline:
+            r_ol, _ = run_probe(
+                f"{prefix}tap:toggle-right@{t0:.2f}",
+                ["rect:outline"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                fast=fast,
+                bin_path=bin_path,
+            )
+            ol_now = parse_rect(r_ol.get("rect:outline")) is not None
+            check(ol_now != init_ol, f"{view_id}: tap:toggle-right did not toggle outline (init={init_ol}): {r_ol}")
+
+        r_zen, _ = run_probe(
+            f"{prefix}tap:focus@{t0:.2f}",
+            ["rect:focus-hint", "rect:sidebar", "rect:outline"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            fast=fast,
+            bin_path=bin_path,
+        )
+        check(parse_rect(r_zen.get("rect:focus-hint")) is not None, f"{view_id}: tap:focus did not enter Zen mode: {r_zen}")
+        check(parse_rect(r_zen.get("rect:sidebar")) is None, f"{view_id}: Zen mode left sidebar visible: {r_zen}")
+
+        # 2. Global keyboard shortcuts: Ctrl+Shift+B (sidebar), Ctrl+O (outline), Ctrl+. (zen).
+        r_kb, _ = run_probe(
+            f"{prefix}key:b+shift+cmd@{t0:.2f} key:o+cmd@{t0 + 0.25:.2f}",
+            ["rect:sidebar", "rect:outline"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.55:.2f}"],
+            fast=fast,
+            bin_path=bin_path,
+        )
+        check(parse_rect(r_kb.get("rect:sidebar")) is None, f"{view_id}: Ctrl+Shift+B did not hide sidebar: {r_kb}")
+        ol_kb = parse_rect(r_kb.get("rect:outline")) is not None
+        if has_outline:
+            check(ol_kb != init_ol, f"{view_id}: Ctrl+O did not toggle outline (init={init_ol}): {r_kb}")
+        else:
+            check(not ol_kb, f"{view_id}: Ctrl+O should not open outline when unsupported: {r_kb}")
+
+        r_kzen, _ = run_probe(
+            f"{prefix}key:.+cmd@{t0:.2f}",
+            ["rect:focus-hint"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            fast=fast,
+            bin_path=bin_path,
+        )
+        check(parse_rect(r_kzen.get("rect:focus-hint")) is not None, f"{view_id}: Ctrl+. did not enter Zen mode: {r_kzen}")
+
+        # 3. Single-key & Ctrl+B shortcuts on non-writing views.
+        if plain_b:
+            r_pb, _ = run_probe(
+                f"{prefix}type:b@{t0:.2f}",
+                ["rect:sidebar"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                fast=fast,
+                bin_path=bin_path,
+            )
+            check(parse_rect(r_pb.get("rect:sidebar")) is None, f"{view_id}: plain 'b' did not hide sidebar: {r_pb}")
+            r_cb, _ = run_probe(
+                f"{prefix}key:b+cmd@{t0:.2f}",
+                ["rect:sidebar"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                fast=fast,
+                bin_path=bin_path,
+            )
+            check(parse_rect(r_cb.get("rect:sidebar")) is None, f"{view_id}: Ctrl+B did not hide sidebar: {r_cb}")
+        if plain_o:
+            r_po, _ = run_probe(
+                f"{prefix}type:o@{t0:.2f}",
+                ["rect:outline"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                fast=fast,
+                bin_path=bin_path,
+            )
+            ol_po = parse_rect(r_po.get("rect:outline")) is not None
+            check(ol_po != init_ol, f"{view_id}: plain 'o' did not toggle outline (init={init_ol}): {r_po}")
+        if plain_z:
+            r_pz, _ = run_probe(
+                f"{prefix}type:z@{t0:.2f}",
+                ["rect:focus-hint"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                fast=fast,
+                bin_path=bin_path,
+            )
+            check(parse_rect(r_pz.get("rect:focus-hint")) is not None, f"{view_id}: plain 'z' did not enter Zen mode: {r_pz}")
+
+
 TESTS = [
     fsm_buttons_inputs_and_toast,
     fsm_icon_buttons_and_find_toggles,
@@ -837,6 +1019,7 @@ TESTS = [
     fsm_diff_view_and_panel_card,
     fsm_inline_draining_undo_row,
     fsm_canvas_toolbar_and_overview,
+    fsm_workspace_chrome_all_views,
 ]
 
 
@@ -867,6 +1050,15 @@ def main():
     bad_map = {k: v for k, v in VERIFIED_COMPONENTS.items() if v not in fn_names}
     if bad_map:
         print(f"FAIL: VERIFIED_COMPONENTS points to unknown test(s): {bad_map}", file=sys.stderr)
+        sys.exit(1)
+
+    actual_layouts = discover_layout_variants()
+    missing_layouts = sorted(actual_layouts - VERIFIED_LAYOUTS)
+    if missing_layouts:
+        print(
+            f"FAIL: new workspace view(s) missing from VERIFIED_LAYOUTS / fsm_workspace_chrome_all_views: {missing_layouts}",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     fast_opt = True if args.fast else (False if args.debug else None)

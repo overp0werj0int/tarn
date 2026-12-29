@@ -4208,16 +4208,25 @@ impl App {
     }
 
     /// The outline/inspector button and keys: the docked panel's setting, or in a narrow window
-    /// the right drawer.
+    /// the right drawer. Driven by `LayoutSpec::supports_outline` so every layout stays consistent.
     pub fn toggle_right(&mut self, tx: &mut Tx) {
+        let Some(layout) = self.active_layout() else { return };
+        if !layout.spec().supports_outline {
+            return;
+        }
         if self.view_w.get() >= OUTLINE_DOCK_W {
-            if self.is_attachments_tab() {
-                self.attachments.inspector_open = !self.attachments.inspector_open;
-            } else if self.is_canvas_tab() {
-                self.canvas.panel_open = !self.canvas.panel_open;
-            } else {
-                self.persist.right_open = !self.persist.right_open;
-                self.persist_later();
+            match layout {
+                crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments) => {
+                    self.attachments.inspector_open = !self.attachments.inspector_open;
+                }
+                crate::layout::Layout::Canvas => {
+                    self.canvas.panel_open = !self.canvas.panel_open;
+                }
+                crate::layout::Layout::File(_) => {
+                    self.persist.right_open = !self.persist.right_open;
+                    self.persist_later();
+                }
+                crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash) => {}
             }
         } else {
             self.toggle_drawer(Drawer::Outline, tx);
@@ -4252,11 +4261,13 @@ impl App {
     }
 
     /// Whether drawer `d` has its reason to be: zen mode is off and the window is too narrow to
-    /// show its panel beside the page. The outline's also needs a note. A drawer that loses it
-    /// closes (`crate::layer`).
+    /// show its panel beside the page. Outline drawer follows `LayoutSpec::supports_outline`.
     pub(crate) fn drawer_fits(&self, d: Drawer) -> bool {
         let narrow = match d {
-            Drawer::Outline => self.view_w.get() < OUTLINE_DOCK_W && self.active.is_some(),
+            Drawer::Outline => {
+                self.view_w.get() < OUTLINE_DOCK_W
+                    && self.active_layout().is_some_and(|l| l.spec().supports_outline)
+            }
             Drawer::Sidebar => self.view_w.get() < SIDEBAR_DOCK_W,
         };
         narrow && !self.focus && self.screen == Screen::Vault

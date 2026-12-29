@@ -3,7 +3,7 @@ state: {"mode": "preview", "left_open": false, "right_open": false}
 events: key:Tab@0.15 key:Tab@0.25 key:Tab@0.35 key:Tab@0.45 key:Tab@0.55 key:Tab@0.65 key:Tab@0.75 key:Enter@0.95
 expect: focus: fm-toggle (ring shown)
 expect: rect:fm-rail: present
-expect: text:fm-rail: 'Tags design preview status active Date 2026-12-01 {any} Author Alice kanban-plugin board markmap layout: down empty — Add property Collapse'
+expect: text:fm-rail: 'Tags design preview status active Date 2026-12-01 {any} Author Alice kanban-plugin board markmap layout: down empty — Add property less'
 expect: label:fm-toggle: 'Collapse properties'
 expect: rect:fm-add: present
 expect: rect:preview-sec:11: present

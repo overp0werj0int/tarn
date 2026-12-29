@@ -502,7 +502,7 @@ pub(super) fn rail(cx: &Cx, model: &FrontMatterModel, fm_line: usize) -> El {
         footer = footer.child(add_btn);
     }
     let sc_tog = cx.v.scope();
-    let collapse_btn = Button::ghost(p, cx.v.key("fm-toggle"), "Collapse")
+    let collapse_btn = Button::ghost(p, cx.v.key("fm-toggle"), "less")
         .sm()
         .zone(Zone::Page)
         .focus_stop()

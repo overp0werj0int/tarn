@@ -8,7 +8,7 @@ expect: rect:fm-title: ~[309.0, 84.0, 662.0, 39.0]
 expect: rect:preview-sec:12: ~[303.0, 196.0, 674.0, 35.0]
 expect: rect:fm-link:source: present
 expect: rect:fm-add: present
-expect: text:fm-rail: 'Author Dan Koe @thedankoe Source x.com Posted 2026-01-12 {any} Saved 2026-12-26 {any} Tags article psychology productivity protocol Add property Collapse'
+expect: text:fm-rail: 'Author Dan Koe @thedankoe Source x.com Posted 2026-01-12 {any} Saved 2026-12-26 {any} Tags article psychology productivity protocol Add property less'
 expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
 --- before
 ---

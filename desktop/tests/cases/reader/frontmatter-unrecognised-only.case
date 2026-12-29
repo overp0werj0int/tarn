@@ -3,7 +3,7 @@ state: {"mode": "preview", "left_open": false, "right_open": false}
 size: 1280x800
 events: tap:fm-toggle@0.2 tap:fm-add@0.5
 expect: rect:fm-rail: present
-expect: text:fm-rail: 'kanban-plugin board Add property Collapse'
+expect: text:fm-rail: 'kanban-plugin board Add property less'
 expect: rect:sheet-card: present
 --- before
 ---

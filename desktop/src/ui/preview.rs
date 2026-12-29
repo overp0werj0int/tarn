@@ -1258,11 +1258,7 @@ pub fn preview(v: V) -> El {
                 let fold = folds.heads.get(&i).copied();
                 let attach_rows_to_h1 = i == 1 && !fm_rail_active && fm_body_h1 && fm_has_props;
                 let gap = if !is_primary && i == 0 {
-                    if row_spec.as_ref().is_some_and(|sp| sp.only_lines.is_some()) {
-                        super::tokens::space::PX_12
-                    } else {
-                        mounted_top_pad(col_geom)
-                    }
+                    0.0
                 } else if i == 1 && fm_info_row.is_some() {
                     if !fm_has_title && (fm_rail_active || fm_body_h1 || !fm_has_props) {
                         0.0
@@ -1591,6 +1587,11 @@ pub fn preview(v: V) -> El {
             .child(list_col.grow(1.0).min_w(0.0))
     } else {
         let live_scroll = reader.scroll.clone();
+        let top_pad = if spec_owned.as_ref().is_some_and(|sp| sp.only_lines.is_some()) {
+            super::tokens::space::PX_12
+        } else {
+            mounted_top_pad(col_geom)
+        };
         col()
             .key(v.key(crate::reader::SCROLL))
             .w_full()
@@ -1602,7 +1603,7 @@ pub fn preview(v: V) -> El {
             .on_scroll_offset(move |at| {
                 live_scroll.set([at.offset[1], at.max[1], at.viewport[1], at.viewport[0]]);
             })
-            .child(list_col.w_full())
+            .child(list_col.w_full().pt(top_pad))
     }
 }
 

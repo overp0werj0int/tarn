@@ -86,22 +86,53 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
             }
         }
     }
-    // `Ctrl+B` toggles the sidebar from anywhere on a canvas tab (including sidebar/toolbar stops)
-    // whenever not stepped into a note card, Peek, or text input.
+    // Unified workspace chrome shortcuts across all non-writing views (Preview, Map, Board,
+    // Canvas, Attachments, Trash, and any future `Layout::Folder` or non-editor view):
+    // - `Ctrl+B` toggles the sidebar everywhere outside text inputs / stepped-in cards / Peek.
+    // - For `Layout::Folder(_)` views, plain `b`/`B`, `o`/`O`, and `z`/`.` toggle sidebar,
+    //   outline/inspector (when supported), and Zen mode (when supported) identically to Preview.
     if vault
-        && s.is_canvas_tab()
         && !field
-        && s.canvas.stepped_in.is_none()
-        && s.canvas.peek.is_none()
-        && (ev.mods.ctrl || ev.mods.cmd)
-        && !ev.mods.shift
-        && !ev.mods.alt
-        && !ev.mods.logo
-        && (matches!(&ev.key, rune::Key::Command('b'))
-            || matches!(&ev.key, rune::Key::Text(t) if t.eq_ignore_ascii_case("b")))
+        && let Some(layout) = s.active_layout()
+        && !matches!(layout, crate::layout::Layout::File(crate::app::Mode::Source | crate::app::Mode::Edit))
     {
-        s.toggle_left(tx);
-        return true;
+        let on_canvas_surface = !s.is_canvas_tab()
+            || (s.canvas.stepped_in.is_none() && s.canvas.peek.is_none());
+        if on_canvas_surface
+            && (ev.mods.ctrl || ev.mods.cmd)
+            && !ev.mods.shift
+            && !ev.mods.alt
+            && !ev.mods.logo
+            && (matches!(&ev.key, rune::Key::Command('b'))
+                || matches!(&ev.key, rune::Key::Text(t) if t.eq_ignore_ascii_case("b")))
+        {
+            s.toggle_left(tx);
+            return true;
+        }
+        if stop.is_none()
+            && matches!(layout, crate::layout::Layout::Folder(_))
+            && !ev.mods.ctrl
+            && !ev.mods.cmd
+            && !ev.mods.alt
+            && !ev.mods.logo
+            && let rune::Key::Text(t) = &ev.key
+        {
+            match t.as_str() {
+                "b" | "B" => {
+                    s.toggle_left(tx);
+                    return true;
+                }
+                "o" | "O" => {
+                    s.toggle_right(tx);
+                    return true;
+                }
+                "z" | "Z" | "." => {
+                    s.toggle_focus(tx);
+                    return true;
+                }
+                _ => {}
+            }
+        }
     }
     if vault && s.is_canvas_tab() && stop.is_none() {
         let is_zoom_chord = s
@@ -367,6 +398,7 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
                     a.id,
                     "map.toggle-sidebar"
                         | "map.toggle-outline"
+                        | "map.focus-mode"
                         | "map.help"
                         | "map.read-from-disk"
                         | "map.mode-preview"
@@ -383,6 +415,7 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
                     a.id,
                     "board.toggle-sidebar"
                         | "board.toggle-outline"
+                        | "board.focus-mode"
                         | "board.help"
                         | "board.read-from-disk"
                         | "board.mode-preview"
