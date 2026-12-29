@@ -417,8 +417,10 @@ pub struct Reader {
     glide: Option<(f32, f64)>,
     /// Each tab's reading position (RD-103).
     positions: HashMap<String, f32>,
-    /// Tabs whose top front-matter block is unfolded to the full tonal property grid (`P-PRV-01`).
+    /// Tabs whose top front-matter block is unfolded to the full property list (`P-PRV-01`).
     pub(crate) fm_expanded: HashSet<String>,
+    /// Input source of the most recent front-matter toggle so keyboard toggles snap instantly.
+    pub(crate) fm_toggle_source: crate::motion::InputSource,
     /// Per-note `<details>` open/closed overrides keyed by `(note_path, block_start_line)` (`P-MD-06`).
     pub(crate) details_open: HashMap<(String, usize), bool>,
     /// Per-note Mermaid code blocks toggled to raw source view keyed by `(note_path, block_start_line)` (`P-MD-06`).
@@ -529,6 +531,7 @@ impl Default for Reader {
             glide: None,
             positions: HashMap::new(),
             fm_expanded: HashSet::new(),
+            fm_toggle_source: crate::motion::InputSource::Pointer,
             details_open: HashMap::new(),
             mermaid_source: HashSet::new(),
             code_expanded: HashSet::new(),
@@ -3140,13 +3143,29 @@ impl App {
         self.note_of(view).is_some_and(|a| self.reader_of(view).fm_expanded.contains(a))
     }
 
-    /// Toggles the active note's top front-matter between its borderless 24 pt metadata line and
-    /// the unfolded tonal property grid (`P-PRV-01`).
-    pub fn toggle_front_matter(&mut self) {
+    /// Toggles the active note's top front-matter between its collapsed summary and expanded
+    /// property display (`P-PRV-01`), recording whether the toggle was keyboard-triggered.
+    pub fn toggle_front_matter(&mut self, by_keys: bool) {
         let Some(active) = self.active.clone() else { return };
+        self.reader.fm_toggle_source = if by_keys {
+            crate::motion::InputSource::Keyboard
+        } else {
+            crate::motion::InputSource::Pointer
+        };
         if !self.reader.fm_expanded.remove(&active) {
             self.reader.fm_expanded.insert(active);
         }
+    }
+
+    /// Copies a front-matter link URL to the clipboard and confirms via toast.
+    pub fn copy_front_matter_link(&mut self, url: &str, tx: &mut Tx) {
+        tx.copy(url.to_string());
+        self.toast("Copied link", tx);
+    }
+
+    /// Opens the block Edit Sheet on the frontmatter block at `line` to add or edit properties.
+    pub fn add_front_matter_property(&mut self, line: usize, tx: &mut Tx) {
+        self.open_sheet_at(Some(line), crate::sheet::Scope::Block, tx);
     }
 
     /// Whether the `<details>` block starting at `line` in `view` is currently open (`P-MD-06`).

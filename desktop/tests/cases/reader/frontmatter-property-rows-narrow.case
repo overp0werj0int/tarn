@@ -1,0 +1,26 @@
+Narrow-window frontmatter uses property rows outdented by 8 pt between heading and body, reveals the Copy link button on row hover, and keeps WCAG AA contrast.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 640x800
+events: tap:fm-toggle@0.2 hover:fm-prop:source@0.5
+expect: rect:fm-rail: None
+expect: rect:fm-title: ~[38.0, 84.0, 563.2, 78.0]
+expect: rect:fm-rows: ~[30.0, 178.0, 579.2, 238.0]
+expect: rect:fm-bar: ~[30.0, 178.0, 579.2, 28.0]
+expect: rect:fm-prop:author: present
+expect: rect:fm-prop:source: present
+expect: opacity:fm-copy:source: 1.0
+expect: rect:fm-add: present
+expect: text:fm-rows: '6 properties Author Dan Koe Handle @thedankoe Source x.com/thedankoe/status/2010751592346030461 Posted 2026-01-12 {any} Saved 2026-12-26 {any} Tags article psychology productivity protocol Add property'
+expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
+--- before
+---
+title: How to Fix Your Entire Life in 1 Day
+author: Dan Koe
+handle: "@thedankoe"
+source: https://x.com/thedankoe/status/2010751592346030461
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [article, psychology, productivity, protocol]
+---
+
+First body paragraph right under the lifted title heading.

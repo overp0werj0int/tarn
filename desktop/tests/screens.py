@@ -157,7 +157,7 @@ shot(g, "preview-outline", "Preview with outline and backlinks", mode="preview",
 shot(g, "preview-wide", "Preview, full width", "key:w@0.3", "doc-col", mode="preview", at=1.2)
 shot(g, "preview-scrolled", "Preview scrolled into the lists", "scroll:-900,720,450@0.3", "doc-col", mode="preview", at=1.4)
 shot(g, "preview-scrolled-far", "Preview further down: tables, code, diagrams", "scroll:-2000,720,450@0.3", "doc-col", mode="preview", at=1.4)
-shot(g, "preview-properties", "Front matter opened", "tap:fm-toggle@0.3", "fm-card", mode="preview", at=1.2)
+shot(g, "preview-properties", "Front matter opened", "tap:fm-toggle@0.3", "fm-add", mode="preview", at=1.2)
 shot(g, "preview-block-menu", "Block context menu", "rtap:720,330@0.3", "menu-* doc-col", mode="preview")
 shot(g, "preview-block-edit", "Block editor sheet", "hover:720,330@0.3 key:e@0.6", "sheet-*", mode="preview", at=1.6)
 shot(g, "preview-section-sheet", "Section Edit Sheet", "hover:720,330@0.3 key:E+shift@0.6", "sheet-card", mode="preview", at=1.6)

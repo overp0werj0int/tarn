@@ -989,6 +989,7 @@ pub(super) fn render_markdown_styled(
         diagrams: true,
         tags: None,
         sidenotes_active: false,
+        fm_in_rail: false,
         note_path: None,
     };
     let tone = Tone { color: look.c.text, size: look.b, lead: look.lead, contained: true, quote_depth: 0 };
@@ -1096,10 +1097,34 @@ pub fn preview(v: V) -> El {
     } else {
         0.0
     };
+    let fm_info: Option<(Rc<crate::front_matter::FrontMatterModel>, usize)> = if !look.typeset {
+        doc.blocks.first().and_then(|b| match &b.kind {
+            Kind::FrontMatter { title, fields } => {
+                Some((Rc::new(crate::blocks::front_matter_model(title, fields)), b.lines.start))
+            }
+            _ => None,
+        })
+    } else {
+        None
+    };
+    let fm_has_title = fm_info.as_ref().is_some_and(|(m, _)| !m.title.is_empty());
+    let fm_has_props = fm_info.as_ref().is_some_and(|(m, _)| !m.props.is_empty());
+    let fm_body_h1 = fm_info.is_some()
+        && !fm_has_title
+        && doc.blocks.get(1).is_some_and(|b| matches!(b.kind, Kind::Heading { level: 1, .. }));
+    let fm_rail_active = is_primary && !look.typeset && fm_has_props && col_geom.gutter >= page::FRONT_RAIL_THRESHOLD;
+    let fm_toggle_src = reader.fm_toggle_source;
+    let local_gutter = if fm_rail_active { page::FRONT_RAIL_GAP } else { col_geom.gutter };
     let bar_w = super::components::mini_bar_w(1);
     let bridge = 10.0;
     let in_margin = is_primary && !sidenotes_active && right_free >= bar_w + 16.0;
-    let gutter_l = if is_primary { col_geom.gutter.min(r(look.b * 4.0).max(48.0)) } else { col_geom.gutter };
+    let gutter_l = if fm_rail_active {
+        page::FRONT_RAIL_GAP
+    } else if is_primary {
+        col_geom.gutter.min(r(look.b * 4.0).max(48.0))
+    } else {
+        col_geom.gutter
+    };
     let gutter_r = if sidenotes_active {
         (sidenote_gap + sidenote_w).min(right_free)
     } else if in_margin {
@@ -1133,9 +1158,12 @@ pub fn preview(v: V) -> El {
     let row_spec = spec_owned.clone();
     let row_sc = sc.clone();
     let sel_sc = sc.clone();
+    let fm_info_row = fm_info.clone();
+    let look_row = look.clone();
+    let find_row = find.clone();
+    let rows_rail = rows.clone();
     let list_col = col()
         .key(v.key("preview"))
-        .w_full()
         .selection_group(true)
         .on_selection_change(move |s: &mut App, ch, tx| s.in_view(&sel_sc, |s| s.on_preview_selection_change(ch, tx)))
         .growth(rune::GrowthSpec { spring: glide, ..rune::GrowthSpec::default() })
@@ -1154,6 +1182,9 @@ pub fn preview(v: V) -> El {
                 let doc = rows.clone();
                 let Some(bl) = doc.blocks.get(i) else { return el() };
                 if folds.hidden.get(i) == Some(&true) {
+                    return el();
+                }
+                if i == 0 && fm_info_row.is_some() && !fm_has_title && (fm_rail_active || fm_body_h1 || !fm_has_props) {
                     return el();
                 }
                 if let Some(sp) = row_spec.as_ref() {
@@ -1202,8 +1233,8 @@ pub fn preview(v: V) -> El {
                             .child(
                                 text(format!("↗ {excerpt} is out on the canvas"))
                                     .w(col_geom.width)
-                                    .font(look.prose(page::r(look.b * 0.9), 1.45).italic())
-                                    .color(look.c.faint)
+                                    .font(look_row.prose(page::r(look_row.b * 0.9), 1.45).italic())
+                                    .color(look_row.c.faint)
                                     .wrap(),
                             )
                             .cursor(rune::Cursor::Pointer)
@@ -1211,11 +1242,29 @@ pub fn preview(v: V) -> El {
                     }
                 }
                 let fold = folds.heads.get(&i).copied();
-                let gap = if !is_primary && i == 0 { 12.0 } else { gaps.get(i).copied().unwrap_or(0.0) };
+                let attach_rows_to_h1 = i == 1 && !fm_rail_active && fm_body_h1 && fm_has_props;
+                let gap = if !is_primary && i == 0 {
+                    12.0
+                } else if i == 1 && fm_info_row.is_some() {
+                    if !fm_has_title && (fm_rail_active || fm_body_h1 || !fm_has_props) {
+                        0.0
+                    } else if fm_has_title && (fm_rail_active || !fm_has_props) {
+                        page::gap(look_row.b, Some(page::Rk::Heading(1)), page::rk(&bl.kind))
+                    } else {
+                        super::tokens::space::PX_16
+                    }
+                } else if i == 2 && !fm_rail_active && fm_body_h1 && fm_has_props {
+                    super::tokens::space::PX_16
+                } else {
+                    gaps.get(i).copied().unwrap_or(0.0)
+                };
                 let raw_key = s.row_key_of(v.view, &doc, i);
                 let key = v.key(&raw_key);
-                let mut row_ver = if matches!(bl.kind, Kind::FrontMatter { .. }) {
-                    version ^ (fm_expanded as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+                let fm_state_hash = ((fm_expanded as u64)
+                    | ((matches!(fm_toggle_src, crate::motion::InputSource::Keyboard) as u64) << 1))
+                    .wrapping_mul(0x9e37_79b9_7f4a_7c15);
+                let mut row_ver = if matches!(bl.kind, Kind::FrontMatter { .. }) || attach_rows_to_h1 {
+                    version ^ fm_state_hash
                 } else if table_copy_open.is_some_and(|l| bl.lines.start <= l && l < bl.lines.end) {
                     version ^ (table_copy_open.unwrap() as u64 + 1).wrapping_mul(0x517c_c1b7_2722_0a95)
                 } else {
@@ -1247,9 +1296,10 @@ pub fn preview(v: V) -> El {
                     }
                 }
                 let sc_row = row_sc.clone();
+                let fm_info_cell = fm_info_row.clone();
                 rune::memo(key.clone(), row_ver, || {
-                    let cx = Cx { v, look: &look, doc: Some(&doc), find: (*find).as_ref(), selectable: true, page_chrome: is_primary, link_line: false, diagrams: true, tags: None, sidenotes_active, note_path: v.view.map(|sp| sp.note.as_str()) };
-                    let tone = Tone { color: look.c.text, size: look.b, lead: look.lead, contained: false, quote_depth: 0 };
+                    let cx = Cx { v, look: &look_row, doc: Some(&doc), find: (*find_row).as_ref(), selectable: true, page_chrome: is_primary, link_line: false, diagrams: true, tags: None, sidenotes_active, fm_in_rail: fm_rail_active, note_path: v.view.map(|sp| sp.note.as_str()) };
+                    let tone = Tone { color: look_row.c.text, size: look_row.b, lead: look_row.lead, contained: false, quote_depth: 0 };
                     // A right-click on the row, its gap above included, opens its block's menu (RD-68).
                     let line = bl.lines.start;
                     let hover = crate::ui::tokens::motion::hover_reveal();
@@ -1420,7 +1470,7 @@ pub fn preview(v: V) -> El {
                         None
                     };
                     let mut band = el()
-                        .ml(col_geom.gutter - gutter_l)
+                        .ml(local_gutter - gutter_l)
                         .w(gutter_l + col_geom.width + gutter_r)
                         .hover_group()
                         .hover_motion(hover, hover)
@@ -1445,14 +1495,30 @@ pub fn preview(v: V) -> El {
                     let sc_lay = sc_row.clone();
                     let sc_sec = sc_row;
                     let raw_key_lay = raw_key;
-                    el().w_full()
+                    let attached_rows = if attach_rows_to_h1
+                        && let Some((ref fm_model, fm_line)) = fm_info_cell
+                    {
+                        Some(
+                            el().ml(local_gutter)
+                                .w(col_geom.width)
+                                .pt(super::tokens::space::PX_16)
+                                .child(front::rows(&cx, fm_model, fm_line)),
+                        )
+                    } else {
+                        None
+                    };
+                    let row_host = if let Some(fm_rows_el) = attached_rows {
+                        col().w_full().child(band).child(fm_rows_el)
+                    } else {
+                        el().w_full().child(band)
+                    };
+                    row_host
                         .pt(gap)
                         .pb(if !is_primary && i + 1 == doc.blocks.len() { 16.0 } else { 0.0 })
                         .fold_glide(glide)
-                        .child(band)
                         .on_layout_tx(move |s: &mut App, rect, tx| {
                             s.in_view(&sc_lay, |s| {
-                                s.row_laid_out(&raw_key_lay, [rect[0] + col_geom.gutter, rect[1], col_geom.width, rect[3]], tx)
+                                s.row_laid_out(&raw_key_lay, [rect[0] + local_gutter, rect[1], col_geom.width, rect[3]], tx)
                             })
                         })
                         .on_secondary_press(move |s: &mut App, at, tx| {
@@ -1464,7 +1530,40 @@ pub fn preview(v: V) -> El {
         .virtual_rows_version(doc_hash);
 
     if is_primary {
-        list_col
+        let rail_slot = if fm_rail_active
+            && let Some((ref fm_model, fm_line)) = fm_info
+        {
+            let rail_cx = Cx {
+                v,
+                look: &look,
+                doc: Some(&rows_rail),
+                find: (*find).as_ref(),
+                selectable: true,
+                page_chrome: true,
+                link_line: false,
+                diagrams: true,
+                tags: None,
+                sidenotes_active: false,
+                fm_in_rail: true,
+                note_path: v.view.map(|sp| sp.note.as_str()),
+            };
+            let rail_x_start = (col_geom.gutter - page::FRONT_RAIL_THRESHOLD).max(0.0);
+            let rail_x_end = (col_geom.gutter - page::FRONT_RAIL_GAP).max(page::FRONT_RAIL_W);
+            Some(
+                el().key(v.key("fm-rail-slot"))
+                    .w(rail_x_end)
+                    .pl(rail_x_start)
+                    .child(front::rail(&rail_cx, fm_model, fm_line)),
+            )
+        } else {
+            None
+        };
+        row()
+            .key(v.key("preview-frame"))
+            .w_full()
+            .items_start()
+            .children(rail_slot)
+            .child(list_col.grow(1.0).min_w(0.0))
     } else {
         let live_scroll = reader.scroll.clone();
         col()
@@ -1478,7 +1577,7 @@ pub fn preview(v: V) -> El {
             .on_scroll_offset(move |at| {
                 live_scroll.set([at.offset[1], at.max[1], at.viewport[1], at.viewport[0]]);
             })
-            .child(list_col)
+            .child(list_col.w_full())
     }
 }
 
@@ -1487,7 +1586,7 @@ pub fn preview(v: V) -> El {
 pub fn context(v: V, doc: &Doc, i: usize) -> El {
     let look = look(v);
     let Some(bl) = doc.blocks.get(i) else { return el() };
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: None };
+    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
     let tone = Tone { color: look.c.dim, size: look.b, lead: look.lead, contained: false, quote_depth: 0 };
     cx.block(bl, tone).w_full()
 }
@@ -1496,7 +1595,7 @@ pub fn context(v: V, doc: &Doc, i: usize) -> El {
 /// Card Mini Window.
 pub fn render_blocks_ui(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {
     let look = look_ui_at(v, width);
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: None };
+    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
     let tone = Tone { color: look.c.text, size: look.b, lead: 1.6, contained: true, quote_depth: 0 };
     cx.stack(blocks, tone, false).w_full()
 }
@@ -1522,6 +1621,7 @@ pub(in crate::ui) fn render_blocks_preview_for(
         diagrams: true,
         tags: None,
         sidenotes_active: false,
+        fm_in_rail: false,
         note_path,
     };
     let tone = Tone { color: look.c.text, size: look.b, lead: 1.6, contained: true, quote_depth: 0 };
@@ -1574,6 +1674,9 @@ pub(super) struct Cx<'a> {
     /// True on the main Typeset page when right-margin sidenotes are active (hides inline
     /// superscripts for `{-}` unnumbered margin notes).
     sidenotes_active: bool,
+    /// True when the note's frontmatter properties are rendered in the left margin rail so
+    /// block 0 renders only its lifted `title:` heading (if any).
+    fm_in_rail: bool,
     /// Optional note path override for non-Primary views (canvas cards, peek, beside) so images
     /// and task toggles target that note rather than `App::active`.
     pub(super) note_path: Option<&'a str>,
@@ -1603,7 +1706,7 @@ impl<'a> Cx<'a> {
 
     /// The reader's renderer for the map's labels and cards, marking `find`'s matches.
     pub(super) fn map(v: V<'a>, look: &'a Look, find: Option<&'a Hl>) -> Cx<'a> {
-        Cx { v, look, doc: None, find, selectable: false, page_chrome: false, link_line: true, diagrams: false, tags: Some(super::components::TagTone::Accent), sidenotes_active: false, note_path: v.view.map(|sp| sp.note.as_str()) }
+        Cx { v, look, doc: None, find, selectable: false, page_chrome: false, link_line: true, diagrams: false, tags: Some(super::components::TagTone::Accent), sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
     }
 
     /// Associates this context with a specific note path for relative images and task toggles.
@@ -1619,14 +1722,14 @@ impl<'a> Cx<'a> {
 
     /// Standalone reader renderer for modal previews (such as the expanded table `MiniCard`).
     pub(super) fn modal(v: V<'a>, look: &'a Look, doc: &'a Doc) -> Cx<'a> {
-        Cx { v, look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: None }
+        Cx { v, look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None }
     }
 
     /// Live WYSIWYM renderer for non-active blocks in `Mode::Edit`: renders real headings,
     /// formatted inline text, clickable task checkboxes, tables, code blocks, callouts, images,
     /// and Mermaid diagrams while letting plain clicks activate inline editing.
     pub(super) fn wysiwym(v: V<'a>, look: &'a Look, doc: &'a Doc, find: Option<&'a Hl>) -> Cx<'a> {
-        Cx { v, look, doc: Some(doc), find, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, note_path: v.view.map(|sp| sp.note.as_str()) }
+        Cx { v, look, doc: Some(doc), find, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
     }
 }
 
@@ -1851,7 +1954,17 @@ impl Cx<'_> {
 
     pub(super) fn block(&self, bl: &Block, tone: Tone) -> El {
         match &bl.kind {
-            Kind::FrontMatter { title, fields } => front::section(self, title, fields),
+            Kind::FrontMatter { title, fields } => {
+                if self.fm_in_rail {
+                    if title.trim().is_empty() {
+                        el()
+                    } else {
+                        el().w_full().child(front::title_heading(self, title.trim()))
+                    }
+                } else {
+                    front::section(self, title, fields, bl.lines.start)
+                }
+            }
             Kind::Heading { level, runs, text: t, .. } => self.heading(*level, runs, t, bl.pid, tone),
             Kind::Paragraph { runs } if is_tag_line(runs) => tag_line(self, runs, tone),
             Kind::Paragraph { runs } if self.doc.is_some() && runs.iter().any(|r| r.img.is_some()) => {
@@ -1949,7 +2062,11 @@ impl Cx<'_> {
         let lh = line(size, lead);
         let hash_style = TextStyle::new(size, 400.0).family(look.mono).lh(lh);
         let w = rune::text::advance("#", hash_style).ceil();
-        let gap = r(look.b * 0.6);
+        let gap = if gutter_l <= page::FRONT_RAIL_GAP + 0.5 {
+            r(look.b * 0.35).min((gutter_l - w - 2.0).max(2.0))
+        } else {
+            r(look.b * 0.6)
+        };
         let hover = crate::ui::tokens::motion::hover_reveal();
         let mut hash = el()
             .key("anchor")

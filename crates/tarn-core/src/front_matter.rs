@@ -660,3 +660,414 @@ pub fn split_attribution(text: &str) -> Option<(&str, &str)> {
     }
     Some((before, author))
 }
+
+/// Raw YAML value preserved for unrecognised front-matter properties.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PropRawValue {
+    Text(String),
+    List(Vec<String>),
+    Empty,
+}
+
+/// Semantic classification of a front-matter property for note-view display.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PropKind {
+    Tags(Vec<String>),
+    Date { iso: String, raw: String },
+    Author(String),
+    Handle(String),
+    Link { url: String, domain: String, display: String },
+    Aliases(Vec<String>),
+    CssClasses(Vec<String>),
+    Description(String),
+    Cover(String),
+    Checkbox(bool),
+    Number(String),
+    Unrecognised(PropRawValue),
+}
+
+/// One classified non-`title` front-matter property in file order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrontProp {
+    pub key: String,
+    pub label: String,
+    pub kind: PropKind,
+    pub recognised: bool,
+    pub shown_collapsed: bool,
+}
+
+/// Pure display model of a note's YAML frontmatter shared by Margin Rail and Property Rows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FrontMatterModel {
+    /// Lifted `title`; becomes the note heading, never listed and never counted.
+    pub title: String,
+    /// All non-`title` properties in file order.
+    pub props: Vec<FrontProp>,
+    /// Deduplicated clean tag names (leading `#` and quotes stripped) in file order.
+    pub collapsed_tags: Vec<String>,
+    /// ISO `YYYY-MM-DD` of the first date-typed property in file order.
+    pub collapsed_date: Option<String>,
+    /// Number of properties omitted from the collapsed summary (`!p.shown_collapsed`).
+    pub hidden_count: usize,
+    /// Total number of non-`title` properties (`props.len()`).
+    pub total_count: usize,
+}
+
+/// Sentence-case display label for a recognised front-matter key.
+pub fn prop_label(key: &str) -> String {
+    if key.eq_ignore_ascii_case("cssclasses") || key.eq_ignore_ascii_case("cssclass") {
+        return "CSS classes".to_string();
+    }
+    let mut out = String::with_capacity(key.len());
+    let mut first = true;
+    for ch in key.chars() {
+        if ch == '_' || ch == '-' {
+            out.push(' ');
+            continue;
+        }
+        if first {
+            for up in ch.to_uppercase() {
+                out.push(up);
+            }
+            first = false;
+        } else {
+            for lo in ch.to_lowercase() {
+                out.push(lo);
+            }
+        }
+    }
+    out
+}
+
+/// Extracts `(domain, display)` from a URL, stripping `https://`, `http://`, `www.`, and any
+/// trailing `/`.
+pub fn url_display(url: &str) -> (String, String) {
+    let trimmed = url.trim();
+    if let Some(rest) = strip_prefix_ignore_ascii_case(trimmed, "mailto:") {
+        let s = rest.trim().to_string();
+        return (s.clone(), s);
+    }
+    let no_scheme = strip_prefix_ignore_ascii_case(trimmed, "https://")
+        .or_else(|| strip_prefix_ignore_ascii_case(trimmed, "http://"))
+        .unwrap_or(trimmed);
+    let no_www = strip_prefix_ignore_ascii_case(no_scheme, "www.").unwrap_or(no_scheme);
+    let display = no_www.trim_end_matches('/').to_string();
+    let domain = display
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or(&display)
+        .to_string();
+    if display.is_empty() {
+        (trimmed.to_string(), trimmed.to_string())
+    } else {
+        (domain, display)
+    }
+}
+
+fn strip_prefix_ignore_ascii_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    if s.len() >= prefix.len() && s[..prefix.len()].eq_ignore_ascii_case(prefix) {
+        Some(&s[prefix.len()..])
+    } else {
+        None
+    }
+}
+
+fn is_leap_year(y: i64) -> bool {
+    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+fn days_in_month(y: i64, m: i64) -> i64 {
+    match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if is_leap_year(y) { 29 } else { 28 },
+        _ => 0,
+    }
+}
+
+/// Converts a validated proleptic Gregorian date `(year, month, day)` to days since 1970-01-01
+/// using Howard Hinnant's civil-date algorithm.
+pub fn civil_days(year: i64, month: i64, day: i64) -> Option<i64> {
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    let max_d = days_in_month(year, month);
+    if !(1..=max_d).contains(&day) {
+        return None;
+    }
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let m_adj = if month > 2 { month - 3 } else { month + 9 };
+    let doy = (153 * m_adj + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+/// Today's UTC day count since 1970-01-01.
+pub fn today_civil_days() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| (d.as_secs() / 86_400) as i64)
+}
+
+fn parse_iso_date_days(iso: &str) -> Option<i64> {
+    let s = iso.trim();
+    let b = s.as_bytes();
+    if b.len() < 10 {
+        return None;
+    }
+    if !(b[4] == b'-'
+        && b[7] == b'-'
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[8..10].iter().all(u8::is_ascii_digit))
+    {
+        return None;
+    }
+    if b.len() > 10 && !matches!(b[10], b' ' | b'T') {
+        return None;
+    }
+    let y: i64 = s[0..4].parse().ok()?;
+    let m: i64 = s[5..7].parse().ok()?;
+    let d: i64 = s[8..10].parse().ok()?;
+    civil_days(y, m, d)
+}
+
+/// Formats an ISO `YYYY-MM-DD` date relative to `today_days` (days since Unix epoch).
+pub fn relative_date(iso: &str, today_days: i64) -> Option<String> {
+    let date_days = parse_iso_date_days(iso)?;
+    let diff = today_days - date_days;
+    let label = match diff {
+        0 => "today".to_string(),
+        1 => "yesterday".to_string(),
+        2..=29 => format!("{diff} days ago"),
+        30..=59 => "1 month ago".to_string(),
+        60..=364 => format!("{} months ago", (diff / 30).min(11)),
+        365..=729 => "1 year ago".to_string(),
+        d if d >= 730 => format!("{} years ago", d / 365),
+        -1 => "tomorrow".to_string(),
+        -29..=-2 => format!("in {} days", -diff),
+        -59..=-30 => "in 1 month".to_string(),
+        -364..=-60 => format!("in {} months", (-diff / 30).min(11)),
+        -729..=-365 => "in 1 year".to_string(),
+        d => format!("in {} years", -d / 365),
+    };
+    Some(label)
+}
+
+fn is_plugin_key(key_lower: &str) -> bool {
+    matches!(
+        key_lower,
+        "kanban-plugin" | "kanban-layout" | "kanban-done" | "markmap" | "preview-layout"
+    )
+}
+
+fn is_link_like(v: &str) -> bool {
+    let t = v.trim();
+    if t.is_empty() || t.contains(char::is_whitespace) {
+        return false;
+    }
+    if strip_prefix_ignore_ascii_case(t, "http://").is_some()
+        || strip_prefix_ignore_ascii_case(t, "https://").is_some()
+        || strip_prefix_ignore_ascii_case(t, "mailto:").is_some()
+    {
+        return t.find(':').is_some_and(|i| t.len() > i + 1);
+    }
+    if let Some((host, _)) = t.split_once('/') {
+        host.contains('.') && !host.starts_with('.') && !host.ends_with('.')
+    } else {
+        t.contains('.') && !t.starts_with('.') && !t.ends_with('.')
+    }
+}
+
+fn parse_bool_strict(v: &str) -> Option<bool> {
+    let t = v.trim();
+    if t.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if t.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn parse_bool_loose(v: &str) -> Option<bool> {
+    let t = v.trim();
+    if t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("yes") {
+        Some(true)
+    } else if t.eq_ignore_ascii_case("false") || t.eq_ignore_ascii_case("no") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn is_finite_number(v: &str) -> bool {
+    let t = v.trim();
+    if t.is_empty() {
+        return false;
+    }
+    let s = t.strip_prefix('-').unwrap_or(t);
+    if s.is_empty() {
+        return false;
+    }
+    match s.split_once('.') {
+        Some((int_part, frac_part)) => {
+            !int_part.is_empty()
+                && !frac_part.is_empty()
+                && int_part.bytes().all(|b| b.is_ascii_digit())
+                && frac_part.bytes().all(|b| b.is_ascii_digit())
+        }
+        None => s.bytes().all(|b| b.is_ascii_digit()),
+    }
+}
+
+fn clean_chip_item(raw: &str, strip_hash: bool) -> String {
+    let mut s = raw.trim().trim_matches('"').trim_matches('\'').trim();
+    if strip_hash {
+        s = s.trim_start_matches('#').trim();
+    }
+    s.to_string()
+}
+
+fn extract_list_items(f: &RawField, strip_hash: bool) -> Vec<String> {
+    match &f.items {
+        Some(items) => items
+            .iter()
+            .map(|it| clean_chip_item(it, strip_hash))
+            .filter(|s| !s.is_empty())
+            .collect(),
+        None => f
+            .value
+            .split(',')
+            .map(|it| clean_chip_item(it, strip_hash))
+            .filter(|s| !s.is_empty())
+            .collect(),
+    }
+}
+
+fn raw_value_of(f: &RawField) -> PropRawValue {
+    match &f.items {
+        Some(items) if !items.is_empty() => PropRawValue::List(items.clone()),
+        Some(_) => PropRawValue::Empty,
+        None => {
+            let t = f.value.trim();
+            if t.is_empty() {
+                PropRawValue::Empty
+            } else {
+                PropRawValue::Text(t.to_string())
+            }
+        }
+    }
+}
+
+/// Classifies parsed front-matter fields into the display model for Margin Rail and Property Rows.
+pub fn classify(title: &str, fields: &[RawField]) -> FrontMatterModel {
+    let mut lifted_title = title.trim().to_string();
+    let mut props = Vec::new();
+    let mut collapsed_tags = Vec::new();
+    let mut collapsed_date: Option<String> = None;
+
+    for f in fields {
+        let kl = f.key.to_ascii_lowercase();
+        if kl == "title" {
+            if lifted_title.is_empty() && f.items.is_none() {
+                lifted_title = f.value.trim().to_string();
+            }
+            continue;
+        }
+
+        let (kind, recognised, shown_collapsed) = if is_plugin_key(&kl) {
+            (PropKind::Unrecognised(raw_value_of(f)), false, false)
+        } else if matches!(kl.as_str(), "tags" | "tag") {
+            let tags = extract_list_items(f, true);
+            if tags.is_empty() {
+                (PropKind::Tags(Vec::new()), true, false)
+            } else {
+                for t in &tags {
+                    if !collapsed_tags.contains(t) {
+                        collapsed_tags.push(t.clone());
+                    }
+                }
+                (PropKind::Tags(tags), true, true)
+            }
+        } else if f.items.is_none() && parse_iso_date_days(&f.value).is_some() {
+            let raw = f.value.trim().to_string();
+            let iso = raw[..10].to_string();
+            let is_first = collapsed_date.is_none();
+            if is_first {
+                collapsed_date = Some(iso.clone());
+            }
+            (PropKind::Date { iso, raw }, true, is_first)
+        } else if kl == "author" && f.items.is_none() && !f.value.trim().is_empty() {
+            (PropKind::Author(f.value.trim().to_string()), true, false)
+        } else if kl == "handle" && f.items.is_none() && !f.value.trim().is_empty() {
+            (PropKind::Handle(f.value.trim().to_string()), true, false)
+        } else if matches!(kl.as_str(), "source" | "url" | "permalink")
+            && f.items.is_none()
+            && is_link_like(&f.value)
+        {
+            let v = f.value.trim();
+            let url = if strip_prefix_ignore_ascii_case(v, "http://").is_some()
+                || strip_prefix_ignore_ascii_case(v, "https://").is_some()
+                || strip_prefix_ignore_ascii_case(v, "mailto:").is_some()
+            {
+                v.to_string()
+            } else {
+                format!("https://{v}")
+            };
+            let (domain, display) = url_display(&url);
+            (PropKind::Link { url, domain, display }, true, false)
+        } else if matches!(kl.as_str(), "aliases" | "alias") {
+            let items = extract_list_items(f, false);
+            if items.is_empty() {
+                (PropKind::Unrecognised(PropRawValue::Empty), false, false)
+            } else {
+                (PropKind::Aliases(items), true, false)
+            }
+        } else if matches!(kl.as_str(), "cssclasses" | "cssclass") {
+            let items = extract_list_items(f, false);
+            if items.is_empty() {
+                (PropKind::Unrecognised(PropRawValue::Empty), false, false)
+            } else {
+                (PropKind::CssClasses(items), true, false)
+            }
+        } else if kl == "description" && f.items.is_none() && !f.value.trim().is_empty() {
+            (PropKind::Description(f.value.trim().to_string()), true, false)
+        } else if matches!(kl.as_str(), "cover" | "image")
+            && f.items.is_none()
+            && !f.value.trim().is_empty()
+        {
+            (PropKind::Cover(f.value.trim().to_string()), true, false)
+        } else if f.items.is_none() && kl == "publish" && parse_bool_loose(&f.value).is_some() {
+            (PropKind::Checkbox(parse_bool_loose(&f.value).unwrap()), true, false)
+        } else if f.items.is_none() && parse_bool_strict(&f.value).is_some() {
+            (PropKind::Checkbox(parse_bool_strict(&f.value).unwrap()), true, false)
+        } else if f.items.is_none() && is_finite_number(&f.value) {
+            (PropKind::Number(f.value.trim().to_string()), true, false)
+        } else {
+            (PropKind::Unrecognised(raw_value_of(f)), false, false)
+        };
+
+        let label = if recognised { prop_label(&f.key) } else { f.key.clone() };
+        props.push(FrontProp {
+            key: f.key.clone(),
+            label,
+            kind,
+            recognised,
+            shown_collapsed,
+        });
+    }
+
+    let total_count = props.len();
+    let hidden_count = props.iter().filter(|p| !p.shown_collapsed).count();
+    FrontMatterModel {
+        title: lifted_title,
+        props,
+        collapsed_tags,
+        collapsed_date,
+        hidden_count,
+        total_count,
+    }
+}

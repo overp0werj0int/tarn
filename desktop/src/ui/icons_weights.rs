@@ -96,6 +96,11 @@ static LAYERS_BOLD: Icon = Icon { name: "LAYERS_BOLD", view: 256.0, body: r#"<g 
 static ALIGN_LEFT_BOLD: Icon = Icon { name: "ALIGN_LEFT_BOLD", view: 256.0, body: r#"<g fill="currentColor"><path d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64Zm12,52H168a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24Zm176,16H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm-48,40H40a12,12,0,0,0,0,24H168a12,12,0,0,0,0-24Z"/></g>"# };
 static ALIGN_CENTER_BOLD: Icon = Icon { name: "ALIGN_CENTER_BOLD", view: 256.0, body: r#"<g fill="currentColor"><path d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64ZM64,92a12,12,0,0,0,0,24H192a12,12,0,0,0,0-24Zm152,40H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm-24,40H64a12,12,0,0,0,0,24H192a12,12,0,0,0,0-24Z"/></g>"# };
 static ALIGN_RIGHT_BOLD: Icon = Icon { name: "ALIGN_RIGHT_BOLD", view: 256.0, body: r#"<g fill="currentColor"><path d="M28,64A12,12,0,0,1,40,52H216a12,12,0,0,1,0,24H40A12,12,0,0,1,28,64ZM216,92H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm0,40H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Zm0,40H88a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/></g>"# };
+static USER_BOLD: Icon = Icon { name: "USER_BOLD", view: 256.0, body: r#"<g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="96" r="64"/><path d="M31,216a112,112,0,0,1,194,0"/></g>"# };
+static AT_BOLD: Icon = Icon { name: "AT_BOLD", view: 256.0, body: r#"<g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="128" r="40"/><path d="M184,208c-15.21,10.11-36.37,16-56,16a96,96,0,1,1,96-96c0,22.09-8,40-28,40s-28-17.91-28-40V88"/></g>"# };
+static BOOKMARK_BOLD: Icon = Icon { name: "BOOKMARK_BOLD", view: 256.0, body: r#"<path d="M192,224l-64-40L64,224V48a8,8,0,0,1,8-8H184a8,8,0,0,1,8,8Z" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>"# };
+static ARROW_UP_RIGHT_BOLD: Icon = Icon { name: "ARROW_UP_RIGHT_BOLD", view: 256.0, body: r#"<g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><path d="M64,192L192,64"/><path d="M88,64H192V168"/></g>"# };
+static HASH_BOLD: Icon = Icon { name: "HASH_BOLD", view: 256.0, body: r#"<g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><path d="M48,96H224M32,160H208M112,40L80,216M176,40L144,216"/></g>"# };
 
 pub static FOLDER_FILL: Icon = Icon { name: "FOLDER_FILL", view: 256.0, body: r#"<g fill="currentColor"><path d="M232,88V200.89A15.13,15.13,0,0,1,216.89,216H40a16,16,0,0,1-16-16V64A16,16,0,0,1,40,48H93.33a16.12,16.12,0,0,1,9.6,3.2L130.67,72H216A16,16,0,0,1,232,88Z"/></g>"# };
 pub static FOLDER_OPEN_FILL: Icon = Icon { name: "FOLDER_OPEN_FILL", view: 256.0, body: r#"<g fill="currentColor"><path d="M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Z"/></g>"# };
@@ -198,6 +203,11 @@ pub(super) fn swap_bold(icon: &Icon) -> Option<&'static Icon> {
         "ALIGN_LEFT" => Some(&ALIGN_LEFT_BOLD),
         "ALIGN_CENTER" => Some(&ALIGN_CENTER_BOLD),
         "ALIGN_RIGHT" => Some(&ALIGN_RIGHT_BOLD),
+        "USER" => Some(&USER_BOLD),
+        "AT" => Some(&AT_BOLD),
+        "BOOKMARK" => Some(&BOOKMARK_BOLD),
+        "ARROW_UP_RIGHT" => Some(&ARROW_UP_RIGHT_BOLD),
+        "HASH" => Some(&HASH_BOLD),
         _ => None,
     }
 }

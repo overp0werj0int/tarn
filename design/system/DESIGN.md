@@ -208,8 +208,11 @@ buttons lapse after 2 s in the edit sheet.
 | `components/chrome.rs` | `Control`, `label`, `padded`, `bar_sep`, `dots`, `name_tip`, `MARK`, `MARK_ON_INK` | Shared button/choice keyboard activation (`Control`), text label helper, vertical bar separator, window dots, and brand mark. |
 
 - **Tonal regions vs. hairlines**: read-only tonal containers (`c.panel` Preview/Map code and diff
-  blocks, Map gallery blocks, and Preview front-matter panels) separate from the page by surface tone
-  without an outer box border or resting drop shadow; interactive B3 Strips group/lane headers and B4
+  blocks and Map gallery blocks) separate from the page by surface tone
+  without an outer box border or resting drop shadow; Preview YAML frontmatter sits directly on
+  `p.bg` as either a `176 pt` right-aligned left margin rail (`0.5 pt` hairline right edge, `24 pt`
+  gap when `margin_left >= 200 pt`) or inline `28 pt` property rows between heading and body
+  (with bare-paper Latin Modern booktabs colophon in `Typeset` layout); interactive B3 Strips group/lane headers and B4
   Lens focal card containers (`board-lens-focus` / `board-lens-focal-backdrop`) pair `panel_surf`
   fill with a `0.5 pt` (`border::HAIRLINE`) outline; A1 Hairline Board columns and swimlane cells sit
   borderless directly on `p.bg` with `20 pt` column gutters while `1 pt` hairlines

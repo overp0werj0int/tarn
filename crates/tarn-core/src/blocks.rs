@@ -2750,6 +2750,20 @@ pub fn front_matter_summary(title: &str, fields: &[Field]) -> FrontMatterSummary
     });
 
     let hidden_fields = shown.iter().filter(|&&s| !s).count();
-    let title_hidden = usize::from(!title.trim().is_empty());
-    FrontMatterSummary { tags, status, date, more: hidden_fields + title_hidden }
+    let _ = title;
+    FrontMatterSummary { tags, status, date, more: hidden_fields }
+}
+
+/// Converts a `Kind::FrontMatter` block's fields into the pure [`crate::front_matter::FrontMatterModel`]
+/// shared by Margin Rail and Property Rows.
+pub fn front_matter_model(title: &str, fields: &[Field]) -> crate::front_matter::FrontMatterModel {
+    let raw: Vec<crate::front_matter::RawField> = fields
+        .iter()
+        .map(|f| crate::front_matter::RawField {
+            key: f.key.clone(),
+            value: f.value.clone(),
+            items: (f.kind == FieldKind::List).then(|| f.items.clone()),
+        })
+        .collect();
+    crate::front_matter::classify(title, &raw)
 }

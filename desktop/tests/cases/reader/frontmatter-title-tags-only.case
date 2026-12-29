@@ -1,0 +1,15 @@
+A note with only title and tags omits the toggle button in both margin rail and property rows.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 1280x800
+events: hover:fm-rail@0.2
+expect: rect:fm-rail: present
+expect: rect:fm-title: present
+expect: rect:fm-toggle: None
+expect: text:fm-rail: 'tarn shortcuts ux'
+--- before
+---
+title: Keyboard shortcuts review
+tags: [tarn, shortcuts, ux]
+---
+
+Body text under the title.

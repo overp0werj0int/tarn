@@ -1,0 +1,23 @@
+Toggling wide text switches between margin rail and property rows (between body H1 and body text) while preserving expanded state.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 1280x800
+events: tap:fm-toggle@0.2 tap:wide@0.5
+expect: rect:fm-rail: None
+expect: rect:preview-sec:9: ~[148.0, 84.0, 985.0, 43.0]
+expect: rect:fm-rows: ~[146.0, 143.0, 989.0, 238.0]
+expect: text:fm-bar: '6 properties'
+expect: rect:fm-prop:author: present
+expect: rect:fm-prop:source: present
+--- before
+---
+author: Dan Koe
+handle: "@thedankoe"
+source: https://x.com/thedankoe/status/2010751592346030461
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [article, psychology, productivity, protocol]
+---
+
+# How to Fix Your Entire Life in 1 Day
+
+First body paragraph right under the markdown H1 heading.

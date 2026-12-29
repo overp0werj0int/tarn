@@ -1,0 +1,15 @@
+A note with only an unrecognised plugin key shows 1 property collapsed, expands to raw key and value, and Add property opens the block edit sheet.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 1280x800
+events: tap:fm-toggle@0.2 tap:fm-add@0.5
+expect: rect:fm-rail: present
+expect: text:fm-rail: 'kanban-plugin board Add property Collapse'
+expect: rect:sheet-card: present
+--- before
+---
+kanban-plugin: board
+---
+
+# Roadmap
+
+Body text.

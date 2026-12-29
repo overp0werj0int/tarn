@@ -24,6 +24,11 @@ pub const BOARD_RAIL_W: f32 = 40.0;
 /// A Kanban column's inner padding (BRD-008) and its header row's height (BRD-009).
 pub const BOARD_COL_PAD: f32 = 8.0;
 pub const BOARD_HEAD_H: f32 = 32.0;
+/// Frontmatter margin rail width (`176`), gap to the text column (`24`), and minimum left margin
+/// required for the margin-rail layout (`200`).
+pub const FRONT_RAIL_W: f32 = 176.0;
+pub const FRONT_RAIL_GAP: f32 = 24.0;
+pub const FRONT_RAIL_THRESHOLD: f32 = FRONT_RAIL_W + FRONT_RAIL_GAP;
 
 /// Total height of the top Find header slot for a given note-area width when Find is open
 /// without a formatting toolbar (`FINDMODEL`, `FINDSTATE`).

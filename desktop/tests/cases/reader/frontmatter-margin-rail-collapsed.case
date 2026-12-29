@@ -1,0 +1,26 @@
+Wide-window frontmatter renders collapsed in the 176 pt margin rail 24 pt left of the text column, lifting title as heading without counting it.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 1280x800
+events: hover:fm-rail@0.2
+expect: rect:fm-rail: ~[109.0, 84.0, 176.0, 146.0]
+expect: rect:fm-title: ~[309.0, 84.0, 662.0, 39.0]
+expect: rect:fm-rows: None
+expect: text:fm-rail: 'article psychology productivity protocol 2026-01-12 4 more'
+expect: text:fm-date: '2026-01-12'
+expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
+--- before
+---
+title: How to Fix Your Entire Life in 1 Day
+author: Dan Koe
+handle: "@thedankoe"
+source: https://x.com/thedankoe/status/2010751592346030461
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [article, psychology, productivity, protocol]
+---
+
+First body paragraph right under the lifted title heading.
+
+## Second section
+
+More body text.

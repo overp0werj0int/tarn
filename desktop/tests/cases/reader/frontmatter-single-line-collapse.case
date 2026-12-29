@@ -1,13 +1,12 @@
-Top file front matter collapses to a single borderless 24 pt metadata line (hiding machine and empty keys while counting them) and unfolds downward into the tonal property grid on Enter without losing focus.
+Top file front matter collapses in the margin rail (hiding unrecognised, machine, and empty keys while counting them) and expands on Enter without losing focus.
 state: {"mode": "preview", "left_open": false, "right_open": false}
 events: key:Tab@0.15 key:Tab@0.25 key:Tab@0.35 key:Tab@0.45 key:Tab@0.55 key:Tab@0.65 key:Tab@0.75 key:Enter@0.95
 expect: focus: fm-toggle (ring shown)
-expect: rect:fm-bar: [{any}, {any}, {any}, 24.0]
-expect: text:fm-bar: 'design preview active 2026-12-01 · Hide'
-expect: text:fm-date: '2026-12-01'
-expect: label:fm-toggle: 'Collapse front matter'
-expect: rect:fm-card: [{any}]
-expect: rect:preview-sec:11: [{any}]
+expect: rect:fm-rail: present
+expect: text:fm-rail: 'Tags design preview status active Date 2026-12-01 {any} Author Alice kanban-plugin board markmap layout: down empty — Add property Collapse'
+expect: label:fm-toggle: 'Collapse properties'
+expect: rect:fm-add: present
+expect: rect:preview-sec:11: present
 --- before
 ---
 tags: [design, preview]
@@ -22,7 +21,7 @@ empty:
 
 # Lead Heading
 
-The note leads immediately below the quiet borderless metadata line.
+The note leads immediately below the frontmatter.
 --- after
 ---
 tags: [design, preview]
@@ -37,4 +36,4 @@ empty:
 
 # Lead Heading
 
-The note leads immediately below the quiet borderless metadata line.
+The note leads immediately below the frontmatter.

@@ -1,0 +1,28 @@
+Full property vocabulary (aliases, cssclasses, description, cover, publish checkbox, numbers, and unrecognised keys) renders cleanly in property rows with light-theme WCAG AA contrast.
+state: {"mode": "preview", "left_open": false, "right_open": false, "settings": {"theme": "light", "light_theme": "paper"}}
+size: 640x800
+events: tap:fm-toggle@0.2
+expect: rect:fm-rows: present
+expect: text:fm-bar: '14 properties'
+expect: text:fm-rows: '14 properties Author Ada Lovelace Handle @ada Source example.com/articles/analytical-engine/notes Posted 2026-01-12 {any} Saved 2026-12-26 {any} Tags math computing Aliases Engine Notes First Program CSS classes .wide-page .editorial Description Notes on the analytical engine and mechanical computation. Cover attachments/cover.png Publish Published Rating 42 status draft kanban-plugin board Add property'
+expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
+--- before
+---
+title: Full Property Vocabulary
+author: Ada Lovelace
+handle: "@ada"
+source: https://example.com/articles/analytical-engine/notes
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [math, computing]
+aliases: [Engine Notes, First Program]
+cssclasses: [.wide-page, .editorial]
+description: Notes on the analytical engine and mechanical computation.
+cover: attachments/cover.png
+publish: true
+rating: 42
+status: draft
+kanban-plugin: board
+---
+
+Body paragraph below the title.

@@ -562,6 +562,36 @@ pub static DRAW_TO_SHAPE: Icon = Icon {
     view: 256.0,
     body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M44,120 V196 A16,16 0 0,0 60,212 H152 A16,16 0 0,0 168,196 V140"/><path d="M44,120 A16,16 0 0,1 60,104 H104"/><path d="M180,36 L190,68 L222,78 L190,88 L180,120 L170,88 L138,78 L170,68 Z" fill="currentColor" stroke-width="10"/></g>"#,
 };
+// user (regular)
+pub static USER: Icon = Icon {
+    name: "USER",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="96" r="64"/><path d="M31,216a112,112,0,0,1,194,0"/></g>"#,
+};
+// at (regular)
+pub static AT: Icon = Icon {
+    name: "AT",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><circle cx="128" cy="128" r="40"/><path d="M184,208c-15.21,10.11-36.37,16-56,16a96,96,0,1,1,96-96c0,22.09-8,40-28,40s-28-17.91-28-40V88"/></g>"#,
+};
+// bookmark-simple (regular)
+pub static BOOKMARK: Icon = Icon {
+    name: "BOOKMARK",
+    view: 256.0,
+    body: r#"<path d="M192,224l-64-40L64,224V48a8,8,0,0,1,8-8H184a8,8,0,0,1,8,8Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+// arrow-up-right (regular)
+pub static ARROW_UP_RIGHT: Icon = Icon {
+    name: "ARROW_UP_RIGHT",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M64,192L192,64"/><path d="M88,64H192V168"/></g>"#,
+};
+// hash (regular)
+pub static HASH: Icon = Icon {
+    name: "HASH",
+    view: 256.0,
+    body: r#"<g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M48,96H224M32,160H208M112,40L80,216M176,40L144,216"/></g>"#,
+};
 
 /// The icon for a sidebar note sort order, shared by the sort trigger and sort menu.
 pub fn note_sort_icon_of(sort: crate::sidebar::NoteSort) -> &'static Icon {

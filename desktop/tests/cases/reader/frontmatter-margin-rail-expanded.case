@@ -1,0 +1,28 @@
+Expanding the margin rail shows grouped properties, pairs handle under author, never shifts the text column, and meets WCAG AA contrast on light paper theme.
+state: {"mode": "preview", "left_open": false, "right_open": false, "settings": {"theme": "light", "light_theme": "paper"}}
+size: 1280x800
+events: tap:fm-toggle@0.2
+expect: focus: fm-toggle (no ring)
+expect: rect:fm-rail: ~[109.0, 84.0, 176.0, 421.0]
+expect: rect:fm-title: ~[309.0, 84.0, 662.0, 39.0]
+expect: rect:preview-sec:12: ~[303.0, 196.0, 674.0, 35.0]
+expect: rect:fm-link:source: present
+expect: rect:fm-add: present
+expect: text:fm-rail: 'Author Dan Koe @thedankoe Source x.com Posted 2026-01-12 {any} Saved 2026-12-26 {any} Tags article psychology productivity protocol Add property Collapse'
+expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
+--- before
+---
+title: How to Fix Your Entire Life in 1 Day
+author: Dan Koe
+handle: "@thedankoe"
+source: https://x.com/thedankoe/status/2010751592346030461
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [article, psychology, productivity, protocol]
+---
+
+First body paragraph right under the lifted title heading.
+
+## Second section
+
+More body text.
