@@ -114,6 +114,10 @@ pub struct WriterState {
     pub top_line: Option<(usize, f64)>,
     /// Leaving source mode: the editor's scroll offset, and the preview block placed at the top.
     back: Option<(f32, usize)>,
+    /// Display mode active immediately before entering `Mode::Source` for each note, so pressing
+    /// `Esc` returns to that prior view (and its layout) instead of unconditionally jumping to
+    /// Preview.
+    pub source_return_mode: HashMap<String, Mode>,
     cache: RefCell<Cache>,
     assembled: RefCell<Option<Assembled>>,
     count: RefCell<Option<(TextKey, Count)>>,
@@ -822,19 +826,21 @@ impl App {
             return true;
         }
         if self.active.is_some() {
-            let target = if self.mode == Mode::Edit {
-                let ret = self
-                    .active
-                    .as_deref()
-                    .and_then(|rel| self.wysiwym.return_mode.remove(rel))
-                    .unwrap_or(Mode::Preview);
-                if ret == Mode::Board && !self.active_is_kanban() {
-                    Mode::Preview
-                } else {
-                    ret
-                }
-            } else {
+            let ret = self
+                .active
+                .as_deref()
+                .and_then(|rel| {
+                    if self.mode == Mode::Edit {
+                        self.wysiwym.return_mode.remove(rel)
+                    } else {
+                        self.wstate.source_return_mode.remove(rel)
+                    }
+                })
+                .unwrap_or(Mode::Preview);
+            let target = if ret == Mode::Board && !self.active_is_kanban() {
                 Mode::Preview
+            } else {
+                ret
             };
             self.show_mode(target, tx);
             return true;

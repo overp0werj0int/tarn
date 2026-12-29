@@ -1,0 +1,19 @@
+Pressing Esc in Source mode after entering via Ctrl+E from Map mode returns to Map mode with its layout preserved.
+note: Plan.md
+state: {"mode": "map", "left_open": false, "right_open": false}
+events: key:e+cmd@0.2 key:Escape@0.6
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Down'
+expect: focus: note-keys (no ring)
+--- before
+---
+preview-layout: typeset
+markmap:
+  layout: down
+---
+
+# Plan
+
+## Todo
+
+- Ship update

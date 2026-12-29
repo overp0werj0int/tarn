@@ -131,14 +131,15 @@ pub(crate) fn smoothing() -> rune::FontSmoothing {
 }
 
 fn default_smoothing() -> rune::FontSmoothing {
-    // Each platform's browser text; on Linux use unhinted GPU Slug outlines so TrueType/auto
-    // hinting never squashes or clips monospace glyphs (`iA Writer Mono S`, `IBM Plex Mono`).
+    // Each platform's browser text; on Linux use Rune's default `WindfoilChromium` (exact 2D box
+    // coverage with Chromium text gamma), avoiding both FreeType autohint monospace clipping and
+    // `outline_slug` vertical-ray divergence on Apple Silicon Aurora Vulkan.
     if cfg!(target_os = "macos") {
         rune::FontSmoothing::On
     } else if cfg!(target_os = "windows") {
         rune::FontSmoothing::DirectWrite
     } else {
-        rune::FontSmoothing::Slug
+        rune::FontSmoothing::WindfoilChromium
     }
 }
 

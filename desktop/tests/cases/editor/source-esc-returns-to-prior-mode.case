@@ -1,0 +1,25 @@
+Pressing Esc in Source mode after entering via Ctrl+E returns to the exact prior view and layout (Board Lens, Map Down, or Preview) instead of jumping to Preview Typeset, and nested Board -> Source -> Edit -> Esc -> Esc unwinds cleanly back to Board Lens.
+note: Kanban.md
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e+cmd@0.2 key:Escape@0.5 key:e+cmd@0.8 key:e+cmd+shift@1.1 key:Escape@1.4 key:Escape@1.7
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Lens'
+expect: focus: note-keys (no ring)
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+preview-layout: typeset
+markmap:
+  layout: down
+---
+
+# Plan
+
+## Todo
+
+- [ ] Implement DnD to canvas
+
+## Doing
+
+- [ ] Active card

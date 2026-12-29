@@ -1871,6 +1871,9 @@ impl App {
         self.drop_map(from);
         self.board_remap_path(from, to);
         self.wysiwym_remap_path(from, to);
+        if let Some(m) = self.wstate.source_return_mode.remove(from) {
+            self.wstate.source_return_mode.insert(to.to_string(), m);
+        }
         self.remap_view_slots_note_path(from, to);
     }
 
@@ -2601,6 +2604,7 @@ impl App {
         }
         self.board.expanded.clear();
         self.wysiwym_clear();
+        self.wstate.source_return_mode.clear();
         self.reader.fm_expanded.clear();
         self.reader.details_open.clear();
         self.reader.mermaid_source.clear();
@@ -3078,6 +3082,7 @@ impl App {
         }
         self.wysiwym.remembered_line.remove(p);
         self.wysiwym.return_mode.remove(p);
+        self.wstate.source_return_mode.remove(p);
         self.drop_map(p);
         self.board.expanded.remove(p);
         self.reader.fm_expanded.remove(p);
@@ -3999,10 +4004,28 @@ impl App {
         self.mode_swapped = true;
         let from_mode = self.mode;
         if let Some(rel) = self.active.clone() {
-            if to == Mode::Edit {
-                self.wysiwym.return_mode.insert(rel, from_mode);
-            } else if from_mode == Mode::Edit {
-                self.wysiwym.return_mode.remove(&rel);
+            match (from_mode, to) {
+                (_, Mode::Edit) => {
+                    self.wysiwym.return_mode.insert(rel, from_mode);
+                }
+                (Mode::Edit, Mode::Source) => {
+                    if let Some(edit_ret) = self.wysiwym.return_mode.remove(&rel)
+                        && !matches!(edit_ret, Mode::Source | Mode::Edit)
+                    {
+                        self.wstate.source_return_mode.entry(rel).or_insert(edit_ret);
+                    }
+                }
+                (Mode::Edit, _) => {
+                    self.wysiwym.return_mode.remove(&rel);
+                    self.wstate.source_return_mode.remove(&rel);
+                }
+                (_, Mode::Source) => {
+                    self.wstate.source_return_mode.insert(rel, from_mode);
+                }
+                (Mode::Source, _) => {
+                    self.wstate.source_return_mode.remove(&rel);
+                }
+                _ => {}
             }
         }
         if from_mode == Mode::Edit {
