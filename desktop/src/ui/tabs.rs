@@ -13,7 +13,7 @@ use rune::{
 
 use super::V;
 use super::components::{
-    Button, Highlight, IconButton, IconButtonSize, MENU_ROW_PX, bar_sep, input_focus_ring, kbd, kbd_measure_w, label,
+    Button, Highlight, IconButton, IconButtonSize, MENU_ROW_PX, input_focus_ring, kbd, kbd_measure_w, label,
     menu_row_frame, menu_surface, name_tip, note_status_icons, popup_frame,
 };
 use super::icons;
@@ -36,8 +36,8 @@ const TAB_MIN_W: f32 = 108.0;
 const TAB_EXPAND_MAX_W: f32 = 440.0;
 /// Height of the active pill tab and rail pill (`24 pt` = `size::CONTROL_BAR`, matching `mode-menu-btn`).
 const TAB_H: f32 = size::CONTROL_BAR;
-/// Fixed width of the centered `|` folder/note separator slot.
-const SEP_SLOT_W: f32 = 6.0;
+/// Fixed width of the centered `/` folder/note separator slot.
+const SEP_SLOT_W: f32 = 10.0;
 
 /// Rail line dimensions (proportioned for the 24 pt borderless rail pill).
 const RAIL_LINE_W: f32 = 2.5;
@@ -197,15 +197,16 @@ fn expanded_tab_natural_width(
 
     if !meta.tab_folder.is_empty() {
         let fw = rune::text::measure(&meta.tab_folder, &[], folder_style, None).0.ceil();
-        // folder button (fw + 2*PX_4) + gap + SEP_SLOT_W + gap
-        w += fw + 2.0 * space::PX_4 + gap + SEP_SLOT_W + gap;
+        // folder button (fw + 2*PX_4) + SEP_SLOT_W (`tab_sep_slot` uses `-PX_2` horizontal margin
+        // to cancel `inner`'s `gap(PX_2)` on both sides).
+        w += fw + 2.0 * space::PX_4 + SEP_SLOT_W;
     }
 
     if matches!(tab, Shelved::Canvas(_)) {
         for (anc_rel, _) in &v.s.canvas.canvas_stack {
             let anc = crate::canvas::canvas_name(anc_rel);
             let aw = rune::text::measure(anc, &[], folder_style, None).0.ceil();
-            w += aw + 2.0 * space::PX_4 + gap + SEP_SLOT_W + gap;
+            w += aw + 2.0 * space::PX_4 + SEP_SLOT_W;
         }
     }
 
@@ -339,14 +340,16 @@ pub(super) fn tab_bar(v: V) -> El {
     strip
 }
 
-/// Fixed-width centered `|` separator between folder and note name.
-fn tab_sep_slot(p: &Pal, key: String) -> El {
+/// Fixed-width centered `/` separator between folder and note name, baseline-aligned with the
+/// adjacent breadcrumb labels.
+fn tab_sep_slot(color: Color, key: String) -> El {
     row()
         .key(key)
         .size(SEP_SLOT_W, size::CONTROL_BAR)
+        .mx(-space::PX_2)
         .center()
         .inert()
-        .child(bar_sep(p, "tab-sep-line", 12.0).fill(Roles::panel(p).hairline))
+        .child(label("/", styles::control(), color).key("tab-sep-slash"))
 }
 
 /// Single active pill tab with ONE stable child structure at rest and on hover:
@@ -397,7 +400,7 @@ fn active_tab_pill(
     let (shown_dir, shown_name) = if is_expanded {
         (meta.tab_folder.clone(), meta.name.clone())
     } else {
-        let sep_total = if meta.tab_folder.is_empty() { 0.0 } else { SEP_SLOT_W + 2.0 * space::PX_2 };
+        let sep_total = if meta.tab_folder.is_empty() { 0.0 } else { SEP_SLOT_W };
         let target_pad = if meta.tab_folder.is_empty() { 8.0 } else { 16.0 };
         let avail = (width
             - size::CONTROL_BAR
@@ -451,9 +454,9 @@ fn active_tab_pill(
     // 1. Copy button (fixed left anchor).
     inner = inner.child(copy_btn);
 
-    // 2. Folder segment + fixed-width centered `|` separator.
+    // 2. Folder segment + fixed-width centered `/` separator.
+    let folder_ink = Roles::readable_on(quiet.faint, pill_bg_opaque, 4.5);
     if !meta.tab_folder.is_empty() {
-        let folder_ink = quiet.faint;
         let folder_el = if !note_mode
             && let (Some(dir), Shelved::Tab(rel)) = (&meta.reveal_dir, tab)
         {
@@ -487,7 +490,7 @@ fn active_tab_pill(
         };
         inner = inner
             .child(folder_el)
-            .child(tab_sep_slot(p, format!("tab-sep-folder:{}", tab.key())));
+            .child(tab_sep_slot(folder_ink, format!("tab-sep-folder:{}", tab.key())));
     }
 
     // 3. Nested canvas ancestor buttons when stepped inside a sub-canvas.
@@ -503,7 +506,7 @@ fn active_tab_pill(
                         .on_press(move |s: &mut App, tx: &mut Tx| s.canvas_leave_nested(Some(depth), tx))
                         .no_window_drag(),
                 )
-                .child(tab_sep_slot(p, format!("tab-sep-anc-{depth}")));
+                .child(tab_sep_slot(folder_ink, format!("tab-sep-anc-{depth}")));
         }
     }
 

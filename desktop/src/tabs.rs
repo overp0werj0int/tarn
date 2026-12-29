@@ -88,7 +88,7 @@ pub fn tab_meta(t: &Shelved, vault_name: &str) -> TabMeta {
             folder_key: VIEWS_GROUP_KEY.to_string(),
             tab_folder: String::new(),
             group_label: "Views".to_string(),
-            name: crate::attachments::ATTACHMENTS_TAB.to_string(),
+            name: "Attachments".to_string(),
             reveal_dir: None,
             is_views: true,
         },

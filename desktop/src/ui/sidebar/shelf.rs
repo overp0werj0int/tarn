@@ -177,9 +177,9 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             p.clone(),
         ),
         Shelved::Attachments => (
-            crate::attachments::ATTACHMENTS_TAB.to_string(),
+            "Attachments".to_string(),
             s.vault.as_ref().map_or_else(String::new, |v| v.name.clone()),
-            crate::attachments::ATTACHMENTS_TAB.to_string(),
+            "Attachments".to_string(),
         ),
         Shelved::Trash => (
             "Trash".to_string(),
