@@ -653,7 +653,11 @@ impl App {
                 .unwrap_or(1.0)
         };
         if style.size_explicit || (view_zoom - 1.0).abs() > 0.005 {
-            let base_px = if style.size_explicit { style.font_size_px } else { self.settings().size as f32 };
+            let base_px = if style.size_explicit {
+                style.font_size_px
+            } else {
+                self.settings().size_for(matches!(mode, Mode::Preview | Mode::Edit)) as f32
+            };
             Some((base_px * view_zoom).clamp(8.0, 72.0))
         } else {
             None

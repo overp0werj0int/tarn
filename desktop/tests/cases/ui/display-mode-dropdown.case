@@ -1,12 +1,14 @@
-Unified display mode & layout pill sits in the title bar at 24 pt height, opens the unified popover with radio-checked mode rows and contextual layout tiles, omits Board on regular notes, and stays open when switching between Preview and Map.
+Split display mode | layout pill sits in the title bar at 24 pt height; clicking the left half opens only the mode menu with radio-checked mode rows (omitting Board on regular notes) and closes on pick, while the right half displays the active layout independently.
 note: Note.md
 state: {"mode": "source"}
-events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 tap:mode-map@0.8
+events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 tap:mode-menu-btn@0.8 tap:mode-map@1.1 tap:mode-menu-btn@1.4
 expect: rect:mode-menu-btn: [{any}, {any}, {any}, 24.0]
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: rect:layout-menu-btn: [{any}, {any}, {any}, 24.0]
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 expect: rect:layouts: [{any}]
 expect: rect:mode-menu: [{any}]
-expect: rect:layout-tiles: [{any}]
+expect: rect:layout-tiles: None
 expect: rect:mode-source: [{any}]
 expect: rect:mode-edit: [{any}]
 expect: rect:mode-preview: [{any}]

@@ -366,7 +366,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
         Mode::Source | Mode::Edit => "app.help",
     };
     v.push(cmd("Keyboard shortcuts", help_action, CmdIcon::Help, &["hotkeys", "keybindings", "cheatsheet", "help"], |s, tx| s.toggle_help(tx)));
-    v.push(cmd("Open trash…", "", CmdIcon::Trash, &["bin", "deleted", "recover", "restore"], |s, tx| s.open_trash(tx)));
+    v.push(cmd("Open trash", "", CmdIcon::Trash, &["bin", "deleted", "recover", "restore"], |s, tx| s.open_trash(tx)));
     v.push(cmd("Open settings", "app.settings", CmdIcon::Settings, &["preferences", "config", "configuration", "options", "prefs"], |s, tx| s.open_settings(tx)));
     if !cfg!(target_os = "macos") {
         v.push(cmd("Quit", "app.quit", CmdIcon::Close, &["exit", "close app"], |s, tx| s.quit(tx)));
@@ -375,7 +375,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
     v.push(cmd("Restore sample notes", "", CmdIcon::Reset, &["reset", "demo", "field notes", "example"], |s, tx| s.reset_sample(tx)));
     if s.note_mode() {
         // Note mode has no folder of notes to add to, search, rename or delete in.
-        const FOLDER_ONLY: [&str; 10] = ["New note", "New canvas", "New folder", "Open today's journal entry", "Search all notes", "Rename note", "Move to folder…", "Delete note", "Open trash…", "Collapse all folders"];
+        const FOLDER_ONLY: [&str; 10] = ["New note", "New canvas", "New folder", "Open today's journal entry", "Search all notes", "Rename note", "Move to folder…", "Delete note", "Open trash", "Collapse all folders"];
         v.retain(|c| !FOLDER_ONLY.contains(&c.label.as_str()));
         for c in &mut v {
             match c.label.as_str() {

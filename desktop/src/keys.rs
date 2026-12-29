@@ -66,7 +66,7 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
     let stack: &[Ctx] = if stop.is_some() && !crate::focus::chord(ev) { &[Ctx::Global] } else { page_stack(s) };
     let field = tx.focused().is_some_and(crate::focus::field);
     let writing = s.writing_note();
-    if vault && s.is_attachments_tab() {
+    if vault && (s.is_attachments_tab() || s.is_trash_tab()) {
         if (ev.mods.ctrl || ev.mods.cmd)
             && !ev.mods.shift
             && !ev.mods.alt
@@ -77,8 +77,13 @@ fn page_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, stop: Option<Pane>) -> bool
             s.open_find(tx);
             return true;
         }
-        if stop.is_none() && !field && s.attachments_key(ev, tx) {
-            return true;
+        if stop.is_none() && !field {
+            if s.is_attachments_tab() && s.attachments_key(ev, tx) {
+                return true;
+            }
+            if s.is_trash_tab() && s.trash_key(ev, tx) {
+                return true;
+            }
         }
     }
     // `Ctrl+B` toggles the sidebar from anywhere on a canvas tab (including sidebar/toolbar stops)
@@ -690,7 +695,7 @@ fn layer_stack(kind: Kind) -> (&'static [Ctx], &'static [Ctx]) {
 
 /// The contexts a key goes through with no layer open, top first (KEY-02).
 pub(crate) fn page_stack(s: &App) -> &'static [Ctx] {
-    if s.screen != Screen::Vault || s.is_attachments_tab() || s.is_canvas_tab() {
+    if s.screen != Screen::Vault || s.is_attachments_tab() || s.is_trash_tab() || s.is_canvas_tab() {
         &[Ctx::Global]
     } else if s.mode == crate::app::Mode::Preview {
         &[Ctx::Reader, Ctx::Global]

@@ -61,8 +61,10 @@ pub struct Settings {
     pub accent: String,
     /// The source-mode font: an id in `theme::EDITOR_FONTS`, or `"system:<Family>"`.
     pub font: String,
-    /// The body size in px, 9 to 32.
+    /// The body size in px for source, map, and board, 9 to 32.
     pub size: u32,
+    /// The body size in px for preview and edit (WYSIWYM) modes, 9 to 32.
+    pub preview_size: u32,
     /// Reading and writing line-height step (`Compact`, `Default`, `Relaxed`; `P-MD-08`).
     pub line_height: LineHeight,
     pub width: String,
@@ -110,6 +112,7 @@ impl Default for Settings {
             accent: String::new(),
             font: "quattro".into(),
             size: SIZE_DEFAULT,
+            preview_size: PREVIEW_SIZE_DEFAULT,
             line_height: LineHeight::Default,
             width: "readable".into(),
             preview_font: "quattro".into(),
@@ -137,6 +140,11 @@ impl Settings {
     /// Automatic Trash expiry window in seconds, or `None` when disabled (`0`).
     pub fn trash_expiry_secs(&self) -> Option<u64> {
         (self.trash_expiry_days > 0).then(|| self.trash_expiry_days as u64 * 86_400)
+    }
+
+    /// Body font size in px for a note view (`preview_size` in Preview/Edit, `size` elsewhere).
+    pub fn size_for(&self, preview_or_edit: bool) -> u32 {
+        if preview_or_edit { self.preview_size } else { self.size }
     }
 }
 
@@ -424,6 +432,8 @@ pub fn save_keybindings(bindings: &BTreeMap<String, Vec<String>>) -> std::io::Re
 pub const SIZE_MIN: u32 = 9;
 pub const SIZE_MAX: u32 = 32;
 pub const SIZE_DEFAULT: u32 = 14;
+/// Default body font size for Preview and Edit modes (one zoom step above `SIZE_DEFAULT`).
+pub const PREVIEW_SIZE_DEFAULT: u32 = 16;
 
 /// omarky's zoom ladder: round(14.4 × z) for z from 0.6 to 2.2 in steps of 0.1.
 const ZOOM_LADDER: [u32; 17] = [9, 10, 12, 13, 14, 16, 17, 19, 20, 22, 23, 24, 26, 27, 29, 30, 32];
@@ -446,6 +456,7 @@ pub fn load() -> Persist {
         Err(_) => return Persist::default(),
     };
     st.settings.size = st.settings.size.clamp(SIZE_MIN, SIZE_MAX);
+    st.settings.preview_size = st.settings.preview_size.clamp(SIZE_MIN, SIZE_MAX);
     st.loaded_from_disk = true;
     st
 }

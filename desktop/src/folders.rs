@@ -105,6 +105,8 @@ pub enum MenuOn {
     Folder(String),
     Note(String),
     Canvas(String),
+    TrashFolder,
+    TrashItem(String),
     Root,
 }
 
@@ -246,6 +248,9 @@ fn find_note_slot(root: &Folder, parent: &str, rel: &str) -> Option<usize> {
 /// Top-level folder holding daily journal notes (`Journal/YYYY-MM-DD.md`).
 pub const JOURNAL_DIR: &str = "Journal";
 
+/// Special virtual sidebar folder showing trashed items from `<vault>/.trash/`, always displayed last.
+pub const TRASH_DIR: &str = ".trash";
+
 /// Visual and action classification of a folder in the vault tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderKind {
@@ -253,6 +258,7 @@ pub enum FolderKind {
     Attachments,
     Canvases,
     Journal,
+    Trash,
 }
 
 /// Classifies `path` into its folder role in the vault tree.
@@ -261,13 +267,14 @@ pub fn folder_kind(path: &str) -> FolderKind {
         p if p == crate::images::ATTACHMENTS => FolderKind::Attachments,
         p if p == crate::canvas::CANVASES_DIR => FolderKind::Canvases,
         p if p == JOURNAL_DIR => FolderKind::Journal,
+        p if p == TRASH_DIR => FolderKind::Trash,
         _ => FolderKind::Regular,
     }
 }
 
-/// Whether `path` is a Tarn-managed special folder (`Attachments`, `Canvases`, or inside one).
+/// Whether `path` is a Tarn-managed special folder (`Attachments`, `Canvases`, `.trash`, or inside one).
 pub fn is_special_folder(path: &str) -> bool {
-    for special in [crate::images::ATTACHMENTS, crate::canvas::CANVASES_DIR] {
+    for special in [crate::images::ATTACHMENTS, crate::canvas::CANVASES_DIR, TRASH_DIR] {
         if path == special
             || (path.starts_with(special) && path.as_bytes().get(special.len()) == Some(&b'/'))
         {

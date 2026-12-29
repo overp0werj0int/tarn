@@ -1,7 +1,8 @@
 In Lens layout with four stages, Right and End shift the fisheye focal stage across columns, x toggles the selected task done on disk, and toggling Swimlanes renders the Lens swimlanes viewport and tag titles.
 state: {"mode": "board", "right_open": false}
 events: key:Right@0.2 key:Right@0.5 key:x@0.8 key:End@1.1 tap:board-swimlanes@1.4 key:s+cmd@1.8
-expect: label:mode-menu-btn: 'Display mode: Board · Lens'
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Lens'
 expect: rect:board-lanes-scroll: [{any}]
 expect: text:board-lane-title:tag:ui: 'ui'
 expect: text:board-lane-title:tag:eng: 'eng'

@@ -1,0 +1,27 @@
+Right-clicking a deleted note under Trash can restore or permanently delete it, and right-clicking the Trash folder shows only Empty Trash which permanently removes remaining trashed items.
+note: Alpha.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: rtap:file:Beta.md@0.2 tap:menu-delete-note@0.5 rtap:file:Gamma.md@0.8 tap:menu-delete-note@1.1 rtap:file:Delta.md@1.4 tap:menu-delete-note@1.7 tap:dir:.trash@2.0 rtap:trash:Beta.md@2.3 tap:menu-trash-restore@2.6 rtap:trash:Gamma.md@3.0 tap:menu-trash-delete@3.3 rtap:dir:.trash@3.7 tap:menu-empty-trash@4.0
+expect: file:Beta.md: Beta.md ({any} bytes)
+expect: file:.trash/Beta.md: none
+expect: file:.trash/Gamma.md: none
+expect: file:.trash/Delta.md: none
+expect: rect:trash:Beta.md: None
+expect: rect:trash:Gamma.md: None
+expect: rect:trash:Delta.md: None
+--- before
+# Alpha
+
+Root note.
+--- file Beta.md
+# Beta
+
+Restore me.
+--- file Gamma.md
+# Gamma
+
+Delete me permanently.
+--- file Delta.md
+# Delta
+
+Empty me.

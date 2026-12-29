@@ -58,6 +58,7 @@ mod store;
 mod sync;
 mod tabs;
 mod theme;
+mod trash;
 mod ui;
 mod vault;
 mod watch;

@@ -28,44 +28,6 @@ pub enum LockDialog {
     UnlockNote { rel: String, error: Option<String> },
 }
 
-/// Kind of reversible Trash action represented by an inline draining `UndoRow` (`P-MOT-05`).
-#[derive(Clone, Debug)]
-pub enum TrashUndoKind {
-    /// An entry was restored to `dest_rel`; Undo moves it back into `.trash/`.
-    Restored { dest_rel: String, is_dir: bool },
-    /// An entry was permanently deleted from `.trash/`; Undo recreates it from `backup`.
-    Deleted(crate::vault::TrashBackup),
-}
-
-/// Active `4 s` inline draining-Undo row replacing a restored or deleted Trash item in place.
-#[derive(Clone, Debug)]
-pub struct TrashUndoRow {
-    pub id: u64,
-    pub display: String,
-    /// Original list index where the item sat before restore/delete, preventing layout holes.
-    pub slot: usize,
-    pub started_at: f64,
-    pub kind: TrashUndoKind,
-}
-
-/// State of the browseable Trash modal (`Layer::Trash`).
-#[derive(Default)]
-pub struct TrashModal {
-    /// First click on "Empty trash" arms permanent deletion; second click executes it.
-    pub armed_empty: bool,
-    /// First click on a row's "Delete" arms permanent deletion of that trash entry.
-    pub armed_delete: Option<String>,
-    /// When the current armed destructive state began; lapses after `ARMED_LAPSE_SECS` (`IX-05`).
-    pub armed_at: Option<std::time::Instant>,
-    /// Row index remembered when Restore or Delete is triggered so the resulting inline `UndoRow`
-    /// occupies the exact slot the item left (`P-MOT-05`).
-    pub pending_slots: std::collections::HashMap<String, usize>,
-    /// Active `4 s` inline draining-Undo rows shown in place inside the Trash list (`P-MOT-05`).
-    pub undo_rows: Vec<TrashUndoRow>,
-    /// Monotonic id counter for `TrashUndoRow` entries.
-    pub next_undo_id: u64,
-}
-
 /// State of the Kanban card input-multiselect Tag Picker (`Layer::TagPicker`, `t`).
 pub struct TagPicker {
     /// Card node IDs being tagged (1 for single selection, N for multi-selection).
@@ -84,6 +46,17 @@ pub struct TagPicker {
     pub idx: usize,
 }
 
+/// Which popover pane(s) `Layer::Layouts` renders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutsPane {
+    /// Display mode list only (left half of the titlebar split pill, `mode-menu-btn`).
+    Mode,
+    /// Layout tile grid only (right half of the titlebar split pill `layout-menu-btn` or `L`).
+    Layout,
+    /// Both mode list and contextual layout tile grid together (Canvas file card picker).
+    Both,
+}
+
 pub enum Layer {
     /// The quick switcher or the command palette.
     Palette(Palette),
@@ -92,8 +65,6 @@ pub enum Layer {
     Settings,
     /// The lock dialog: setting a password or confirming its removal.
     Lock(LockDialog),
-    /// Browseable `.trash` recovery dialog.
-    Trash(TrashModal),
     /// The keyboard help, with its search.
     Help(crate::help::Search),
     /// The edit sheet over the reader.
@@ -107,8 +78,8 @@ pub enum Layer {
     Table(ExpandedTable),
     /// Expanded zoomable Mermaid diagram in a `MiniCard` (`P-MD-06`).
     Mermaid(ExpandedMermaid),
-    /// The map's layout picker, under its button in the title bar (MAP-089).
-    Layouts,
+    /// Display mode menu and/or layout tile selector (`LayoutsPane`).
+    Layouts(LayoutsPane),
 }
 
 /// Expanded full-width table modal (`Layer::Table`, `P-PRV-04`), identified by its first source line.
@@ -330,7 +301,6 @@ pub enum Kind {
     TagPicker,
     Settings,
     Lock,
-    Trash,
     Help,
     Sheet,
     Drawer(Drawer),
@@ -348,7 +318,6 @@ impl Layer {
             Layer::TagPicker(_) => Kind::TagPicker,
             Layer::Settings => Kind::Settings,
             Layer::Lock(_) => Kind::Lock,
-            Layer::Trash(_) => Kind::Trash,
             Layer::Help(_) => Kind::Help,
             Layer::Sheet(_) => Kind::Sheet,
             Layer::Drawer(d) => Kind::Drawer(*d),
@@ -356,7 +325,7 @@ impl Layer {
             Layer::Lightbox(_) => Kind::Lightbox,
             Layer::Table(_) => Kind::Table,
             Layer::Mermaid(_) => Kind::Mermaid,
-            Layer::Layouts => Kind::Layouts,
+            Layer::Layouts(_) => Kind::Layouts,
         }
     }
 }
@@ -837,7 +806,7 @@ impl App {
         if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }
-        if !matches!(layer, Layer::Layouts) && replaced.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+        if !matches!(layer, Layer::Layouts(_)) && replaced.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
             self.canvas.picker_node = None;
         }
         // One that gives way to this one, now or earlier in this change, leaves at once rather
@@ -898,10 +867,18 @@ impl App {
         }
     }
 
-    /// Opens or toggles the unified display mode & layout popover (`Layer::Layouts`) from the
-    /// titlebar pill (`mode-menu-btn`).
-    pub fn toggle_mode_layout_popover(&mut self, tx: &mut Tx) {
-        if self.layer_is(Kind::Layouts) && self.canvas.picker_node.is_none() {
+    /// Returns which pane of `Layer::Layouts` is currently active on top, if any.
+    pub fn layouts_pane(&self) -> Option<LayoutsPane> {
+        match self.layer() {
+            Some(Layer::Layouts(pane)) => Some(*pane),
+            _ => None,
+        }
+    }
+
+    /// Opens or toggles the display mode menu (`Layer::Layouts(LayoutsPane::Mode)`) from the
+    /// left half of the titlebar split pill (`mode-menu-btn`).
+    pub fn toggle_mode_menu(&mut self, tx: &mut Tx) {
+        if self.layouts_pane() == Some(LayoutsPane::Mode) && self.canvas.picker_node.is_none() {
             self.close_layer(tx);
             return;
         }
@@ -920,33 +897,62 @@ impl App {
         }
         let target = mode_key(self.mode);
         let by_keys = tx.by_keys();
-        self.open_layer(Layer::Layouts, tx);
+        if self.layouts_pane().is_some() {
+            tx.instant();
+        }
+        self.open_layer(Layer::Layouts(LayoutsPane::Mode), tx);
         if by_keys {
             tx.focus(target, true);
         }
     }
 
-    /// Switches display mode from inside the unified mode & layout popover (`Layer::Layouts`).
-    /// Modes without layout variants (`Source`, `Edit`) close the popover first so focus lands
-    /// cleanly on the editor; modes with layout variants (`Preview`, `Map`, `Board`) stay open
-    /// and swap the contextual layout grid in place.
+    /// Opens or toggles the layout tile selector (`Layer::Layouts(LayoutsPane::Layout)`) from the
+    /// right half of the titlebar split pill (`layout-menu-btn`).
+    pub fn toggle_layout_picker(&mut self, tx: &mut Tx) {
+        if self.layouts_pane() == Some(LayoutsPane::Layout) && self.canvas.picker_node.is_none() {
+            self.close_layer(tx);
+            return;
+        }
+        if !self.active_layout().is_some_and(crate::layout::Layout::is_file) || self.active_locked() {
+            return;
+        }
+        let focus_key = match self.mode {
+            Mode::Preview => preview_tile_key(self.preview_layout()),
+            Mode::Map => {
+                self.map_commit(tx);
+                tile_key(self.map_tree().opts.layout)
+            }
+            Mode::Board => {
+                self.board_clear_drafts();
+                board_tile_key(self.board_layout())
+            }
+            Mode::Source | Mode::Edit => return,
+        };
+        if self.drawer().is_some() {
+            self.close_layers(tx);
+        }
+        let by_keys = tx.by_keys();
+        if self.layouts_pane().is_some() {
+            tx.instant();
+        }
+        self.open_layer(Layer::Layouts(LayoutsPane::Layout), tx);
+        if by_keys {
+            tx.focus(focus_key, true);
+        }
+    }
+
+    /// Switches display mode from inside the mode menu (`Layer::Layouts(LayoutsPane::Mode)`) and
+    /// closes the popover so focus lands cleanly on the new view.
     pub fn pick_mode_in_popover(&mut self, to: Mode, tx: &mut Tx) {
         if to == Mode::Board && !self.active_is_kanban() {
             return;
         }
-        if matches!(to, Mode::Source | Mode::Edit) {
-            self.close_layer(tx);
-            self.show_mode(to, tx);
-            return;
-        }
-        let ring = tx.by_keys() || tx.focus_visible();
+        self.close_layer(tx);
         self.show_mode(to, tx);
-        self.refresh_layouts_context();
-        tx.focus(mode_key(to), ring);
     }
 
-    /// Opens the layout picker for Map or Board mode and puts the keyboard on the tile of the
-    /// note's active layout, ringed when opened by keys (MAP-089). Closes it when already open.
+    /// Opens the layout picker for Preview, Map, or Board mode and puts the keyboard on the tile
+    /// of the note's active layout, ringed when opened by keys (MAP-089). Closes it when already open.
     pub fn open_layouts(&mut self, tx: &mut Tx) {
         if let crate::note_view::ViewId::Card(cid) = self.active_view.clone() {
             if self.layer_is(Kind::Layouts) {
@@ -957,7 +963,7 @@ impl App {
             }
             return;
         }
-        if self.layer_is(Kind::Layouts) {
+        if self.layouts_pane() == Some(LayoutsPane::Layout) {
             self.close_layer(tx);
             return;
         }
@@ -984,7 +990,7 @@ impl App {
             }
             _ => return,
         };
-        self.open_layer(Layer::Layouts, tx);
+        self.open_layer(Layer::Layouts(LayoutsPane::Layout), tx);
         tx.focus(focus_key, tx.by_keys());
     }
 
@@ -1016,7 +1022,7 @@ impl App {
         if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }
-        if !matches!(layer, Layer::Layouts) && self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+        if !matches!(layer, Layer::Layouts(_)) && self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
             self.canvas.picker_node = None;
         }
         self.layers.clear();
@@ -1089,7 +1095,7 @@ impl App {
             if matches!(open.layer, Layer::Drawer(_)) {
                 self.map_drawer_closed(tx);
             }
-            if matches!(open.layer, Layer::Layouts) {
+            if matches!(open.layer, Layer::Layouts(_)) {
                 self.canvas.picker_node = None;
             }
             // S7: When closing a layer opened from a mounted view (card, Peek, Open-beside) and
@@ -1135,7 +1141,7 @@ impl App {
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
             }
-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
                 self.canvas.picker_node = None;
             }
             self.layers.clear();
@@ -1185,20 +1191,6 @@ impl App {
         }
     }
 
-    /// Refreshes the page-context snapshot of any open `Layer::Layouts` popover so switching
-    /// between `Preview`, `Map`, and `Board` inside the popover keeps it open.
-    pub(crate) fn refresh_layouts_context(&mut self) {
-        let now = self.context();
-        for open in &mut self.layers {
-            if matches!(open.layer, Layer::Layouts) {
-                open.over = now.clone();
-                if open.back.as_deref() == Some("editor") {
-                    open.back = Some(crate::focus::NOTE.to_string());
-                }
-            }
-        }
-    }
-
     /// Closes a drawer that is open, with no hand-back: the caller gives the keyboard on.
     pub(crate) fn close_drawer(&mut self, tx: &mut Tx) {
         let had_drawer = self.drawer().is_some();
@@ -1227,13 +1219,10 @@ impl App {
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
             }
-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
                 self.canvas.picker_node = None;
             }
             let had_drawer = self.drawer().is_some();
-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts)) {
-                self.canvas.picker_node = None;
-            }
             let back = self.layers.swap_remove(0).back;
             self.layers.clear();
             if had_drawer {
@@ -1288,7 +1277,7 @@ impl App {
         if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }
-        if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Layouts)) {
+        if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
             self.canvas.picker_node = None;
         }
         let had_drawer = self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Drawer(_)));

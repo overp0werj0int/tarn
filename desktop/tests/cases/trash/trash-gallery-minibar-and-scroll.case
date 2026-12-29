@@ -1,0 +1,58 @@
+Hovering a Trash card reveals its Restore and Delete mini-bar buttons that work directly from the card, and the Trash card grid scrolls vertically when entries overflow the viewport.
+note: Keep.md
+size: 800x520
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:dir:.trash@0.3 hover:trash:Note01.md@0.6 tap:trash-restore:Note01.md@0.9 hover:trash:Note02.md@1.3 tap:trash-delete:Note02.md@1.6 scroll:-400,500,300@2.0
+expect: file:Note01.md: Note01.md ({any} bytes)
+expect: file:.trash/Note01.md: none
+expect: file:.trash/Note02.md: none
+expect: rect:trash:Note01.md: None
+expect: rect:trash:Note02.md: None
+expect: rect:trash-scroll: [249.0, 49.0, 542.0, 462.0]
+expect: rect:trash-gallery: [249.0, -351.0, 542.0, {any}]
+--- before
+# Keep
+
+Main note.
+--- file .trash/Note01.md
+# Note 01
+
+First trashed note.
+--- file .trash/Note02.md
+# Note 02
+
+Second trashed note.
+--- file .trash/Note03.md
+# Note 03
+
+Third trashed note.
+--- file .trash/Note04.md
+# Note 04
+
+Fourth trashed note.
+--- file .trash/Note05.md
+# Note 05
+
+Fifth trashed note.
+--- file .trash/Note06.md
+# Note 06
+
+Sixth trashed note.
+--- file .trash/Note07.md
+# Note 07
+
+Seventh trashed note.
+--- file .trash/Note08.md
+# Note 08
+
+Eighth trashed note.
+--- file .trash/Note09.md
+# Note 09
+
+Ninth trashed note.
+--- file .trash/Note10.md
+# Note 10
+
+Tenth trashed note.
+--- file .trash/.meta.json
+{"Note01.md":{"orig":"Note01.md","deleted_at":10000000010},"Note02.md":{"orig":"Note02.md","deleted_at":10000000009},"Note03.md":{"orig":"Note03.md","deleted_at":10000000008},"Note04.md":{"orig":"Note04.md","deleted_at":10000000007},"Note05.md":{"orig":"Note05.md","deleted_at":10000000006},"Note06.md":{"orig":"Note06.md","deleted_at":10000000005},"Note07.md":{"orig":"Note07.md","deleted_at":10000000004},"Note08.md":{"orig":"Note08.md","deleted_at":10000000003},"Note09.md":{"orig":"Note09.md","deleted_at":10000000002},"Note10.md":{"orig":"Note10.md","deleted_at":10000000001}}

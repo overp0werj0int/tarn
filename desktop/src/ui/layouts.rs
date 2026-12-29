@@ -8,7 +8,7 @@ use crate::app::{App, Mode};
 use crate::board::Layout as BoardLayout;
 use crate::canvas_app::node_view_and_layout;
 use crate::front_matter::PreviewLayout;
-use crate::layer::{board_tile_key, preview_tile_key, tile_key};
+use crate::layer::{LayoutsPane, board_tile_key, preview_tile_key, tile_key};
 use crate::map::Layout as MapLayout;
 use crate::note_view::ViewLayout;
 use crate::roles::Roles;
@@ -272,91 +272,67 @@ impl PickerTarget {
     }
 }
 
-pub(in crate::ui) fn layouts(v: V, source: motion::InputSource) -> Card {
+pub(in crate::ui) fn layouts(v: V, pane: LayoutsPane, source: motion::InputSource) -> Card {
     let c = Roles::new(v.p);
     let target = PickerTarget::from_view(v);
-    let mode_entries = target.mode_entries(v);
-    let n_modes = mode_entries.len();
-    let mode_w = menu_rows_width(v, MODE_MIN_W, &mode_entries);
-    let mode_h =
-        2.0 * MENU_PAD + n_modes as f32 * size::MENU_ROW + n_modes.saturating_sub(1) as f32 * space::GAP_MICRO;
-    let mode_list = menu_rows(v, "mode-menu", mode_entries);
+    let show_modes = matches!(pane, LayoutsPane::Mode | LayoutsPane::Both);
+    let show_layouts = matches!(pane, LayoutsPane::Layout | LayoutsPane::Both);
 
-    let (tiles, target_cols) = target.layout_tiles(v);
-    let count = tiles.len();
-    let grid_spec = if count > 0 {
-        let across = ((v.vw - 2.0 * EDGE - 2.0 * MENU_PAD + GAP) / (TILE_W + GAP))
-            .floor()
-            .clamp(1.0, 3.0) as usize;
-        let per = across.min(target_cols).max(1);
-        let mut grid = col()
-            .key("layout-tiles")
-            .gap(GAP)
-            .role("group")
-            .label("Layout")
-            .focus_group();
-        let mut tile_iter = tiles.into_iter().enumerate();
-        let mut remaining = count;
-        let mut rows = 0usize;
-        while remaining > 0 {
-            let take = remaining.min(per);
-            let mut line = row().gap(GAP);
-            for _ in 0..take {
-                if let Some((idx, item)) = tile_iter.next() {
-                    line = line.child(tile(v, &c, item, idx));
-                }
-            }
-            grid = grid.child(line);
-            remaining -= take;
-            rows += 1;
-        }
-        let grid_w = per as f32 * TILE_W + (per - 1) as f32 * GAP + 2.0 * MENU_PAD;
-        let grid_h = 2.0 * MENU_PAD + rows as f32 * TILE_H + rows.saturating_sub(1) as f32 * GAP;
-        Some((grid, grid_w, grid_h))
+    let mode_spec = if show_modes {
+        let mode_entries = target.mode_entries(v);
+        let n_modes = mode_entries.len();
+        let mode_w = menu_rows_width(v, MODE_MIN_W, &mode_entries);
+        let mode_h =
+            2.0 * MENU_PAD + n_modes as f32 * size::MENU_ROW + n_modes.saturating_sub(1) as f32 * space::GAP_MICRO;
+        let mode_list = menu_rows(v, "mode-menu", mode_entries);
+        Some((mode_list, mode_w, mode_h))
     } else {
         None
     };
 
-    let (mode_x, mode_y, grid_dx) = match &target {
-        PickerTarget::Note { .. } => {
-            let right = v.s.layout_button_right;
-            let mx = (right - mode_w).clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE));
-            let my = if v.s.layout_button_bottom > 0.0 {
-                v.s.layout_button_bottom + space::PX_4
-            } else {
-                v.shell_frame().bar_bottom() + space::PX_6
-            };
-            let dx = grid_spec
-                .as_ref()
-                .map_or(0.0, |&(_, gw, _)| (right - gw).clamp(EDGE, (v.vw - gw - EDGE).max(EDGE)) - mx);
-            (mx, my, dx)
-        }
-        PickerTarget::CanvasCard { .. } => {
-            let max_w = grid_spec.as_ref().map_or(mode_w, |&(_, gw, _)| mode_w.max(gw));
-            let total_h = grid_spec.as_ref().map_or(mode_h, |&(_, _, gh)| mode_h + CARD_GAP + gh);
-            let min_y = v.shell_frame().bar_bottom() + EDGE;
-            let max_y = (v.vh - total_h - EDGE).max(min_y);
-            match v.s.canvas.picker_anchor {
-                Some(crate::canvas_app::CanvasPickerAnchor::RightEdge([right, y])) => {
-                    let mx = (right - mode_w).clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE));
-                    let my = y.clamp(min_y, max_y);
-                    let dx = grid_spec
-                        .as_ref()
-                        .map_or(0.0, |&(_, gw, _)| (right - gw).clamp(EDGE, (v.vw - gw - EDGE).max(EDGE)) - mx);
-                    (mx, my, dx)
+    let grid_spec = if show_layouts {
+        let (tiles, target_cols) = target.layout_tiles(v);
+        let count = tiles.len();
+        if count > 0 {
+            let across = ((v.vw - 2.0 * EDGE - 2.0 * MENU_PAD + GAP) / (TILE_W + GAP))
+                .floor()
+                .clamp(1.0, 3.0) as usize;
+            let per = across.min(target_cols).max(1);
+            let mut grid = col()
+                .key("layout-tiles")
+                .gap(GAP)
+                .role("group")
+                .label("Layout")
+                .focus_group();
+            let mut tile_iter = tiles.into_iter().enumerate();
+            let mut remaining = count;
+            let mut rows = 0usize;
+            while remaining > 0 {
+                let take = remaining.min(per);
+                let mut line = row().gap(GAP);
+                for _ in 0..take {
+                    if let Some((idx, item)) = tile_iter.next() {
+                        line = line.child(tile(v, &c, item, idx));
+                    }
                 }
-                Some(crate::canvas_app::CanvasPickerAnchor::LeftEdge([x, y])) => {
-                    let mx = x.clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
-                    let my = y.clamp(min_y, max_y);
-                    (mx, my, 0.0)
-                }
-                None => {
-                    let mx = (v.vw * 0.5 - max_w * 0.5).clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
-                    let my = (v.shell_frame().bar_bottom() + 24.0).clamp(min_y, max_y);
-                    (mx, my, 0.0)
-                }
+                grid = grid.child(line);
+                remaining -= take;
+                rows += 1;
             }
+            let grid_w = per as f32 * TILE_W + (per - 1) as f32 * GAP + 2.0 * MENU_PAD;
+            let grid_h = 2.0 * MENU_PAD + rows as f32 * TILE_H + rows.saturating_sub(1) as f32 * GAP;
+            Some((grid, grid_w, grid_h))
+        } else {
+            None
         }
+    } else {
+        None
+    };
+
+    let note_y = if v.s.layout_button_bottom > 0.0 {
+        v.s.layout_button_bottom + space::PX_4
+    } else {
+        v.shell_frame().bar_bottom() + space::PX_6
     };
 
     let canvas_card_id = match &target {
@@ -364,74 +340,137 @@ pub(in crate::ui) fn layouts(v: V, source: motion::InputSource) -> Card {
         PickerTarget::Note { .. } => None,
     };
 
-    let mut card = popup_frame(col(), v.p)
-        .key("layouts")
-        .role("dialog")
-        .label("Display mode and layout")
-        .absolute(mode_x, mode_y)
-        .w(mode_w)
-        .padding(MENU_PAD)
-        .radius(radius::DIALOG)
-        .child(mode_list);
-
-    if let Some((grid, grid_w, _)) = grid_spec {
-        let layout_card = popup_frame(col(), v.p)
-            .key("layout-card")
-            .absolute(grid_dx, mode_h + CARD_GAP)
-            .w(grid_w)
-            .padding(MENU_PAD)
-            .radius(radius::DIALOG)
-            .child(grid);
-        card = card.child(layout_card);
-    }
-
-    let card = card.on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-        let rune::Key::Text(t) = &ev.key else { return false };
-        if ev.mods != rune::Mods::default() {
-            return false;
+    let mut card = match (mode_spec, grid_spec) {
+        // Standalone layout selector (right half `layout-menu-btn` or `L`).
+        (None, Some((grid, grid_w, _))) => {
+            let right = v.s.layout_button_right;
+            let gx = (right - grid_w).clamp(EDGE, (v.vw - grid_w - EDGE).max(EDGE));
+            popup_frame(col(), v.p)
+                .key("layouts")
+                .role("dialog")
+                .label("Layout")
+                .absolute(gx, note_y)
+                .w(grid_w)
+                .padding(MENU_PAD)
+                .radius(radius::DIALOG)
+                .child(grid)
         }
-        let Ok(n) = t.parse::<usize>() else { return false };
-        let Some(idx) = n.checked_sub(1) else { return false };
-        if let Some(cid) = canvas_card_id.as_deref() {
-            let Some((m, _)) = s
-                .canvas
-                .doc
-                .as_ref()
-                .and_then(|d| d.nodes.iter().find(|nd| nd.id == cid))
-                .map(node_view_and_layout)
-            else {
-                return false;
+        // Standalone mode menu (left half `mode-menu-btn`) or unified Canvas card picker (`Both`).
+        (Some((mode_list, mode_w, mode_h)), grid_opt) => {
+            let (mode_x, mode_y, grid_dx) = match &target {
+                PickerTarget::Note { .. } => {
+                    let left = v.s.mode_button_left;
+                    let mx = if left > 0.0 {
+                        left.clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE))
+                    } else {
+                        (v.s.layout_button_right - mode_w).clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE))
+                    };
+                    let dx = grid_opt.as_ref().map_or(0.0, |&(_, gw, _)| {
+                        (v.s.layout_button_right - gw).clamp(EDGE, (v.vw - gw - EDGE).max(EDGE)) - mx
+                    });
+                    (mx, note_y, dx)
+                }
+                PickerTarget::CanvasCard { .. } => {
+                    let max_w = grid_opt.as_ref().map_or(mode_w, |&(_, gw, _)| mode_w.max(gw));
+                    let total_h = grid_opt.as_ref().map_or(mode_h, |&(_, _, gh)| mode_h + CARD_GAP + gh);
+                    let min_y = v.shell_frame().bar_bottom() + EDGE;
+                    let max_y = (v.vh - total_h - EDGE).max(min_y);
+                    match v.s.canvas.picker_anchor {
+                        Some(crate::canvas_app::CanvasPickerAnchor::RightEdge([right, y])) => {
+                            let mx = (right - mode_w).clamp(EDGE, (v.vw - mode_w - EDGE).max(EDGE));
+                            let my = y.clamp(min_y, max_y);
+                            let dx = grid_opt.as_ref().map_or(0.0, |&(_, gw, _)| {
+                                (right - gw).clamp(EDGE, (v.vw - gw - EDGE).max(EDGE)) - mx
+                            });
+                            (mx, my, dx)
+                        }
+                        Some(crate::canvas_app::CanvasPickerAnchor::LeftEdge([x, y])) => {
+                            let mx = x.clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
+                            let my = y.clamp(min_y, max_y);
+                            (mx, my, 0.0)
+                        }
+                        None => {
+                            let mx = (v.vw * 0.5 - max_w * 0.5).clamp(EDGE, (v.vw - max_w - EDGE).max(EDGE));
+                            let my = (v.shell_frame().bar_bottom() + 24.0).clamp(min_y, max_y);
+                            (mx, my, 0.0)
+                        }
+                    }
+                }
             };
-            let picked = match m {
-                Mode::Preview => PreviewLayout::ALL.get(idx).copied().map(ViewLayout::Preview),
-                Mode::Board => BoardLayout::ALL.get(idx).copied().map(ViewLayout::Board),
-                Mode::Map => MapLayout::ALL.get(idx).copied().map(ViewLayout::Map),
-                Mode::Source | Mode::Edit => None,
-            };
-            let Some(next) = picked else { return false };
-            s.canvas_set_card_view(cid, m, Some(next), tx);
-            true
-        } else {
-            match s.mode {
-                Mode::Preview => {
-                    let Some(&l) = PreviewLayout::ALL.get(idx) else { return false };
-                    s.preview_set_layout(l, tx);
-                    true
-                }
-                Mode::Board => {
-                    let Some(&l) = BoardLayout::ALL.get(idx) else { return false };
-                    s.board_set_layout(l, tx);
-                    true
-                }
-                Mode::Map => {
-                    let Some(&l) = MapLayout::ALL.get(idx) else { return false };
-                    s.map_set_layout(l, tx);
-                    true
-                }
-                Mode::Source | Mode::Edit => false,
+            let aria = if grid_opt.is_some() { "Display mode and layout" } else { "Display mode" };
+            let mut base = popup_frame(col(), v.p)
+                .key("layouts")
+                .role("dialog")
+                .label(aria)
+                .absolute(mode_x, mode_y)
+                .w(mode_w)
+                .padding(MENU_PAD)
+                .radius(radius::DIALOG)
+                .child(mode_list);
+            if let Some((grid, grid_w, _)) = grid_opt {
+                let layout_card = popup_frame(col(), v.p)
+                    .key("layout-card")
+                    .absolute(grid_dx, mode_h + CARD_GAP)
+                    .w(grid_w)
+                    .padding(MENU_PAD)
+                    .radius(radius::DIALOG)
+                    .child(grid);
+                base = base.child(layout_card);
             }
+            base
         }
-    });
+        (None, None) => popup_frame(col(), v.p).key("layouts").absolute(EDGE, note_y),
+    };
+
+    if show_layouts {
+        card = card.on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+            let rune::Key::Text(t) = &ev.key else { return false };
+            if ev.mods != rune::Mods::default() {
+                return false;
+            }
+            let Ok(n) = t.parse::<usize>() else { return false };
+            let Some(idx) = n.checked_sub(1) else { return false };
+            if let Some(cid) = canvas_card_id.as_deref() {
+                let Some((m, _)) = s
+                    .canvas
+                    .doc
+                    .as_ref()
+                    .and_then(|d| d.nodes.iter().find(|nd| nd.id == cid))
+                    .map(node_view_and_layout)
+                else {
+                    return false;
+                };
+                let picked = match m {
+                    Mode::Preview => PreviewLayout::ALL.get(idx).copied().map(ViewLayout::Preview),
+                    Mode::Board => BoardLayout::ALL.get(idx).copied().map(ViewLayout::Board),
+                    Mode::Map => MapLayout::ALL.get(idx).copied().map(ViewLayout::Map),
+                    Mode::Source | Mode::Edit => None,
+                };
+                let Some(next) = picked else { return false };
+                s.canvas_set_card_view(cid, m, Some(next), tx);
+                true
+            } else {
+                match s.mode {
+                    Mode::Preview => {
+                        let Some(&l) = PreviewLayout::ALL.get(idx) else { return false };
+                        s.preview_set_layout(l, tx);
+                        true
+                    }
+                    Mode::Board => {
+                        let Some(&l) = BoardLayout::ALL.get(idx) else { return false };
+                        s.board_set_layout(l, tx);
+                        true
+                    }
+                    Mode::Map => {
+                        let Some(&l) = MapLayout::ALL.get(idx) else { return false };
+                        s.map_set_layout(l, tx);
+                        true
+                    }
+                    Mode::Source | Mode::Edit => false,
+                }
+            }
+        });
+    }
 
     Card { el: card.transition(motion::modal_fade(source)), plane: None }
 }

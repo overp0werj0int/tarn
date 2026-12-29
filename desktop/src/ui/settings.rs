@@ -212,6 +212,10 @@ fn appearance(v: V) -> El {
         let id = f.id;
         seg(f.label, prose_id == id, move |s, _| s.settings_mut().preview_font = id.into())
     };
+    let prev_sz = set.preview_size;
+    let prev_size_opt = |px: u32, key: &'static str| {
+        seg(format!("{px} px"), prev_sz == px, move |s, _| s.settings_mut().preview_size = px).key(key)
+    };
     let mode_desc = if theme::omarchy().is_some() {
         "Match system follows the light or dark mode of your Omarchy theme."
     } else {
@@ -224,8 +228,25 @@ fn appearance(v: V) -> El {
         .child(theme_grid(v, false))
         .child(theme_grid(v, true))
         .child(accent_block(v))
-        .child(row_(v, "prev-font", "Preview typeface", Some("Used when reading a note in preview."), settings_seg(v, "prev-seg", theme::PROSE_FONTS.iter().map(prev).collect())))
+        .child(row_(v, "prev-font", "Preview typeface", Some("Used in preview and edit mode."), settings_seg(v, "prev-seg", theme::PROSE_FONTS.iter().map(prev).collect())))
         .child(system_font_picker(v, FontSlot::Preview))
+        .child(row_(
+            v,
+            "prev-size",
+            "Preview & edit font size",
+            Some("Default text size in preview and edit mode. Headings and code scale with it."),
+            settings_seg(
+                v,
+                "prev-size-seg",
+                vec![
+                    prev_size_opt(14, "prev-size-14"),
+                    prev_size_opt(16, "prev-size-16"),
+                    prev_size_opt(18, "prev-size-18"),
+                    prev_size_opt(20, "prev-size-20"),
+                ],
+            )
+            .label("Preview & edit font size"),
+        ))
         .child(row_(
             v,
             "quiet-typing",
@@ -630,7 +651,7 @@ fn editor(v: V) -> El {
         .child(block(v, "font", "Editor font", Some("The font of a note in source mode.")).child(cards))
         .child(system_font_picker(v, FontSlot::Editor))
         .child(row_(v, "code-font", "Code font", Some("Code blocks and inline code, in both modes."), settings_seg(v, "code-seg", theme::CODE_FONTS.iter().map(code).collect())))
-        .child(row_(v, "size", "Font size", Some("The size of the note's text. Headings and code scale with it."), size_ctl))
+        .child(row_(v, "size", "Font size", Some("Default text size in source mode, map, and board."), size_ctl))
         .child(row_(v, "line-height", "Line height", Some("Vertical spacing between lines in preview and source mode."), lh_ctl))
         .child(row_(v, "width", "Line width", Some("Readable keeps lines to about 72 characters."), settings_seg(v, "width-seg", vec![width("readable", "Readable"), width("full", "Full width")])));
     type Get = fn(&crate::store::Settings) -> bool;

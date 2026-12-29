@@ -1,0 +1,15 @@
+Appearance settings exposes Preview & edit font size options (14, 16, 18, 20 px) defaulting to 16 px; selecting an option updates preview_size without changing Editor's source font size.
+note: Note.md
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: key:,+cmd@0.2 scroll:-700,640,400@0.5 tap:prev-size-20@0.9
+at: 1.8
+expect: rect:prev-size-seg: [{any}, {any}, {any}, 32.0]
+expect: rect:prev-size-14: [{any}]
+expect: rect:prev-size-16: [{any}]
+expect: rect:prev-size-18: [{any}]
+expect: rect:prev-size-20: [{any}]
+expect: state:settings: {any}"size": 14,{any}"preview_size": 20{any}
+--- before
+# Typography
+
+Body paragraph in preview and edit mode.

@@ -1,6 +1,6 @@
 A layout with one root side has no half-folded root: picking Down with the left side folded shows the whole map.
 note: Plan.md
-events: key:m+cmd@0.3 tap:map-fold:1:2@1.0 tap:mode-menu-btn@1.6 tap:layout-down@2.2 key:s+cmd@3.0
+events: key:m+cmd@0.3 tap:map-fold:1:2@1.0 tap:layout-menu-btn@1.6 tap:layout-down@2.2 key:s+cmd@3.0
 expect: nodes: 5 7 9 11 13 15 16 18
 expect: text:map-pill:5: None
 --- before

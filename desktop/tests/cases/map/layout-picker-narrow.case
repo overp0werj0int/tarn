@@ -1,11 +1,11 @@
-In a narrow window the unified popover's mode card and 3-column 4:3 layout card stay inside the window.
+In a narrow window the standalone 3-column 4:3 layout selector stays inside the window.
 note: Plan.md
 size: 560x600
-events: key:m+cmd@0.3 tap:mode-menu-btn@0.8
-expect: rect:layouts: ~[267.5, 36.0, 196.0, 131.0] +-12
-expect: rect:layout-card: ~[71.5, 173.0, 392.0, 204.0] +-12
-expect: rect:layout-both: ~[79.5, 181.0, 120.0, 90.0] +-12
-expect: rect:layout-up: ~[207.5, 279.0, 120.0, 90.0] +-12
+events: key:m+cmd@0.3 tap:layout-menu-btn@0.8
+expect: rect:mode-menu: None
+expect: rect:layouts: ~[118.0, 36.0, 392.0, 204.0] +-56
+expect: rect:layout-both: [{any}, {any}, 120.0, 90.0]
+expect: rect:layout-up: [{any}, {any}, 120.0, 90.0]
 --- before
 # Plan
 

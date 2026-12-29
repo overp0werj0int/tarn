@@ -1,0 +1,16 @@
+Pressing Esc in Edit mode after entering it with Ctrl+Shift+E returns to the mode displayed before entering Edit (Source, Map, or Board) instead of jumping to Preview.
+note: Kanban.md
+state: {"mode": "source", "left_open": false, "right_open": false}
+events: key:e+cmd+shift@0.2 key:Escape@0.5 key:m+cmd@0.8 key:e+cmd+shift@1.1 key:Escape@1.4 key:k@1.7 key:e+cmd+shift@2.0 key:Escape@2.3
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: focus: note-keys (no ring)
+--- before
+---
+kanban-plugin: board
+---
+
+# Plan
+
+## Todo
+
+- [ ] Ship update

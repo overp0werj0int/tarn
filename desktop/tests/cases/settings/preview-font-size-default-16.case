@@ -1,0 +1,10 @@
+Preview and Edit default to 16 px (one zoom step above 14 px) and Ctrl+0 resets Preview/Edit zoom back to 16 px.
+note: Note.md
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: key:=+cmd@0.2 key:0+cmd@0.6
+at: 1.5
+expect: state:settings: {any}"size": 14,{any}"preview_size": 16{any}
+--- before
+# Typography
+
+Body paragraph.

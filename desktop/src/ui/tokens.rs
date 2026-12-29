@@ -165,8 +165,6 @@ pub mod size {
 
     /// Narrow modal dialog max width (Lock, Confirm).
     pub const DIALOG_W_SM: f32 = 400.0;
-    /// Medium modal dialog max width (Trash).
-    pub const DIALOG_W_MD: f32 = 460.0;
     /// Command palette / quick switcher max width.
     pub const DIALOG_W_PALETTE: f32 = 600.0;
     /// Settings dialog max width.

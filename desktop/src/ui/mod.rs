@@ -712,7 +712,7 @@ fn map_page(s: &App, outline_shown: bool) {
     let note = s.doc_hash();
     map.lines = doc.line_count;
     map.set_starts(note, &doc.blocks);
-    let b = s.settings().size as f32;
+    let b = s.settings().preview_size as f32;
     let lead = s.settings().line_height.preview_lead();
     let keys = || (0..doc.blocks.len()).map(|i| s.row_key(&doc, i)).collect();
     let gaps = || crate::page::gaps(b, &doc.blocks);

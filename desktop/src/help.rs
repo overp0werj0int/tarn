@@ -417,7 +417,7 @@ pub fn groups_for(layout: Layout) -> (&'static [Group], usize) {
         Layout::File(Mode::Map) => (MAP, 3),
         Layout::File(Mode::Board) => (BOARD, 2),
         Layout::Canvas => (CANVAS, 3),
-        Layout::Folder(FolderLayout::Attachments) => (ATTACHMENTS, 2),
+        Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => (ATTACHMENTS, 2),
     }
 }
 
@@ -624,7 +624,7 @@ impl Search {
             Layout::File(Mode::Map) => 3,
             Layout::File(Mode::Board) => 4,
             Layout::Canvas => 5,
-            Layout::Folder(FolderLayout::Attachments) => 5,
+            Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => 5,
         };
         self.slide_dir = if order(layout) > order(self.layout) { 1 } else { -1 };
         self.slide_gen += 1;
@@ -673,6 +673,7 @@ impl App {
                 }
                 Layout::Canvas => !self.note_mode() && self.is_canvas_tab(),
                 Layout::Folder(FolderLayout::Attachments) => !self.note_mode() && self.has_attachments_folder(),
+                Layout::Folder(FolderLayout::Trash) => !self.note_mode() && self.vault.is_some(),
             }
         })
     }
@@ -736,6 +737,11 @@ impl App {
                         return;
                     }
                 }
+                Layout::Folder(FolderLayout::Trash) => {
+                    if self.note_mode() || self.vault.is_none() {
+                        return;
+                    }
+                }
             }
         }
         self.close_layer(tx);
@@ -744,6 +750,7 @@ impl App {
                 Layout::File(help_mode) => self.show_mode(help_mode, tx),
                 Layout::Canvas => {}
                 Layout::Folder(FolderLayout::Attachments) => self.open_attachments(tx),
+                Layout::Folder(FolderLayout::Trash) => self.open_trash(tx),
             }
         }
         if crate::layer::toggles(a.id) != Some(crate::layer::Kind::Help) {

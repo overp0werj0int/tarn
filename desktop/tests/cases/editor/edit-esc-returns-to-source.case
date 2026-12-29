@@ -1,0 +1,10 @@
+Pressing Esc in Edit mode after entering it from Source returns to Source instead of Preview.
+note: Note.md
+state: {"mode": "source", "left_open": false, "right_open": false}
+events: key:e+cmd+shift@0.2 key:Escape@0.6
+expect: label:mode-menu-btn: 'Display mode: Source'
+expect: focus: editor (no ring)
+--- before
+# Note
+
+Body text.

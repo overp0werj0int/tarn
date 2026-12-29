@@ -1,6 +1,6 @@
 Down and then Both sides give back the very note that began with a byte order mark.
 note: Plan.md
-events: key:m+cmd@0.3 tap:mode-menu-btn@0.8 tap:layout-down@1.4 tap:mode-menu-btn@1.9 tap:layout-both@2.4 key:s+cmd@3.0
+events: key:m+cmd@0.3 tap:layout-menu-btn@0.8 tap:layout-down@1.4 tap:layout-menu-btn@1.9 tap:layout-both@2.4 key:s+cmd@3.0
 --- before
 ﻿# Plan
 

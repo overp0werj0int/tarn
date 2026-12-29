@@ -1,6 +1,6 @@
 A small map that was all in view stays all in view after a pick: Both sides zooms out from 200% to fit it.
 note: Plan.md
-events: key:m+cmd@0.3 tap:mode-menu-btn@0.8 tap:layout-both@1.4 key:s+cmd@2.2
+events: key:m+cmd@0.3 tap:layout-menu-btn@0.8 tap:layout-both@1.4 key:s+cmd@2.2
 expect: text:zoom-pct: '{any}%'
 expect: rect:map-node:10: [{any}]
 expect: rect:map-node:6: [{any}]

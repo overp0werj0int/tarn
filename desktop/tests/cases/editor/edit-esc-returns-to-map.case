@@ -1,0 +1,12 @@
+Pressing Esc in Edit mode after entering it from Map returns to Map instead of Preview.
+note: Note.md
+state: {"mode": "map", "left_open": false, "right_open": false}
+events: key:e+cmd+shift@0.2 key:Escape@0.6
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: focus: note-keys (no ring)
+--- before
+# Note
+
+## Branch
+
+- Leaf

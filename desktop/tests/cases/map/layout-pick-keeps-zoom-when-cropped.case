@@ -1,7 +1,7 @@
 A map zoomed in past the window keeps its zoom after a pick, and the selected node ends up in the middle of the canvas.
 note: Plan.md
 size: 800x500
-events: key:m+cmd@0.3 key:Right@0.6 key:Right@0.9 key:=@1.2 key:=@1.6 key:=@2.0 tap:mode-menu-btn@2.6 tap:layout-down@3.4 key:s+cmd@4.2
+events: key:m+cmd@0.3 key:Right@0.6 key:Right@0.9 key:=@1.2 key:=@1.6 key:=@2.0 tap:layout-menu-btn@2.6 tap:layout-down@3.4 key:s+cmd@4.2
 expect: rect:map-node:9: [{any}]
 expect: selected: map-node:9
 --- before

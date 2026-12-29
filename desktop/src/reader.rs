@@ -1243,7 +1243,7 @@ impl App {
     }
 
     pub(crate) fn b(&self) -> f32 {
-        self.settings().size as f32
+        self.settings().size_for(matches!(self.mode, Mode::Preview | Mode::Edit)) as f32
     }
 
     /// Stable element key for Preview block `i` of `doc`, reading reconciled row keys for the
@@ -2382,6 +2382,7 @@ impl App {
     pub fn find_count(&self) -> usize {
         match self.active_layout() {
             Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) => self.attachments_hits().len(),
+            Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash)) => self.trash_hits().len(),
             Some(crate::layout::Layout::File(Mode::Source | Mode::Edit)) => self.source_matches().len(),
             Some(crate::layout::Layout::File(Mode::Map)) => self.map_hits().len(),
             Some(crate::layout::Layout::File(Mode::Board)) => self.board_hits().len(),
@@ -2398,6 +2399,10 @@ impl App {
             Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) => {
                 let h = self.attachments_hits();
                 (h.len(), self.attachments_first_hit(&h))
+            }
+            Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash)) => {
+                let h = self.trash_hits();
+                (h.len(), self.trash_first_hit(&h))
             }
             Some(crate::layout::Layout::File(Mode::Map)) => {
                 let h = self.map_hits();
@@ -2418,6 +2423,7 @@ impl App {
     pub(crate) fn show_match(&mut self, glide: bool, tx: &mut Tx) {
         match self.active_layout() {
             Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) => self.attachments_show_hit(tx),
+            Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash)) => self.trash_show_hit(tx),
             Some(crate::layout::Layout::File(Mode::Map)) => self.map_show_hit(tx),
             Some(crate::layout::Layout::File(Mode::Board)) => self.board_show_hit(tx),
             _ => self.center_match(glide, tx),
@@ -2487,7 +2493,12 @@ impl App {
             self.sync_find_err_slot(had_err, tx);
             return;
         }
-        if layout == Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) {
+        if matches!(
+            layout,
+            Some(crate::layout::Layout::Folder(
+                crate::layout::FolderLayout::Attachments | crate::layout::FolderLayout::Trash
+            ))
+        ) {
             self.reader.find.searched = self.reader.find.q.text.clone();
             self.reader.find.due = None;
             self.sync_find_err_slot(had_err, tx);

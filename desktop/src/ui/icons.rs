@@ -13,7 +13,7 @@ use crate::theme::Pal;
 #[path = "icons_weights.rs"]
 mod weights;
 
-pub use weights::{CANVAS_FILL, FOLDER_FILL, FOLDER_OPEN_FILL, IMAGE_FILL, PEN_FILL};
+pub use weights::{CANVAS_FILL, FOLDER_FILL, FOLDER_OPEN_FILL, IMAGE_FILL, PEN_FILL, TRASH_FILL};
 
 static ICON_SWAP_INIT: Once = Once::new();
 
@@ -33,6 +33,7 @@ fn folder_semantic_hue(p: &Pal, icon: &Icon) -> Color {
         "CANVAS_FILL" => r.magenta,
         "IMAGE_FILL" => r.green,
         "PEN_FILL" => r.blue,
+        "TRASH_FILL" => r.red,
         _ => p.acc,
     }
 }

@@ -95,6 +95,9 @@ pub struct WysiwymState {
     /// Snapshot of the note text that `remembered_byte` was measured against so edits made in
     /// other views or from outside shift `remembered_byte` through `utf8_diff` (`N1`).
     pub remembered_text: HashMap<String, String>,
+    /// Mode active immediately before entering `Mode::Edit` for each note, so pressing `Esc`
+    /// returns to that prior mode instead of unconditionally jumping to Preview.
+    pub return_mode: HashMap<String, Mode>,
 }
 
 /// Computes a UTF-8-safe minimal diff `(start, old_end, new_end)` between `old` and `new`
@@ -867,6 +870,9 @@ impl App {
         if let Some(txt) = self.wysiwym.remembered_text.remove(from) {
             self.wysiwym.remembered_text.insert(to.to_string(), txt);
         }
+        if let Some(m) = self.wysiwym.return_mode.remove(from) {
+            self.wysiwym.return_mode.insert(to.to_string(), m);
+        }
     }
 
     /// Clears active WYSIWYM state when switching vaults or dropping tabs.
@@ -875,5 +881,6 @@ impl App {
         self.wysiwym.remembered_line.clear();
         self.wysiwym.remembered_byte.clear();
         self.wysiwym.remembered_text.clear();
+        self.wysiwym.return_mode.clear();
     }
 }

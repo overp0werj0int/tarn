@@ -31,9 +31,6 @@ pub enum Op {
     RestoreTrash { root: PathBuf, trash_name: String },
     /// Permanently removes a single named entry inside `<root>/.trash/` and posts `TrashEvent::ItemDeleted`.
     DeleteTrashItem { root: PathBuf, trash_name: String },
-    /// Recreates a recently deleted `.trash/` entry from its `4 s` inline Undo backup and posts
-    /// `TrashEvent::Listed` (`P-MOT-05`).
-    PutBackInTrash { root: PathBuf, backup: TrashBackup },
     /// Permanently removes every entry inside `<root>/.trash/` and posts `TrashEvent::Emptied`.
     EmptyTrash { root: PathBuf },
     /// Permanently removes `.trash/` entries older than `max_age_secs` off the UI thread and posts
@@ -237,24 +234,6 @@ impl Writer {
                         }
                         continue;
                     }
-                    if let Op::PutBackInTrash { root, backup } = &op {
-                        match put_back_in_trash(root, backup) {
-                            Ok(entries) => {
-                                if let Ok(mut q) = tev.lock() {
-                                    q.push(TrashEvent::Listed { root: root.clone(), entries });
-                                }
-                                wake();
-                            }
-                            Err(e) => {
-                                failed2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                                if let Ok(mut v) = errs.lock() {
-                                    v.push(format!("Could not restore {} to trash: {e}", backup.trash_name));
-                                }
-                                wake();
-                            }
-                        }
-                        continue;
-                    }
                     if let Op::EmptyTrash { root } = &op {
                         match empty_trash_dir(root, &mut trash) {
                             Ok(()) => {
@@ -305,7 +284,6 @@ impl Writer {
                             | Op::ListTrash { .. }
                             | Op::RestoreTrash { .. }
                             | Op::DeleteTrashItem { .. }
-                            | Op::PutBackInTrash { .. }
                             | Op::EmptyTrash { .. }
                             | Op::PurgeExpiredTrash { .. } => "save".into(),
                         };
@@ -407,7 +385,6 @@ fn apply(op: &Op, trash: &mut Trash) -> std::io::Result<()> {
         | Op::ListTrash { .. }
         | Op::RestoreTrash { .. }
         | Op::DeleteTrashItem { .. }
-        | Op::PutBackInTrash { .. }
         | Op::EmptyTrash { .. }
         | Op::PurgeExpiredTrash { .. } => Ok(()),
     }

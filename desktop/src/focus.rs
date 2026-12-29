@@ -68,6 +68,8 @@ pub const STOPS: &[(&str, Pane)] = &[
     ("rename-folder", Pane::Sidebar),
     ("file:", Pane::Sidebar),
     ("dir:", Pane::Sidebar),
+    ("trash:", Pane::Note),
+    ("trash-", Pane::Note),
     ("search", Pane::Sidebar),
     ("res-", Pane::Sidebar),
     ("foot-", Pane::Sidebar),
@@ -122,6 +124,7 @@ const NOTE_BUTTONS: &[&str] = &[
     "typewriter",
     "next-font",
     "mode-menu-btn",
+    "layout-menu-btn",
     "board-add-column",
     "board-filter-done",
     "board-swimlanes",
@@ -416,6 +419,7 @@ impl App {
                         crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments) => {
                             self.attachments_selected_item().is_some_and(|i| !i.backlinks.is_empty())
                         }
+                        crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash) => false,
                     }
             });
         (left, right)
@@ -464,6 +468,9 @@ impl App {
         match self.active.as_deref() {
             Some(a) if a == crate::attachments::ATTACHMENTS_TAB && self.has_attachments_folder() => {
                 Some(crate::folders::row_key("dir", crate::images::ATTACHMENTS))
+            }
+            Some(a) if a == crate::trash::TRASH_TAB => {
+                Some(crate::folders::row_key("dir", crate::folders::TRASH_DIR))
             }
             Some(a) if crate::canvas::is_canvas(a) && self.canvases().contains_key(a) && shows(a) => {
                 Some(crate::folders::row_key("canvas", a))

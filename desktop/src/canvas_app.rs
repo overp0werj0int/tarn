@@ -4582,7 +4582,7 @@ impl App {
         };
         self.canvas.picker_node = Some(id.to_string());
         self.canvas.picker_anchor = Some(anchor);
-        self.open_layer(Layer::Layouts, tx);
+        self.open_layer(Layer::Layouts(crate::layer::LayoutsPane::Both), tx);
         tx.focus(focus_key, tx.by_keys());
     }
 

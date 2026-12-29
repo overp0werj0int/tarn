@@ -3,7 +3,8 @@ note: Trip.md
 state: {"mode": "map"}
 events: hover:700,300@0.3
 expect: selected: map-node:1
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 --- before
 # Plan
 

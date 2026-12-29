@@ -1,11 +1,14 @@
-The unified mode & layout popover hangs under its title bar pill: its right edge aligns with the pill's, and the five map tiles sit in a 3-column grid.
+The layout selector hangs under the right half of the split title bar pill: its right edge aligns with the pill's, and the five map tiles sit in a 3-column grid without the mode menu.
 note: Plan.md
-events: key:m+cmd@0.3 tap:mode-menu-btn@0.8
+events: key:m+cmd@0.3 tap:layout-menu-btn@0.8
 expect: rect:mode-menu-btn: [{any}, {any}, {any}, 24.0]
+expect: rect:layout-menu-btn: [{any}, {any}, {any}, 24.0]
 expect: rect:layouts: [{any}]
+expect: rect:mode-menu: None
 expect: rect:layout-both: [{any}]
 expect: rect:layout-up: [{any}]
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 --- before
 # Plan
 

@@ -1065,7 +1065,7 @@ fn peek_overlay(v: V, pv: &crate::canvas_app::CanvasSideView, sw: f32, sh: f32) 
     if pv.mode != Mode::Map
         && let Some(tz) = v.s.view_slots.get(&crate::note_view::ViewId::Peek).and_then(|sl| sl.reader.text_zoom)
     {
-        spec.size_override = Some((v.s.settings().size as f32 * tz).clamp(8.0, 48.0));
+        spec.size_override = Some((v.s.settings().size_for(matches!(pv.mode, Mode::Preview | Mode::Edit)) as f32 * tz).clamp(8.0, 48.0));
     }
     let live = super::note_view::render(v, &spec);
     let title = md::base(&pv.file).to_string();
@@ -1196,7 +1196,7 @@ fn beside_pane(v: V, bv: &crate::canvas_app::CanvasSideView, bw: f32, sh: f32) -
     if bv.mode != Mode::Map
         && let Some(tz) = v.s.view_slots.get(&crate::note_view::ViewId::Beside).and_then(|sl| sl.reader.text_zoom)
     {
-        spec.size_override = Some((v.s.settings().size as f32 * tz).clamp(8.0, 48.0));
+        spec.size_override = Some((v.s.settings().size_for(matches!(bv.mode, Mode::Preview | Mode::Edit)) as f32 * tz).clamp(8.0, 48.0));
     }
     let live = super::note_view::render(v, &spec);
     let title = md::base(&bv.file).to_string();
@@ -3250,7 +3250,7 @@ fn lifted_card_body(
         .or_else(|| node.prop_f64("viewZoom").filter(|v| v.is_finite() && *v > 0.0).map(|v| v as f32))
         .unwrap_or(1.0);
     if style.size_explicit || (view_zoom - 1.0).abs() > 0.005 {
-        let base_px = if style.size_explicit { style.font_size_px } else { s.settings().size as f32 };
+        let base_px = if style.size_explicit { style.font_size_px } else { s.settings().preview_size as f32 };
         spec.size_override = Some((base_px * view_zoom).clamp(8.0, 72.0));
     }
     spec.ink_override = canvas_ink_color(p, style.text_color);
@@ -4247,7 +4247,7 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
             let sr = s.canvas.stage_rect.get();
             let bar_right_win = if sr[2] > 1.0 { sr[0] + sr[2] - popout_right } else { v.vw - popout_right };
             let bar_top_win = if sr[3] > 1.0 { sr[1] + top_y } else { v.shell_frame().bar_bottom() + top_y };
-            let layouts_open = s.layers.iter().any(|o| matches!(o.layer, crate::layer::Layer::Layouts))
+            let layouts_open = s.layers.iter().any(|o| matches!(o.layer, crate::layer::Layer::Layouts(_)))
                 && s.canvas.picker_node.as_deref() == Some(n.id.as_str());
             let nid_view = n.id.clone();
             rail = rail.child(fmt_icon_btn(

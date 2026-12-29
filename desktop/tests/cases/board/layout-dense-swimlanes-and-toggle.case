@@ -1,7 +1,8 @@
 In Dense layout, toggling Swimlanes renders the sticky-gutter swimlane matrix, and navigating down and pressing x toggles the second task done on disk.
 state: {"mode": "board", "right_open": false}
 events: tap:board-swimlanes@0.2 key:Down@0.6 key:x@1.0 key:s+cmd@1.4
-expect: label:mode-menu-btn: 'Display mode: Board · Dense'
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Dense'
 expect: rect:board-lanes-scroll: [{any}]
 expect: rect:board-dense-corner: [{any}]
 expect: text:board-lane-title:tag:ui: 'ui'

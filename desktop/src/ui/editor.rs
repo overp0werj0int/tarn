@@ -80,6 +80,9 @@ pub fn body(v: V) -> El {
         Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments)) => {
             super::attachments::gallery(v)
         }
+        Some(crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash)) => {
+            super::trash::gallery(v)
+        }
         Some(crate::layout::Layout::Canvas) => super::canvas::view(v),
         Some(crate::layout::Layout::File(crate::app::Mode::Map)) if !v.s.active_locked() => {
             super::map::canvas(v)

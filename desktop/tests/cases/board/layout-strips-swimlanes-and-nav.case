@@ -1,7 +1,8 @@
 In Strips layout, Down walks linearly across stacked stage groups to toggle a task in the second group done with x, and toggling Swimlanes groups strips by #tag without any command-line footer.
 state: {"mode": "board", "right_open": false}
 events: key:Down@0.2 key:Down@0.5 key:x@0.8 tap:board-swimlanes@1.1 key:s+cmd@1.5
-expect: label:mode-menu-btn: 'Display mode: Board · Strips'
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Strips'
 expect: rect:board-strips-cmd: None
 expect: text:board-lane-title:tag:ui: 'ui'
 expect: text:board-lane-title:tag:eng: 'eng'

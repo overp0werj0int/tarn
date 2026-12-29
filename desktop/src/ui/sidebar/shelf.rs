@@ -69,6 +69,7 @@ fn tab_base(t: &Shelved) -> String {
         Shelved::Tab(p) => md::base(p).to_lowercase(),
         Shelved::Canvas(p) => crate::canvas::canvas_name(p).to_lowercase(),
         Shelved::Attachments => "attachments".to_string(),
+        Shelved::Trash => "trash".to_string(),
         Shelved::File(f) => f
             .file_name()
             .map_or_else(String::new, |n| md::base(&n.to_string_lossy()).to_lowercase()),
@@ -91,7 +92,7 @@ fn needs_folder_caption(t: &Shelved, dup_counts: &HashMap<String, usize>) -> boo
     let dup = dup_counts.get(&tab_base(t)).copied().unwrap_or(0) > 1;
     match t {
         Shelved::Tab(p) => !md::dir(p).is_empty() || dup,
-        Shelved::Canvas(_) | Shelved::Attachments => false,
+        Shelved::Canvas(_) | Shelved::Attachments | Shelved::Trash => false,
         Shelved::File(_) => true,
     }
 }
@@ -180,6 +181,11 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             s.vault.as_ref().map_or_else(String::new, |v| v.name.clone()),
             crate::attachments::ATTACHMENTS_TAB.to_string(),
         ),
+        Shelved::Trash => (
+            "Trash".to_string(),
+            s.vault.as_ref().map_or_else(String::new, |v| v.name.clone()),
+            "Trash".to_string(),
+        ),
         Shelved::File(f) => {
             let name = f.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let folder = f.parent().map_or_else(String::new, crate::store::tilde);
@@ -214,6 +220,13 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             .center_y()
             .child(icon(&IMAGE, 13.0).color(if on { c.text } else { c.dim }))
             .child(title_text.shrink().min_w(0.0))
+    } else if matches!(t, Shelved::Trash) {
+        row()
+            .w_full()
+            .gap(6.0)
+            .center_y()
+            .child(icon(&super::super::icons::TRASH, 13.0).color(if on { c.text } else { c.dim }))
+            .child(title_text.shrink().min_w(0.0))
     } else if matches!(t, Shelved::Canvas(_)) {
         row()
             .w_full()
@@ -234,6 +247,7 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
     let chev_id = match t {
         Shelved::Tab(p) | Shelved::Canvas(p) => p.clone(),
         Shelved::Attachments => "attachments".to_string(),
+        Shelved::Trash => "trash".to_string(),
         Shelved::File(f) => f.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
     };
     let show_sec = on && sections > 0;
@@ -324,6 +338,7 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
             Shelved::Tab(p) => s.open_file(p, None, tx),
             Shelved::Canvas(p) => s.open_canvas(p, tx),
             Shelved::Attachments => s.open_attachments(tx),
+            Shelved::Trash => s.open_trash(tx),
             Shelved::File(f) => {
                 s.open_note(f);
             }

@@ -1,6 +1,6 @@
 Ctrl+Shift+Z after that undo puts the layout back.
 note: Plan.md
-events: key:m+cmd@0.3 tap:mode-menu-btn@0.8 tap:layout-down@1.4 key:z+cmd@2.0 key:z+cmd+shift@2.5 key:s+cmd@3.0
+events: key:m+cmd@0.3 tap:layout-menu-btn@0.8 tap:layout-down@1.4 key:z+cmd@2.0 key:z+cmd+shift@2.5 key:s+cmd@3.0
 --- before
 # Plan
 

@@ -3,7 +3,8 @@ note: Plan.md
 scene: note
 events: key:m+cmd@0.3 key:l@0.8
 at: 1.8
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 expect: state:mode: "source"
 --- before
 # Plan

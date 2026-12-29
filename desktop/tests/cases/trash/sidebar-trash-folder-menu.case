@@ -1,0 +1,10 @@
+Right-clicking the Trash folder itself contains only Empty Trash.
+note: Alpha.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: rtap:dir:.trash@0.3
+expect: text:tree-menu: 'Empty Trash'
+expect: rect:menu-empty-trash: [{any}]
+--- before
+# Alpha
+
+Body.

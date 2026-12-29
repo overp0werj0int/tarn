@@ -14,8 +14,8 @@ use crate::app::{App, Mode};
 use crate::layer::Kind;
 use crate::layout::{FolderLayout, Layout};
 use crate::roles::Roles;
-use super::tokens::{Zone, motion, space};
-use super::styles::{self, sans};
+use super::tokens::{Zone, border, motion, radius, size, space};
+use super::styles::sans;
 
 /// The title bar's height: omarky's header, 40 points.
 pub const BAR_H: f32 = super::tokens::size::TITLEBAR_H;
@@ -214,8 +214,10 @@ fn active_layout_name(s: &App, mode: Mode) -> Option<&'static str> {
     }
 }
 
-/// Builds Section 2: the unified display mode & layout pill trigger (`mode-menu-btn`).
-/// Clicking opens the unified `Layer::Layouts` popover directly below the pill.
+/// Builds Section 2: the split display mode | layout pill control (`mode-menu-btn` on the left,
+/// `layout-menu-btn` on the right when the active mode has layout variants).
+/// Clicking the left half opens only the display mode menu; clicking the right half opens only
+/// the layout tile selector.
 fn layout_switcher(v: V, layout: Layout) -> Option<El> {
     let p = v.p;
     let s = v.s;
@@ -223,12 +225,14 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
         Layout::File(active_mode) => {
             let (glyph, name) = mode_meta(active_mode);
             let locked = s.active_locked();
-            let open = !locked && s.layer_is(Kind::Layouts) && s.canvas.picker_node.is_none();
-            let layout_name = (!locked).then(|| active_layout_name(s, active_mode)).flatten();
-            let aria = match layout_name {
-                Some(l) => format!("Display mode: {name} · {l}"),
-                None => format!("Display mode: {name}"),
+            let active_pane = if !locked && s.canvas.picker_node.is_none() {
+                s.layouts_pane()
+            } else {
+                None
             };
+            let mode_open = active_pane == Some(crate::layer::LayoutsPane::Mode);
+            let layout_open = active_pane == Some(crate::layer::LayoutsPane::Layout);
+            let layout_name = (!locked).then(|| active_layout_name(s, active_mode)).flatten();
             let pill_hot = Highlight::active_hover_fill_on(p, p.bg);
             let lead_color = if locked {
                 p.mute
@@ -237,8 +241,9 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
             };
             let layout_ink = Roles::readable_on(p.mute, pill_hot, 4.5);
             let leading = icon(glyph, 14.0).color(lead_color);
+            let chevron_open = if layout_name.is_some() { layout_open } else { mode_open };
             let chevron = {
-                let angle = if open { std::f32::consts::PI } else { 0.0 };
+                let angle = if chevron_open { std::f32::consts::PI } else { 0.0 };
                 let ic = icon(&CHEVRON_DOWN, 11.0).color(if locked { p.mute } else { Zone::Chrome.icon_rest(p) });
                 if crate::motion::reduced() {
                     ic.rotate(angle)
@@ -246,16 +251,82 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                     ic.rotate(angle).rotate_motion(motion::drawer_spring())
                 }
             };
-            let trailing = match layout_name {
-                Some(l) => row()
+
+            if let Some(l) = layout_name {
+                let mode_btn = Button::ghost(p, "mode-menu-btn", name)
+                    .sm()
+                    .aria_label(format!("Display mode: {name}"))
+                    .help("Display mode")
+                    .leading(leading)
+                    .expanded(mode_open)
+                    .focus_stop()
+                    .keeps_text_selection()
+                    .on_press(|s: &mut App, tx| s.toggle_mode_menu(tx))
+                    .pl(space::PX_8)
+                    .pr(space::PX_6)
                     .gap(space::PX_6)
-                    .center_y()
-                    .child(bar_sep(p, "mode-pill-sep", 12.0).fill(Roles::panel(p).hairline))
-                    .child(label(l, styles::control(), layout_ink))
-                    .child(chevron),
-                None => chevron,
-            };
-            let fill = if open {
+                    .radius(0.0)
+                    .fill(if mode_open {
+                        Highlight::active_hover_fill(p)
+                    } else {
+                        rune::Color::TRANSPARENT
+                    })
+                    .hover(Highlight::active_hover_fill(p))
+                    .no_window_drag();
+
+                let layout_btn = Button::ghost(p, "layout-menu-btn", l)
+                    .sm()
+                    .text_color(layout_ink)
+                    .aria_label(format!("Layout: {l}"))
+                    .help("Change layout")
+                    .trailing(chevron)
+                    .expanded(layout_open)
+                    .focus_stop()
+                    .keeps_text_selection()
+                    .on_press(|s: &mut App, tx| s.toggle_layout_picker(tx))
+                    .pl(space::PX_6)
+                    .pr(space::PX_8)
+                    .gap(space::PX_6)
+                    .radius(0.0)
+                    .fill(if layout_open {
+                        Highlight::active_hover_fill(p)
+                    } else {
+                        rune::Color::TRANSPARENT
+                    })
+                    .hover(Highlight::active_hover_fill(p))
+                    .no_window_drag();
+
+                return Some(
+                    row()
+                        .key("mode-layout-pill")
+                        .h(size::CONTROL_BAR)
+                        .center_y()
+                        .radius(radius::PILL)
+                        .fill(Highlight::active_fill(p))
+                        .border(border::HAIRLINE, p.line)
+                        .clip_rounded(radius::PILL)
+                        .modal_exempt(mode_open || layout_open)
+                        .no_window_drag()
+                        .on_layout_tx(|s: &mut App, [x, y, w, h], tx| {
+                            let right = x + w;
+                            let bottom = y + h;
+                            let moved = (s.mode_button_left - x).abs() > 0.5
+                                || (s.layout_button_right - right).abs() > 0.5
+                                || (s.layout_button_bottom - bottom).abs() > 0.5;
+                            s.mode_button_left = x;
+                            s.layout_button_right = right;
+                            s.layout_button_bottom = bottom;
+                            if !(moved && s.layer_is(Kind::Layouts) && s.canvas.picker_node.is_none()) {
+                                tx.live_only();
+                            }
+                        })
+                        .child(mode_btn)
+                        .child(bar_sep(p, "mode-pill-sep", 12.0).fill(Roles::panel(p).hairline))
+                        .child(layout_btn),
+                );
+            }
+
+            let fill = if mode_open {
                 Highlight::active_hover_fill(p)
             } else {
                 Highlight::active_fill(p)
@@ -263,26 +334,29 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
             let btn = Button::pill(p, "mode-menu-btn", name)
                 .sm()
                 .fill_bg(fill)
-                .aria_label(aria)
-                .help(if locked { "Unlock note to switch mode" } else { "Display mode & layout" })
+                .aria_label(format!("Display mode: {name}"))
+                .help(if locked { "Unlock note to switch mode" } else { "Display mode" })
                 .leading(leading)
-                .trailing(trailing)
-                .expanded(open)
+                .trailing(chevron)
+                .expanded(mode_open)
                 .focus_stop()
                 .keeps_text_selection();
             if locked {
                 return Some(btn.disabled(true).el().gap(space::PX_6).no_window_drag());
             }
             Some(
-                btn.on_press(|s: &mut App, tx| s.toggle_mode_layout_popover(tx))
+                btn.on_press(|s: &mut App, tx| s.toggle_mode_menu(tx))
                     .gap(space::PX_6)
                     .hover(Highlight::active_hover_fill(p))
+                    .modal_exempt(mode_open)
                     .no_window_drag()
                     .on_layout_tx(|s: &mut App, [x, y, w, h], tx| {
                         let right = x + w;
                         let bottom = y + h;
-                        let moved = (s.layout_button_right - right).abs() > 0.5
+                        let moved = (s.mode_button_left - x).abs() > 0.5
+                            || (s.layout_button_right - right).abs() > 0.5
                             || (s.layout_button_bottom - bottom).abs() > 0.5;
+                        s.mode_button_left = x;
                         s.layout_button_right = right;
                         s.layout_button_bottom = bottom;
                         if !(moved && s.layer_is(Kind::Layouts) && s.canvas.picker_node.is_none()) {
@@ -291,7 +365,7 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                     }),
             )
         }
-        Layout::Canvas | Layout::Folder(FolderLayout::Attachments) => None,
+        Layout::Canvas | Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => None,
     }
 }
 
@@ -430,6 +504,10 @@ fn actions(v: V, mut r: El) -> El {
         Layout::Folder(FolderLayout::Attachments) => {
             r = super::attachments::layout_tools(v, r);
         }
+        Layout::Folder(FolderLayout::Trash) => {
+            has_section_1 = !s.trash_entries.is_empty();
+            r = super::trash::layout_tools(v, r);
+        }
     }
 
     // 2. Layout switcher (middle section, only when the active target has >= 2 layouts).
@@ -454,7 +532,7 @@ fn actions(v: V, mut r: El) -> El {
         let help = tip(crate::commands::zen_name(s), if zen && !s.is_canvas_tab() { "app.escape" } else { "app.focus-mode" });
         r = r.child(bar_toggle(p, "focus", &FOCUS, &help, zen, act(|s, tx| s.toggle_focus(tx))));
     }
-    if !zen {
+    if !zen && spec.supports_outline {
         let open = v.right_visible() || v.right_over();
         let name = if open { spec.outline_hide_tip } else { spec.outline_show_tip };
         let outline = tip(name, layout.outline_action());

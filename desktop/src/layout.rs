@@ -16,6 +16,8 @@ pub type FileLayout = Mode;
 pub enum FolderLayout {
     /// Live Attachments Gallery (`Attachments/`).
     Attachments,
+    /// Trash gallery (`Trash` / `.trash/`).
+    Trash,
 }
 
 /// Unified active workspace layout — every open workspace tab resolves to exactly one `Layout`.
@@ -53,6 +55,8 @@ pub struct LayoutSpec {
     pub find_label: &'static str,
     /// Whether the global topbar section includes Help.
     pub supports_help: bool,
+    /// Whether this layout has a right Outline / Inspector panel.
+    pub supports_outline: bool,
     /// Accessible title of the right Outline / Inspector panel.
     pub outline_label: &'static str,
     /// Tooltip when the right panel is open.
@@ -72,6 +76,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in note",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Outline",
                 outline_hide_tip: "Hide outline",
                 outline_show_tip: "Show outline",
@@ -83,6 +88,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in note",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Outline",
                 outline_hide_tip: "Hide outline",
                 outline_show_tip: "Show outline",
@@ -94,6 +100,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in note",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Outline",
                 outline_hide_tip: "Hide outline",
                 outline_show_tip: "Show outline",
@@ -105,6 +112,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in note",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Outline",
                 outline_hide_tip: "Hide outline",
                 outline_show_tip: "Show outline",
@@ -116,6 +124,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in note",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Outline",
                 outline_hide_tip: "Hide outline",
                 outline_show_tip: "Show outline",
@@ -127,6 +136,7 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find on canvas",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Canvas panel",
                 outline_hide_tip: "Hide panel",
                 outline_show_tip: "Show panel",
@@ -138,9 +148,22 @@ impl Layout {
                 supports_find: true,
                 find_label: "Find in attachments",
                 supports_help: true,
+                supports_outline: true,
                 outline_label: "Inspector",
                 outline_hide_tip: "Hide inspector",
                 outline_show_tip: "Show inspector",
+            },
+            Layout::Folder(FolderLayout::Trash) => LayoutSpec {
+                surface: SurfaceKind::Page,
+                supports_zen: true,
+                zen_word_count: false,
+                supports_find: true,
+                find_label: "Find in trash",
+                supports_help: true,
+                supports_outline: false,
+                outline_label: "Trash",
+                outline_hide_tip: "Hide panel",
+                outline_show_tip: "Show panel",
             },
         }
     }
@@ -156,7 +179,7 @@ impl Layout {
             Layout::File(Mode::Board) => Some("board.find"),
             Layout::File(Mode::Source | Mode::Edit) => Some("writer.find"),
             Layout::Canvas => Some("reader.find"),
-            Layout::Folder(FolderLayout::Attachments) => Some("reader.find"),
+            Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => Some("reader.find"),
         }
     }
 
@@ -167,7 +190,7 @@ impl Layout {
             Layout::File(Mode::Board) => Some("board.help"),
             Layout::File(Mode::Source | Mode::Edit) => Some("app.help"),
             Layout::Canvas => Some("app.help"),
-            Layout::Folder(FolderLayout::Attachments) => Some("app.help"),
+            Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => Some("app.help"),
         }
     }
 
@@ -175,7 +198,9 @@ impl Layout {
         match self {
             Layout::File(Mode::Map) => "map.toggle-sidebar",
             Layout::File(Mode::Preview) => "reader.toggle-sidebar",
-            Layout::File(Mode::Source | Mode::Edit | Mode::Board) | Layout::Canvas | Layout::Folder(FolderLayout::Attachments) => "app.toggle-sidebar",
+            Layout::File(Mode::Source | Mode::Edit | Mode::Board)
+            | Layout::Canvas
+            | Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => "app.toggle-sidebar",
         }
     }
 
@@ -183,7 +208,9 @@ impl Layout {
         match self {
             Layout::File(Mode::Map) => "map.toggle-outline",
             Layout::File(Mode::Preview) => "reader.toggle-outline",
-            Layout::File(Mode::Source | Mode::Edit | Mode::Board) | Layout::Canvas | Layout::Folder(FolderLayout::Attachments) => "app.toggle-outline",
+            Layout::File(Mode::Source | Mode::Edit | Mode::Board)
+            | Layout::Canvas
+            | Layout::Folder(FolderLayout::Attachments | FolderLayout::Trash) => "app.toggle-outline",
         }
     }
 }
@@ -199,6 +226,7 @@ impl App {
             TabKind::Note(_) => Some(Layout::File(self.mode)),
             TabKind::Canvas(_) => Some(Layout::Canvas),
             TabKind::Attachments => Some(Layout::Folder(FolderLayout::Attachments)),
+            TabKind::Trash => Some(Layout::Folder(FolderLayout::Trash)),
         }
     }
 
@@ -208,6 +236,7 @@ impl App {
             Layout::File(_) => self.persist.right_open,
             Layout::Canvas => self.canvas.panel_open,
             Layout::Folder(FolderLayout::Attachments) => self.attachments.inspector_open,
+            Layout::Folder(FolderLayout::Trash) => false,
         }
     }
 

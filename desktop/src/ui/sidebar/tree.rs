@@ -9,7 +9,7 @@ use super::super::panel;
 use super::super::styles::{medium, nav};
 use super::super::icons::{
     CANVAS_FILL, CLOSE, FILE_TEXT, FOLDER_FILL, FOLDER_OPEN_FILL, IMAGE_FILL, PEN_FILL, PIN, PLUS,
-    folder_theme_ink,
+    TRASH_FILL, folder_theme_ink,
 };
 use super::super::components::{
     Hint, Button, EmptyState, Highlight, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring,
@@ -19,7 +19,7 @@ use super::super::tokens::{Zone, space};
 use super::parts::{COL, END_TEXT, GAP, ICON_IN, INNER_RADIUS, INSET, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X};
 use super::ICON;
 use crate::app::App;
-use crate::folders::{Folder, FolderKind, MenuOn, folder_kind, row_key};
+use crate::folders::{Folder, FolderKind, MenuOn, TRASH_DIR, folder_kind, row_key};
 use crate::layer::MenuOf;
 use crate::md;
 use crate::roles::Roles;
@@ -83,6 +83,7 @@ fn build_tree(v: V, keyed: bool) -> El {
     let mut rows = Vec::new();
     let mut ancestors = Vec::new();
     walk(v, &root, 0, &mut ancestors, &mut rows);
+    append_trash(v, &mut rows);
     let rows = guides(v, rows);
     let base = if keyed { col().key("tree") } else { col() };
     let mut c = lists::list(base.w_full().gap(GAP), "tree")
@@ -205,6 +206,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                     overlay: None,
                 });
             }
+            FolderKind::Trash => {}
             kind @ (FolderKind::Regular | FolderKind::Journal) => {
                 let open = s.expanded.contains(&f.path);
                 let holds_active = !open
@@ -271,6 +273,56 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
     {
         rows.push(TreeRow { depth, ancestors: ancestors.clone(), folder_path: None, active: false, el: inline_undo_row(v, depth, name, started_at), overlay: None });
     }
+}
+
+/// Appends the special `Trash` folder always last in the sidebar tree; clicking opens the live
+/// Trash gallery tab (`TabKind::Trash`) instead of expanding a nested tree.
+fn append_trash(v: V, rows: &mut Vec<TreeRow>) {
+    let on = v.s.is_trash_tab();
+    let r = tree_opener(trash_folder_row(v, on), v.p, on, |s: &mut App, tx| {
+        s.open_trash(tx);
+    });
+    rows.push(TreeRow {
+        depth: 0,
+        ancestors: Vec::new(),
+        folder_path: Some(TRASH_DIR.to_string()),
+        active: on,
+        el: r.on_secondary_press(|s: &mut App, at, tx| {
+            s.open_menu(MenuOf::Tree(MenuOn::TrashFolder), (at.x, at.y), tx)
+        }),
+        overlay: None,
+    });
+}
+
+/// The special `Trash` folder row always placed last in the vault tree: opens the live Trash
+/// gallery tab (`TabKind::Trash`), styled identically to `Attachments/`.
+fn trash_folder_row(v: V, on: bool) -> El {
+    let p = v.p;
+    let c = Roles::panel(p);
+    let key = row_key("dir", TRASH_DIR);
+    let mut r = shade(v, &key).role("treeitem").label("Trash");
+    if on {
+        r = r.fill(Highlight::active_hover_fill(p));
+    }
+    let head = row()
+        .key("head")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .center_y()
+        .clip_rounded(0.0)
+        .child(el().w(lead(0) - ICON_IN - INSET))
+        .child(
+            icon(&TRASH_FILL, ICON)
+                .key("folder-trash")
+                .color(folder_theme_ink(p, p.side, &TRASH_FILL, if on { c.text } else { c.dim }, on)),
+        )
+        .child(
+            name("Trash", "Trash", if on { nav(ROW_TEXT, true) } else { medium(ROW_TEXT) }, c.text)
+                .ml(ICON_GAP),
+        );
+    r.child(head)
 }
 
 /// Inline no-hole `4 s` draining-Undo row placed in a deleted note's exact tree slot (`P-MOT-05`).

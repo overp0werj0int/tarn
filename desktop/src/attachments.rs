@@ -1408,6 +1408,8 @@ impl App {
         let a = self.active.as_deref()?;
         if a == ATTACHMENTS_TAB {
             Some(TabKind::Attachments)
+        } else if a == crate::trash::TRASH_TAB {
+            Some(TabKind::Trash)
         } else if crate::canvas::is_canvas(a) && self.canvases().contains_key(a) {
             Some(TabKind::Canvas(a.to_string()))
         } else if self.files().contains_key(a) {

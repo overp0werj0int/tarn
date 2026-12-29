@@ -1,9 +1,10 @@
 Selecting Preview from the title bar display mode dropdown leaves the map for Preview.
 note: Trip.md
-events: tap:mode-menu-btn@0.2 tap:mode-map@0.5 tap:mode-preview@0.9 key:Escape@1.2
+events: tap:mode-menu-btn@0.2 tap:mode-map@0.5 tap:mode-menu-btn@0.9 tap:mode-preview@1.2
 expect: focus: note-keys (no ring)
 expect: rect:map-canvas: None
-expect: label:mode-menu-btn: 'Display mode: Preview · Default'
+expect: label:mode-menu-btn: 'Display mode: Preview'
+expect: label:layout-menu-btn: 'Layout: Default'
 --- before
 # Plan
 

@@ -3,11 +3,11 @@ state: {"mode": "preview", "left_open": false, "right_open": false}
 events: rtap:table-frame:2@0.2 hover:menu-table-copy@0.5 tap:menu-table-copy-csv@0.8 rtap:table-frame:2@1.1 tap:menu-table-expand@1.4 key:PageDown@1.7
 at: 2.2
 expect: focus: table-modal-focus (no ring)
-expect: rect:table-frame:2: [351.0, 133.0, 579.0, 394.0]
+expect: rect:table-frame:2: [309.0, 139.0, 662.0, 442.0]
 expect: rect:table-actions:2: None
-expect: rect:table-modal-card: [184.5, 87.0, 911.0, 626.0]
-expect: rect:table-modal-frame: [200.5, 151.0, 879.0, 502.0]
-expect: rect:table-modal-head: [201.5, 152.0, 877.0, 30.0]
+expect: rect:table-modal-card: [116.0, 87.0, 1048.0, 626.0]
+expect: rect:table-modal-frame: [132.0, 151.0, 1016.0, 502.0]
+expect: rect:table-modal-head: [133.0, 152.0, 1014.0, 34.0]
 expect: text:table-modal-dims: '7 columns · 16 rows'
 expect: text:toast-row: 'Copied table as CSV'
 --- before

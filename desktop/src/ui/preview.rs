@@ -177,7 +177,7 @@ pub fn column(v: V) -> page::Column {
     let doc_w = v.vw - left - right;
     let typeset = v.s.mode == crate::app::Mode::Preview && v.s.preview_layout().is_typeset();
     if typeset {
-        let b = typeset_body_size(set.size as f32);
+        let b = typeset_body_size(set.preview_size as f32);
         let side = 24f32.max(56f32.min(doc_w * 0.06));
         let measure = r(page::avg_char(theme::LATIN_MODERN) * b * if v.s.wide() { 96.0 } else { 66.0 });
         let width = 200f32.max(measure.min((doc_w - 2.0 * side).max(200.0)));
@@ -202,7 +202,7 @@ pub fn column(v: V) -> page::Column {
         return page::Column { width, gutter: centered };
     }
     let prose = theme::resolve_prose_font(&set.preview_font);
-    page::column(doc_w, set.size as f32, page::avg_char(prose.family), v.s.wide(), left - right)
+    page::column(doc_w, set.preview_size as f32, page::avg_char(prose.family), v.s.wide(), left - right)
 }
 
 /// Shared diagonal opposing corner geometry for inline code in Preview and Edit modes:
@@ -860,7 +860,7 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
     let typeset = layout.is_typeset();
     let mut family = if typeset { theme::LATIN_MODERN } else { theme::resolve_prose_font(&set.preview_font).family };
     let mono = if typeset { theme::LATIN_MODERN_MONO } else { theme::pick(&theme::CODE_FONTS, &set.code_font).family };
-    let mut b = if typeset { typeset_body_size(set.size as f32) } else { set.size as f32 };
+    let mut b = if typeset { typeset_body_size(set.preview_size as f32) } else { set.preview_size as f32 };
     let lead = if typeset { typeset_lead(set.line_height) } else { set.line_height.preview_lead() };
     let mut c = Roles::new(v.p);
     if let Some(sp) = v.view {
@@ -1050,7 +1050,7 @@ pub fn preview(v: V) -> El {
             doc_hash,
             note_rel,
             s.vault.as_ref().map(|v| &v.path),
-            (set.size, set.line_height, &set.preview_font, &set.code_font, set.inline_code_marks, s.sys_fonts_ready, layout),
+            (set.preview_size, set.line_height, &set.preview_font, &set.code_font, set.inline_code_marks, s.sys_fonts_ready, layout),
             v.p as *const crate::theme::Pal as usize,
             (col_geom.width.to_bits(), col_geom.gutter.to_bits(), doc_w.to_bits()),
             (find.as_ref().map(|f| (s.find_query(), s.find_opts(), f.cur, f.place)), card_find_q),

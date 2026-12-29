@@ -1,7 +1,8 @@
 Pressing L and digit 4 in Board mode writes kanban-layout: dense to front matter, updates the mode pill label, keeps Swimlanes available, and renders the Dense board row.
 state: {"mode": "board", "right_open": false}
 events: key:L@0.2 key:2@0.6 key:s+cmd@1.2
-expect: label:mode-menu-btn: 'Display mode: Board · Dense'
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Dense'
 expect: label:board-swimlanes: 'Swimlanes by tag'
 expect: rect:board-row: [{any}]
 --- before

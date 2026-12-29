@@ -3,7 +3,7 @@ note: Brief.md
 state: {"left_open": true}
 events: tap:canvas:Canvases|Dual.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0.8 key:Left@1.0 type:_live_edit@1.2 key:Escape@2.2
 expect: rect:cv:n1:editor: ~[329.14, 178.64, 337.73, 156.44] +-4
-expect: rect:cv:n2:preview: ~[761.23, 163.73, 444.52, 117.95] +-4
+expect: rect:cv:n2:preview: ~[761.23, 163.73, 444.52, 130.38] +-4
 expect: text:cv:n2:preview: 'Brief Initial line. live edit'
 --- before
 # Brief

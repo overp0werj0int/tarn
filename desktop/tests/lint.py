@@ -110,7 +110,7 @@ def check_layer_boundaries() -> list[str]:
         [
             "sync/mod.rs", "sync/app.rs", "lock_app.rs", "layer.rs", "layout.rs",
             "keys.rs", "commands.rs", "focus.rs", "writer_app.rs", "wysiwym.rs",
-            "reader.rs", "board_app.rs", "board_drag.rs", "attachments.rs",
+            "reader.rs", "board_app.rs", "board_drag.rs", "attachments.rs", "trash.rs",
             "canvas_app.rs", "note_view.rs", "tabs.rs",
         ],
         ["crate::ui::"],
@@ -185,7 +185,7 @@ def check_ui_guardrails() -> list[str]:
                     errors.append(f"src/{rel}:{idx}: legacy module reference `{bad}`")
 
     # 4. Dialogs use shared dialog_frame / MiniCard / PickerModal.
-    for rel in ("lock.rs", "trash.rs", "settings.rs", "palette.rs", "tag_picker.rs", "reader.rs", "sheet.rs", "map/lightbox.rs"):
+    for rel in ("lock.rs", "settings.rs", "palette.rs", "tag_picker.rs", "reader.rs", "sheet.rs", "map/lightbox.rs"):
         body = (UI / rel).read_text(encoding="utf-8")
         if not any(t in body for t in ("dialog_frame(", "MiniCard::new(", "PickerModal::new(")):
             errors.append(f"ui/{rel}: must use dialog_frame, MiniCard, or PickerModal")

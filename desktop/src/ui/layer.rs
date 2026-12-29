@@ -45,7 +45,6 @@ fn layer(v: V, open: &Open, out: &mut Vec<El>) {
         Layer::TagPicker(tp) => Some(super::tag_picker::tag_picker(sv, tp)),
         Layer::Settings => Some(super::settings::settings(v)),
         Layer::Lock(dlg) => Some(super::lock::dialog(v, dlg)),
-        Layer::Trash(m) => Some(super::trash::dialog(v, m)),
         Layer::Help(_) => Some(super::reader::help_sheet(v)),
         Layer::Sheet(sh) => Some(super::sheet::sheet(sv, sh)),
         Layer::Drawer(_) => super::drawer(v, source),
@@ -53,7 +52,7 @@ fn layer(v: V, open: &Open, out: &mut Vec<El>) {
         Layer::Lightbox(lb) => Some(super::map::lightbox(sv, lb)),
         Layer::Table(et) => Some(super::preview::table::expanded_card(sv, et)),
         Layer::Mermaid(em) => Some(super::preview::mermaid::expanded_card(sv, em)),
-        Layer::Layouts => Some(super::layouts::layouts(v, source)),
+        Layer::Layouts(pane) => Some(super::layouts::layouts(v, *pane, source)),
     };
     let Some(card) = card else { return };
     // A press outside any layer routes through `App::dismiss` (for the edit sheet, `sheet_escape`:
@@ -106,7 +105,6 @@ fn plane(kind: Kind) -> (&'static str, i16) {
         Kind::TagPicker => ("tag-picker-layer", 50),
         Kind::Settings => ("set-layer", 50),
         Kind::Lock => ("lock-layer", 50),
-        Kind::Trash => ("trash-layer", 50),
         Kind::Help => ("help-scrim", 50),
         Kind::Sheet => ("sheet-scrim", 50),
         Kind::Drawer(_) => ("", 35),

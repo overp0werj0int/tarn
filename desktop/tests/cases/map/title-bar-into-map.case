@@ -2,7 +2,8 @@ Selecting Map from the title bar display mode dropdown shows the map and reflect
 note: Trip.md
 events: tap:mode-menu-btn@0.2 tap:mode-map@0.5
 expect: selected: map-node:1
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 --- before
 # Plan
 

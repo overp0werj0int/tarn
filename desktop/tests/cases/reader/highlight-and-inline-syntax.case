@@ -5,13 +5,13 @@ at: 2.8
 expect: focus: mermaid-modal-focus (no ring)
 expect: text:preview: 'Inline & Diagram Showcase # Keep important text and marked text vivid, with H2O, mc2, struck, and \xa0Ctrl\xa0 + \xa0K\xa0. Keep \xa0==code==\xa0 literal. Release notes Hidden details with inside highlight. Draft Preview mermaid mermaid not a valid mermaid diagram %%%'
 expect: text:code: 'not a valid mermaid diagram %%%'
-expect: rect:details:4: [351.0, 195.0, 579.0, 82.0]
-expect: rect:details-body:4: [351.0, 233.0, 579.0, 44.0]
+expect: rect:details:4: [309.0, 211.0, 662.0, 92.0]
+expect: rect:details-body:4: [309.0, 251.0, 662.0, 52.0]
 expect: text:details:4: 'Release notes Hidden details with inside highlight.'
-expect: rect:mermaid-card:10: [351.0, 295.0, 579.0, 90.0]
-expect: rect:mermaid-drawing:10: [546.09, 331.0, 188.81, 39.0]
+expect: rect:mermaid-card:10: [309.0, 323.0, 662.0, 94.0]
+expect: rect:mermaid-drawing:10: [542.3, 360.0, 195.41, 39.0]
 expect: rect:mermaid-modal-card: [380.0, 297.52, 520.0, 204.97]
-expect: rect:mermaid-modal-drawing: [505.53, 361.52, 268.94, 80.97]
+expect: rect:mermaid-modal-drawing: [501.53, 361.52, 276.94, 80.97]
 expect: text:mermaid-modal-zoom: '125%'
 --- before
 # Inline & Diagram Showcase

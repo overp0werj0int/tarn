@@ -12,7 +12,8 @@ expect: rect:map-fit: [{any}]
 expect: rect:help: None
 expect: rect:bar-sep: [{any}]
 expect: rect:mode-menu-btn: [{any}]
-expect: label:mode-menu-btn: 'Display mode: Map · Both sides'
+expect: label:mode-menu-btn: 'Display mode: Map'
+expect: label:layout-menu-btn: 'Layout: Both sides'
 expect: rect:mode-board: None
 expect: rect:focus: [{any}]
 --- before

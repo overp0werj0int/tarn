@@ -1,9 +1,11 @@
-Unified mode & layout popover stays open when picking Preview or Board, swaps contextual layout tiles, closes on digit or tile layout pick, and immediately updates the titlebar pill and front matter.
+Split mode | layout pill lets the left half switch modes independently (closing on pick) and the right half open the contextual layout selector (swapping cleanly from an open mode menu, closing on digit or tile pick, and updating front matter).
 state: {"mode": "source", "right_open": false}
-events: tap:mode-menu-btn@0.2 tap:mode-preview@0.5 key:2@0.8 tap:mode-menu-btn@1.1 tap:mode-board@1.4 key:2@1.7 key:s+cmd@2.1
+events: tap:mode-menu-btn@0.2 tap:mode-preview@0.45 tap:layout-menu-btn@0.7 key:2@0.95 tap:mode-menu-btn@1.2 tap:mode-board@1.45 tap:mode-menu-btn@1.7 tap:layout-menu-btn@1.95 key:2@2.2 key:s+cmd@2.5
+at: 2.8
 expect: rect:layouts: None
 expect: state:mode: "board"
-expect: label:mode-menu-btn: 'Display mode: Board · Dense'
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Dense'
 expect: rect:mode-pill-sep: [{any}]
 --- before
 ---

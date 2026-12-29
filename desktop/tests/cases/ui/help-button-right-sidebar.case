@@ -1,11 +1,12 @@
-The Show shortcuts button lives in the bottom-right corner of the right sidebar (aligned symmetrically with all four window corners: toggle-left, outline-filter-btn, foot-tags, foot-settings) and opens the Help sheet when clicked.
+The Show shortcuts button lives in the bottom-right corner of the right sidebar and Settings lives in the bottom-left corner of the left sidebar (aligned symmetrically with all four window corners: toggle-left, outline-filter-btn, foot-settings, help; foot-tags and foot-trash are removed).
 note: Note.md
 state: {"mode": "preview", "left_open": true, "right_open": true}
 events: hover:500,400@0.2
 expect: rect:toggle-left: [16.0, 16.5, 24.0, 24.0]
 expect: rect:outline-filter-btn: [1240.0, 16.5, 24.0, 24.0]
-expect: rect:foot-tags: [16.0, 759.5, 24.0, 24.0]
-expect: rect:foot-settings: [208.0, 759.5, 24.0, 24.0]
+expect: rect:foot-tags: None
+expect: rect:foot-trash: None
+expect: rect:foot-settings: [16.0, 759.5, 24.0, 24.0]
 expect: rect:help: [1240.0, 759.5, 24.0, 24.0]
 expect: label:help: 'Show shortcuts'
 --- before

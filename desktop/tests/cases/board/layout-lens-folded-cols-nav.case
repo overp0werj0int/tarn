@@ -1,7 +1,8 @@
 In Lens layout, columns previously folded in Columns mode (or after pressing f on a Lens header) stay open for navigation so Down enters and walks the 4th and 5th columns' cards (proven by toggling tasks on disk), and the column context menu omits Fold column.
 state: {"mode": "board", "left_open": false, "right_open": false}
-events: key:Up@0.1 key:Right@0.2 key:Right@0.3 key:Right@0.4 key:f@0.5 key:Right@0.6 key:f@0.7 key:Right@0.8 key:f@0.9 tap:mode-menu-btn@1.1 tap:layout-lens@1.3 key:Left@1.5 key:Left@1.7 key:f@1.85 key:Down@2.05 key:Down@2.25 key:x@2.45 key:Right@2.65 key:Right@2.85 key:Down@3.05 key:x@3.25 key:s+cmd@3.45 rtap:board-head-host:6095504635218707144@3.65
-expect: label:mode-menu-btn: 'Display mode: Board · Lens'
+events: key:Up@0.1 key:Right@0.2 key:Right@0.3 key:Right@0.4 key:f@0.5 key:Right@0.6 key:f@0.7 key:Right@0.8 key:f@0.9 tap:layout-menu-btn@1.1 tap:layout-lens@1.3 key:Left@1.5 key:Left@1.7 key:f@1.85 key:Down@2.05 key:Down@2.25 key:x@2.45 key:Right@2.65 key:Right@2.85 key:Down@3.05 key:x@3.25 key:s+cmd@3.45 rtap:board-head-host:6095504635218707144@3.65
+expect: label:mode-menu-btn: 'Display mode: Board'
+expect: label:layout-menu-btn: 'Layout: Lens'
 expect: rect:board-lens-focus:6095504635218707144: present
 expect: rect:menu-board-col-add: present
 expect: rect:menu-board-col-fold: None

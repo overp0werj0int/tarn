@@ -822,7 +822,21 @@ impl App {
             return true;
         }
         if self.active.is_some() {
-            self.show_mode(crate::app::Mode::Preview, tx);
+            let target = if self.mode == Mode::Edit {
+                let ret = self
+                    .active
+                    .as_deref()
+                    .and_then(|rel| self.wysiwym.return_mode.remove(rel))
+                    .unwrap_or(Mode::Preview);
+                if ret == Mode::Board && !self.active_is_kanban() {
+                    Mode::Preview
+                } else {
+                    ret
+                }
+            } else {
+                Mode::Preview
+            };
+            self.show_mode(target, tx);
             return true;
         }
         if self.focus {

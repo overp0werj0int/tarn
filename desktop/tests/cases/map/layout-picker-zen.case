@@ -1,10 +1,12 @@
 In zen mode the picker hangs under the pill's Layout button the same way: its right edge is the button's.
 note: Trip.md
 state: {"mode": "map", "right_open": true}
-events: key:.+cmd@0.8 hover:640,20@1.4 tap:mode-menu-btn@1.8
+events: key:.+cmd@0.8 hover:640,20@1.4 tap:layout-menu-btn@1.8
 at: 2.4
-expect: rect:mode-menu-btn: [{any}, {any}, {any}, 24.0]
+expect: rect:layout-menu-btn: [{any}, {any}, {any}, 24.0]
 expect: rect:layouts: [{any}]
+expect: rect:layout-tiles: [{any}]
+expect: rect:mode-menu: None
 --- before
 # Trip
 

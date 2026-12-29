@@ -36,9 +36,8 @@ const TAB_MIN_W: f32 = 108.0;
 const TAB_EXPAND_MAX_W: f32 = 440.0;
 /// Height of the active pill tab and rail pill (`24 pt` = `size::CONTROL_BAR`, matching `mode-menu-btn`).
 const TAB_H: f32 = size::CONTROL_BAR;
-/// Fixed width of the centered folder/note separator slot (`/` at rest, `|` on hover) so the note
-/// title never shifts horizontally on hover when the folder is not truncated.
-const SEP_SLOT_W: f32 = 10.0;
+/// Fixed width of the centered `|` folder/note separator slot.
+const SEP_SLOT_W: f32 = 6.0;
 
 /// Rail line dimensions (proportioned for the 24 pt borderless rail pill).
 const RAIL_LINE_W: f32 = 2.5;
@@ -340,30 +339,14 @@ pub(super) fn tab_bar(v: V) -> El {
     strip
 }
 
-/// Fixed-width centered separator slot between folder and note name (`/` at rest, `|` on hover)
-/// so the note title stays pixel-aligned when the folder is not truncated.
-fn tab_sep_slot(p: &Pal, key: String, is_expanded: bool) -> El {
-    let quiet = Roles::panel(p);
-    let fade = motion::hover_fade();
-    el().key(key)
+/// Fixed-width centered `|` separator between folder and note name.
+fn tab_sep_slot(p: &Pal, key: String) -> El {
+    row()
+        .key(key)
         .size(SEP_SLOT_W, size::CONTROL_BAR)
+        .center()
         .inert()
-        .child(
-            row()
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .center()
-                .opacity(if is_expanded { 0.0 } else { 1.0 })
-                .opacity_motion(fade)
-                .child(label("/", styles::control(), quiet.faint)),
-        )
-        .child(
-            row()
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .center()
-                .opacity(if is_expanded { 1.0 } else { 0.0 })
-                .opacity_motion(fade)
-                .child(bar_sep(p, "tab-sep-line", 12.0)),
-        )
+        .child(bar_sep(p, "tab-sep-line", 12.0).fill(Roles::panel(p).hairline))
 }
 
 /// Single active pill tab with ONE stable child structure at rest and on hover:
@@ -379,7 +362,6 @@ fn active_tab_pill(
 ) -> El {
     let p = v.p;
     let s = v.s;
-    let c = Roles::new(p);
     let quiet = Roles::panel(p);
     let note_mode = s.note_mode();
     let zen = v.focus();
@@ -469,13 +451,9 @@ fn active_tab_pill(
     // 1. Copy button (fixed left anchor).
     inner = inner.child(copy_btn);
 
-    // 2. Folder segment + fixed-width centered separator slot.
+    // 2. Folder segment + fixed-width centered `|` separator.
     if !meta.tab_folder.is_empty() {
-        let folder_ink = if is_expanded {
-            folder_color(s, &c, &meta.folder_key, meta.is_views, pill_bg_opaque, 4.5)
-        } else {
-            quiet.faint
-        };
+        let folder_ink = quiet.faint;
         let folder_el = if !note_mode
             && let (Some(dir), Shelved::Tab(rel)) = (&meta.reveal_dir, tab)
         {
@@ -509,7 +487,7 @@ fn active_tab_pill(
         };
         inner = inner
             .child(folder_el)
-            .child(tab_sep_slot(p, format!("tab-sep-folder:{}", tab.key()), is_expanded));
+            .child(tab_sep_slot(p, format!("tab-sep-folder:{}", tab.key())));
     }
 
     // 3. Nested canvas ancestor buttons when stepped inside a sub-canvas.
@@ -525,14 +503,14 @@ fn active_tab_pill(
                         .on_press(move |s: &mut App, tx: &mut Tx| s.canvas_leave_nested(Some(depth), tx))
                         .no_window_drag(),
                 )
-                .child(tab_sep_slot(p, format!("tab-sep-anc-{depth}"), is_expanded));
+                .child(tab_sep_slot(p, format!("tab-sep-anc-{depth}")));
         }
     }
 
     // 4. Note name target (or inline rename input).
     let name_el = if let Some(edit) = &s.renaming {
         inline_rename_field(p, edit, matches!(tab, Shelved::Canvas(_)))
-    } else if !note_mode && !matches!(tab, Shelved::Attachments) {
+    } else if !note_mode && !matches!(tab, Shelved::Attachments | Shelved::Trash) {
         Button::ghost(p, "crumb-file", shown_name)
             .sm()
             .medium()
@@ -658,11 +636,7 @@ fn inline_rename_field(p: &Pal, edit: &TextEdit, is_canvas: bool) -> El {
                     if ev.key == Key::Tab && !crate::focus::chord(ev) {
                         s.commit_rename_inline();
                         let next = if ev.mods.shift {
-                            if s.docked().0 {
-                                if s.note_mode() { "foot-settings" } else { "foot-tags" }
-                            } else {
-                                "toggle-left"
-                            }
+                            if s.docked().0 { "foot-settings" } else { "toggle-left" }
                         } else {
                             "tabs-menu-btn"
                         };
@@ -1190,6 +1164,7 @@ fn preview_content(v: V, tab: &Shelved, inner_w: f32, inner_h: f32) -> El {
             s.note_unlocked(rel).hash(&mut h);
             text_str.hash(&mut h);
             s.settings().size.hash(&mut h);
+            s.settings().preview_size.hash(&mut h);
             s.settings().font.hash(&mut h);
             s.settings().code_font.hash(&mut h);
             let host_key = format!("tab-preview-host:{rel}");
@@ -1219,6 +1194,18 @@ fn preview_content(v: V, tab: &Shelved, inner_w: f32, inner_h: f32) -> El {
             let att_v = V { vw: PREVIEW_VIRTUAL_W, vh: PREVIEW_VIRTUAL_H, ..v };
             let rendered = super::attachments::gallery(att_v);
             s.attachments.grid_cols.set(saved_cols);
+            let scale = (inner_w / PREVIEW_VIRTUAL_W).min(inner_h / PREVIEW_VIRTUAL_H);
+            el().size(PREVIEW_VIRTUAL_W, PREVIEW_VIRTUAL_H)
+                .scale(scale)
+                .origin(0.0, 0.0)
+                .inert()
+                .child(rendered)
+        }
+        Shelved::Trash => {
+            let saved_cols = s.trash.grid_cols.get();
+            let trash_v = V { vw: PREVIEW_VIRTUAL_W, vh: PREVIEW_VIRTUAL_H, ..v };
+            let rendered = super::trash::gallery(trash_v);
+            s.trash.grid_cols.set(saved_cols);
             let scale = (inner_w / PREVIEW_VIRTUAL_W).min(inner_h / PREVIEW_VIRTUAL_H);
             el().size(PREVIEW_VIRTUAL_W, PREVIEW_VIRTUAL_H)
                 .scale(scale)

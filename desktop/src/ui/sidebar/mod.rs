@@ -1,9 +1,9 @@
 //! The left sidebar (`docs/reader-writer/behavior/sidebar.md`): the 40 pt header with the window
 //! corner's room, vault switcher, search toggle and "+", the collapsible search bar directly under
-//! the header when active, the elevated Open card over the vault (or search's results, or the
-//! tags), and the footer with the tags, trash, sync and settings buttons. In Note mode the shelf
-//! and a footer with the settings button alone (SB-119). One builder serves the docked sidebar and
-//! the drawer.
+//! the header when active, the vault tree (with the special Trash folder always last) or search
+//! results, and the footer with Settings in the bottom-left corner and ambient sync status in the
+//! middle when configured. In Note mode the shelf and a footer with the settings button alone
+//! (SB-119). One builder serves the docked sidebar and the drawer.
 
 mod parts;
 mod results;
@@ -19,7 +19,7 @@ use rune::{El, Key, KeyEvent, Mods, Tx, col, el, icon, row, text, text_input};
 use super::V;
 use super::panel;
 use super::styles::{medium, nav};
-use super::icons::{CHEVRON_DOWN, CIRCLE_DASHED, GEAR, PLUS, SEARCH, TAG, TRASH};
+use super::icons::{CHEVRON_DOWN, CIRCLE_DASHED, GEAR, PLUS, SEARCH};
 use super::components::{Hint, Button, ButtonVariant, IconButton, IconButtonSize, InputSize, SearchField, ToggleKind, panel_scroll, status_dot};
 use super::tokens::{Zone, border};
 use crate::app::App;
@@ -331,35 +331,20 @@ pub(super) fn kbd(v: V, k: String) -> El {
     super::components::kbd(v.p, k)
 }
 
-/// The footer: the tags button on the left, ambient sync status in the middle when configured,
-/// and the settings button on the right (SB-78). Note mode has no tags or sync.
+/// The footer: the settings gear in the bottom-left corner, ambient sync status in the middle
+/// when configured, and the New canvas icon on the right when no `Canvases/` folder exists yet
+/// (SB-78). Note mode has only the settings button in the bottom-left corner.
 fn foot(v: V) -> El {
     let p = v.p;
     let s = v.s;
-    // The tags show as the search for "#" (SB-74, SB-75).
-    let tags = (!s.note_mode()).then(|| {
-        let on = s.query.text.trim_start().starts_with('#');
-        IconButton::new(p, "foot-tags", &TAG, "Tags")
-            .size(IconButtonSize::Sm)
-            .zone(Zone::Panel)
-            .toggle(ToggleKind::Switch(on))
-            .focus_stop()
-            .keeps_text_selection()
-            .on_press(|s: &mut App, tx| s.toggle_tags(tx))
-    });
-    let trash = (!s.note_mode()).then(|| {
-        let count = s.trash_entries.len();
-        let on = s.layer_is(crate::layer::Kind::Trash);
-        let tip = if count > 0 { format!("Trash ({count})") } else { "Trash".to_string() };
-        IconButton::new(p, "foot-trash", &TRASH, tip)
-            .size(IconButtonSize::Sm)
-            .zone(Zone::Panel)
-            .toggle(ToggleKind::PanelActive(on))
-            .aria_label("Trash")
-            .focus_stop()
-            .keeps_text_selection()
-            .on_press(|s: &mut App, tx| s.open_trash(tx))
-    });
+    let settings_tip = s.keymap.tip("Settings", "app.settings");
+    let settings = IconButton::new(p, "foot-settings", &GEAR, settings_tip)
+        .size(IconButtonSize::Sm)
+        .zone(Zone::Panel)
+        .aria_label("Settings")
+        .focus_stop()
+        .keeps_text_selection()
+        .on_press(|s: &mut App, tx| s.open_settings(tx));
     let middle = match s.sync_label() {
         Some((lbl, busy, failed)) => {
             let dot = if failed { p.err } else if busy { p.acc } else { p.mute };
@@ -406,14 +391,6 @@ fn foot(v: V) -> El {
             .on_press(|s: &mut App, tx| s.new_canvas(None, tx))
             .tab_index(-1)
     });
-    let settings_tip = s.keymap.tip("Settings", "app.settings");
-    let settings = IconButton::new(p, "foot-settings", &GEAR, settings_tip)
-        .size(IconButtonSize::Sm)
-        .zone(Zone::Panel)
-        .aria_label("Settings")
-        .focus_stop()
-        .keeps_text_selection()
-        .on_press(|s: &mut App, tx| s.open_settings(tx));
     row()
         .key("side-foot")
         .w_full()
@@ -424,9 +401,7 @@ fn foot(v: V) -> El {
         .role("toolbar")
         .label("Sidebar footer")
         .focus_group()
-        .children(tags)
-        .children(trash)
-        .children(new_canvas)
-        .child(middle)
         .child(settings)
+        .child(middle)
+        .children(new_canvas)
 }

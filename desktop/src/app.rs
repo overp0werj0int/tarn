@@ -232,15 +232,18 @@ pub enum TabKind {
     Canvas(String),
     /// The live Attachments Gallery Tab for `attachments/`.
     Attachments,
+    /// The Trash special folder tab for `.trash/`.
+    Trash,
 }
 
 /// A tab of the Open shelf: a note of the open folder, a canvas, the vault's Attachments Gallery Tab,
-/// or in Note mode a note opened as a file.
+/// the Trash special folder tab, or in Note mode a note opened as a file.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Shelved {
     Tab(String),
     Canvas(String),
     Attachments,
+    Trash,
     File(PathBuf),
 }
 
@@ -250,6 +253,7 @@ impl Shelved {
         match self {
             Shelved::Tab(p) | Shelved::Canvas(p) => crate::folders::row_key("tab", p),
             Shelved::Attachments => "tab:attachments".to_string(),
+            Shelved::Trash => "tab:trash".to_string(),
             Shelved::File(f) => crate::folders::row_key("note", &f.to_string_lossy()),
         }
     }
@@ -658,6 +662,8 @@ pub struct App {
     pub images: crate::images::Images,
     /// Attachments Gallery Tab state and cached folder/backlink inventory (`P-ATT-01`).
     pub attachments: crate::attachments::AttachmentsState,
+    /// Trash special folder gallery state and cached preview cards.
+    pub trash: crate::trash::TrashState,
     /// Files are dragged over the note.
     pub drop_over: bool,
     /// The Settings switch whose target the pointer is in, by key (`components::switch`).
@@ -683,8 +689,9 @@ pub struct App {
     pub map: crate::map_app::MapState,
     /// Board mode's state: hold/drag, layout rects, scroll offsets (`crate::board_app`).
     pub board: crate::board_app::BoardState,
-    /// Right and bottom edges of the titlebar `mode-menu-btn` pill, anchoring the unified
-    /// `Layer::Layouts` popover directly below it.
+    /// Left, right, and bottom edges of the titlebar split mode/layout pill, anchoring the
+    /// mode menu (`LayoutsPane::Mode`) and layout selector (`LayoutsPane::Layout`) directly below.
+    pub(crate) mode_button_left: f32,
     pub(crate) layout_button_right: f32,
     pub(crate) layout_button_bottom: f32,
     /// Note mode's Open list: the notes opened as files, by full path, in order. Each is a
@@ -985,6 +992,7 @@ pub fn init() -> App {
         sync: Default::default(),
         images: Default::default(),
         attachments: Default::default(),
+        trash: Default::default(),
         drop_over: false,
         hover_switch: None,
         unlocked: HashMap::new(),
@@ -1003,6 +1011,7 @@ pub fn init() -> App {
         wysiwym: Default::default(),
         map: Default::default(),
         board: Default::default(),
+        mode_button_left: 0.0,
         layout_button_right: 0.0,
         layout_button_bottom: 0.0,
         tab_gen: 0,
@@ -1399,7 +1408,7 @@ impl App {
         changed |= self.poll_lock(t, tx);
         changed |= self.poll_map_paste(t, tx);
         changed |= self.poll_auto_lock(t, tx);
-        changed |= self.poll_trash(t, tx);
+        changed |= self.poll_trash(tx);
         changed |= self.poll_attachments(tx);
         changed |= self.poll_sync(t, tx);
         changed |= self.images.poll();
@@ -2369,6 +2378,7 @@ impl App {
         let path = match t {
             Shelved::Tab(p) | Shelved::Canvas(p) => self.vault.as_ref().map(|v| v.path.join(p)),
             Shelved::Attachments => self.vault.as_ref().map(|v| v.path.join(crate::images::ATTACHMENTS)),
+            Shelved::Trash => self.vault.as_ref().map(|v| v.path.join(crate::folders::TRASH_DIR)),
             Shelved::File(f) => Some(f.clone()),
         };
         let Some(path) = path else { return };
@@ -2412,6 +2422,19 @@ impl App {
                     self.open_attachments(tx);
                 }
                 let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != att).cloned().collect();
+                for o in others {
+                    self.close_tab(&o);
+                }
+            }
+            Shelved::Trash => {
+                let tr = crate::trash::TRASH_TAB;
+                if !self.tabs.iter().any(|t| t == tr) {
+                    return;
+                }
+                if self.active.as_deref() != Some(tr) {
+                    self.open_trash(tx);
+                }
+                let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != tr).cloned().collect();
                 for o in others {
                     self.close_tab(&o);
                 }
@@ -2622,6 +2645,7 @@ impl App {
         self.deleted = None;
         self.notice_open = None;
         self.trash_entries.clear();
+        self.trash.reset();
         // Paths name notes only within one vault: a note unlocked in the last one locks again.
         self.unlocked.clear();
         self.rebuild_names();
@@ -3053,6 +3077,7 @@ impl App {
             self.wysiwym.active = None;
         }
         self.wysiwym.remembered_line.remove(p);
+        self.wysiwym.return_mode.remove(p);
         self.drop_map(p);
         self.board.expanded.remove(p);
         self.reader.fm_expanded.remove(p);
@@ -3097,6 +3122,10 @@ impl App {
                 self.open_attachments(tx);
                 return;
             }
+            if p == crate::trash::TRASH_TAB && !self.tabs.contains(&p) {
+                self.open_trash(tx);
+                return;
+            }
             if crate::canvas::is_canvas(&p) && self.canvases().contains_key(&p) && !self.tabs.contains(&p) {
                 self.open_canvas(&p, tx);
                 return;
@@ -3130,6 +3159,8 @@ impl App {
             .filter_map(|t| {
                 if t == crate::attachments::ATTACHMENTS_TAB {
                     Some(Shelved::Attachments)
+                } else if t == crate::trash::TRASH_TAB {
+                    Some(Shelved::Trash)
                 } else if crate::canvas::is_canvas(t) && self.canvases().contains_key(t) {
                     Some(Shelved::Canvas(t.clone()))
                 } else if self.files().contains_key(t) {
@@ -3164,6 +3195,8 @@ impl App {
         }
         if a == crate::attachments::ATTACHMENTS_TAB {
             Some(Shelved::Attachments)
+        } else if a == crate::trash::TRASH_TAB {
+            Some(Shelved::Trash)
         } else if crate::canvas::is_canvas(a) {
             Some(Shelved::Canvas(a.clone()))
         } else {
@@ -3176,6 +3209,7 @@ impl App {
         match t {
             Shelved::Tab(p) | Shelved::Canvas(p) => self.close_tab(p),
             Shelved::Attachments => self.close_tab(crate::attachments::ATTACHMENTS_TAB),
+            Shelved::Trash => self.close_tab(crate::trash::TRASH_TAB),
             Shelved::File(f) => self.close_note(f),
         }
     }
@@ -3188,6 +3222,7 @@ impl App {
                 Shelved::Tab(p) => self.open_file(p, None, tx),
                 Shelved::Canvas(p) => self.open_canvas(p, tx),
                 Shelved::Attachments => self.open_attachments(tx),
+                Shelved::Trash => self.open_trash(tx),
                 Shelved::File(f) => {
                     self.open_note(f);
                 }
@@ -3262,7 +3297,7 @@ impl App {
                     .get(path)
                     .is_some_and(|pk| pk.unlocked.is_none() && crate::lock::is_locked(&pk.text))
             }
-            Shelved::Canvas(_) | Shelved::Attachments => false,
+            Shelved::Canvas(_) | Shelved::Attachments | Shelved::Trash => false,
         }
     }
 
@@ -3297,7 +3332,7 @@ impl App {
                 }
                 None
             }
-            Shelved::Canvas(_) | Shelved::Attachments => None,
+            Shelved::Canvas(_) | Shelved::Attachments | Shelved::Trash => None,
         }
     }
 
@@ -3378,6 +3413,7 @@ impl App {
             match s {
                 Shelved::Tab(p) | Shelved::Canvas(p) => Some(p.as_str()),
                 Shelved::Attachments => Some(crate::attachments::ATTACHMENTS_TAB),
+                Shelved::Trash => Some(crate::trash::TRASH_TAB),
                 Shelved::File(_) => None,
             }
         }
@@ -3426,6 +3462,9 @@ impl App {
     pub fn toggle_folder(&mut self, p: &str) {
         if !self.expanded.remove(p) {
             self.expanded.insert(p.to_string());
+            if p == crate::folders::TRASH_DIR {
+                self.refresh_trash();
+            }
         }
         self.persist_later();
     }
@@ -3504,15 +3543,6 @@ impl App {
         }
     }
 
-    /// Opens the browseable Trash recovery modal (`Layer::Trash`) in folder mode.
-    pub fn open_trash(&mut self, tx: &mut Tx) {
-        if self.refuse_in_note_mode() || !self.folder_open() {
-            return;
-        }
-        self.refresh_trash();
-        self.open_layer(Layer::Trash(crate::layer::TrashModal::default()), tx);
-    }
-
     /// Navigates back to the previously visited note (`Alt+Left`, `app.nav-back`).
     pub fn nav_back(&mut self, tx: &mut Tx) {
         while let Some(target) = self.nav_back.pop() {
@@ -3552,175 +3582,44 @@ impl App {
     }
 
     /// Restores a trashed note or folder out of `.trash/` on the `Writer` thread.
-    /// Keeps `trash-dialog` open while other items or inline undo rows remain in `.trash`.
     pub fn restore_trash(&mut self, trash_name: &str, _tx: &mut Tx) {
         if self.refuse_in_note_mode() {
             return;
         }
         let Some(root) = self.vault.as_ref().map(|v| v.path.clone()) else { return };
-        let slot = self.trash_entries.iter().position(|e| e.name == trash_name).unwrap_or(0);
-        if let Some(Layer::Trash(m)) = self.layers.iter_mut().find_map(|o| matches!(o.layer, Layer::Trash(_)).then_some(&mut o.layer)) {
-            m.armed_empty = false;
-            m.armed_delete = None;
-            m.armed_at = None;
-            m.pending_slots.insert(trash_name.to_string(), slot);
-        }
         self.writer.send(Op::RestoreTrash { root, trash_name: trash_name.to_string() });
     }
 
-    /// Two-step armed permanent delete for a single entry inside `Layer::Trash`.
-    pub fn delete_trash_item_press(&mut self, trash_name: &str, tx: &mut Tx) {
-        if self.refuse_in_note_mode() {
-            return;
-        }
-        let lapse = std::time::Duration::from_secs(crate::motion::ARMED_LAPSE_SECS);
-        let slot = self.trash_entries.iter().position(|e| e.name == trash_name).unwrap_or(0);
-        let armed = self.layers.iter_mut().find_map(|o| match &mut o.layer {
-            Layer::Trash(m) => {
-                let fresh = m.armed_at.is_some_and(|t| t.elapsed() < lapse);
-                m.armed_empty = false;
-                if fresh && m.armed_delete.as_deref() == Some(trash_name) {
-                    m.armed_delete = None;
-                    m.armed_at = None;
-                    m.pending_slots.insert(trash_name.to_string(), slot);
-                    Some(true)
-                } else {
-                    m.armed_delete = Some(trash_name.to_string());
-                    m.armed_at = Some(std::time::Instant::now());
-                    tx.wake_after(lapse);
-                    Some(false)
-                }
-            }
-            _ => None,
-        });
-        if armed == Some(true)
-            && let Some(root) = self.vault.as_ref().map(|v| v.path.clone())
-        {
-            self.writer.send(Op::DeleteTrashItem { root, trash_name: trash_name.to_string() });
-            self.toast("Deleted permanently", tx);
-        }
-    }
-
-    /// Reverses a `4 s` inline draining `UndoRow` inside `Layer::Trash` (`P-MOT-05`).
-    pub fn undo_trash_row(&mut self, undo_id: u64, _tx: &mut Tx) {
+    /// Permanently deletes a single entry inside `<vault>/.trash/` from the Trash folder menu.
+    pub fn delete_trash_item_now(&mut self, trash_name: &str, tx: &mut Tx) {
         if self.refuse_in_note_mode() {
             return;
         }
         let Some(root) = self.vault.as_ref().map(|v| v.path.clone()) else { return };
-        let row = self.layers.iter_mut().find_map(|o| match &mut o.layer {
-            Layer::Trash(m) => {
-                let pos = m.undo_rows.iter().position(|u| u.id == undo_id)?;
-                Some(m.undo_rows.remove(pos))
-            }
-            _ => None,
-        });
-        let Some(row) = row else { return };
-        match row.kind {
-            crate::layer::TrashUndoKind::Restored { dest_rel, is_dir } => {
-                if is_dir {
-                    self.remove_folder(&dest_rel);
-                } else {
-                    self.flush_notes();
-                    self.unlocked.remove(&dest_rel);
-                    self.disk_sync.remove(&dest_rel);
-                    if let Some(v) = &mut self.vault {
-                        v.take(&dest_rel);
-                        v.remove_times(&dest_rel);
-                    }
-                    self.writer.send(Op::Delete { root, rel: dest_rel.clone() });
-                    self.recent.retain(|x| x != &dest_rel);
-                    self.pinned.retain(|x| x != &dest_rel);
-                    self.close_tab(&dest_rel);
-                    self.rebuild_names();
-                    self.invalidate_attachments();
-                    self.images.forget_index();
-                    self.refresh_trash();
-                }
-                self.sync_after_save();
-            }
-            crate::layer::TrashUndoKind::Deleted(backup) => {
-                self.writer.send(Op::PutBackInTrash { root, backup });
-            }
-        }
+        self.writer.send(Op::DeleteTrashItem { root, trash_name: trash_name.to_string() });
+        self.toast("Deleted permanently", tx);
     }
 
-    /// Armed two-step Empty Trash action inside `Layer::Trash`.
-    pub fn empty_trash_press(&mut self, tx: &mut Tx) {
+    /// Permanently deletes every entry inside `<vault>/.trash/` from the Trash folder menu.
+    pub fn empty_trash_now(&mut self, tx: &mut Tx) {
         if self.refuse_in_note_mode() || self.trash_entries.is_empty() {
             return;
         }
-        let lapse = std::time::Duration::from_secs(crate::motion::ARMED_LAPSE_SECS);
-        let armed = self.layers.iter_mut().find_map(|o| match &mut o.layer {
-            Layer::Trash(m) => {
-                let fresh = m.armed_at.is_some_and(|t| t.elapsed() < lapse);
-                m.armed_delete = None;
-                if fresh && m.armed_empty {
-                    m.armed_empty = false;
-                    m.armed_at = None;
-                    m.undo_rows.clear();
-                    m.pending_slots.clear();
-                    Some(true)
-                } else {
-                    m.armed_empty = true;
-                    m.armed_at = Some(std::time::Instant::now());
-                    tx.wake_after(lapse);
-                    Some(false)
-                }
-            }
-            _ => None,
-        });
-        if armed == Some(true)
-            && let Some(root) = self.vault.as_ref().map(|v| v.path.clone())
-        {
-            self.deleted = None;
-            self.writer.send(Op::EmptyTrash { root });
-            self.toast("Emptied trash", tx);
-        }
+        let Some(root) = self.vault.as_ref().map(|v| v.path.clone()) else { return };
+        self.deleted = None;
+        self.writer.send(Op::EmptyTrash { root });
+        self.toast("Emptied trash", tx);
     }
 
-    /// Drains completed trash scans/restores/empties from the `Writer` thread, disarms expired
-    /// Trash delete confirmations (`IX-05`), and ticks `4 s` inline draining `UndoRow`s (`P-MOT-05`).
-    fn poll_trash(&mut self, now_t: f64, tx: &mut Tx) -> bool {
+    /// Drains completed trash scans, restores, deletes, and empties from the `Writer` thread.
+    fn poll_trash(&mut self, tx: &mut Tx) -> bool {
         let mut changed = false;
-        let lapse = std::time::Duration::from_secs(crate::motion::ARMED_LAPSE_SECS);
-        for o in &mut self.layers {
-            if let Layer::Trash(m) = &mut o.layer {
-                if let Some(t) = m.armed_at
-                    && t.elapsed() >= lapse
-                {
-                    m.armed_empty = false;
-                    m.armed_delete = None;
-                    m.armed_at = None;
-                    changed = true;
-                }
-                let before = m.undo_rows.len();
-                m.undo_rows.retain(|u| now_t - u.started_at < crate::motion::INLINE_UNDO_SECS);
-                if m.undo_rows.len() != before {
-                    changed = true;
-                }
-                if !m.undo_rows.is_empty() {
-                    if crate::motion::reduced() {
-                        let min_left = m
-                            .undo_rows
-                            .iter()
-                            .map(|u| (u.started_at + crate::motion::INLINE_UNDO_SECS - now_t).max(0.01))
-                            .fold(f64::INFINITY, f64::min);
-                        if min_left.is_finite() {
-                            tx.wake_after(Duration::from_secs_f64(min_left));
-                        }
-                    } else {
-                        tx.wake_after(Duration::from_millis(33));
-                        changed = true;
-                    }
-                }
-            }
-        }
         let events: Vec<crate::vault::TrashEvent> = match self.writer.trash_events.lock() {
             Ok(mut q) => std::mem::take(&mut *q),
-            Err(_) => return changed,
+            Err(_) => return false,
         };
         if events.is_empty() {
-            return changed;
+            return false;
         }
         for ev in events {
             let cur_root = self.vault.as_ref().filter(|v| v.scope == Scope::Folder).map(|v| v.path.clone());
@@ -3728,16 +3627,18 @@ impl App {
                 crate::vault::TrashEvent::Listed { root, entries } => {
                     if cur_root.as_ref() == Some(&root) && self.trash_entries != entries {
                         self.trash_entries = entries;
+                        self.trash.invalidate();
+                        self.trash_sync_selection();
                         self.invalidate_attachments();
                         changed = true;
                     }
                 }
                 crate::vault::TrashEvent::Restored {
                     root,
-                    trash_name,
+                    trash_name: _,
                     original_rel,
-                    dest_rel,
-                    is_dir,
+                    dest_rel: _,
+                    is_dir: _,
                     label,
                     files,
                     folders,
@@ -3787,38 +3688,13 @@ impl App {
                         }
                     }
                     self.trash_entries = entries;
-                    let mut pushed_inline = false;
-                    for o in &mut self.layers {
-                        if let Layer::Trash(m) = &mut o.layer {
-                            let slot = m.pending_slots.remove(&trash_name).unwrap_or(0);
-                            m.next_undo_id += 1;
-                            let id = m.next_undo_id;
-                            m.undo_rows.push(crate::layer::TrashUndoRow {
-                                id,
-                                display: label.clone(),
-                                slot,
-                                started_at: now_t,
-                                kind: crate::layer::TrashUndoKind::Restored { dest_rel: dest_rel.clone(), is_dir },
-                            });
-                            pushed_inline = true;
-                        }
-                    }
-                    if pushed_inline {
-                        if crate::motion::reduced() {
-                            tx.wake_after(Duration::from_secs_f64(crate::motion::INLINE_UNDO_SECS));
-                        } else {
-                            tx.wake_after(Duration::from_millis(33));
-                        }
-                    }
+                    self.trash.invalidate();
+                    self.trash_sync_selection();
                     self.rebuild_names();
                     self.invalidate_attachments();
                     self.images.forget_index();
-                    let stay_open = (!self.trash_entries.is_empty() || pushed_inline) && self.layer_is(crate::layer::Kind::Trash);
-                    if !stay_open {
-                        if self.layer_is(crate::layer::Kind::Trash) {
-                            self.close_layer(tx);
-                        }
-                        if let Some(rel) = open_rel {
+                    if let Some(rel) = open_rel {
+                        if !self.is_trash_tab() {
                             if crate::canvas::is_canvas(&rel) {
                                 self.open_canvas(&rel, tx);
                             } else if !self.is_canvas_tab() {
@@ -3830,35 +3706,11 @@ impl App {
                     self.sync_after_save();
                     changed = true;
                 }
-                crate::vault::TrashEvent::ItemDeleted { root, trash_name, entries, backup } => {
+                crate::vault::TrashEvent::ItemDeleted { root, trash_name: _, entries, backup: _ } => {
                     if cur_root.as_ref() == Some(&root) {
                         self.trash_entries = entries;
-                        if let Some(backup) = backup {
-                            let display = if backup.is_dir {
-                                backup.original_rel.rsplit('/').next().unwrap_or(&backup.trash_name).to_string()
-                            } else {
-                                md::base(&backup.original_rel).to_string()
-                            };
-                            for o in &mut self.layers {
-                                if let Layer::Trash(m) = &mut o.layer {
-                                    let slot = m.pending_slots.remove(&trash_name).unwrap_or(0);
-                                    m.next_undo_id += 1;
-                                    let id = m.next_undo_id;
-                                    m.undo_rows.push(crate::layer::TrashUndoRow {
-                                        id,
-                                        display: display.clone(),
-                                        slot,
-                                        started_at: now_t,
-                                        kind: crate::layer::TrashUndoKind::Deleted(backup.clone()),
-                                    });
-                                    if crate::motion::reduced() {
-                                        tx.wake_after(Duration::from_secs_f64(crate::motion::INLINE_UNDO_SECS));
-                                    } else {
-                                        tx.wake_after(Duration::from_millis(33));
-                                    }
-                                }
-                            }
-                        }
+                        self.trash.invalidate();
+                        self.trash_sync_selection();
                         self.invalidate_attachments();
                         changed = true;
                     }
@@ -3866,6 +3718,8 @@ impl App {
                 crate::vault::TrashEvent::Emptied { root } => {
                     if cur_root.as_ref() == Some(&root) {
                         self.trash_entries.clear();
+                        self.trash.invalidate();
+                        self.trash_sync_selection();
                         self.invalidate_attachments();
                         changed = true;
                     }
@@ -4144,6 +3998,13 @@ impl App {
         }
         self.mode_swapped = true;
         let from_mode = self.mode;
+        if let Some(rel) = self.active.clone() {
+            if to == Mode::Edit {
+                self.wysiwym.return_mode.insert(rel, from_mode);
+            } else if from_mode == Mode::Edit {
+                self.wysiwym.return_mode.remove(&rel);
+            }
+        }
         if from_mode == Mode::Edit {
             self.wysiwym_commit_active();
         }
@@ -4192,8 +4053,14 @@ impl App {
             self.canvas_zoom_mounted_text(factor, tx);
             return;
         }
-        let size = self.settings().size;
-        self.set_text_size(up.map_or(crate::store::SIZE_DEFAULT, |up| crate::store::zoom_step(size, up)), tx);
+        if matches!(self.mode, Mode::Preview | Mode::Edit) {
+            let size = self.settings().preview_size;
+            let next = up.map_or(crate::store::PREVIEW_SIZE_DEFAULT, |up| crate::store::zoom_step(size, up));
+            self.settings_mut().preview_size = next;
+        } else {
+            let size = self.settings().size;
+            self.set_text_size(up.map_or(crate::store::SIZE_DEFAULT, |up| crate::store::zoom_step(size, up)), tx);
+        }
     }
 
     /// A new text size. A map shown lands it at once (MAP-034): Rune's layout motion would move
@@ -4913,31 +4780,6 @@ impl App {
             }
         }
         self.keys_to_note(tx);
-    }
-
-    /// The footer's tags button (SB-74, SB-75): every tag, as the search for "#", with the
-    /// keyboard in the field and the caret after it, so typing narrows them. While the tags
-    /// show it clears the field and collapses search instead.
-    pub fn toggle_tags(&mut self, tx: &mut Tx) {
-        if self.query.text.trim_start().starts_with('#') {
-            self.query = TextEdit::new("");
-            self.res_focus = None;
-            self.reset_search_busy();
-            self.search_open = false;
-            self.query.focused = false;
-            if tx.focused().is_some_and(|k| k.starts_with("res-")) {
-                tx.focus("foot-tags", true);
-            }
-            return;
-        }
-        self.search_open = true;
-        self.query = TextEdit::new("#");
-        self.res_focus = None;
-        self.reset_search_busy();
-        self.query.set_selection(1, 1);
-        self.query.focused = true;
-        self.wake_quiet_typing(true);
-        tx.focus("search", false);
     }
 
     pub fn search_tag(&mut self, tag: &str, tx: &mut Tx) {

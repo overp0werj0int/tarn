@@ -824,7 +824,7 @@ fn tab_menu(v: V, t: &crate::app::Shelved, _at: (f32, f32)) -> Vec<Entry> {
     }
     let lock_items = match t {
         crate::app::Shelved::Tab(p) => lock_menu_items(v, p),
-        crate::app::Shelved::Canvas(_) | crate::app::Shelved::Attachments => Vec::new(),
+        crate::app::Shelved::Canvas(_) | crate::app::Shelved::Attachments | crate::app::Shelved::Trash => Vec::new(),
         crate::app::Shelved::File(f) => {
             if v.s.note_path().as_deref() == Some(f.as_path())
                 && let Some(a) = v.s.active.as_deref()
@@ -884,6 +884,14 @@ fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
                 entry(Item {
                     key: Some("menu-new-canvas"),
                     ..item(&icons::CANVAS, "New canvas", Box::new(|s, tx| s.new_canvas(None, tx)))
+                }),
+            ],
+            crate::folders::FolderKind::Trash => vec![
+                entry(Item {
+                    key: Some("menu-empty-trash"),
+                    enabled: !v.s.trash_entries.is_empty(),
+                    destructive: true,
+                    ..item(&icons::TRASH, "Empty Trash", Box::new(|s, tx| s.empty_trash_now(tx)))
                 }),
             ],
             kind @ (crate::folders::FolderKind::Regular | crate::folders::FolderKind::Journal) => {
@@ -996,6 +1004,26 @@ fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
                         s.delete_canvas(&p_del);
                         s.row_deleted(tx);
                     }))
+                }),
+            ]
+        }
+        MenuOn::TrashFolder => vec![entry(Item {
+            key: Some("menu-empty-trash"),
+            enabled: !v.s.trash_entries.is_empty(),
+            destructive: true,
+            ..item(&icons::TRASH, "Empty Trash", Box::new(|s, tx| s.empty_trash_now(tx)))
+        })],
+        MenuOn::TrashItem(name) => {
+            let n_del = name.clone();
+            vec![
+                entry(Item {
+                    key: Some("menu-trash-restore"),
+                    ..item(&icons::RESET, "Restore", Box::new(move |s, tx| s.restore_trash(&name, tx)))
+                }),
+                entry(Item {
+                    key: Some("menu-trash-delete"),
+                    destructive: true,
+                    ..item(&icons::TRASH, "Delete", Box::new(move |s, tx| s.delete_trash_item_now(&n_del, tx)))
                 }),
             ]
         }

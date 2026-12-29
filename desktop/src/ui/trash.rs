@@ -1,219 +1,455 @@
-//! Browseable `.trash` recovery modal: lists deleted notes and folders with Restore and armed Empty Trash.
+//! Live Trash Special Folder view (`TabKind::Trash`, `FolderLayout::Trash`):
+//!
+//! - Responsive scrollable card grid (`col` viewport with native throw/fling and floating scroll
+//!   thumb matching Attachments and Preview): `220 pt` Canvas-style preview cards (`4:3`,
+//!   `220 × 165`) over `c.bg` with hairline border and rounded dialog corners, plus a middle-elided
+//!   title pill and quiet folder/age subtitle beneath.
+//! - Markdown notes render real scaled preview blocks (`preview::render_blocks_preview_for`),
+//!   locked notes show the sealed placeholder, canvases show miniature layouts, images show
+//!   fitted thumbnails, and folders/other files show clean typed badges.
+//! - Hovering any card reveals a top-right `mini_bar` with `Restore` and `Delete` actions.
+//! - Right-clicking any card opens `MenuOf::Tree(MenuOn::TrashItem)` with `Restore` and `Delete`.
 
-use rune::{ScrollSpec, col, el, icon, row, text};
+use std::hash::{Hash, Hasher};
+
+use rune::{Cursor, El, ScrollSpec, Shape, Transition, col, el, icon, row, text};
 
 use super::V;
-use super::components::{Button, ButtonVariant, EmptyState, UndoRow, dialog_frame, dialog_plane, drain_remaining, label};
-use super::icons::{FILE_TEXT, FOLDER, IMAGE, TRASH};
-use super::layer::Card;
-use super::styles::{self, nav, sans, scale, weight};
-use super::tokens::{Zone, radius, size, space};
+use super::components::{
+    Control, EmptyState, Highlight, IconButton, IconButtonSize, TagBadge, TagTone, mini_bar,
+    mini_button,
+};
+use super::icons::{CANVAS, FILE_TEXT, FOLDER_FILL, IMAGE, LOCK, RESET, TRASH};
+use super::styles::{control, control_medium, small};
+use super::tokens::{border, motion, radius, space};
 use crate::app::App;
-use crate::layer::{TrashModal, TrashUndoKind, TrashUndoRow};
-use crate::md;
+use crate::attachments::{elide_middle, grid_cols};
+use crate::folders::TRASH_DIR;
 use crate::roles::Roles;
+use crate::trash::{
+    TrashCardPreview, card_preview_key, delete_btn_key, display_name, format_deleted_age,
+    minibar_key, original_folder, restore_btn_key, tile_key,
+};
+use crate::vault::TrashEntry;
 
-fn relative_time(deleted_at_ns: u128) -> String {
-    if deleted_at_ns == 0 {
-        return "just now".to_string();
+/// Card width in logical points (`220 pt`).
+pub const CARD_W: f32 = 220.0;
+/// Canvas-style preview frame height (`4:3` aspect ratio -> `165 pt`).
+pub const PREVIEW_H: f32 = 165.0;
+/// Gap between adjacent cards horizontally and vertically (`24 pt`).
+pub const GRID_GAP: f32 = space::PX_24;
+/// Outer padding around the grid (`24 pt`; Zen mode adds `BAR_H`).
+pub const GRID_PAD: f32 = space::PX_24;
+/// Vertical gap between preview card and title pill (`6 pt`).
+pub const LABEL_GAP: f32 = space::PX_6;
+/// Title pill height beneath each card (`22 pt`).
+pub const NAME_H: f32 = 22.0;
+/// Subtitle height beneath the title pill (`16 pt`).
+pub const META_H: f32 = 16.0;
+/// Total uniform cell height (`209 pt`: preview + gap + title + subtitle).
+pub const CELL_H: f32 = PREVIEW_H + LABEL_GAP + NAME_H + META_H;
+
+/// Virtual page width for scaled Markdown preview cards (matching `ui/tabs.rs` card proportions).
+const VIRTUAL_W: f32 = 520.0;
+const VIRTUAL_H: f32 = 390.0;
+
+/// Layout-specific Section 1 tools for the Trash layout (`Empty Trash` icon button when non-empty).
+pub(super) fn layout_tools(v: V, r: El) -> El {
+    if v.s.trash_entries.is_empty() {
+        return r;
     }
-    let now_ns = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let secs = now_ns.saturating_sub(deleted_at_ns) / 1_000_000_000;
-    if secs < 60 {
-        "just now".to_string()
-    } else if secs < 3600 {
-        format!("{}m ago", secs / 60)
-    } else if secs < 86_400 {
-        format!("{}h ago", secs / 3600)
-    } else if secs < 172_800 {
-        "yesterday".to_string()
-    } else {
-        format!("{}d ago", secs / 86_400)
-    }
+    let p = v.p;
+    let c = Roles::new(p);
+    let btn = IconButton::new(p, "trash-empty-btn", &TRASH, "Empty Trash")
+        .size(IconButtonSize::Sm)
+        .tint(c.dim, c.red)
+        .focus_stop()
+        .keeps_text_selection()
+        .no_window_drag()
+        .on_press(|s: &mut App, tx| s.empty_trash_now(tx));
+    r.child(btn)
 }
 
-pub(super) fn dialog(v: V, modal: &TrashModal) -> Card {
+/// Main Trash Tab body: responsive scrollable grid of Canvas-style preview cards with hover
+/// Restore/Delete mini-bars and right-click context menus.
+pub(super) fn gallery(v: V) -> El {
     let p = v.p;
-    let c = Roles::panel(p);
-    let entries = &v.s.trash_entries;
-    let now_t = v.s.now.get();
-    let mut undo_rows: Vec<&TrashUndoRow> = modal
-        .undo_rows
-        .iter()
-        .filter(|u| now_t - u.started_at < crate::motion::INLINE_UNDO_SECS)
-        .collect();
-    undo_rows.sort_by_key(|u| (u.slot, u.id));
-    let build_undo = |u: &TrashUndoRow| {
-        let uid = u.id;
-        let rem = drain_remaining(u.started_at, now_t);
-        let (msg, tip) = match &u.kind {
-            TrashUndoKind::Restored { .. } => (
-                format!("Restored “{}”", u.display),
-                format!("Move {} back to trash", u.display),
-            ),
-            TrashUndoKind::Deleted(_) => (
-                format!("Deleted “{}”", u.display),
-                format!("Put {} back in trash", u.display),
-            ),
-        };
-        UndoRow::new(p, format!("trash-undo-row:{uid}"), format!("trash-undo-btn:{uid}"), msg, rem)
-            .zone(Zone::Chrome)
-            .help(tip)
-            .on_undo(move |s: &mut App, tx| s.undo_trash_row(uid, tx))
-    };
-    let body = if entries.is_empty() && undo_rows.is_empty() {
-        el().w_full().px(space::PAD_DIALOG).child(EmptyState::compact(p, "trash-list", "Trash is empty.").el())
-    } else {
-        let mut list = col().w_full().gap(space::PX_4).role("list").label("Trashed items").focus_group();
-        let mut undo_i = 0usize;
-        for (idx, entry) in entries.iter().enumerate() {
-            while undo_i < undo_rows.len() && undo_rows[undo_i].slot.min(entries.len()) <= idx {
-                list = list.child(build_undo(undo_rows[undo_i]));
-                undo_i += 1;
-            }
-            let display = if entry.is_dir {
-                entry.original_rel.rsplit('/').next().unwrap_or(&entry.name).to_string()
-            } else {
-                md::base(&entry.original_rel).to_string()
-            };
-            let when = relative_time(entry.deleted_at);
-            let sub = if entry.is_dir {
-                let parent = md::dir(&entry.original_rel);
-                if parent.is_empty() { format!("Folder · {when}") } else { format!("Folder · {parent} · {when}") }
-            } else {
-                let parent = md::dir(&entry.original_rel);
-                if parent.is_empty() { when } else { format!("{parent} · {when}") }
-            };
-            let trash_name = entry.name.clone();
-            let trash_name_del = entry.name.clone();
-            let safe_key = entry.name.replace('/', "|");
-            let restore_key = format!("trash-restore:{safe_key}");
-            let delete_key = format!("trash-delete:{safe_key}");
-            let armed_del = modal.armed_delete.as_deref() == Some(entry.name.as_str());
-            let glyph = if entry.is_dir {
-                &FOLDER
-            } else if md::is_image(&entry.original_rel) {
-                &IMAGE
-            } else {
-                &FILE_TEXT
-            };
-            let mut info = col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(2.0)
-                .child(text(display.clone()).font(sans(scale::BODY, weight::MEDIUM)).color(p.ink).truncate())
-                .child(text(sub).font(nav(scale::SMALL, false)).color(c.faint).truncate());
-            if !entry.snippet.is_empty() {
-                info = info.child(text(entry.snippet.clone()).font(styles::small()).color(p.mute).truncate());
-            }
-            let mut restore = Button::outline(p, restore_key, "Restore")
-                .sm()
-                .aria_label(format!("Restore {display}"))
-                .help(format!("Restore {display} to {}", entry.original_rel));
-            if idx == 0 {
-                restore = restore.autofocus();
-            }
-            let restore = restore.on_press(move |s: &mut App, tx| s.restore_trash(&trash_name, tx));
-            let del_btn = Button::new(p, delete_key, if armed_del { "Delete?" } else { "Delete" })
-                .variant(if armed_del { ButtonVariant::ArmedDestructive } else { ButtonVariant::Destructive })
-                .sm()
-                .aria_label(if armed_del {
-                    format!("Confirm permanently delete {display}")
-                } else {
-                    format!("Permanently delete {display}")
-                })
-                .help(if armed_del {
-                    format!("Click again to permanently delete {display}")
-                } else {
-                    format!("Permanently delete {display} from .trash")
-                })
-                .on_press(move |s: &mut App, tx| s.delete_trash_item_press(&trash_name_del, tx));
-            list = list.child(
-                row()
-                    .w_full()
-                    .px(space::PX_8)
-                    .py(space::PX_8)
-                    .gap(space::PX_8)
-                    .center_y()
-                    .radius(radius::CONTROL)
-                    .hover(p.hover)
-                    .child(icon(glyph, 15.0).color(p.mute))
-                    .child(info)
-                    .child(restore)
-                    .child(del_btn),
-            );
-        }
-        while undo_i < undo_rows.len() {
-            list = list.child(build_undo(undo_rows[undo_i]));
-            undo_i += 1;
-        }
-        col()
-            .key("trash-list")
+    let s = v.s;
+    let c = Roles::new(p);
+    let entries = &s.trash_entries;
+    let avail_w = super::editor::doc_width(v);
+    let pad_x = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
+    let cols = grid_cols(avail_w, pad_x, CARD_W, GRID_GAP);
+    s.trash.grid_cols.set(cols);
+
+    if entries.is_empty() {
+        let empty = EmptyState::new(p, "trash-empty", "Trash is empty")
+            .icon(&TRASH)
+            .subtitle("Deleted notes, canvases, and folders appear here.")
+            .el();
+        return col()
+            .key("trash-gallery")
+            .grow(1.0)
+            .min_w(0.0)
+            .min_h(0.0)
             .w_full()
-            .px(space::PAD_DIALOG - space::PX_8)
-            .max_h(320.0)
-            .scroll(ScrollSpec { stick_bottom: false })
-            .child(list)
-    };
-    let empty_btn = if entries.is_empty() {
-        Button::outline(p, "trash-empty", "Empty trash").disabled(true).el()
-    } else if modal.armed_empty {
-        Button::new(p, "trash-empty", "Confirm empty?")
-            .variant(ButtonVariant::ArmedDestructive)
-            .aria_label("Confirm empty trash")
-            .help("Click again to permanently delete every item in .trash")
-            .on_press(|s: &mut App, tx| s.empty_trash_press(tx))
+            .h_full()
+            .center()
+            .child(empty);
+    }
+
+    let sel_idx = s
+        .trash
+        .selected
+        .as_deref()
+        .and_then(|sel| entries.iter().position(|e| e.name == sel))
+        .unwrap_or(0);
+    let find_hits: Option<std::collections::HashSet<String>> =
+        s.find_query().map(|_| s.trash_hits().into_iter().collect());
+    let now_ns = crate::vault::now_ns_epoch() as u128;
+
+    let mut rows_col = col().key("trash-grid-rows").gap(GRID_GAP);
+    for (row_i, chunk) in entries.chunks(cols).enumerate() {
+        let mut line = row().key(format!("trash-row:{row_i}")).gap(GRID_GAP);
+        for (col_i, entry) in chunk.iter().enumerate() {
+            let idx = row_i * cols + col_i;
+            let dimmed = find_hits.as_ref().is_some_and(|hits| !hits.contains(&entry.name));
+            line = line.child(tile(v, &c, entry, idx, idx == sel_idx, dimmed, now_ns));
+        }
+        rows_col = rows_col.child(line);
+    }
+
+    let [sx, sy, _, _] = Highlight::grid_item_rect(sel_idx, cols, CARD_W, CELL_H, GRID_GAP, GRID_GAP);
+    let sel_rect = [sx, sy + PREVIEW_H + LABEL_GAP, CARD_W, NAME_H];
+    let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
+    let glide = if crate::motion::reduced() {
+        rune::Spring::NONE
     } else {
-        Button::destructive(p, "trash-empty", "Empty trash")
-            .help("Permanently delete every item in .trash")
-            .on_press(|s: &mut App, tx| s.empty_trash_press(tx))
+        motion::layout_glide_spring()
     };
-    let head_title = if entries.is_empty() { "Trash".to_string() } else { format!("Trash ({})", entries.len()) };
-    let close_btn = if entries.is_empty() {
-        Button::outline(p, "trash-close", "Close").autofocus().on_press(|s, tx| s.close_layer(tx))
-    } else {
-        Button::outline(p, "trash-close", "Close").on_press(|s, tx| s.close_layer(tx))
-    };
-    let head_desc = match v.s.settings().trash_expiry_days {
-        0 => "Deleted notes and folders stay in .trash until you restore them or empty the trash.".to_string(),
-        days => format!("Deleted notes and folders are removed automatically after {days} days, or when you empty the trash."),
-    };
-    let panel = dialog_frame(p, "trash-dialog", Some(size::DIALOG_W_MD))
-        .role("dialog")
+    let sel_rim = Highlight::spatial("trash", p, &c, sel_rect)
+        .rim_key("trash-selection")
+        .radius(radius::CONTROL)
+        .lit(lit)
+        .rim_el();
+    let sel_layer = el()
+        .key("trash-selection-layer")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .motion(glide)
+        .child_exit(Transition::none())
+        .paint_order(25)
+        .inert()
+        .child(sel_rim);
+
+    let shown_cols = entries.len().min(cols).max(1);
+    let grid_w = shown_cols as f32 * CARD_W + shown_cols.saturating_sub(1) as f32 * GRID_GAP;
+    let grid_inner = col()
+        .key("trash-grid-inner")
+        .w(grid_w)
+        .child(rows_col)
+        .child(sel_layer);
+
+    let pad_t = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
+    let content = col()
+        .key("trash-gallery")
+        .w_full()
+        .items_center()
+        .px(pad_x)
+        .pt(pad_t)
+        .pb(pad_x + 48.0)
+        .child(grid_inner);
+
+    let live = s.reader.scroll.clone();
+    let activity = s.last_activity.clone();
+    let (thumb, shown) = (s.reader.thumb.clone(), s.reader.thumb_shown.clone());
+    col()
+        .key("trash-scroll")
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(0.0)
+        .w_full()
+        .transition(Transition::none())
+        .scroll(ScrollSpec { stick_bottom: false })
+        .scroll_fade(super::main_edge_scroll_fade())
+        .on_scroll_offset(move |at| {
+            let now = [at.offset[1], at.max[1], at.viewport[1], at.viewport[0]];
+            let moved = (live.get()[0] - now[0]).abs() > 0.01;
+            live.set(now);
+            let (_, _, t) = rune::scroll_watch_state();
+            if moved && t > activity.get() {
+                activity.set(t);
+            }
+            thumb.set(super::editor::thumb_rect(now));
+            if moved {
+                shown.pulse(0.5, 0.0, std::time::Duration::from_millis(700));
+            }
+        })
+        .role("grid")
         .label("Trash")
-        .child(
+        .child(content)
+}
+
+/// One `220 pt` Trash preview card: `4:3` (`220 × 165`) Canvas-style preview frame with hover
+/// Restore/Delete `mini_bar`, plus title pill and quiet folder/age subtitle beneath.
+fn tile(
+    v: V,
+    c: &Roles,
+    entry: &TrashEntry,
+    idx: usize,
+    selected: bool,
+    dimmed: bool,
+    now_ns: u128,
+) -> El {
+    let p = v.p;
+    let s = v.s;
+    let name_sel = entry.name.clone();
+    let name_ctx = entry.name.clone();
+    let name_restore = entry.name.clone();
+    let name_delete = entry.name.clone();
+    let title = display_name(entry);
+    let preview = s.trash_card_preview(entry);
+    let inner_w = CARD_W - 2.0;
+    let inner_h = PREVIEW_H - 2.0;
+
+    let (card_bg, body) = match preview.as_ref() {
+        TrashCardPreview::Markdown(doc) => {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            std::ptr::from_ref(p).hash(&mut h);
+            entry.name.hash(&mut h);
+            entry.deleted_at.hash(&mut h);
+            s.settings().size.hash(&mut h);
+            s.settings().preview_size.hash(&mut h);
+            s.settings().font.hash(&mut h);
+            s.settings().code_font.hash(&mut h);
+            let memo_key = format!("trash-doc:{}", entry.name);
+            let rendered = rune::memo(memo_key.clone(), h.finish(), || {
+                let cap = doc.blocks.len().min(16);
+                let scale = inner_w / VIRTUAL_W;
+                let blocks = super::preview::render_blocks_preview_for(
+                    v,
+                    doc,
+                    &doc.blocks[..cap],
+                    VIRTUAL_W - 48.0,
+                    None,
+                );
+                el().key(memo_key)
+                    .size(VIRTUAL_W, VIRTUAL_H)
+                    .px(24.0)
+                    .py(20.0)
+                    .scale(scale)
+                    .origin(0.0, 0.0)
+                    .inert()
+                    .child(blocks)
+            });
+            let fade = el()
+                .pin(Some(0.0), None, Some(0.0), Some(0.0))
+                .h(28.0)
+                .linear_gradient(std::f32::consts::PI, [(0.0, c.bg.alpha(0.0)), (1.0, c.bg)])
+                .inert();
+            (
+                c.bg,
+                el().w_full()
+                    .h_full()
+                    .child(rendered)
+                    .child(fade),
+            )
+        }
+        TrashCardPreview::Locked => (
+            c.bg,
             col()
                 .w_full()
-                .py(space::PAD_DIALOG)
-                .gap(space::GAP_SECTION)
-                .child(
-                    col()
-                        .w_full()
-                        .px(space::PAD_DIALOG)
-                        .gap(space::GAP_FIELD)
-                        .child(
-                            row()
-                                .gap(space::GAP_CONTROL)
-                                .center_y()
-                                .child(icon(&TRASH, 18.0).color(p.mute))
-                                .child(label(head_title, styles::title(), p.ink)),
-                        )
-                        .child(label(head_desc, styles::desc(), p.mute).wrap()),
-                )
-                .child(body)
-                .child(
-                    row()
-                        .w_full()
-                        .px(space::PAD_DIALOG)
-                        .gap(space::GAP_CONTROL)
-                        .mt(space::PX_4)
-                        .center_y()
-                        .child(empty_btn)
-                        .child(el().grow(1.0))
-                        .child(close_btn),
-                ),
+                .h_full()
+                .center()
+                .gap(space::PX_6)
+                .inert()
+                .child(icon(&LOCK, 20.0).color(c.faint))
+                .child(text("Locked note").font(small()).color(c.dim)),
+        ),
+        TrashCardPreview::Canvas(rects) => {
+            let bg = crate::roles::mix(p.bg, p.ink, if p.dark { 0.07 } else { 0.04 });
+            let body = if rects.is_empty() {
+                col()
+                    .w_full()
+                    .h_full()
+                    .center()
+                    .gap(space::PX_6)
+                    .inert()
+                    .child(icon(&CANVAS, 24.0).color(c.dim))
+                    .child(TagBadge::new(p, "CANVAS").tone(TagTone::Neutral).el())
+            } else {
+                let mut sh = Shape::new();
+                let mut min_x = f32::MAX;
+                let mut min_y = f32::MAX;
+                let mut max_x = f32::MIN;
+                let mut max_y = f32::MIN;
+                for sn in rects {
+                    min_x = min_x.min(sn.rect[0]);
+                    min_y = min_y.min(sn.rect[1]);
+                    max_x = max_x.max(sn.rect[0] + sn.rect[2]);
+                    max_y = max_y.max(sn.rect[1] + sn.rect[3]);
+                }
+                let pad = 14.0f32;
+                let span_w = (max_x - min_x).max(120.0);
+                let span_h = (max_y - min_y).max(80.0);
+                let scale_f = ((inner_w - pad * 2.0) / span_w).min((inner_h - pad * 2.0) / span_h);
+                let ox = (inner_w - span_w * scale_f) * 0.5 - min_x * scale_f;
+                let oy = (inner_h - span_h * scale_f) * 0.5 - min_y * scale_f;
+                for sn in rects {
+                    let x = ox + sn.rect[0] * scale_f;
+                    let y = oy + sn.rect[1] * scale_f;
+                    let w = (sn.rect[2] * scale_f).max(4.0);
+                    let h = (sn.rect[3] * scale_f).max(4.0);
+                    let col = if sn.is_group { p.ink.alpha(0.08) } else { p.bg };
+                    sh = sh.rounded_rect([x, y, w, h], 2.0, col);
+                }
+                rune::canvas(sh).size(inner_w, inner_h).inert()
+            };
+            (bg, body)
+        }
+        TrashCardPreview::Image => {
+            let abs = s.vault.as_ref().map(|vt| vt.path.join(TRASH_DIR).join(&entry.name));
+            let img = abs.as_deref().and_then(|path| s.images.thumb(path, entry.deleted_at));
+            let body = match img.and_then(|im| im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|sz| (im, sz))) {
+                Some((im, [nw, nh])) => {
+                    let k = (inner_w / nw as f32).min(inner_h / nh as f32);
+                    let w = (nw as f32 * k).round().clamp(1.0, inner_w);
+                    let h = (nh as f32 * k).round().clamp(1.0, inner_h);
+                    row().w_full().h_full().center().inert().child(
+                        el().pixels(im.pixels())
+                            .size(w, h)
+                            .role("img")
+                            .label(title.clone()),
+                    )
+                }
+                None => row().w_full().h_full().center().inert().child(icon(&IMAGE, 24.0).color(c.faint)),
+            };
+            (c.panel, body)
+        }
+        TrashCardPreview::Folder { notes, items } => {
+            let count_txt = if *notes > 0 {
+                format!("{notes} {}", if *notes == 1 { "note" } else { "notes" })
+            } else if *items > 0 {
+                format!("{items} {}", if *items == 1 { "item" } else { "items" })
+            } else {
+                "Empty folder".to_string()
+            };
+            (
+                c.panel,
+                col()
+                    .w_full()
+                    .h_full()
+                    .center()
+                    .gap(space::PX_6)
+                    .inert()
+                    .child(icon(&FOLDER_FILL, 26.0).color(c.dim))
+                    .child(TagBadge::new(p, count_txt).tone(TagTone::Neutral).el()),
+            )
+        }
+        TrashCardPreview::File { ext } => (
+            c.panel,
+            col()
+                .w_full()
+                .h_full()
+                .center()
+                .gap(space::PX_6)
+                .inert()
+                .child(icon(&FILE_TEXT, 24.0).color(c.dim))
+                .child(TagBadge::new(p, ext.clone()).tone(TagTone::Neutral).el()),
+        ),
+    };
+
+    let surface = el()
+        .w_full()
+        .h_full()
+        .radius(radius::DIALOG)
+        .clip_rounded(radius::DIALOG)
+        .fill(card_bg)
+        .border(border::HAIRLINE, c.hairline)
+        .border_layout()
+        .child(body);
+
+    let hover = motion::hover_reveal();
+    let actions = mini_bar(p, &minibar_key(&entry.name))
+        .child(
+            mini_button(p, &restore_btn_key(&entry.name), &RESET, "Restore", None)
+                .control(move |s: &mut App, tx| s.restore_trash(&name_restore, tx)),
+        )
+        .child(
+            mini_button(
+                p,
+                &delete_btn_key(&entry.name),
+                &TRASH,
+                "Delete",
+                Some((c.dim, c.red)),
+            )
+            .control(move |s: &mut App, tx| s.delete_trash_item_now(&name_delete, tx)),
+        )
+        .pin(None, Some(space::PX_8), Some(space::PX_8), None)
+        .hover_motion(hover, hover)
+        .group_opacity(0.0, 1.0)
+        .paint_order(10);
+
+    let frame = el()
+        .key(card_preview_key(&entry.name))
+        .size(CARD_W, PREVIEW_H)
+        .child(surface)
+        .child(actions);
+
+    let name_style = if selected { control_medium() } else { control() };
+    let name_max_w = CARD_W - 2.0 * space::PX_8;
+    let elided = elide_middle(&title, name_max_w, |t| rune::text::measure(t, &[], name_style, None).0);
+    let name_row = row()
+        .key(format!("trash-name-wrap:{idx}"))
+        .w_full()
+        .h(NAME_H)
+        .px(space::PX_8)
+        .radius(radius::CONTROL)
+        .clip_rounded(radius::CONTROL)
+        .center()
+        .child(
+            text(elided)
+                .key(format!("trash-name:{idx}"))
+                .font(name_style)
+                .color(if selected { p.ink } else { c.text })
+                .truncate()
+                .shrink()
+                .min_w(0.0)
+                .help_when_truncated(entry.original_rel.clone()),
         );
-    Card { el: panel, plane: Some(dialog_plane()) }
+
+    let folder = original_folder(entry);
+    let age = format_deleted_age(entry.deleted_at, now_ns);
+    let subtitle = if folder.is_empty() { age } else { format!("{folder} · {age}") };
+    let meta_row = row()
+        .key(format!("trash-meta:{idx}"))
+        .w_full()
+        .h(META_H)
+        .px(space::PX_8)
+        .center()
+        .child(
+            text(subtitle)
+                .font(small())
+                .color(c.faint)
+                .truncate()
+                .shrink()
+                .min_w(0.0),
+        );
+
+    let card = col()
+        .key(tile_key(&entry.name))
+        .size(CARD_W, CELL_H)
+        .hover_group()
+        .cursor(Cursor::Pointer)
+        .role("gridcell")
+        .label(title)
+        .on_press(move |s: &mut App, tx: &mut rune::Tx| s.trash_select(&name_sel, tx))
+        .on_secondary_press(move |s: &mut App, at, tx| {
+            s.open_trash_item_menu(&name_ctx, (at.x, at.y), tx)
+        })
+        .child(frame)
+        .child(el().h(LABEL_GAP))
+        .child(name_row)
+        .child(meta_row);
+
+    if dimmed { card.opacity(0.32) } else { card }
 }

@@ -3,7 +3,8 @@ note: Trip.md
 events: key:m+cmd@0.3 key:p+cmd@1.0
 expect: focus: note-keys (no ring)
 expect: rect:map-canvas: None
-expect: label:mode-menu-btn: 'Display mode: Preview · Default'
+expect: label:mode-menu-btn: 'Display mode: Preview'
+expect: label:layout-menu-btn: 'Layout: Default'
 --- before
 # Plan
 

@@ -766,39 +766,6 @@ def fsm_inline_draining_undo_row(tmp, fast, bin_path):
     check("Ship unified components" in rb2.get("text:board-row", ""), f"deleted card should be restored in board-row after Undo: {rb2}")
     check(rb2.get("selected", "").startswith("board-card:"), f"restored card should be selected after Undo: {rb2}")
 
-    # 3. Trash restore: UndoRowSize::Md (36 pt) replaces restored entry in place with draining Undo,
-    #    and clicking Undo moves the restored note back into Trash.
-    trash_folder = os.path.join(tmp, "trash_inline_vault")
-    os.makedirs(trash_folder, exist_ok=True)
-    with open(os.path.join(trash_folder, "keep.md"), "w") as f:
-        f.write("# Keep\n")
-    with open(os.path.join(trash_folder, "gone.md"), "w") as f:
-        f.write("# Gone\n")
-    rt1, _ = run_probe(
-        "rtap:file:gone.md@0.2 key:Up@0.4 key:Enter@0.6 tap:foot-trash@1.0 tap:trash-restore:gone.md@1.4",
-        ["rect:trash-undo-row:1", "rect:trash-undo-btn:1", "role:trash-undo-btn:1", "rect:trash-undo-btn:1-drain"],
-        ["--folder", trash_folder, "--open", "keep.md", "--at", "1.9"],
-        fast=fast,
-        bin_path=bin_path,
-    )
-    trow = parse_rect(rt1.get("rect:trash-undo-row:1"))
-    tbtn = parse_rect(rt1.get("rect:trash-undo-btn:1"))
-    tdrain = parse_rect(rt1.get("rect:trash-undo-btn:1-drain"))
-    check(trow is not None and approx(trow[3], 36.0), f"UndoRowSize::Md trash-undo-row:1 expected 36 pt tall, got {trow}")
-    check(tbtn is not None and approx(tbtn[3], 24.0), f"trash-undo-btn:1 expected 24 pt tall, got {tbtn}")
-    check(rt1.get("role:trash-undo-btn:1") == "button", f"trash-undo-btn:1 role expected button, got {rt1.get('role:trash-undo-btn:1')}")
-    check(tdrain is not None and tdrain[2] > 0.0, f"trash draining hairline expected visible: {rt1}")
-
-    rt2, _ = run_probe(
-        "rtap:file:gone.md@0.2 key:Up@0.4 key:Enter@0.6 tap:foot-trash@1.0 tap:trash-restore:gone.md@1.4 tap:trash-undo-btn:1@1.9",
-        ["rect:trash-undo-row:1", "rect:trash-restore:gone.md"],
-        ["--folder", trash_folder, "--open", "keep.md", "--at", "2.4"],
-        fast=fast,
-        bin_path=bin_path,
-    )
-    check(parse_rect(rt2.get("rect:trash-undo-row:1")) is None, f"trash-undo-row:1 should dismiss after Undo: {rt2}")
-    check(parse_rect(rt2.get("rect:trash-restore:gone.md")) is not None, f"gone.md should be back in Trash list after Undo: {rt2}")
-
 
 def fsm_canvas_toolbar_and_overview(tmp, fast=False, bin_path=None):
     """CanvasToolbar (components/canvas_toolbar.rs) and CanvasOverview (components/canvas_overview.rs):
