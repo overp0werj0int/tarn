@@ -12,7 +12,7 @@ path = "src/main.rs"
 [dependencies]
 tarn-core = { path = "../crates/tarn-core" }
 # Rune comes from the fork overp0werj0int/rune, branch quire/dev: upstream origin/dev fe9b5cfd5
-# (rebased 2026-12-26, +4,554 upstream commits) plus 7 minimal commits:
+# (rebased 2026-12-26, +4,554 upstream commits) plus 8 minimal commits:
 # 1. prefer non-conformant hardware GPUs (Asahi Borealis/Honeykrisp reporting conformance 0.0.0.0)
 #    over conformant lavapipe (`DeviceType::Cpu`), and warn once on software rendering,
 # 2. drop degenerate sliver triangles across all AA masks (`rune-paint`),
@@ -22,7 +22,8 @@ tarn-core = { path = "../crates/tarn-core" }
 # 5. Wayland `zwp_pointer_gesture_hold_v1` + `App::on_touchpad_hold` (+71 LOC on upstream
 #    `rune-wayland`, replacing the old 787-LOC vendored winit patch),
 # 6. paint-keep `virtual_list_nodes` ascending slot order + `reuse_dirty_fits` tracking,
-# 7. `TreeState::rollback_undo` `mask_tail_alive_bits` short `parked_bits` guard.
+# 7. `TreeState::rollback_undo` `mask_tail_alive_bits` short `parked_bits` guard,
+# 8. Citardauq root solver in `outline_root` for Slug diagonal strokes.
 # Dropped at the 2026-12-26 rebase (replaced by upstream APIs):
 # - `--tree`-only GPU bypass -> upstream `skip_gpu_upfront` (#6490),
 # - `long_fields` stale budget -> upstream two-stage text engine + `El::viewport_text_fill`,
@@ -30,7 +31,7 @@ tarn-core = { path = "../crates/tarn-core" }
 # - `El::modal_keeps` (160 LOC) -> upstream `El::modal_exempt(bool)`,
 # - vendored `[patch.crates-io]` (`naga`, `wgpu-hal`, `winit`, `parley_engine`) -> upstream native crates.
 # To test local Rune changes without editing `Cargo.toml`, run `cd desktop && ./dev rune-local on [PATH]`.
-rune = { git = "https://github.com/overp0werj0int/rune", rev = "2f7373a431c1f9158fe6393d536d3e48283e4b8b", default-features = false, features = [
+rune = { git = "https://github.com/overp0werj0int/rune", rev = "ebe449107f5040657bb827b6937777fe297a1563", default-features = false, features = [
     "a11y-tree", "aat", "accessibility", "animated", "animated-icons", "app-drag", "autohint",
     "bmp", "cpu-boot", "css-grid", "dbus", "desktop-shell", "devtools", "gif", "headless",
     "hunspell", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "macos-standard-menus",
@@ -40,7 +41,7 @@ rune = { git = "https://github.com/overp0werj0int/rune", rev = "2f7373a431c1f915
     "wayland-csd-title", "webp", "wgsl-compiler", "x11",
 ] }
 # Native Mermaid diagram rendering in Preview (`P-MD-06`).
-rune-mermaid = { git = "https://github.com/overp0werj0int/rune", rev = "2f7373a431c1f9158fe6393d536d3e48283e4b8b" }
+rune-mermaid = { git = "https://github.com/overp0werj0int/rune", rev = "ebe449107f5040657bb827b6937777fe297a1563" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # HTTP image download, HTML base64 image embedding, and MCP token generation.
