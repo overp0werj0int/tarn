@@ -1,0 +1,26 @@
+Pressing Close Hidden Tabs shows an Undo toast with the count closed; Undo restores all hidden tabs in their previous order without changing the active tab.
+note: Alpha.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:file:Beta.md@0.10 tap:file:Gamma.md@0.20 tap:file:Delta.md@0.30 tap:file:Beta.md@0.40 hover:tabs-rail@0.55 tap:tabs-rail-close-all@0.75 tap:toast-undo@1.00
+at: 1.50
+expect: text:crumb-file: 'Beta'
+expect: rect:toast-undo: None
+expect: rect:rail-line:tab:Alpha.md: [{any}, {any}, 2.5, 10.0]
+expect: rect:rail-line:tab:Gamma.md: [{any}, {any}, 2.5, 10.0]
+expect: rect:rail-line:tab:Delta.md: [{any}, {any}, 2.5, 10.0]
+--- before
+# Alpha
+
+First note.
+--- file Beta.md
+# Beta
+
+Second note.
+--- file Gamma.md
+# Gamma
+
+Third note.
+--- file Delta.md
+# Delta
+
+Fourth note.

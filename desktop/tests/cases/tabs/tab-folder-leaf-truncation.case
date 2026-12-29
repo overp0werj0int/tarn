@@ -1,0 +1,20 @@
+Nested folder paths in the hidden-tabs dropdown drop leading segments first to keep the leaf folder visible while keeping the full path as the accessible label.
+note: Root.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: 'tap:dir:A long parent folder name@0.08' 'tap:dir:A long parent folder name|Deeper subfolder@0.30' 'tap:file:A long parent folder name|Other.md@0.52' 'tap:file:A long parent folder name|Deeper subfolder|Note.md@0.66' tap:file:Root.md@0.80 tap:tabs-menu-btn@1.00
+at: 1.40
+expect: text:tabs-group:A long parent folder name: 'A long parent folder name'
+expect: text:tabs-group:A long parent folder name/Deeper subfolder: '… / Deeper subfolder'
+expect: label:tabs-group:A long parent folder name/Deeper subfolder: 'A long parent folder name / Deeper subfolder'
+--- before
+# Root
+
+Root note body.
+--- file A long parent folder name/Deeper subfolder/Note.md
+# Note
+
+Deep note body.
+--- file A long parent folder name/Other.md
+# Other
+
+Sibling note body.

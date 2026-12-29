@@ -235,8 +235,11 @@ pub enum DropdownPreviewState {
 /// Persistent in-memory UI state owned by [`crate::app::App`] for the redesigned tab bar.
 #[derive(Clone, Debug, Default)]
 pub struct TabBarState {
-    /// True while the pointer hovers the active pill tab (zero hover delay).
+    /// True while the active pill tab is expanded by pointer hover (zero hover delay).
+    /// Stays true across the 4 pt gap and rail until the pointer leaves the `tab-bar` strip.
     pub tab_hovered: bool,
+    /// True while the pointer is inside the whole `tab-bar` strip (pill, gap, and rail).
+    pub strip_hovered: bool,
     pub dropdown_hover: DropdownPreviewState,
     pub dropdown_rect: [f32; 4],
     pub rail_hovered: bool,
@@ -247,15 +250,31 @@ impl TabBarState {
     pub fn reconcile(&mut self, shelf: &[Shelved], active: Option<&Shelved>) {
         if active.is_none() || shelf.is_empty() {
             self.tab_hovered = false;
+            self.strip_hovered = false;
         }
         if shelf.len() <= MAX_BAR_TABS {
             self.rail_hovered = false;
         }
     }
 
-    /// Immediately expands or collapses the active pill tab on hover (no delay).
+    /// Immediately expands the active pill tab when entering it (no delay); collapses only once
+    /// the pointer has also left the enclosing `tab-bar` strip.
     pub fn on_tab_hover(&mut self, inside: bool) {
-        self.tab_hovered = inside;
+        if inside {
+            self.tab_hovered = true;
+        } else if !self.strip_hovered {
+            self.tab_hovered = false;
+        }
+    }
+
+    /// Tracks pointer presence across the whole `tab-bar` strip. Entering the strip directly
+    /// (e.g. onto the rail) never expands the pill; leaving the strip collapses it unless the
+    /// hidden-tabs dropdown is anchored to the expanded rail.
+    pub fn on_strip_hover(&mut self, inside: bool, menu_open: bool) {
+        self.strip_hovered = inside;
+        if !inside && !menu_open {
+            self.tab_hovered = false;
+        }
     }
 
     /// Updates dropdown row hover state. Raises the rail line immediately and schedules (or
@@ -344,6 +363,10 @@ impl TabBarState {
         self.reconcile(shelf, active);
 
         if !menu_open {
+            if !self.strip_hovered && !self.rail_hovered && self.tab_hovered {
+                self.tab_hovered = false;
+                changed = true;
+            }
             if self.dropdown_hover != DropdownPreviewState::Idle || self.dropdown_rect != [0.0; 4] {
                 self.clear_dropdown();
                 changed = true;

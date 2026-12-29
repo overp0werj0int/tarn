@@ -13,7 +13,7 @@ use rune::{
 
 use super::V;
 use super::components::{
-    Button, Highlight, IconButton, IconButtonSize, MENU_ROW_PX, input_focus_ring, kbd, kbd_measure_w, label,
+    Button, Highlight, IconButton, IconButtonSize, MENU_PAD, MENU_ROW_PX, input_focus_ring, kbd, kbd_measure_w, label,
     menu_row_frame, menu_surface, note_status_icons, popup_frame,
 };
 use super::icons;
@@ -143,11 +143,7 @@ fn tab_fit(dir: &str, name: &str, avail: f32, folder_style: TextStyle, name_styl
 
     if full_name <= avail - min_dir {
         let dir_budget = (avail - full_name).max(min_dir);
-        let shown_dir = if fits_dir(dir, dir_budget) {
-            dir.to_string()
-        } else {
-            cut_end(dir, dir_budget, &fits_dir)
-        };
+        let shown_dir = fit_folder_path(dir, dir_budget, &fits_dir);
         return (shown_dir, name.to_string());
     }
 
@@ -158,11 +154,7 @@ fn tab_fit(dir: &str, name: &str, avail: f32, folder_style: TextStyle, name_styl
     }
 
     let dir_budget = (avail * 0.32).clamp(min_dir, (avail - min_name).max(min_dir));
-    let shown_dir = if fits_dir(dir, dir_budget) {
-        dir.to_string()
-    } else {
-        cut_end(dir, dir_budget, &fits_dir)
-    };
+    let shown_dir = fit_folder_path(dir, dir_budget, &fits_dir);
     let name_budget = (avail - dir_w(&shown_dir)).max(min_name);
     let shown_name = if fits_name(name, name_budget) {
         name.to_string()
@@ -170,6 +162,41 @@ fn tab_fit(dir: &str, name: &str, avail: f32, folder_style: TextStyle, name_styl
         cut_end(name, name_budget, &fits_name)
     };
     (shown_dir, shown_name)
+}
+
+/// Fits a folder path within `w` points while preserving the leaf folder name: drops leading
+/// path segments first (`… / Leaf`), and cuts the leaf itself only as a last resort.
+fn fit_folder_path(dir: &str, w: f32, fits: &dyn Fn(&str, f32) -> bool) -> String {
+    if fits(dir, w) {
+        return dir.to_string();
+    }
+    let (sep, parts): (&str, Vec<&str>) = if dir.contains(" / ") {
+        (" / ", dir.split(" / ").collect())
+    } else if dir.contains('/') {
+        ("/", dir.split('/').filter(|s| !s.is_empty()).collect())
+    } else {
+        ("", vec![dir])
+    };
+    if parts.len() > 1 {
+        let prefix = if sep == "/" { "…/" } else { "… / " };
+        for start in 1..parts.len() {
+            let cand = format!("{prefix}{}", parts[start..].join(sep));
+            if fits(&cand, w) {
+                return cand;
+            }
+        }
+        let leaf = parts[parts.len() - 1];
+        let chars: Vec<char> = leaf.chars().collect();
+        if let Some(cand) = (1..chars.len())
+            .rev()
+            .map(|n| format!("{prefix}{}…", chars[..n].iter().collect::<String>().trim_end()))
+            .find(|cand| fits(cand, w))
+        {
+            return cand;
+        }
+        return cut_end(leaf, w, fits);
+    }
+    cut_end(dir, w, fits)
 }
 
 fn cut_end(t: &str, w: f32, fits: &dyn Fn(&str, f32) -> bool) -> String {
@@ -277,7 +304,8 @@ pub(super) fn tab_bar(v: V) -> El {
         .shrink()
         .min_w(0.0)
         .role("tablist")
-        .label("Open tabs");
+        .label("Open tabs")
+        .on_hover_change(|s: &mut App, inside, _| s.tab_bar_strip_hover(inside));
 
     let pill = active_tab_pill(v, active_tab, &meta, is_expanded, width);
     if s.note_mode() {
@@ -859,6 +887,15 @@ pub(super) fn open_tabs_dropdown(v: V, key: &str, at: (f32, f32)) -> El {
 fn dropdown_group(v: V, g: &TabGroup, c: &Roles, panel_roles: &Roles) -> El {
     let p = v.p;
     let dot_col = folder_color(v.s, c, &g.key, g.is_views, p.bg, 3.2);
+    let heading_style = styles::medium(styles::scale::CONTROL);
+    let heading_avail = DROPDOWN_W
+        - 2.0 * border::HAIRLINE
+        - 2.0 * MENU_PAD
+        - 2.0 * MENU_ROW_PX
+        - 7.0
+        - space::GAP_CONTROL;
+    let fits_heading = |t: &str, w: f32| rune::text::measure(t, &[], heading_style, None).0 <= w - 0.5;
+    let shown_label = fit_folder_path(&g.label, heading_avail, &fits_heading);
 
     let heading = row()
         .key(format!("tabs-group:{}", g.key))
@@ -867,10 +904,11 @@ fn dropdown_group(v: V, g: &TabGroup, c: &Roles, panel_roles: &Roles) -> El {
         .px(MENU_ROW_PX)
         .gap(space::GAP_CONTROL)
         .center_y()
+        .label(g.label.clone())
         .child(el().size(7.0, 7.0).radius(radius::PILL).fill(dot_col))
         .child(
-            text(g.label.clone())
-                .font(styles::medium(styles::scale::CONTROL))
+            text(shown_label)
+                .font(heading_style)
                 .color(p.ink2)
                 .truncate()
                 .shrink()

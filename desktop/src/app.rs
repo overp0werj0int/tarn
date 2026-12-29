@@ -2392,32 +2392,35 @@ impl App {
         self.toast("Copied path", tx);
     }
 
-    /// Closes every Open shelf tab except `keep` and makes `keep` active.
+    /// Whether `tab_id` names an existing tab target in the current folder vault.
+    pub(crate) fn tab_exists(&self, tab_id: &str) -> bool {
+        if tab_id == crate::attachments::ATTACHMENTS_TAB {
+            self.has_attachments_folder()
+        } else if tab_id == crate::trash::TRASH_TAB {
+            true
+        } else if crate::canvas::is_canvas(tab_id) {
+            self.canvases().contains_key(tab_id)
+        } else {
+            self.files().contains_key(tab_id)
+        }
+    }
+
+    /// Closes every Open shelf tab except `keep`, makes `keep` active, and shows an Undo toast
+    /// that restores all closed tabs in their previous order without changing the active tab.
     pub fn close_other_shelved(&mut self, keep: &Shelved, tx: &mut Tx) {
         match keep {
-            Shelved::Tab(p) => {
+            Shelved::Tab(p) | Shelved::Canvas(p) => {
                 if !self.tabs.iter().any(|t| t == p) {
                     return;
                 }
                 if self.active.as_deref() != Some(p.as_str()) {
-                    self.open_file(p, None, tx);
+                    if matches!(keep, Shelved::Canvas(_)) {
+                        self.open_canvas(p, tx);
+                    } else {
+                        self.open_file(p, None, tx);
+                    }
                 }
-                let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != p.as_str()).cloned().collect();
-                for o in others {
-                    self.close_tab(&o);
-                }
-            }
-            Shelved::Canvas(p) => {
-                if !self.tabs.iter().any(|t| t == p) {
-                    return;
-                }
-                if self.active.as_deref() != Some(p.as_str()) {
-                    self.open_canvas(p, tx);
-                }
-                let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != p.as_str()).cloned().collect();
-                for o in others {
-                    self.close_tab(&o);
-                }
+                self.close_other_folder_tabs(p);
             }
             Shelved::Attachments => {
                 let att = crate::attachments::ATTACHMENTS_TAB;
@@ -2427,10 +2430,7 @@ impl App {
                 if self.active.as_deref() != Some(att) {
                     self.open_attachments(tx);
                 }
-                let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != att).cloned().collect();
-                for o in others {
-                    self.close_tab(&o);
-                }
+                self.close_other_folder_tabs(att);
             }
             Shelved::Trash => {
                 let tr = crate::trash::TRASH_TAB;
@@ -2440,10 +2440,7 @@ impl App {
                 if self.active.as_deref() != Some(tr) {
                     self.open_trash(tx);
                 }
-                let others: Vec<String> = self.tabs.iter().filter(|t| t.as_str() != tr).cloned().collect();
-                for o in others {
-                    self.close_tab(&o);
-                }
+                self.close_other_folder_tabs(tr);
             }
             Shelved::File(f) => {
                 if !self.notes.iter().any(|n| n == f) {
@@ -2452,13 +2449,50 @@ impl App {
                 if self.note_path().as_ref() != Some(f) {
                     self.open_note(f);
                 }
-                let others: Vec<PathBuf> = self.notes.iter().filter(|n| *n != f).cloned().collect();
-                for o in others {
-                    self.close_note(&o);
+                let others: Vec<(usize, PathBuf)> = self
+                    .notes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| *n != f)
+                    .map(|(i, n)| (i, n.clone()))
+                    .collect();
+                for (_, o) in &others {
+                    self.close_note(o);
+                }
+                if !others.is_empty() {
+                    self.deleted = Some(crate::folders::Deleted::for_closed_tabs(
+                        crate::folders::ClosedTabsUndo::Note(others),
+                        self.now.get(),
+                    ));
                 }
             }
         }
         self.keys_to_note(tx);
+    }
+
+    fn close_other_folder_tabs(&mut self, keep_id: &str) {
+        let to_close: Vec<String> = self
+            .tabs
+            .iter()
+            .filter(|t| t.as_str() != keep_id)
+            .cloned()
+            .collect();
+        let undo_tabs: Vec<(usize, String)> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.as_str() != keep_id && self.tab_exists(t))
+            .map(|(i, t)| (i, t.clone()))
+            .collect();
+        for o in &to_close {
+            self.close_tab(o);
+        }
+        if !undo_tabs.is_empty() {
+            self.deleted = Some(crate::folders::Deleted::for_closed_tabs(
+                crate::folders::ClosedTabsUndo::Folder(undo_tabs),
+                self.now.get(),
+            ));
+        }
     }
 
     /// Closes every open tab in the Open shelf (Folder mode or Note mode).
@@ -3271,6 +3305,11 @@ impl App {
         self.tab_bar.on_tab_hover(inside);
     }
 
+    pub fn tab_bar_strip_hover(&mut self, inside: bool) {
+        let menu_open = self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
+        self.tab_bar.on_strip_hover(inside, menu_open);
+    }
+
     pub fn tab_bar_rail_hover(&mut self, inside: bool) {
         self.tab_bar.rail_hovered = inside;
     }
@@ -3661,7 +3700,7 @@ impl App {
                         let drop_toast = d.rel == original_rel
                             || files.iter().any(|(p, _, _, _)| p == &d.rel)
                             || folders.iter().any(|f| f == &d.rel)
-                            || (d.rel.is_empty() && d.attachments.is_empty() && d.moved.is_none());
+                            || (d.rel.is_empty() && d.attachments.is_empty() && d.moved.is_none() && d.closed_tabs.is_none());
                         if drop_toast {
                             self.deleted = None;
                         }

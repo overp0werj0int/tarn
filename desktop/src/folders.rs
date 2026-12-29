@@ -29,8 +29,17 @@ pub(crate) struct MovedNote {
     pub rewritten: Vec<(String, String)>,
 }
 
-/// What a delete (or undoable move) changed in the open vault, so Undo can put it back: the notes'
-/// texts, the folders, the open tabs and which one was shown. Deleted files wait in `.trash`.
+/// Tabs closed in bulk ("Close hidden tabs" / "Close others"), kept for the 6-second Undo toast.
+pub(crate) enum ClosedTabsUndo {
+    /// Vault-mode tabs with their original 0-based indices in `App::tabs`.
+    Folder(Vec<(usize, String)>),
+    /// Note-mode file paths with their original 0-based indices in `App::notes`.
+    Note(Vec<(usize, std::path::PathBuf)>),
+}
+
+/// What a delete (or undoable move/tab batch close) changed in the open vault, so Undo can put it
+/// back: the notes' texts, the folders, the open tabs and which one was shown. Deleted files wait
+/// in `.trash`.
 pub struct Deleted {
     /// The note or folder's name, for the toast.
     pub name: String,
@@ -54,6 +63,8 @@ pub struct Deleted {
     pub(crate) moved: Option<MovedNote>,
     /// Optional attachment items moved to `.trash/` from the Gallery Tab or cleanup sweep, for optimistic Undo.
     pub(crate) attachments: Vec<crate::attachments::AttachmentItem>,
+    /// Optional batch of closed hidden/other tabs recorded for one-click Undo.
+    pub(crate) closed_tabs: Option<ClosedTabsUndo>,
     /// Visual tree slot `(parent_folder, note_index_in_folder)` for the `4 s` inline draining
     /// `UndoRow` (`P-MOT-05`), captured right before a single note is deleted.
     pub(crate) inline_slot: Option<(String, usize)>,
@@ -93,6 +104,40 @@ impl Deleted {
             overwrite: None,
             moved: None,
             attachments: items,
+            closed_tabs: None,
+            inline_slot: None,
+            inline_expired: false,
+        }
+    }
+
+    /// Builds an Undo toast record for batch-closed hidden/other tabs.
+    pub(crate) fn for_closed_tabs(closed: ClosedTabsUndo, at: f64) -> Self {
+        let count = match &closed {
+            ClosedTabsUndo::Folder(tabs) => tabs.len(),
+            ClosedTabsUndo::Note(notes) => notes.len(),
+        };
+        let msg = if count == 1 {
+            "Closed 1 tab".to_string()
+        } else {
+            format!("Closed {count} tabs")
+        };
+        Self {
+            name: msg.clone(),
+            custom_msg: Some(msg),
+            at,
+            rel: String::new(),
+            folder: false,
+            notes: Vec::new(),
+            canvases: Vec::new(),
+            folders: Vec::new(),
+            tabs: Vec::new(),
+            pinned: Vec::new(),
+            active: None,
+            expanded: Vec::new(),
+            overwrite: None,
+            moved: None,
+            attachments: Vec::new(),
+            closed_tabs: Some(closed),
             inline_slot: None,
             inline_expired: false,
         }
@@ -760,6 +805,7 @@ impl App {
             overwrite: None,
             moved: Some(MovedNote { from: from.to_string(), to: to.clone(), rewritten: rewritten_prev }),
             attachments: Vec::new(),
+            closed_tabs: None,
             inline_slot: None,
             inline_expired: false,
         });
@@ -1026,6 +1072,7 @@ impl App {
             overwrite: None,
             moved: None,
             attachments: Vec::new(),
+            closed_tabs: None,
             inline_slot,
             inline_expired: false,
         }
@@ -1063,14 +1110,51 @@ impl App {
             overwrite: None,
             moved: None,
             attachments: Vec::new(),
+            closed_tabs: None,
             inline_slot: None,
             inline_expired: false,
         }
     }
 
-    /// Undo for the last delete (or note move): restores from `.trash`, or reverses a note move.
+    /// Undo for the last delete (or note move / closed tabs): restores from `.trash`, reverses a
+    /// note move, or reopens batch-closed tabs in their previous order without changing the active tab.
     pub fn undo_delete(&mut self, tx: &mut Tx) {
         let Some(d) = self.deleted.take() else { return };
+        if let Some(closed) = d.closed_tabs {
+            match closed {
+                ClosedTabsUndo::Folder(tabs) => {
+                    let mut skipped = 0usize;
+                    let mut restored = Vec::new();
+                    for (orig_idx, tab_id) in tabs {
+                        if !self.tab_exists(&tab_id) || self.tabs.contains(&tab_id) {
+                            skipped += 1;
+                            continue;
+                        }
+                        let idx = orig_idx.saturating_sub(skipped).min(self.tabs.len());
+                        self.tabs.insert(idx, tab_id.clone());
+                        restored.push(tab_id);
+                    }
+                    if !restored.is_empty() {
+                        self.closed_tabs.retain(|p| !restored.contains(p));
+                        self.reconcile_tab_bar();
+                        self.persist_later();
+                    }
+                }
+                ClosedTabsUndo::Note(notes) => {
+                    let mut skipped = 0usize;
+                    for (orig_idx, path) in notes {
+                        if !path.is_file() || self.notes.contains(&path) {
+                            skipped += 1;
+                            continue;
+                        }
+                        let idx = orig_idx.saturating_sub(skipped).min(self.notes.len());
+                        self.notes.insert(idx, path);
+                    }
+                    self.reconcile_tab_bar();
+                }
+            }
+            return;
+        }
         if let Some(mv) = d.moved {
             let Some(v) = &mut self.vault else { return };
             if !v.files().contains_key(&mv.to) || v.files().contains_key(&mv.from) {
@@ -1246,7 +1330,13 @@ impl App {
     /// `(parent_folder, slot_index, display_name, started_at)`.
     pub fn sidebar_inline_undo(&self) -> Option<(&str, usize, &str, f64)> {
         let d = self.deleted.as_ref()?;
-        if d.folder || d.moved.is_some() || !d.attachments.is_empty() || d.overwrite.is_some() || d.inline_expired {
+        if d.folder
+            || d.moved.is_some()
+            || !d.attachments.is_empty()
+            || d.overwrite.is_some()
+            || d.closed_tabs.is_some()
+            || d.inline_expired
+        {
             return None;
         }
         let (parent, slot) = d.inline_slot.as_ref()?;
@@ -1265,6 +1355,7 @@ impl App {
             && d.moved.is_none()
             && d.attachments.is_empty()
             && d.overwrite.is_none()
+            && d.closed_tabs.is_none()
             && d.inline_slot.is_some()
             && !d.inline_expired;
         if has_inline {

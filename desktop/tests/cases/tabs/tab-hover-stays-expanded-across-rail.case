@@ -1,0 +1,20 @@
+Moving from the hover-expanded active tab pill onto the hidden-tabs rail keeps the pill expanded instead of collapsing the rail out from under the pointer.
+note: Root.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: 'tap:dir:A long parent folder name@0.08' 'tap:dir:A long parent folder name|Deeper subfolder@0.30' 'tap:file:A long parent folder name|Other.md@0.52' 'tap:file:A long parent folder name|Deeper subfolder|Note.md@0.66' 'hover:tab-pill:tab:A long parent folder name|Deeper subfolder|Note.md@0.85' 'hover:tabs-rail@1.25'
+at: 1.65
+expect: text:crumb-folder: 'A long parent folder name / Deeper subfolder'
+expect: rect:tabs-rail-close-all: [{any}, {any}, 24.0, 24.0]
+expect: rect:tab-close:tab:A long parent folder name|Deeper subfolder|Note.md: [{any}, {any}, 24.0, 24.0]
+--- before
+# Root
+
+Root note.
+--- file A long parent folder name/Deeper subfolder/Note.md
+# Note
+
+Deep note body.
+--- file A long parent folder name/Other.md
+# Other
+
+Sibling note body.
