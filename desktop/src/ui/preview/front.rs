@@ -220,7 +220,7 @@ pub(super) fn rail(cx: &Cx, model: &FrontMatterModel, fm_line: usize) -> El {
     let expanded = interactive && cx.v.s.front_matter_expanded_of(cx.v.view);
     let clickable_tags = interactive && !cx.v.s.note_mode();
     let editable = interactive && !cx.v.s.active_locked();
-    let has_collapsed_visible = !model.collapsed_tags.is_empty() || model.collapsed_date.is_some();
+    let has_collapsed_visible = !model.collapsed_tags.is_empty();
     let only_unrecognised = model.props.iter().all(|pr| !pr.recognised);
     let mono_style = styles::literal(styles::scale::MONO_SM);
     let control_style = styles::control();
@@ -254,15 +254,6 @@ pub(super) fn rail(cx: &Cx, model: &FrontMatterModel, fm_line: usize) -> El {
                 ));
             }
             box_el = box_el.child(tag_col);
-        }
-        if let Some(iso) = &model.collapsed_date {
-            box_el = box_el.child(
-                row()
-                    .key(cx.v.key("fm-date"))
-                    .h(20.0)
-                    .center_y()
-                    .child(text(iso.clone()).font(mono_style).color(ink.muted)),
-            );
         }
         if model.hidden_count > 0 {
             let toggle_label = if has_collapsed_visible {
@@ -542,7 +533,7 @@ pub(super) fn rows(cx: &Cx, model: &FrontMatterModel, fm_line: usize) -> El {
     let expanded = interactive && cx.v.s.front_matter_expanded_of(cx.v.view);
     let clickable_tags = interactive && !cx.v.s.note_mode();
     let editable = interactive && !cx.v.s.active_locked();
-    let has_collapsed_visible = !model.collapsed_tags.is_empty() || model.collapsed_date.is_some();
+    let has_collapsed_visible = !model.collapsed_tags.is_empty();
     let mono_style = styles::literal(styles::scale::MONO_SM);
     let control_style = styles::control();
 
@@ -619,16 +610,6 @@ pub(super) fn rows(cx: &Cx, model: &FrontMatterModel, fm_line: usize) -> El {
                 });
             }
             r = r.child(pills);
-        }
-        if let Some(iso) = &model.collapsed_date {
-            r = r.child(text(iso.clone()).key(cx.v.key("fm-date")).font(mono_style).color(ink.muted));
-        }
-        if model.hidden_count > 0 && has_collapsed_visible {
-            r = r.child(
-                text(format!("\u{00b7} {} more", model.hidden_count))
-                    .font(control_style)
-                    .color(ink.faint),
-            );
         }
         r
     } else {
@@ -963,8 +944,9 @@ fn typeset_dot(c: &Roles, sz: f32) -> El {
 /// Editorial Latin Modern front-matter bar + booktabs colophon for Preview `Typeset` layout.
 fn typeset_section(cx: &Cx, title: &str, fields: &[Field]) -> El {
     let summary = front_matter_summary(title, fields);
-    let has_inline = !summary.tags.is_empty() || summary.status.is_some() || summary.date.is_some();
-    if !has_inline && summary.more == 0 {
+    let more_count = summary.more + usize::from(summary.date.is_some());
+    let has_inline = !summary.tags.is_empty() || summary.status.is_some();
+    if !has_inline && more_count == 0 {
         return el();
     }
 
@@ -1023,39 +1005,22 @@ fn typeset_section(cx: &Cx, title: &str, fields: &[Field]) -> El {
         need_dot = true;
     }
 
-    if let Some(ref date) = summary.date {
-        if need_dot {
-            bar = bar.child(typeset_dot(c, meta_sz));
-        }
-        let date_font = TextStyle::new(meta_sz, 400.0)
-            .family(crate::theme::LATIN_MODERN)
-            .italic()
-            .lh(line(meta_sz, 1.35))
-            .features("'lnum' 1, 'tnum' 1");
-        let mut d = text(date.clone()).font(date_font).color(c.readable_dim()).px(space::PX_2);
-        if interactive {
-            d = d.key("fm-date");
-        }
-        bar = bar.child(d);
-        need_dot = true;
-    }
-
-    if summary.more > 0 {
+    if more_count > 0 {
         if need_dot {
             bar = bar.child(typeset_dot(c, meta_sz));
         }
         let more_label = if expanded {
             if has_inline { "hide".to_string() } else { "hide metadata".to_string() }
         } else if has_inline {
-            format!("{} more", summary.more)
+            format!("{more_count} more")
         } else {
-            format!("metadata ({})", summary.more)
+            format!("metadata ({more_count})")
         };
         if interactive {
             let aria = if expanded {
                 "Collapse properties".to_string()
             } else {
-                format!("Show {} more {}", summary.more, if summary.more == 1 { "property" } else { "properties" })
+                format!("Show {more_count} more {}", if more_count == 1 { "property" } else { "properties" })
             };
             let sc = cx.v.scope();
             let btn = Button::ghost(cx.v.p, cx.v.key("fm-toggle"), more_label)
@@ -1078,7 +1043,7 @@ fn typeset_section(cx: &Cx, title: &str, fields: &[Field]) -> El {
         }
     }
 
-    if !interactive || summary.more == 0 {
+    if !interactive || more_count == 0 {
         return bar;
     }
 

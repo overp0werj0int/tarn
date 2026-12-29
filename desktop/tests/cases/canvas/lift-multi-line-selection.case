@@ -2,7 +2,7 @@ Dragging across two paragraphs in a stepped-in Preview card selects both blocks,
 note: Multi.md
 state: {"left_open": true}
 at: 3.4
-events: tap:canvas:Canvases|Multi.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0.9 drag:640,290>60,50,0.3@1.3 hover:660,290@1.9 tap:canvas-lift-grip:n1:2@2.3 key:s+cmd@2.9
+events: tap:canvas:Canvases|Multi.canvas@0.2 tap:canvas-card:n1@0.6 key:Enter@0.9 drag:640,308>60,60,0.3@1.3 hover:660,308@1.9 tap:canvas-lift-grip:n1:2@2.3 key:s+cmd@2.9
 expect: filehas:Canvases/Multi.canvas="b1ad": true
 expect: filehas:Canvases/Multi.canvas="e796": true
 --- before

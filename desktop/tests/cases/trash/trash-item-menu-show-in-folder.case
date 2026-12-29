@@ -1,0 +1,21 @@
+Right-clicking a Trash card exposes Show in folder in the context menu alongside Restore and Delete.
+note: Keep.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: tap:dir:.trash@0.25 rtap:trash:Note01.md@0.65
+expect: text:menu-trash-restore: 'Restore'
+expect: text:menu-trash-reveal: 'Show in folder'
+expect: text:menu-trash-delete: 'Delete'
+--- before
+# Keep
+
+Main note.
+--- file .trash/Note01.md
+# Note 01
+
+Trashed note.
+--- file .trash/.meta.json
+{"Note01.md":{"orig":"Note01.md","deleted_at":10000000010}}
+--- after
+# Keep
+
+Main note.

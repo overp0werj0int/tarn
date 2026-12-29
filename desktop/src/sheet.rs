@@ -215,6 +215,19 @@ impl App {
         }
     }
 
+    /// Positions the caret on a freshly indented body line under a newly created Kanban task card
+    /// (after composer `Shift+Enter`), keeping `orig` in sync so immediate `Esc` discards cleanly.
+    pub(crate) fn sheet_seed_task_body(&mut self) {
+        let Some(sh) = self.sheet_mut() else { return };
+        let first_line = sh.orig.lines().next().unwrap_or("");
+        let indent = crate::writer::task_body_indent(first_line).unwrap_or_else(|| "  ".to_string());
+        let seeded = format!("{}\n{indent}", sh.orig);
+        let end = seeded.len();
+        sh.orig = seeded.clone();
+        sh.edit = TextEdit::new(seeded);
+        sh.edit.set_selection(end, end);
+    }
+
     /// Opens the Board card mini editor seeded with `"- [ ] "` and the caret positioned right
     /// after `"- [ ] "` so typing immediately names a new task in column `col_heading`.
     pub fn open_new_card_sheet(&mut self, col_heading: crate::map::NodeId, tx: &mut Tx) {
@@ -444,6 +457,18 @@ impl App {
         let (lines, r) = (sh.pick.lines.clone(), line_bytes(&sh.base, &sh.pick.lines));
         let with = sh.edit.text.clone();
         if let Some(card) = card {
+            if card.new_in_column.is_none() && with == sh.orig {
+                if card.return_to_preview {
+                    sh.card = Some(CardView { editing: false, ..card });
+                    sh.problem = None;
+                    sh.armed = None;
+                    tx.focus("card-sheet-focus", false);
+                } else {
+                    self.close_layer(tx);
+                    self.keys_to_note(tx);
+                }
+                return;
+            }
             if let Some(col_id) = card.new_in_column {
                 if with.trim().is_empty() {
                     self.close_layer(tx);

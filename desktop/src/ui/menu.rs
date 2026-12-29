@@ -550,6 +550,7 @@ fn canvas_connect_drop_menu(from: &str, world: [f32; 2]) -> Vec<Entry> {
     let f1 = from.to_string();
     let f2 = from.to_string();
     let f3 = from.to_string();
+    let f4 = from.to_string();
     vec![
         entry(Item {
             key: Some("canvas-drop-text"),
@@ -568,10 +569,18 @@ fn canvas_connect_drop_menu(from: &str, world: [f32; 2]) -> Vec<Entry> {
         }),
         entry(Item {
             key: Some("canvas-drop-insert"),
-            ..item(&icons::PLUS, "Existing note…", Box::new(move |s, tx| {
+            ..item(&icons::FILE_TEXT, "Existing note…", Box::new(move |s, tx| {
                 s.canvas.pending_connect_from = Some(f3.clone());
                 s.canvas.pending_insert_world = Some(world);
                 s.canvas_open_insert(tx);
+            }))
+        }),
+        entry(Item {
+            key: Some("canvas-drop-insert-image"),
+            ..item(&icons::IMAGE, "Insert image…", Box::new(move |s, tx| {
+                s.canvas.pending_connect_from = Some(f4.clone());
+                s.canvas.pending_insert_world = Some(world);
+                s.canvas_open_insert_image(tx);
             }))
         }),
     ]
@@ -583,8 +592,17 @@ fn canvas_empty_menu(world: [f32; 2]) -> Vec<Entry> {
         entry(Item {
             key: Some("canvas-menu-insert"),
             keys: Some("I".into()),
-            ..item(&icons::PLUS, "Insert note or attachment…", Box::new(|s, tx| {
+            ..item(&icons::FILE_TEXT, "Insert note…", Box::new(move |s, tx| {
+                s.canvas.pending_insert_world = Some(world);
                 s.canvas_open_insert(tx);
+            }))
+        }),
+        entry(Item {
+            key: Some("canvas-menu-insert-image"),
+            keys: Some("⇧ I".into()),
+            ..item(&icons::IMAGE, "Insert image…", Box::new(move |s, tx| {
+                s.canvas.pending_insert_world = Some(world);
+                s.canvas_open_insert_image(tx);
             }))
         }),
         entry(Item {
@@ -1014,12 +1032,18 @@ fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
             ..item(&icons::TRASH, "Empty Trash", Box::new(|s, tx| s.empty_trash_now(tx)))
         })],
         MenuOn::TrashItem(name) => {
+            let n_reveal = name.clone();
             let n_del = name.clone();
             vec![
                 entry(Item {
                     key: Some("menu-trash-restore"),
                     ..item(&icons::RESET, "Restore", Box::new(move |s, tx| s.restore_trash(&name, tx)))
                 }),
+                entry(Item {
+                    key: Some("menu-trash-reveal"),
+                    ..item(&icons::EXTERNAL, "Show in folder", Box::new(move |s, tx| s.trash_reveal_in_folder(&n_reveal, tx)))
+                }),
+                Entry::Sep,
                 entry(Item {
                     key: Some("menu-trash-delete"),
                     destructive: true,

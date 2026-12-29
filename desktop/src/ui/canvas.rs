@@ -604,14 +604,35 @@ pub(super) fn view(v: V) -> El {
         .on_secondary_press(|s: &mut App, at, tx: &mut Tx| {
             s.canvas_open_empty_menu((at.x, at.y), tx);
         })
+        .on_drop_hover(|s: &mut App, over, _| {
+            s.drop_over = over;
+            if !over {
+                s.canvas.drop_hover = None;
+            }
+        })
+        .on_drop_move(|s: &mut App, ev, _| {
+            s.drop_over = true;
+            s.canvas.drop_hover = Some([ev.window_x, ev.window_y]);
+        })
         .on_drop_files(|s: &mut App, files, tx: &mut Tx| {
+            s.drop_over = false;
             s.canvas_drop_files(files, None, tx);
+        })
+        .on_drop_text(|s: &mut App, raw, tx: &mut Tx| {
+            s.drop_over = false;
+            s.canvas_drop_text(raw, tx);
         })
         .child(super::clip_main_edge_fade(
             el().key("canvas-viewport")
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .child(world),
         ));
+    if s.drop_over || s.canvas.drop_hover.is_some() {
+        stage = stage.child(
+            super::components::drop_zone(p, "canvas-drop-zone", 0.0, 0.04, 0.65)
+                .paint_order(45),
+        );
+    }
     // Attach `on_pointer_move_local` only when live polyline drafting or drawn-edge hover
     // hit-testing is active, avoiding unnecessary per-pixel redraw wakeups on edge-free canvases.
     if s.canvas.line_draft.is_some()
@@ -741,8 +762,9 @@ pub(super) fn view(v: V) -> El {
             s.canvas.connect_from = s.canvas.selected.last().cloned();
         }))
         .child(toolbar_sep(p, "canvas-tb-sep-3"))
-        .child(act_btn("canvas-tool-insert", &PLUS, "Insert (I)", |s, tx| s.canvas_open_insert(tx)));
-    let tb_w = toolbar_bar_w(13, 3);
+        .child(act_btn("canvas-tool-insert", &PLUS, "Insert note (I)", |s, tx| s.canvas_open_insert(tx)))
+        .child(act_btn("canvas-tool-insert-image", &super::icons::IMAGE, "Insert image (Shift+I)", |s, tx| s.canvas_open_insert_image(tx)));
+    let tb_w = toolbar_bar_w(14, 3);
     let narrow_bottom = sw < 420.0 + tb_w;
     let stack_zoom_hud = sw < tb_w + 196.0;
 
@@ -883,11 +905,10 @@ pub(super) fn view(v: V) -> El {
                 .child(toolbar),
         );
     } else {
+        let left_x = ((sw - tb_w) * 0.5).max(space::FLOAT_EDGE).round();
         stage = stage.child(
-            row()
-                .key("canvas-toolbar-wrap")
-                .pin(Some(0.0), None, Some(0.0), Some(space::FLOAT_EDGE))
-                .justify_center()
+            el().key("canvas-toolbar-wrap")
+                .pin(Some(left_x), None, None, Some(space::FLOAT_EDGE))
                 .paint_order(50)
                 .child(toolbar),
         );
@@ -2528,7 +2549,7 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     } else {
         0.0
     };
-    let rest_border_w = if is_frameless || is_sticky { 0.0 } else { 1.0 };
+    let rest_border_w = if is_frameless || is_sticky { 0.0 } else { border::HAIRLINE };
     let rest_border_col = if active_outline_w > 0.0 || is_frameless || is_sticky {
         Color::TRANSPARENT
     } else {

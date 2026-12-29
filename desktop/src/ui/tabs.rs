@@ -52,10 +52,10 @@ const PREVIEW_W: f32 = 232.0;
 const PREVIEW_H: f32 = 180.0;
 const PREVIEW_GAP: f32 = space::PX_6;
 const PREVIEW_ROW_OFFSET_Y: f32 = 45.0;
-/// Virtual window dimensions for the real `NoteViewSpec::card` preview render (matching inner
-/// panel aspect `212 × 160` -> ~`1.33:1`).
+/// Virtual window dimensions for the real `NoteViewSpec::card` preview render (matching
+/// `PREVIEW_W × PREVIEW_H` = `232 × 180` exact aspect ratio).
 const PREVIEW_VIRTUAL_W: f32 = 640.0;
-const PREVIEW_VIRTUAL_H: f32 = 464.0;
+const PREVIEW_VIRTUAL_H: f32 = 496.0;
 
 /// Deterministic, collision-avoiding folder colour derived from Tarn's theme `Roles` palette
 /// (`[orange, cyan, magenta, green, yellow, blue]`), contrast-lifted to `min_contrast` on `bg`.
@@ -1061,19 +1061,16 @@ fn preview_card(
     let anchor_y = if row_rect[3] > 0.0 { row_rect[1] } else { dropdown_rect[1] + 45.0 };
     let card_y = (anchor_y - PREVIEW_ROW_OFFSET_Y).clamp(margin, (v.vh - PREVIEW_H - margin).max(margin));
 
-    let inner_w = PREVIEW_W - 2.0 * space::PX_10;
-    let inner_h = PREVIEW_H - 2.0 * space::PX_10;
+    let inner_w = (PREVIEW_W - 2.0 * border::HAIRLINE).max(1.0);
+    let inner_h = (PREVIEW_H - 2.0 * border::HAIRLINE).max(1.0);
+    let inner_r = (radius::DIALOG - border::HAIRLINE).max(0.0);
     let content = preview_content(v, tab, inner_w, inner_h);
 
-    let inner = el()
-        .key("tabs-preview-inner")
-        .w_full()
-        .h_full()
-        .radius(radius::CONTROL)
+    let clip = el()
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .radius(inner_r)
+        .clip_rounded(inner_r)
         .fill(c.bg)
-        .border(border::HAIRLINE, c.hairline)
-        .border_layout()
-        .clip_rounded(radius::CONTROL)
         .inert()
         .child(content);
 
@@ -1081,13 +1078,13 @@ fn preview_card(
         .key("tabs-preview-card")
         .absolute(card_x - panel_origin.0, card_y - panel_origin.1)
         .size(PREVIEW_W, PREVIEW_H)
-        .padding(space::PX_10)
+        .fill(c.bg)
         .radius(radius::DIALOG)
         .paint_order(2)
         .role("region")
         .label("Tab preview")
         .inert()
-        .child(inner)
+        .child(clip)
 }
 
 /// Renders the real scaled-down view of `tab` using the exact Canvas-card rendering codepaths:

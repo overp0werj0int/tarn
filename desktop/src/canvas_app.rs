@@ -3818,14 +3818,21 @@ impl App {
     }
 
     /// Drops OS files onto the canvas stage (or onto a specific scene card) (`N10`).
-    /// Copies external files into `Attachments/` and either attaches the image to `target_scene`
-    /// (or a hovered/selected scene card) or places attachment cards on the canvas.
+    /// Copies external notes into the vault root, external `.canvas` files into `Canvases/`, and
+    /// external images/attachments into `Attachments/`, then places cards at the drop position (or
+    /// attaches an image to `target_scene` / a selected scene card).
     pub fn canvas_drop_files(
         &mut self,
         paths: &[std::path::PathBuf],
         target_scene: Option<&str>,
         tx: &mut Tx,
     ) {
+        self.drop_over = false;
+        let drop_pt = tx
+            .drop_point()
+            .map(|ev| [ev.window_x, ev.window_y])
+            .or_else(|| self.canvas.drop_hover.take());
+        self.canvas.drop_hover = None;
         if self.canvas.parse_error.is_some() || paths.is_empty() {
             return;
         }
@@ -3839,25 +3846,63 @@ impl App {
                 .ok()
                 .zip(root.canonicalize().ok())
                 .and_then(|(p, r)| p.strip_prefix(&r).ok().map(std::path::Path::to_path_buf));
+            if p.is_dir() {
+                if let Some(r) = inside
+                    && !r.as_os_str().is_empty()
+                    && !r.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'))
+                {
+                    let rel = r.to_string_lossy().replace('\\', "/");
+                    if self.vault.as_ref().is_some_and(|v| v.folders.iter().any(|f| f == &rel)) {
+                        rels.push(rel);
+                    }
+                }
+                continue;
+            }
             let rel = match inside {
                 Some(r) if !r.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) => {
                     r.to_string_lossy().replace('\\', "/")
                 }
                 _ => {
-                    let bytes = match std::fs::read(p) {
-                        Ok(b) => b,
-                        Err(e) => {
-                            self.toast(&format!("Could not read {}: {e}", p.display()), tx);
-                            continue;
-                        }
-                    };
                     let base = p
                         .file_name()
                         .map_or_else(|| "file".to_string(), |n| n.to_string_lossy().into_owned());
-                    let Some(saved) = self.save_attachment_bytes(&base, &bytes) else {
-                        continue;
-                    };
-                    saved
+                    if is_note_path(&base) {
+                        let text = match std::fs::read_to_string(p) {
+                            Ok(t) => t,
+                            Err(e) => {
+                                self.toast(&format!("Could not read {}: {e}", p.display()), tx);
+                                continue;
+                            }
+                        };
+                        let Some(saved) = self.import_note_in_vault_silent(md::base(&base), &text) else {
+                            continue;
+                        };
+                        saved
+                    } else if canvas::is_canvas(&base) {
+                        let text = match std::fs::read_to_string(p) {
+                            Ok(t) => t,
+                            Err(e) => {
+                                self.toast(&format!("Could not read {}: {e}", p.display()), tx);
+                                continue;
+                            }
+                        };
+                        let Some(saved) = self.import_canvas_in_vault_silent(canvas::canvas_name(&base), &text) else {
+                            continue;
+                        };
+                        saved
+                    } else {
+                        let bytes = match std::fs::read(p) {
+                            Ok(b) => b,
+                            Err(e) => {
+                                self.toast(&format!("Could not read {}: {e}", p.display()), tx);
+                                continue;
+                            }
+                        };
+                        let Some(saved) = self.save_attachment_bytes(&base, &bytes) else {
+                            continue;
+                        };
+                        saved
+                    }
                 }
             };
             rels.push(rel);
@@ -3888,12 +3933,134 @@ impl App {
             self.canvas_set_scene_image(&sid, img_rel);
             return;
         }
-        let mut base = self.canvas_view_center_world();
+        let mut base = drop_pt
+            .map(|pt| self.canvas_win_to_world(pt))
+            .unwrap_or_else(|| self.canvas_view_center_world());
         for rel in rels {
-            let spot = self.canvas_free_spot(base, 280.0, 220.0);
-            self.canvas_place_attachment_at(&rel, spot, tx);
-            base[0] = spot[0] + 300.0;
+            if canvas::is_canvas(&rel) {
+                let spot = self.canvas_free_spot(base, 320.0, 220.0);
+                self.canvas_place_canvas_at(&rel, spot, tx);
+                base[0] = spot[0] + 340.0;
+            } else if is_note_path(&rel) {
+                let spot = self.canvas_free_spot(base, 340.0, 260.0);
+                self.canvas_place_note_at(&rel, spot, false, tx);
+                base[0] = spot[0] + 360.0;
+            } else if self.vault.as_ref().is_some_and(|v| v.folders.iter().any(|f| f == &rel)) {
+                let spot = self.canvas_free_spot(base, 300.0, 240.0);
+                self.canvas_place_pile_at("folder", &rel, spot, tx);
+                base[0] = spot[0] + 320.0;
+            } else {
+                let spot = self.canvas_free_spot(base, 280.0, 220.0);
+                self.canvas_place_attachment_at(&rel, spot, tx);
+                base[0] = spot[0] + 300.0;
+            }
         }
+    }
+
+    /// Drops external text, URLs, or `file://` URI lists onto the active canvas at the drop point.
+    pub fn canvas_drop_text(&mut self, raw: &str, tx: &mut Tx) {
+        self.drop_over = false;
+        let drop_pt = tx
+            .drop_point()
+            .map(|ev| [ev.window_x, ev.window_y])
+            .or_else(|| self.canvas.drop_hover.take());
+        self.canvas.drop_hover = None;
+        if self.canvas.parse_error.is_some() {
+            return;
+        }
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        // Linux file managers sometimes deliver `text/uri-list` as text; route `file://` lines
+        // through `canvas_drop_files` so local files land as native notes/canvases/attachments.
+        let file_paths: Vec<std::path::PathBuf> = trimmed
+            .lines()
+            .filter_map(|line| {
+                let l = line.trim();
+                let rest = l.strip_prefix("file://")?;
+                let path_str = rest.strip_prefix("localhost").unwrap_or(rest);
+                if !path_str.starts_with('/') {
+                    return None;
+                }
+                let decoded = md::percent_decode(path_str);
+                let pb = std::path::PathBuf::from(decoded);
+                pb.exists().then_some(pb)
+            })
+            .collect();
+        if !file_paths.is_empty() {
+            self.canvas.drop_hover = drop_pt;
+            self.canvas_drop_files(&file_paths, None, tx);
+            return;
+        }
+        let world = drop_pt
+            .map(|pt| self.canvas_win_to_world(pt))
+            .unwrap_or_else(|| self.canvas_view_center_world());
+        if (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
+            && !trimmed.contains(char::is_whitespace)
+        {
+            let host = trimmed
+                .split("://")
+                .nth(1)
+                .unwrap_or(trimmed)
+                .split('/')
+                .next()
+                .unwrap_or(trimmed);
+            self.canvas_new_link(world, trimmed, host, tx);
+        } else {
+            self.canvas_new_text_card(world, raw, false, tx);
+        }
+    }
+
+    /// Imports an external Markdown file's text into the vault root under a unique filename without
+    /// switching away from the active canvas.
+    fn import_note_in_vault_silent(&mut self, base: &str, text: &str) -> Option<String> {
+        let v = self.vault.as_mut()?;
+        let stem = if base.trim().is_empty() { "Untitled" } else { base.trim() };
+        let mut name = format!("{stem}.md");
+        let mut k = 2usize;
+        while v.files().contains_key(&name) || v.path.join(&name).exists() {
+            name = format!("{stem} {k}.md");
+            k += 1;
+        }
+        let body = text.to_string();
+        let root = v.path.clone();
+        v.put(name.clone(), body.clone());
+        let now = crate::app::now_ns();
+        v.set_born(name.clone(), now);
+        v.set_modified(name.clone(), now);
+        self.writer.send(Op::Write {
+            root,
+            rel: name.clone(),
+            text: body,
+            expect_rev: None,
+        });
+        self.rebuild_names();
+        self.sync_after_save();
+        Some(name)
+    }
+
+    /// Imports an external `.canvas` file's JSON into `Canvases/` under a unique filename without
+    /// switching away from the active canvas.
+    fn import_canvas_in_vault_silent(&mut self, base: &str, text: &str) -> Option<String> {
+        let v = self.vault.as_mut()?;
+        let stem = if base.trim().is_empty() { "Canvas" } else { base.trim() };
+        let dir = canvas::CANVASES_DIR;
+        let _ = std::fs::create_dir_all(v.path.join(dir));
+        let mut rel = format!("{dir}/{stem}.canvas");
+        let mut k = 2usize;
+        while v.path.join(&rel).exists() || v.canvases().contains_key(&rel) {
+            rel = format!("{dir}/{stem} {k}.canvas");
+            k += 1;
+        }
+        if std::fs::write(v.path.join(&rel), text).is_err() {
+            return None;
+        }
+        if !v.folders.iter().any(|f| f == dir) {
+            v.folders.push(dir.to_string());
+        }
+        v.put_canvas(rel.clone(), text.to_string());
+        Some(rel)
     }
 
     /// Handles a drag started while holding `Space` over the transient Peek overlay (`S20`):
@@ -4586,15 +4753,25 @@ impl App {
         tx.focus(focus_key, tx.by_keys());
     }
 
-    /// Opens the shared `PickerModal` in `PalMode::CanvasInsert` (`I`).
+    /// Opens the shared `PickerModal` in `PalMode::CanvasInsert` (`I`) for notes/canvases/piles.
     pub fn canvas_open_insert(&mut self, tx: &mut Tx) {
+        self.canvas_open_insert_mode(PalMode::CanvasInsert, tx);
+    }
+
+    /// Opens the shared `PickerModal` in `PalMode::CanvasInsertImage` (`Shift+I`) with a live
+    /// thumbnail preview pane for images and attachments.
+    pub fn canvas_open_insert_image(&mut self, tx: &mut Tx) {
+        self.canvas_open_insert_mode(PalMode::CanvasInsertImage, tx);
+    }
+
+    fn canvas_open_insert_mode(&mut self, mode: PalMode, tx: &mut Tx) {
         if self.canvas.parse_error.is_some() {
             return;
         }
         self.canvas_commit_text_edit();
         self.open_layer(
             Layer::Palette(Palette {
-                mode: PalMode::CanvasInsert,
+                mode,
                 q: TextEdit::new(""),
                 idx: 0,
                 move_path: None,
@@ -6748,7 +6925,14 @@ impl App {
                         self.canvas.connect_from = None;
                         return true;
                     }
-                    "i" => { self.canvas_open_insert(tx); return true; }
+                    "i" => {
+                        if ev.mods.shift {
+                            self.canvas_open_insert_image(tx);
+                        } else {
+                            self.canvas_open_insert(tx);
+                        }
+                        return true;
+                    }
                     "f" => { self.canvas_fit_glide(true, tx); return true; }
                     "l" => {
                         let is_file = self.canvas.selected.last().is_some_and(|id| {

@@ -129,12 +129,15 @@ fn section_hdr(p: &crate::theme::Pal, sec: PalSection, count: usize, first: bool
 fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
     let p = v.p;
     let q = &pal.q;
-    let inserting = d.mode == PalMode::CanvasInsert;
+    let inserting_note = d.mode == PalMode::CanvasInsert;
+    let inserting_img = d.mode == PalMode::CanvasInsertImage;
+    let inserting = inserting_note || inserting_img;
     let moving = d.mode == PalMode::MoveFolder;
     let single_mode = moving || inserting;
     let input_lbl = match d.mode {
         PalMode::MoveFolder => "Move to folder",
-        PalMode::CanvasInsert => "Insert on canvas",
+        PalMode::CanvasInsert => "Insert note on canvas",
+        PalMode::CanvasInsertImage => "Insert image on canvas",
         PalMode::All => "Command palette",
         PalMode::Files => "Quick switcher",
         PalMode::Commands => "Commands",
@@ -144,7 +147,8 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
     };
     let input_ph = match d.mode {
         PalMode::MoveFolder => "Choose destination folder…",
-        PalMode::CanvasInsert => "Insert a note or attachment…",
+        PalMode::CanvasInsert => "Insert a note, canvas, or pile…",
+        PalMode::CanvasInsertImage => "Insert an image or attachment…",
         PalMode::All => "Search notes, commands, headings, tasks, #tags…",
         PalMode::Files => "Find a note by name…",
         PalMode::Commands => "Type a command…",
@@ -154,7 +158,8 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
     };
     let list_lbl = match d.mode {
         PalMode::MoveFolder => "Folders",
-        PalMode::CanvasInsert => "Insert",
+        PalMode::CanvasInsert => "Notes",
+        PalMode::CanvasInsertImage => "Images",
         PalMode::All => "Results",
         PalMode::Files => "Notes",
         PalMode::Commands => "Commands",
@@ -175,8 +180,10 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
         });
     if moving {
         head_builder = head_builder.leading(tag_badge(p, "move"));
-    } else if inserting {
-        head_builder = head_builder.leading(tag_badge(p, "insert"));
+    } else if inserting_note {
+        head_builder = head_builder.leading(tag_badge(p, "note"));
+    } else if inserting_img {
+        head_builder = head_builder.leading(tag_badge(p, "image"));
     }
     let head_input = head_builder.build(
         text_input(q, styles::palette_input())
@@ -422,6 +429,7 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
             PalMode::Headings => "No matching headings.",
             PalMode::Tasks => "No matching tasks.",
             PalMode::Tags => "No matching tags.",
+            PalMode::CanvasInsertImage => "No images or attachments in Attachments/.",
             _ => "Nothing matches.",
         };
         list = list.child(label(empty_msg, lbl_style, p.mute).py(12.0).px(space::PX_8));
@@ -522,7 +530,8 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
 
     let dialog_lbl = match d.mode {
         PalMode::MoveFolder => "Move to folder",
-        PalMode::CanvasInsert => "Insert on canvas",
+        PalMode::CanvasInsert => "Insert note on canvas",
+        PalMode::CanvasInsertImage => "Insert image on canvas",
         PalMode::All => "Command palette",
         PalMode::Commands => "Commands",
         PalMode::Files => "Quick switcher",
@@ -540,12 +549,107 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
         header,
         body,
     )
-    .max_list_h(scroll_max_h)
+    .max_list_h(if inserting_img { scroll_max_h.max(240.0) } else { scroll_max_h })
     .footer_hints(foot_hints);
+    if inserting_img {
+        let sel_rel = d.items.get(d.idx).and_then(|it| match &it.action {
+            commands::Action::CanvasInsertAttachment(rel) => Some(rel.as_str()),
+            _ => None,
+        });
+        modal = modal.preview_pane(image_preview_pane(v, sel_rel));
+    }
     if let Some(r) = foot_right {
         modal = modal.footer_right(r);
     }
     modal.build(v.vh)
+}
+
+/// Right-hand live thumbnail & metadata preview pane for the Canvas image selector (`PalMode::CanvasInsertImage`).
+fn image_preview_pane(v: V, rel: Option<&str>) -> rune::El {
+    let p = v.p;
+    let c = Roles::new(p);
+    let pane_w = 248.0;
+    let box_w = pane_w - 2.0 * space::PX_16;
+    let box_h = 168.0;
+    let mut pane = col()
+        .key("pal-image-preview")
+        .w(pane_w)
+        .h_full()
+        .px(space::PX_16)
+        .py(space::PX_16)
+        .gap(space::PX_10)
+        .items_center()
+        .justify_center();
+
+    let Some(rel) = rel else {
+        return pane
+            .child(icon(&super::icons::IMAGE, 28.0).color(c.faint))
+            .child(label("No image selected", styles::small(), c.dim));
+    };
+
+    let name = std::path::Path::new(rel)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(rel)
+        .to_string();
+    let abs = v.s.vault.as_ref().map(|vt| vt.path.join(rel));
+    let meta_bytes = abs.as_deref().and_then(|path| std::fs::metadata(path).ok().map(|m| m.len()));
+    let modified_ns = abs
+        .as_deref()
+        .and_then(|path| std::fs::metadata(path).ok())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+
+    let (body, dims) = if crate::md::is_image(rel) {
+        let img = abs.as_deref().and_then(|path| v.s.images.thumb(path, modified_ns));
+        let dims = img.as_ref().and_then(|im| im.size());
+        (
+            super::trash::card_image_body(img, box_w - 2.0, box_h - 2.0, name.clone(), &c),
+            dims,
+        )
+    } else {
+        let ext = std::path::Path::new(rel)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_uppercase())
+            .unwrap_or_else(|| "FILE".into());
+        (super::trash::card_file_body(p, &c, ext), None)
+    };
+
+    let frame = el()
+        .key("pal-image-preview-box")
+        .size(box_w, box_h)
+        .child(super::trash::card_surface(&c, c.panel, body));
+
+    let mut meta_parts = Vec::new();
+    if let Some([w, h]) = dims {
+        meta_parts.push(format!("{w} × {h}"));
+    }
+    if let Some(sz) = meta_bytes {
+        meta_parts.push(crate::attachments::format_bytes(sz));
+    }
+
+    pane = pane
+        .child(frame)
+        .child(
+            text(name.clone())
+                .key("pal-image-preview-name")
+                .font(styles::control_medium())
+                .color(c.text)
+                .truncate()
+                .max_w(box_w)
+                .help_when_truncated(name),
+        );
+    if !meta_parts.is_empty() {
+        pane = pane.child(
+            text(meta_parts.join(" · "))
+                .key("pal-image-preview-meta")
+                .font(styles::small().features(styles::INTER_FEATURES_TNUM))
+                .color(c.dim),
+        );
+    }
+    pane
 }
 
 /// The palette's field, for its edit hook, which can still run in the frame the palette
@@ -563,7 +667,7 @@ fn on_pal_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(d) = pal_data(s, dark) else { return false };
     let n = d.items.len().max(1);
     // `Tab` / `Shift+Tab` cycles inline scope pills cleanly while keeping focus on the input.
-    if ev.key == Key::Tab && !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.logo && !matches!(d.mode, PalMode::MoveFolder | PalMode::CanvasInsert) {
+    if ev.key == Key::Tab && !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.logo && !matches!(d.mode, PalMode::MoveFolder | PalMode::CanvasInsert | PalMode::CanvasInsertImage) {
         if let Some(p) = s.pal_mut() {
             let dir = if ev.mods.shift { -1 } else { 1 };
             p.mode = p.mode.cycle(dir);

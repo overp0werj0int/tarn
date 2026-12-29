@@ -967,7 +967,7 @@ pub fn classify(title: &str, fields: &[RawField]) -> FrontMatterModel {
     let mut lifted_title = title.trim().to_string();
     let mut props = Vec::new();
     let mut collapsed_tags = Vec::new();
-    let mut collapsed_date: Option<String> = None;
+    let collapsed_date: Option<String> = None;
 
     for f in fields {
         let kl = f.key.to_ascii_lowercase();
@@ -995,11 +995,7 @@ pub fn classify(title: &str, fields: &[RawField]) -> FrontMatterModel {
         } else if f.items.is_none() && parse_iso_date_days(&f.value).is_some() {
             let raw = f.value.trim().to_string();
             let iso = raw[..10].to_string();
-            let is_first = collapsed_date.is_none();
-            if is_first {
-                collapsed_date = Some(iso.clone());
-            }
-            (PropKind::Date { iso, raw }, true, is_first)
+            (PropKind::Date { iso, raw }, true, false)
         } else if kl == "author" && f.items.is_none() && !f.value.trim().is_empty() {
             (PropKind::Author(f.value.trim().to_string()), true, false)
         } else if kl == "handle" && f.items.is_none() && !f.value.trim().is_empty() {

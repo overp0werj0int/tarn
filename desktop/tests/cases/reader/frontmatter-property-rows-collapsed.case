@@ -1,0 +1,19 @@
+Collapsed property-rows frontmatter shows only the expand chevron and tags (no date and no "X more" counter).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+size: 640x800
+events: hover:fm-bar@0.2
+expect: rect:fm-rail: None
+expect: rect:fm-rows: present
+expect: rect:fm-toggle: present
+expect: rect:fm-date: None
+expect: text:fm-bar: 'article psychology productivity protocol'
+--- before
+---
+title: How to Fix Your Entire Life in 1 Day
+author: Dan Koe
+posted: 2026-01-12
+saved: 2026-12-26
+tags: [article, psychology, productivity, protocol]
+---
+
+First body paragraph right under the lifted title heading.

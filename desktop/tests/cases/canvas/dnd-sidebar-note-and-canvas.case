@@ -1,0 +1,32 @@
+Dragging a note and a nested canvas from the sidebar onto an open canvas places both cards on the canvas, and dropping an external image onto the canvas stage adds an attachment card.
+note: Start.md
+state: {"left_open": true}
+at: 3.0
+events: tap:canvas:Canvases|Main.canvas@0.2 drag:file:Note.md>520,260,0.3@0.6 key:Escape@1.0 drag:canvas:Canvases|Sub.canvas>760,340,0.3@1.3 key:s+cmd@2.2
+expect: rect:canvas-stage: present
+expect: filehas:Canvases/Main.canvas="file":"Note.md": true
+expect: filehas:Canvases/Main.canvas="file":"Canvases/Sub.canvas": true
+--- before
+# Start
+
+Home.
+--- file Note.md
+# Note
+
+Dragged from sidebar.
+--- file Canvases/Main.canvas
+{
+ "version": 1,
+ "nodes": [],
+ "edges": []
+}
+--- file Canvases/Sub.canvas
+{
+ "version": 1,
+ "nodes": [],
+ "edges": []
+}
+--- after
+# Start
+
+Home.

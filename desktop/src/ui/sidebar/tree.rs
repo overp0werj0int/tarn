@@ -168,6 +168,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                     for cpath in &canvases {
                         let on = s.active.as_deref() == Some(cpath.as_str());
                         let open_path = cpath.clone();
+                        let drag_path = cpath.clone();
                         let menu_path = cpath.clone();
                         let branch_path = cpath.clone();
                         let r = tree_opener(canvas_row(v, cpath, depth + 1, on), v.p, on, move |s: &mut App, tx| {
@@ -178,11 +179,13 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                             ancestors: ancestors.clone(),
                             folder_path: None,
                             active: on,
-                            el: lists::tree_arrows(r, Branch::Canvas { path: branch_path }, canvas_parent.clone()).on_secondary_press(
-                                move |s: &mut App, at, tx| {
-                                    s.open_menu(MenuOf::Tree(MenuOn::Canvas(menu_path.clone())), (at.x, at.y), tx)
-                                },
-                            ),
+                            el: lists::tree_arrows(r, Branch::Canvas { path: branch_path }, canvas_parent.clone())
+                                .on_drag(move |s: &mut App, d: &mut rune::Drag, tx| s.drag_note(&drag_path, d, tx))
+                                .on_secondary_press(
+                                    move |s: &mut App, at, tx| {
+                                        s.open_menu(MenuOf::Tree(MenuOn::Canvas(menu_path.clone())), (at.x, at.y), tx)
+                                    },
+                                ),
                             overlay: None,
                         });
                     }
@@ -710,8 +713,10 @@ fn pinned_row(v: V, path: &str) -> El {
         r.child(head).child(unpin_veil).child(unpin_btn)
     };
     let open_path = path.to_string();
+    let drag_path = path.to_string();
     let menu_path = path.to_string();
     tree_opener(row_el, v.p, on, move |s: &mut App, tx| s.open_file(&open_path, None, tx))
+        .on_drag(move |s: &mut App, d: &mut rune::Drag, tx| s.drag_note(&drag_path, d, tx))
         .on_secondary_press(move |s: &mut App, at, tx| s.open_menu(MenuOf::Tree(MenuOn::Note(menu_path.clone())), (at.x, at.y), tx))
 }
 
@@ -915,10 +920,19 @@ fn rename_folder_row(v: V, depth: usize, kind: FolderKind, open: bool, edit: &ru
 pub fn drag_ghost(v: V) -> El {
     let p = v.p;
     let Some(d) = v.s.dragging.as_ref().filter(|d| d.active) else { return el() };
-    let hint = match &d.target {
-        Some(t) if t.is_empty() => "to the folder root".to_string(),
-        Some(t) => format!("to {t}/"),
-        None => String::new(),
+    let hint = if v.s.canvas.drop_hover.is_some() {
+        "Add to canvas".to_string()
+    } else {
+        match &d.target {
+            Some(t) if t.is_empty() => "to the folder root".to_string(),
+            Some(t) => format!("to {t}/"),
+            None => String::new(),
+        }
+    };
+    let name = if crate::canvas::is_canvas(&d.path) {
+        crate::canvas::canvas_name(&d.path)
+    } else {
+        md::base(&d.path)
     };
     let mut r = popup_frame(row(), p)
         .key("drag-ghost")
@@ -930,7 +944,7 @@ pub fn drag_ghost(v: V) -> El {
         .radius(RADIUS)
         .paint_order(70)
         .inert()
-        .child(label(md::base(&d.path), nav(panel::BODY, true), p.ink));
+        .child(label(name, nav(panel::BODY, true), p.ink));
     if !hint.is_empty() {
         r = r.child(label(hint, nav(panel::BODY_SMALL, false), p.acc));
     }

@@ -165,14 +165,37 @@ impl Folder {
             dir: SortDir,
             modified: &std::collections::HashMap<String, u128>,
             born: &std::collections::HashMap<String, u128>,
-        ) -> Folder {
-            let mut folders: Vec<Folder> = n
+        ) -> (Folder, u128, u128) {
+            let mut children: Vec<(Folder, u128, u128)> = n
                 .folders
                 .into_iter()
                 .map(|(name, child)| finish(child, md::join(&path, &name), sort, dir, modified, born))
                 .collect();
-            folders.sort_by(|a, b| natural(a.name(), b.name()));
+            children.sort_by(|(a, a_mod, a_born), (b, b_mod, b_born)| {
+                folder_sort_rank(&a.path)
+                    .cmp(&folder_sort_rank(&b.path))
+                    .then_with(|| match (sort, dir) {
+                        (NoteSort::Name, SortDir::Asc) => natural(a.name(), b.name()),
+                        (NoteSort::Name, SortDir::Desc) => natural(b.name(), a.name()),
+                        (NoteSort::Modified, SortDir::Desc) => b_mod.cmp(a_mod).then_with(|| natural(a.name(), b.name())),
+                        (NoteSort::Modified, SortDir::Asc) => a_mod.cmp(b_mod).then_with(|| natural(a.name(), b.name())),
+                        (NoteSort::Created, SortDir::Desc) => b_born.cmp(a_born).then_with(|| natural(a.name(), b.name())),
+                        (NoteSort::Created, SortDir::Asc) => a_born.cmp(b_born).then_with(|| natural(a.name(), b.name())),
+                    })
+            });
+            let mut max_mod = 0u128;
+            let mut max_born = 0u128;
+            let mut folders = Vec::with_capacity(children.len());
+            for (f, fm, fb) in children {
+                max_mod = max_mod.max(fm);
+                max_born = max_born.max(fb);
+                folders.push(f);
+            }
             let mut notes = n.notes;
+            for p in &notes {
+                max_mod = max_mod.max(modified.get(p).copied().unwrap_or(0));
+                max_born = max_born.max(born.get(p).copied().unwrap_or(0));
+            }
             match (sort, dir) {
                 (NoteSort::Name, SortDir::Asc) => notes.sort_by(|a, b| natural(md::base(a), md::base(b))),
                 (NoteSort::Name, SortDir::Desc) => notes.sort_by(|a, b| natural(md::base(b), md::base(a))),
@@ -208,7 +231,7 @@ impl Folder {
                 }),
             }
             let count = notes.len() + folders.iter().map(|f| f.count).sum::<usize>();
-            Folder { path, folders, notes, count }
+            (Folder { path, folders, notes, count }, max_mod, max_born)
         }
         let mut root = Node::default();
         for f in folders.iter().filter(|f| !f.is_empty()) {
@@ -219,7 +242,7 @@ impl Folder {
             let n = if d.is_empty() { &mut root } else { dig(&mut root, d) };
             n.notes.push(p.clone());
         }
-        finish(root, String::new(), sort, dir, modified, born)
+        finish(root, String::new(), sort, dir, modified, born).0
     }
 
     /// The folder's own name, the last part of its path.
@@ -259,6 +282,18 @@ pub enum FolderKind {
     Canvases,
     Journal,
     Trash,
+}
+
+/// Fixed priority rank for special recognized folders so Attachments, Canvases, and Journal
+/// stay pinned at the top regardless of sorting, while Trash stays anchored at the bottom.
+fn folder_sort_rank(path: &str) -> u8 {
+    match folder_kind(path) {
+        FolderKind::Attachments => 0,
+        FolderKind::Canvases => 1,
+        FolderKind::Journal => 2,
+        FolderKind::Regular => 3,
+        FolderKind::Trash => 4,
+    }
 }
 
 /// Classifies `path` into its folder role in the vault tree.
@@ -740,6 +775,7 @@ impl App {
     pub fn drag_note(&mut self, path: &str, d: &Drag, tx: &mut Tx) {
         if d.cancelled() {
             self.dragging = None;
+            self.canvas.drop_hover = None;
             return;
         }
         match d.phase {
@@ -756,8 +792,14 @@ impl App {
                 if dn.active {
                     let (x, y) = (dn.x, dn.y);
                     tx.element_at(x, y, move |s: &mut App, picked, _| {
+                        let in_stage = {
+                            let sr = s.canvas.stage_rect.get();
+                            sr[2] > 0.0 && sr[3] > 0.0 && x >= sr[0] && x <= sr[0] + sr[2] && y >= sr[1] && y <= sr[1] + sr[3]
+                        };
+                        let on_sidebar = picked.as_ref().is_some_and(|p| p.path().contains("sidebar"));
                         let over_canvas = s.is_canvas_tab()
-                            && picked.as_ref().is_some_and(|p| p.path().contains("canvas-stage"));
+                            && (picked.as_ref().is_some_and(|p| p.path().contains("canvas-stage"))
+                                || (in_stage && !on_sidebar));
                         if over_canvas {
                             s.canvas.drop_hover = Some([x, y]);
                             if let Some(dn) = &mut s.dragging {
@@ -766,6 +808,12 @@ impl App {
                             return;
                         }
                         s.canvas.drop_hover = None;
+                        if s.dragging.as_ref().is_some_and(|dn| crate::canvas::is_canvas(&dn.path)) {
+                            if let Some(dn) = &mut s.dragging {
+                                dn.target = None;
+                            }
+                            return;
+                        }
                         let target = picked.and_then(|p| folder_at(p.path()));
                         if let Some(dn) = &mut s.dragging {
                             dn.target = target.filter(|f| *f != md::dir(&dn.path) && !is_special_folder(f));
@@ -779,11 +827,19 @@ impl App {
                     && dn.active
                 {
                     if let Some(pt) = over_canvas {
+                        if self.drawer() == Some(crate::app::Drawer::Sidebar) {
+                            self.close_drawer(tx);
+                        }
                         self.canvas_drop_sidebar_note(&dn.path, pt, tx);
                     } else if self.is_canvas_tab() && {
                         let sr = self.canvas.stage_rect.get();
-                        dn.x >= sr[0] && dn.x <= sr[0] + sr[2] && dn.y >= sr[1] && dn.y <= sr[1] + sr[3]
+                        let past_drawer = self.drawer() != Some(crate::app::Drawer::Sidebar)
+                            || dn.x > crate::page::SIDEBAR_W;
+                        past_drawer && dn.x >= sr[0] && dn.x <= sr[0] + sr[2] && dn.y >= sr[1] && dn.y <= sr[1] + sr[3]
                     } {
+                        if self.drawer() == Some(crate::app::Drawer::Sidebar) {
+                            self.close_drawer(tx);
+                        }
                         self.canvas_drop_sidebar_note(&dn.path, [dn.x, dn.y], tx);
                     } else if let Some(t) = dn.target {
                         self.move_note(&dn.path, &t, tx);
@@ -823,7 +879,9 @@ impl App {
                 };
                 if active && self.is_canvas_tab() {
                     let sr = self.canvas.stage_rect.get();
-                    if x >= sr[0] && x <= sr[0] + sr[2] && y >= sr[1] && y <= sr[1] + sr[3] {
+                    let past_drawer = self.drawer() != Some(crate::app::Drawer::Sidebar)
+                        || x > crate::page::SIDEBAR_W;
+                    if past_drawer && x >= sr[0] && x <= sr[0] + sr[2] && y >= sr[1] && y <= sr[1] + sr[3] {
                         self.canvas.drop_hover = Some([x, y]);
                     } else {
                         self.canvas.drop_hover = None;
@@ -837,11 +895,16 @@ impl App {
                     && self.is_canvas_tab()
                 {
                     let sr = self.canvas.stage_rect.get();
+                    let past_drawer = self.drawer() != Some(crate::app::Drawer::Sidebar)
+                        || dn.x > crate::page::SIDEBAR_W;
                     let pt = over_canvas.or_else(|| {
-                        (dn.x >= sr[0] && dn.x <= sr[0] + sr[2] && dn.y >= sr[1] && dn.y <= sr[1] + sr[3])
+                        (past_drawer && dn.x >= sr[0] && dn.x <= sr[0] + sr[2] && dn.y >= sr[1] && dn.y <= sr[1] + sr[3])
                             .then_some([dn.x, dn.y])
                     });
                     if let Some(pt) = pt {
+                        if self.drawer() == Some(crate::app::Drawer::Sidebar) {
+                            self.close_drawer(tx);
+                        }
                         self.canvas_drop_sidebar_folder(&dn.path, pt, tx);
                     }
                 }

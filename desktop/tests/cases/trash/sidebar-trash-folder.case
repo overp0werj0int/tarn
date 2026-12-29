@@ -1,4 +1,4 @@
-Trash is a special folder always displayed last in the sidebar; clicking it opens the scrollable Trash gallery with Canvas-style preview cards (no nested sidebar rows), and right-clicking a card offers only Restore and Delete.
+Trash is a special folder always displayed last in the sidebar; clicking it opens the scrollable Trash gallery with Canvas-style preview cards (no nested sidebar rows), and right-clicking a card offers Restore, Show in folder, and Delete.
 note: Alpha.md
 state: {"mode": "preview", "left_open": true, "right_open": false}
 events: rtap:file:Zzz.md@0.2 tap:menu-delete-note@0.5 tap:dir:.trash@0.9 rtap:trash:Zzz.md@1.2
@@ -8,8 +8,9 @@ expect: rect:dir:.trash: [{any}, 166.5, {any}, 28.0]
 expect: rect:trash-scroll: [249.0, 49.0, {any}, {any}]
 expect: rect:trash:Zzz.md: [650.0, 73.0, 220.0, 209.0]
 expect: rect:trash-preview:Zzz.md: [650.0, 73.0, 220.0, 165.0]
-expect: text:tree-menu: 'Restore Delete'
+expect: text:tree-menu: 'Restore Show in folder Delete'
 expect: rect:menu-trash-restore: [{any}]
+expect: rect:menu-trash-reveal: [{any}]
 expect: rect:menu-trash-delete: [{any}]
 --- before
 # Alpha

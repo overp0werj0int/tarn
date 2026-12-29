@@ -168,9 +168,16 @@ const TYPESET_SN_EDGE: f32 = 24.0;
 ///   the column stays dead-centered and footnotes fall back to classic LaTeX `\footnoterule`.
 pub fn column(v: V) -> page::Column {
     if let Some(sp) = v.view {
-        let pad_x = (sp.size[0] * 0.095).clamp(28.0, 38.0);
-        let width = (sp.size[0] - 2.0 * pad_x).max(80.0);
-        return page::Column { width, gutter: pad_x };
+        let set = v.s.settings();
+        let b = sp.size_override.unwrap_or(set.preview_size as f32);
+        let prose = theme::resolve_prose_font(&set.preview_font);
+        let doc_w = sp.size[0].max(120.0);
+        let side = 24f32.max(56f32.min(doc_w * 0.06)).min((doc_w * 0.14).max(16.0));
+        let max_w = (doc_w - 2.0 * side).max(80.0);
+        let measure = r(page::avg_char(prose.family) * b * 68.0);
+        let width = measure.min(max_w).max(80.0f32.min(max_w));
+        let gutter = r(((doc_w - width) * 0.5).max(side));
+        return page::Column { width, gutter };
     }
     let set = v.s.settings();
     let (left, right) = super::editor::docked(v);
@@ -203,6 +210,13 @@ pub fn column(v: V) -> page::Column {
     }
     let prose = theme::resolve_prose_font(&set.preview_font);
     page::column(doc_w, set.preview_size as f32, page::avg_char(prose.family), v.s.wide(), left - right)
+}
+
+/// Top padding for mounted note views (Canvas cards & Tab menu previews), matching the real
+/// main screen's `page::TOP_ROOM` (`44 pt`) at wide widths and corner-aligned (`top == left`)
+/// on narrower cards.
+pub(super) fn mounted_top_pad(col_geom: page::Column) -> f32 {
+    col_geom.gutter.clamp(super::tokens::space::PX_24, page::TOP_ROOM)
 }
 
 /// Shared diagonal opposing corner geometry for inline code in Preview and Edit modes:
@@ -1244,7 +1258,11 @@ pub fn preview(v: V) -> El {
                 let fold = folds.heads.get(&i).copied();
                 let attach_rows_to_h1 = i == 1 && !fm_rail_active && fm_body_h1 && fm_has_props;
                 let gap = if !is_primary && i == 0 {
-                    12.0
+                    if row_spec.as_ref().is_some_and(|sp| sp.only_lines.is_some()) {
+                        super::tokens::space::PX_12
+                    } else {
+                        mounted_top_pad(col_geom)
+                    }
                 } else if i == 1 && fm_info_row.is_some() {
                     if !fm_has_title && (fm_rail_active || fm_body_h1 || !fm_has_props) {
                         0.0
@@ -1440,9 +1458,16 @@ pub fn preview(v: V) -> El {
                     {
                         let cid_p = cid.clone();
                         let cid_d = cid.clone();
-                        let grip_r = ((gutter_r - 24.0) * 0.5).max(2.0);
+                        let first_lh = match bl.kind {
+                            Kind::Heading { level, .. } => {
+                                let (sz, ld) = page::heading_type(look_row.b, level);
+                                page::line(sz, ld)
+                            }
+                            _ => page::line(look_row.b, look_row.lead),
+                        };
+                        let grip_y = ((first_lh - super::tokens::size::CONTROL_BAR) * 0.5).max(0.0);
                         Some(
-                            el().pin(None, Some(0.0), Some(grip_r), None)
+                            el().pin(None, Some(grip_y), Some(super::tokens::space::PX_8), None)
                                 .group_opacity(0.0, 1.0)
                                 .keeps_text_selection()
                                 .child(

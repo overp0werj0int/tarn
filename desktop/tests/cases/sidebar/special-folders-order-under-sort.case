@@ -1,0 +1,23 @@
+Special recognized folders (Attachments, Canvases, Journal) always stay on top regardless of sort mode or direction, while Trash always stays at the bottom.
+note: Start.md
+state: {"left_open": true, "right_open": false}
+file: Attachments/pic.png ../map/fixtures/small.png
+events: tap:notes-sort@0.25 tap:menu-sort-desc@0.55
+expect: rect:dir:Attachments: ~[16.0, 79.5, 216.0, 28.0] +-2
+expect: rect:dir:Canvases: ~[16.0, 108.5, 216.0, 28.0] +-2
+expect: rect:dir:Journal: ~[16.0, 166.5, 216.0, 28.0] +-2
+expect: rect:dir:Zeta: ~[16.0, 195.5, 216.0, 28.0] +-2
+expect: rect:dir:00 Inbox: ~[16.0, 224.5, 216.0, 28.0] +-2
+expect: rect:dir:.trash: ~[16.0, 282.5, 216.0, 28.0] +-2
+--- before
+# Start
+--- file 00 Inbox/First.md
+# First
+--- file Zeta/Last.md
+# Last
+--- file Journal/2026-01-01.md
+# 2026-01-01
+--- file Canvases/Board.canvas
+{"version":1,"nodes":[],"edges":[]}
+--- after
+# Start

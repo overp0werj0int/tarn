@@ -1,0 +1,26 @@
+Shift+Enter in the Board card composer opens the card editor with the caret aligned on an indented body line under the task, and Shift+Enter inside a task or its body preserves proper indentation.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:c@0.2 type:Ship_it@0.4 key:Enter+shift@1.0 type:First_detail@1.3 key:Enter+shift@2.0 type:Second_detail@2.3 key:s+cmd@3.0
+--- before
+---
+kanban-plugin: board
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Existing task
+--- after
+---
+kanban-plugin: board
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Existing task
+- [ ] Ship it
+  First detail
+  Second detail

@@ -7,6 +7,7 @@ expect: rect:tabs-rail: [{any}, {any}, {any}, 24.0]
 expect: rect:tabs-rail-close-all: [{any}, {any}, 24.0, 24.0]
 expect: rect:tabs-menu: [{any}, {any}, 276.0, {any}]
 expect: rect:tabs-preview-card: [{any}, {any}, 232.0, 180.0]
+expect: rect:tabs-preview-inner: None
 expect: rect:rail-line:tab:Tarn|Kanban board demo.md: [{any}, {any}, 2.5, 14.0]
 expect: rect:tabs-group:Tarn: [{any}]
 expect: rect:tabs-shortcut:tab:Tarn|Kanban board demo.md: [{any}]

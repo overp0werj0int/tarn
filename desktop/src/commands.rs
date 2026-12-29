@@ -844,37 +844,6 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                     it.action = Action::CanvasInsertNote(path.clone());
                 }
             }
-            let mut att_items = Vec::new();
-            if let Some(v) = &s.vault {
-                for rel in crate::images::list(&v.path) {
-                    let name = std::path::Path::new(&rel)
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or(&rel)
-                        .to_string();
-                    let matched = if q.is_empty() {
-                        Some((0.0f32, Vec::new()))
-                    } else {
-                        md::fuzzy(q, &name)
-                    };
-                    if let Some((_, idxs)) = matched {
-                        att_items.push(Item {
-                            section: PalSection::Notes,
-                            prefix: String::new(),
-                            segs: segs(&name, &idxs),
-                            sub_prefix: String::new(),
-                            sub: "Attachment".into(),
-                            icon: if md::is_image(&rel) { CmdIcon::Image } else { CmdIcon::FileText },
-                            destructive: false,
-                            done: false,
-                            action: Action::CanvasInsertAttachment(rel),
-                            locked: false,
-                            unlocked: false,
-                            conflict: false,
-                        });
-                    }
-                }
-            }
             let mut extra_items = Vec::new();
             for cpath in s.canvases().keys() {
                 if s.active_canvas() == Some(cpath.as_str()) {
@@ -1020,17 +989,66 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                     conflict: false,
                 });
             }
-            let primary_count = note_total + att_items.len();
-            total = primary_count + extra_items.len();
-            if primary_count > 0 {
-                section_counts.push((PalSection::Notes, primary_count));
+            total = note_total + extra_items.len();
+            if note_total > 0 {
+                section_counts.push((PalSection::Notes, note_total));
             }
             if !extra_items.is_empty() {
                 section_counts.push((PalSection::Folders, extra_items.len()));
             }
             items = note_items;
-            items.extend(att_items);
             items.extend(extra_items);
+        }
+        PalMode::CanvasInsertImage => {
+            let mut img_items = Vec::new();
+            let mut file_items = Vec::new();
+            if let Some(v) = &s.vault {
+                for rel in crate::images::list(&v.path) {
+                    let name = std::path::Path::new(&rel)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or(&rel)
+                        .to_string();
+                    let matched = if q.is_empty() {
+                        Some((0.0f32, Vec::new()))
+                    } else {
+                        md::fuzzy(q, &name)
+                    };
+                    if let Some((_, idxs)) = matched {
+                        let is_img = md::is_image(&rel);
+                        let sub = std::path::Path::new(&rel)
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .map(|e| e.to_ascii_uppercase())
+                            .unwrap_or_else(|| if is_img { "IMAGE".into() } else { "FILE".into() });
+                        let item = Item {
+                            section: PalSection::Notes,
+                            prefix: String::new(),
+                            segs: segs(&name, &idxs),
+                            sub_prefix: String::new(),
+                            sub,
+                            icon: if is_img { CmdIcon::Image } else { CmdIcon::FileText },
+                            destructive: false,
+                            done: false,
+                            action: Action::CanvasInsertAttachment(rel),
+                            locked: false,
+                            unlocked: false,
+                            conflict: false,
+                        };
+                        if is_img {
+                            img_items.push(item);
+                        } else {
+                            file_items.push(item);
+                        }
+                    }
+                }
+            }
+            img_items.extend(file_items);
+            total = img_items.len();
+            if total > 0 {
+                section_counts.push((PalSection::Notes, total));
+            }
+            items = img_items;
         }
         PalMode::MoveFolder => {
             let note = move_path.unwrap_or_default();

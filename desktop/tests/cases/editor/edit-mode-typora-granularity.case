@@ -1,0 +1,21 @@
+In Edit (WYSIWYM) mode, inactive inline Markdown syntax marks (**bold**, `code`, [link](url)) conceal when the caret moves past them, while active list items stay horizontally aligned with sibling items.
+note: Granularity.md
+size: 960x700
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:2@0.2 key:End@0.4 type:_done@0.6 tap:wysiwym-block:4@1.0 key:End@1.2 type:_ok@1.4 key:s+cmd@1.8
+expect: rect:wysiwym-active-row:4: present
+expect: rect:wysiwym-block:2: present
+--- before
+# Granularity
+
+Meet **bold** and `code` and [link](https://example.com) here
+
+- First list item
+- Second list item
+--- after
+# Granularity
+
+Meet **bold** and `code` and [link](https://example.com) here done
+
+- First list item ok
+- Second list item

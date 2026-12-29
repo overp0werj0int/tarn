@@ -71,6 +71,7 @@ pub struct Styled {
     pub spans: Vec<Span>,
     pub strikes: Vec<(usize, usize, Color)>,
     pub code_spans: Vec<(usize, usize)>,
+    pub inline_tokens: Vec<tarn_core::writer::InlineToken>,
     pub hang: (usize, usize),
 }
 
@@ -108,6 +109,7 @@ fn from_core_styled(s: tarn_core::writer::Styled) -> Styled {
         spans: s.spans.into_iter().map(to_rune_span).collect(),
         strikes: s.strikes.into_iter().map(|(a, b, c)| (a, b, from_core_color(c))).collect(),
         code_spans: s.code_spans,
+        inline_tokens: s.inline_tokens,
         hang: s.hang,
     }
 }
@@ -117,6 +119,7 @@ fn to_core_styled(s: &Styled) -> tarn_core::writer::Styled {
         spans: s.spans.iter().map(from_rune_span).collect(),
         strikes: s.strikes.iter().map(|&(a, b, c)| (a, b, to_core_color(c))).collect(),
         code_spans: s.code_spans.clone(),
+        inline_tokens: s.inline_tokens.clone(),
         hang: s.hang,
     }
 }

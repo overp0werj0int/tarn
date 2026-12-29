@@ -960,7 +960,13 @@ pub(super) fn source(v: V, width: f32, room: f32) -> El {
     let card_find_q = (!is_primary && matches!(v.view.map(|sp| &sp.id), Some(crate::note_view::ViewId::Card(_))))
         .then(|| s.canvas_find_query())
         .flatten();
-    let pad_top = if is_primary && set.typewriter_scroll { v.vh * 0.5 } else { 0.0 };
+    let pad_top = if is_primary && set.typewriter_scroll {
+        v.vh * 0.5
+    } else if !is_primary {
+        preview::mounted_top_pad(crate::page::Column { width, gutter: room })
+    } else {
+        0.0
+    };
     let wstate = v.wstate();
     let version = {
         use std::hash::{Hash, Hasher};
@@ -1116,7 +1122,13 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
         }
     }
     let fallback = TextEdit::new(if (preparing || !is_primary) && edit.is_none() { doc } else { "" });
-    let pad_top = if is_primary && s.settings().typewriter_scroll { v.vh * 0.5 } else { 0.0 };
+    let pad_top = if is_primary && s.settings().typewriter_scroll {
+        v.vh * 0.5
+    } else if !is_primary {
+        preview::mounted_top_pad(crate::page::Column { width, gutter: room })
+    } else {
+        0.0
+    };
     let sc_e = sc.clone();
     let sc_c = sc.clone();
     let sc_p = sc.clone();
@@ -1480,6 +1492,10 @@ fn on_editor_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
     if is_editor_motion_or_edit_key(ev) {
         s.note_editor_key(tx);
+    }
+    if ev.key == Key::Enter && ev.mods == (rune::Mods { shift: true, ..Default::default() }) {
+        s.writer_shift_enter(tx);
+        return true;
     }
     if s.writer_auto_pair_key(ev, tx) {
         return true;

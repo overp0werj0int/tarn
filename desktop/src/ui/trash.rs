@@ -70,6 +70,185 @@ pub(super) fn layout_tools(v: V, r: El) -> El {
     r.child(btn)
 }
 
+/// Builds the canonical Canvas-style rounded card surface shared by Trash and Attachments.
+pub(super) fn card_surface(c: &Roles, card_bg: rune::Color, body: El) -> El {
+    el().w_full()
+        .h_full()
+        .radius(radius::DIALOG)
+        .clip_rounded(radius::DIALOG)
+        .fill(card_bg)
+        .border(border::HAIRLINE, c.hairline)
+        .border_layout()
+        .child(body)
+}
+
+/// Renders a contained (aspect-preserving) image thumbnail body inside a `CARD_W × PREVIEW_H` card.
+pub(super) fn card_image_body(
+    img: Option<rune::Image>,
+    inner_w: f32,
+    inner_h: f32,
+    alt: String,
+    c: &Roles,
+) -> El {
+    match img.and_then(|im| im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|sz| (im, sz))) {
+        Some((im, [nw, nh])) => {
+            let k = (inner_w / nw as f32).min(inner_h / nh as f32);
+            let w = (nw as f32 * k).round().clamp(1.0, inner_w);
+            let h = (nh as f32 * k).round().clamp(1.0, inner_h);
+            row().w_full().h_full().center().inert().child(
+                el().pixels(im.pixels())
+                    .size(w, h)
+                    .role("img")
+                    .label(alt),
+            )
+        }
+        None => row()
+            .w_full()
+            .h_full()
+            .center()
+            .inert()
+            .child(icon(&IMAGE, 24.0).color(c.faint)),
+    }
+}
+
+/// Renders a non-image file badge body inside a `CARD_W × PREVIEW_H` Canvas-style card.
+pub(super) fn card_file_body(p: &crate::theme::Pal, c: &Roles, ext_label: String) -> El {
+    col()
+        .w_full()
+        .h_full()
+        .center()
+        .gap(space::PX_6)
+        .inert()
+        .child(icon(&FILE_TEXT, 24.0).color(c.dim))
+        .child(TagBadge::new(p, ext_label).tone(TagTone::Neutral).el())
+}
+
+/// Shared centered, scrollable Canvas-card grid container with `Highlight::spatial` filename-pill
+/// selection and native fling/floating scroll thumb, used by both Trash and Attachments.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn canvas_card_grid_scroll(
+    v: V,
+    c: &Roles,
+    scroll_key: &'static str,
+    gallery_key: &'static str,
+    grid_inner_key: &'static str,
+    sel_scope: &'static str,
+    sel_rim_key: &'static str,
+    sel_layer_key: &'static str,
+    aria_label: &'static str,
+    rows_col: El,
+    item_count: usize,
+    cols: usize,
+    sel_idx: usize,
+    cell_h: f32,
+    pad_x: f32,
+) -> El {
+    let p = v.p;
+    let s = v.s;
+    let [sx, sy, _, _] = Highlight::grid_item_rect(sel_idx, cols, CARD_W, cell_h, GRID_GAP, GRID_GAP);
+    let sel_rect = [sx, sy + PREVIEW_H + LABEL_GAP, CARD_W, NAME_H];
+    let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
+    let glide = if crate::motion::reduced() {
+        rune::Spring::NONE
+    } else {
+        motion::layout_glide_spring()
+    };
+    let sel_rim = Highlight::spatial(sel_scope, p, c, sel_rect)
+        .rim_key(sel_rim_key)
+        .radius(radius::CONTROL)
+        .lit(lit)
+        .rim_el();
+    let sel_layer = el()
+        .key(sel_layer_key)
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .motion(glide)
+        .child_exit(Transition::none())
+        .paint_order(25)
+        .inert()
+        .child(sel_rim);
+
+    let shown_cols = item_count.min(cols).max(1);
+    let grid_w = shown_cols as f32 * CARD_W + shown_cols.saturating_sub(1) as f32 * GRID_GAP;
+    let grid_inner = col()
+        .key(grid_inner_key)
+        .w(grid_w)
+        .child(rows_col)
+        .child(sel_layer);
+
+    let pad_t = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
+    let content = col()
+        .key(gallery_key)
+        .w_full()
+        .items_center()
+        .px(pad_x)
+        .pt(pad_t)
+        .pb(pad_x + 48.0)
+        .child(grid_inner);
+
+    let live = s.reader.scroll.clone();
+    let activity = s.last_activity.clone();
+    let (thumb, shown) = (s.reader.thumb.clone(), s.reader.thumb_shown.clone());
+    col()
+        .key(scroll_key)
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(0.0)
+        .w_full()
+        .transition(Transition::none())
+        .scroll(ScrollSpec { stick_bottom: false })
+        .scroll_fade(super::main_edge_scroll_fade())
+        .on_scroll_offset(move |at| {
+            let now = [at.offset[1], at.max[1], at.viewport[1], at.viewport[0]];
+            let moved = (live.get()[0] - now[0]).abs() > 0.01;
+            live.set(now);
+            let (_, _, t) = rune::scroll_watch_state();
+            if moved && t > activity.get() {
+                activity.set(t);
+            }
+            thumb.set(super::editor::thumb_rect(now));
+            if moved {
+                shown.pulse(0.5, 0.0, std::time::Duration::from_millis(700));
+            }
+        })
+        .role("grid")
+        .label(aria_label)
+        .child(content)
+}
+
+/// Shared middle-elided title pill beneath a Canvas-style preview card.
+pub(super) fn card_title_row(
+    p: &crate::theme::Pal,
+    c: &Roles,
+    wrap_key: String,
+    text_key: String,
+    title: &str,
+    selected: bool,
+    full_tooltip: Option<String>,
+) -> El {
+    let name_style = if selected { control_medium() } else { control() };
+    let name_max_w = CARD_W - 2.0 * space::PX_8;
+    let elided = elide_middle(title, name_max_w, |t| rune::text::measure(t, &[], name_style, None).0);
+    let mut lbl = text(elided)
+        .key(text_key)
+        .font(name_style)
+        .color(if selected { p.ink } else { c.text })
+        .truncate()
+        .shrink()
+        .min_w(0.0);
+    if let Some(tip) = full_tooltip {
+        lbl = lbl.help_when_truncated(tip);
+    }
+    row()
+        .key(wrap_key)
+        .w_full()
+        .h(NAME_H)
+        .px(space::PX_8)
+        .radius(radius::CONTROL)
+        .clip_rounded(radius::CONTROL)
+        .center()
+        .child(lbl)
+}
+
 /// Main Trash Tab body: responsive scrollable grid of Canvas-style preview cards with hover
 /// Restore/Delete mini-bars and right-click context menus.
 pub(super) fn gallery(v: V) -> El {
@@ -119,74 +298,23 @@ pub(super) fn gallery(v: V) -> El {
         rows_col = rows_col.child(line);
     }
 
-    let [sx, sy, _, _] = Highlight::grid_item_rect(sel_idx, cols, CARD_W, CELL_H, GRID_GAP, GRID_GAP);
-    let sel_rect = [sx, sy + PREVIEW_H + LABEL_GAP, CARD_W, NAME_H];
-    let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
-    let glide = if crate::motion::reduced() {
-        rune::Spring::NONE
-    } else {
-        motion::layout_glide_spring()
-    };
-    let sel_rim = Highlight::spatial("trash", p, &c, sel_rect)
-        .rim_key("trash-selection")
-        .radius(radius::CONTROL)
-        .lit(lit)
-        .rim_el();
-    let sel_layer = el()
-        .key("trash-selection-layer")
-        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-        .motion(glide)
-        .child_exit(Transition::none())
-        .paint_order(25)
-        .inert()
-        .child(sel_rim);
-
-    let shown_cols = entries.len().min(cols).max(1);
-    let grid_w = shown_cols as f32 * CARD_W + shown_cols.saturating_sub(1) as f32 * GRID_GAP;
-    let grid_inner = col()
-        .key("trash-grid-inner")
-        .w(grid_w)
-        .child(rows_col)
-        .child(sel_layer);
-
-    let pad_t = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
-    let content = col()
-        .key("trash-gallery")
-        .w_full()
-        .items_center()
-        .px(pad_x)
-        .pt(pad_t)
-        .pb(pad_x + 48.0)
-        .child(grid_inner);
-
-    let live = s.reader.scroll.clone();
-    let activity = s.last_activity.clone();
-    let (thumb, shown) = (s.reader.thumb.clone(), s.reader.thumb_shown.clone());
-    col()
-        .key("trash-scroll")
-        .grow(1.0)
-        .min_w(0.0)
-        .min_h(0.0)
-        .w_full()
-        .transition(Transition::none())
-        .scroll(ScrollSpec { stick_bottom: false })
-        .scroll_fade(super::main_edge_scroll_fade())
-        .on_scroll_offset(move |at| {
-            let now = [at.offset[1], at.max[1], at.viewport[1], at.viewport[0]];
-            let moved = (live.get()[0] - now[0]).abs() > 0.01;
-            live.set(now);
-            let (_, _, t) = rune::scroll_watch_state();
-            if moved && t > activity.get() {
-                activity.set(t);
-            }
-            thumb.set(super::editor::thumb_rect(now));
-            if moved {
-                shown.pulse(0.5, 0.0, std::time::Duration::from_millis(700));
-            }
-        })
-        .role("grid")
-        .label("Trash")
-        .child(content)
+    canvas_card_grid_scroll(
+        v,
+        &c,
+        "trash-scroll",
+        "trash-gallery",
+        "trash-grid-inner",
+        "trash",
+        "trash-selection",
+        "trash-selection-layer",
+        "Trash",
+        rows_col,
+        entries.len(),
+        cols,
+        sel_idx,
+        CELL_H,
+        pad_x,
+    )
 }
 
 /// One `220 pt` Trash preview card: `4:3` (`220 × 165`) Canvas-style preview frame with hover
@@ -309,21 +437,7 @@ fn tile(
         TrashCardPreview::Image => {
             let abs = s.vault.as_ref().map(|vt| vt.path.join(TRASH_DIR).join(&entry.name));
             let img = abs.as_deref().and_then(|path| s.images.thumb(path, entry.deleted_at));
-            let body = match img.and_then(|im| im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|sz| (im, sz))) {
-                Some((im, [nw, nh])) => {
-                    let k = (inner_w / nw as f32).min(inner_h / nh as f32);
-                    let w = (nw as f32 * k).round().clamp(1.0, inner_w);
-                    let h = (nh as f32 * k).round().clamp(1.0, inner_h);
-                    row().w_full().h_full().center().inert().child(
-                        el().pixels(im.pixels())
-                            .size(w, h)
-                            .role("img")
-                            .label(title.clone()),
-                    )
-                }
-                None => row().w_full().h_full().center().inert().child(icon(&IMAGE, 24.0).color(c.faint)),
-            };
-            (c.panel, body)
+            (c.panel, card_image_body(img, inner_w, inner_h, title.clone(), c))
         }
         TrashCardPreview::Folder { notes, items } => {
             let count_txt = if *notes > 0 {
@@ -345,28 +459,10 @@ fn tile(
                     .child(TagBadge::new(p, count_txt).tone(TagTone::Neutral).el()),
             )
         }
-        TrashCardPreview::File { ext } => (
-            c.panel,
-            col()
-                .w_full()
-                .h_full()
-                .center()
-                .gap(space::PX_6)
-                .inert()
-                .child(icon(&FILE_TEXT, 24.0).color(c.dim))
-                .child(TagBadge::new(p, ext.clone()).tone(TagTone::Neutral).el()),
-        ),
+        TrashCardPreview::File { ext } => (c.panel, card_file_body(p, c, ext.clone())),
     };
 
-    let surface = el()
-        .w_full()
-        .h_full()
-        .radius(radius::DIALOG)
-        .clip_rounded(radius::DIALOG)
-        .fill(card_bg)
-        .border(border::HAIRLINE, c.hairline)
-        .border_layout()
-        .child(body);
+    let surface = card_surface(c, card_bg, body);
 
     let hover = motion::hover_reveal();
     let actions = mini_bar(p, &minibar_key(&entry.name))
@@ -395,27 +491,15 @@ fn tile(
         .child(surface)
         .child(actions);
 
-    let name_style = if selected { control_medium() } else { control() };
-    let name_max_w = CARD_W - 2.0 * space::PX_8;
-    let elided = elide_middle(&title, name_max_w, |t| rune::text::measure(t, &[], name_style, None).0);
-    let name_row = row()
-        .key(format!("trash-name-wrap:{idx}"))
-        .w_full()
-        .h(NAME_H)
-        .px(space::PX_8)
-        .radius(radius::CONTROL)
-        .clip_rounded(radius::CONTROL)
-        .center()
-        .child(
-            text(elided)
-                .key(format!("trash-name:{idx}"))
-                .font(name_style)
-                .color(if selected { p.ink } else { c.text })
-                .truncate()
-                .shrink()
-                .min_w(0.0)
-                .help_when_truncated(entry.original_rel.clone()),
-        );
+    let name_row = card_title_row(
+        p,
+        c,
+        format!("trash-name-wrap:{idx}"),
+        format!("trash-name:{idx}"),
+        &title,
+        selected,
+        Some(entry.original_rel.clone()),
+    );
 
     let folder = original_folder(entry);
     let age = format_deleted_age(entry.deleted_at, now_ns);

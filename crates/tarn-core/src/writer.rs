@@ -83,6 +83,20 @@ pub enum Block {
     Comment,
 }
 
+/// One formatted inline Markdown token whose syntax delimiters can be concealed when the
+/// caret is outside `full` (`Mode::Edit` Typora-level inline granularity).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InlineToken {
+    /// Full byte range of the construct within the line (inclusive of syntax marks).
+    pub full: (usize, usize),
+    /// Opening syntax byte range within the line (e.g. `**`, `` ` ``, `[`, `[[`).
+    pub open: (usize, usize),
+    /// Closing syntax byte range within the line (e.g. `**`, `` ` ``, `](url)`, `]]`).
+    pub close: (usize, usize),
+    /// True for inline code spans (`` `...` ``) so code-pill corners hug the visible text when concealed.
+    pub is_code: bool,
+}
+
 /// A line's formatting, in byte offsets within the line.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Styled {
@@ -90,6 +104,8 @@ pub struct Styled {
     pub strikes: Vec<(usize, usize, Color)>,
     /// Inline code spans `` `...` `` (inclusive of backticks) on this line, in byte offsets.
     pub code_spans: Vec<(usize, usize)>,
+    /// Inline formatted tokens with concealable syntax marks (`Mode::Edit`).
+    pub inline_tokens: Vec<InlineToken>,
     /// The line's hanging mark (WR-16, WR-19, WR-22, WR-25): its bytes `.0..hang.1` hang in the
     /// gutter, and its first `.0` bytes, a list item's leading whitespace, indent every line of
     /// it instead. `(0, 0)` hangs nothing.
@@ -489,6 +505,12 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
     while i + 1 < to {
         if b[i] == b'\\' && ESCAPABLE.contains(&b[i + 1]) {
             out.spans.push(faint(i, i + 1));
+            out.inline_tokens.push(InlineToken {
+                full: (i, i + 2),
+                open: (i, i + 1),
+                close: (i + 2, i + 2),
+                is_code: false,
+            });
             take(&mut taken, i, i + 2);
             i += 2;
         } else {
@@ -511,6 +533,12 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
                 out.spans.push(chip(i, i + n, ink.faint));
                 out.spans.push(chip(j, j + n, ink.faint));
                 out.code_spans.push((i, j + n));
+                out.inline_tokens.push(InlineToken {
+                    full: (i, j + n),
+                    open: (i, i + n),
+                    close: (j, j + n),
+                    is_code: true,
+                });
                 take(&mut taken, i, j + n);
                 i = j + n;
             }
@@ -552,6 +580,13 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
             let (name, frag) = md::wiki_parts(inner);
             let ok = (name.is_empty() && frag.is_some()) || (!name.is_empty() && resolves(&name));
             out.spans.push(colored(i + 2, k, if ok { ink.link } else { ink.dim }));
+            let open_end = inner.find('|').map_or(i + 2, |pipe| i + 2 + pipe + 1);
+            out.inline_tokens.push(InlineToken {
+                full: (a, k + 2),
+                open: (a, open_end),
+                close: (k, k + 2),
+                is_code: false,
+            });
         }
         out.spans.push(faint(a, i + 2));
         out.spans.push(faint(k, k + 2));
@@ -578,6 +613,12 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
                 out.spans.push(Span { color: Some(ink.dim), italic: true, ..sp(i + 1, c) });
             } else {
                 out.spans.push(colored(i + 1, c, ink.link));
+                out.inline_tokens.push(InlineToken {
+                    full: (a, p + 1),
+                    open: (a, i + 1),
+                    close: (c, p + 1),
+                    is_code: false,
+                });
             }
             out.spans.push(faint(a, i + 1));
             out.spans.push(small(c, p + 1));
@@ -594,6 +635,12 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
             out.spans.push(colored(i + 1, c, ink.link));
             out.spans.push(faint(i, i + 1));
             out.spans.push(faint(c, d + 1));
+            out.inline_tokens.push(InlineToken {
+                full: (i, d + 1),
+                open: (i, i + 1),
+                close: (c, d + 1),
+                is_code: false,
+            });
             take(&mut taken, i, i + 1);
             take(&mut taken, c, d + 1);
             i = d + 1;
@@ -616,6 +663,12 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
             out.spans.push(colored(i + 1, k, ink.link));
             out.spans.push(faint(i, i + 1));
             out.spans.push(faint(k, k + 1));
+            out.inline_tokens.push(InlineToken {
+                full: (i, k + 1),
+                open: (i, i + 1),
+                close: (k, k + 1),
+                is_code: false,
+            });
             take(&mut taken, i, k + 1);
         }
     }
@@ -751,6 +804,12 @@ fn emphasis(ln: &str, from: usize, to: usize, m: &str, taken: &mut [bool], out: 
         });
         out.spans.push(colored(i, i + n, ink.faint));
         out.spans.push(colored(j, j + n, ink.faint));
+        out.inline_tokens.push(InlineToken {
+            full: (i, j + n),
+            open: (i, i + n),
+            close: (j, j + n),
+            is_code: false,
+        });
         taken[i..i + n].iter_mut().for_each(|t| *t = true);
         taken[j..j + n].iter_mut().for_each(|t| *t = true);
         i = j + n;
@@ -794,6 +853,7 @@ pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
         spans,
         strikes: s.strikes.iter().map(|&(a, b, _)| (a, b, ghost)).collect(),
         code_spans: s.code_spans.clone(),
+        inline_tokens: s.inline_tokens.clone(),
         hang: s.hang,
     }
 }
@@ -2214,6 +2274,37 @@ pub fn enter(text: &str, a: usize, b: usize) -> Option<Edit> {
         }
         let insert = format!("\n{}", &ln[..q]);
         return Some(Edit { start: a, end: a, sel: caret(a + insert.len()), insert });
+    }
+    None
+}
+
+/// Returns the Markdown continuation-line indentation under a task or list item line
+/// (`"- [ ] Foo"` -> `"  "`, `"  - [ ] Sub"` -> `"    "`, `"1. Foo"` -> `"   "`).
+pub fn task_body_indent(line: &str) -> Option<String> {
+    let l = md::list_line(line)?;
+    Some(" ".repeat(l.indent + step(&l)))
+}
+
+/// Shift+Enter under a task/list item or its indented body line: inserts a newline aligned to the
+/// task's body indent column instead of dropping to column 0 or inserting a new `- [ ] ` marker.
+pub fn shift_enter(text: &str, a: usize, b: usize) -> Option<Edit> {
+    let (start, end) = (a.min(b), a.max(b));
+    let (ls, le) = line_at(text, start);
+    let ln = &text[ls..le];
+    let col = start - ls;
+    if let Some(l) = md::list_line(ln) {
+        let p = l.task.as_ref().map_or(l.after, |t| t.end);
+        if col < p {
+            return None;
+        }
+        let indent = " ".repeat(l.indent + step(&l));
+        let insert = format!("\n{indent}");
+        return Some(Edit { start, end, sel: caret(start + insert.len()), insert });
+    }
+    let ws_len = ln.bytes().take_while(|&c| c == b' ' || c == b'\t').count();
+    if ws_len > 0 && col >= ws_len {
+        let insert = format!("\n{}", &ln[..ws_len]);
+        return Some(Edit { start, end, sel: caret(start + insert.len()), insert });
     }
     None
 }

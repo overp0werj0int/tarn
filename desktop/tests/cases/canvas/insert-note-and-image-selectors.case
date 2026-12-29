@@ -1,0 +1,21 @@
+Canvas empty menu splits Insert note and Insert image into separate entries and selectors, and the image selector displays a live thumbnail preview pane.
+note: Start.md
+state: {"left_open": true}
+file: Attachments/pic.png ../map/fixtures/small.png
+events: tap:canvas:Canvases|Board.canvas@0.2 rtap:600,340@0.6 tap:canvas-menu-insert-image@1.0
+expect: text:pal-image-preview-name: 'pic.png'
+expect: rect:pal-image-preview-box: present
+--- before
+# Start
+
+Home.
+--- file Canvases/Board.canvas
+{
+ "version": 1,
+ "nodes": [],
+ "edges": []
+}
+--- after
+# Start
+
+Home.

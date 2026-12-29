@@ -721,6 +721,21 @@ impl App {
         }
     }
 
+    /// Shift+Enter: insert a newline aligned under the current task/list item or indented body line.
+    pub fn writer_shift_enter(&mut self, tx: &mut Tx) {
+        if !self.writing() {
+            return;
+        }
+        let (text, a, b) = self.sel();
+        match writer::shift_enter(&text, a, b) {
+            Some(ed) => self.apply_edit(ed, tx),
+            None => {
+                self.target_edit().insert("\n");
+                self.target_changed(tx);
+            }
+        }
+    }
+
     /// Tab and Shift+Tab (WR-47 to WR-50).
     pub fn writer_tab(&mut self, out: bool, tx: &mut Tx) {
         if !self.writing() {

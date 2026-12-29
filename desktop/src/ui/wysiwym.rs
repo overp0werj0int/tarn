@@ -55,7 +55,11 @@ pub fn wysiwym(v: V) -> El {
     let pad_top = if is_primary && s.settings().typewriter_scroll {
         v.vh * 0.5
     } else if !is_primary {
-        12.0
+        if v.view.is_some_and(|sp| sp.only_lines.is_some()) {
+            super::tokens::space::PX_12
+        } else {
+            preview::mounted_top_pad(col_geom)
+        }
     } else {
         0.0
     };
@@ -71,7 +75,7 @@ pub fn wysiwym(v: V) -> El {
 
     if doc.blocks.is_empty() {
         let lines = active_lines.unwrap_or(0..1);
-        page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, 0.0, lines, None));
+        page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, 0.0, lines, None, None));
         return wrap_wysiwym(v, &look, page_col);
     }
 
@@ -94,7 +98,7 @@ pub fn wysiwym(v: V) -> El {
             && al.end <= bl.lines.start
         {
             let split_gap = if i == 0 { 0.0 } else { page::r(look.b * 0.9) };
-            page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al.clone(), None));
+            page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al.clone(), None, None));
             active_rendered = true;
         }
 
@@ -142,7 +146,7 @@ pub fn wysiwym(v: V) -> El {
         if overlaps_active {
             if !active_rendered {
                 let al = active_lines.clone().unwrap_or_else(|| bl.lines.clone());
-                page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, gap, al, Some(bl)));
+                page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, gap, al, Some(bl), None));
                 active_rendered = true;
             }
             continue;
@@ -205,7 +209,7 @@ pub fn wysiwym(v: V) -> El {
         && let Some(al) = active_lines
     {
         let split_gap = page::r(look.b * 0.9);
-        page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al, None));
+        page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al, None, None));
     }
 
     wrap_wysiwym(v, &look, page_col)
@@ -282,7 +286,12 @@ fn wysiwym_list(
             if overlaps {
                 if !*active_rendered {
                     let al = active_lines.cloned().unwrap_or(lines);
-                    out = out.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None));
+                    let lctx = ActiveListCtx {
+                        indent_acc,
+                        indent,
+                        marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                    };
+                    out = out.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None, Some(lctx)));
                     *active_rendered = true;
                 }
             } else {
@@ -321,7 +330,12 @@ fn wysiwym_list(
                     if overlaps {
                         if !*active_rendered {
                             let al = active_lines.cloned().unwrap_or(head_lines);
-                            item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None));
+                            let lctx = ActiveListCtx {
+                                indent_acc,
+                                indent,
+                                marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                            };
+                            item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None, Some(lctx)));
                             *active_rendered = true;
                         }
                     } else {
@@ -385,7 +399,8 @@ fn wysiwym_list(
                 && al.end <= child_lines.start
                 && al.start >= it.line
             {
-                item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al.clone(), None));
+                let lctx = ActiveListCtx { indent_acc: inner_indent, indent: 0.0, marker: None };
+                item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al.clone(), None, Some(lctx)));
                 *active_rendered = true;
             }
 
@@ -393,7 +408,16 @@ fn wysiwym_list(
             if overlaps {
                 if !*active_rendered {
                     let al = active_lines.cloned().unwrap_or(child_lines);
-                    item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al, Some(child)));
+                    let lctx = if ci == 0 {
+                        ActiveListCtx {
+                            indent_acc,
+                            indent,
+                            marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                        }
+                    } else {
+                        ActiveListCtx { indent_acc: inner_indent, indent: 0.0, marker: None }
+                    };
+                    item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, child_gap, al, Some(child), Some(lctx)));
                     *active_rendered = true;
                 }
                 continue;
@@ -478,13 +502,100 @@ fn wrap_wysiwym(v: V, look: &Look, page_col: El) -> El {
     }
 }
 
-type BlockStyling = (Vec<Span>, Vec<(usize, usize, Option<Color>)>, Vec<LineFill>, Vec<LineLayout>, Vec<rune::SpanCorner>);
+/// Tiny logical font size (`1e-4 pt`) that stays strictly inside Rune's `HIDDEN_SIZE` (`<= 2e-3 px`)
+/// at every display scale (`1x`–`4x`), concealing inactive inline Markdown syntax marks in `Mode::Edit`
+/// with zero visual advance while keeping the underlying source bytes intact for copy, undo, and editing.
+const CONCEAL_PT: f32 = 1e-4;
 
-/// Unified styling and hanging-mark layout for active WYSIWYM blocks, matching Preview
-/// (`page.rs` + `ui/preview.rs`) across headings, paragraphs, lists, quotes, code fences,
-/// and horizontal rules so flipping between rendered and live-editing causes no vertical jump.
+/// Layout context when an active WYSIWYM block sits inside a list item (`ci == 0` with live bullet/
+/// checkbox marker, or `ci > 0` indented continuation sub-block), ensuring 0.0 pt horizontal shift.
+struct ActiveListCtx {
+    indent_acc: f32,
+    indent: f32,
+    marker: Option<El>,
+}
+
+type BlockStyling = (
+    Vec<Span>,
+    Vec<(usize, usize, Option<Color>)>,
+    Vec<LineFill>,
+    Vec<LineLayout>,
+    Vec<rune::SpanCorner>,
+    bool,
+);
+
+/// Applies sorted non-overlapping concealed byte ranges onto `spans`, keeping output strictly sorted
+/// and disjoint with zero-width `CONCEAL_PT` spans. Paired with Rune's default `LineHeightMode::Relative`
+/// on `text_input`, each `1e-4 pt` concealed span scales its line height to `~0 pt` so it adds zero
+/// vertical height to the line box.
+fn apply_conceal_ranges(spans: Vec<Span>, mut conceal: Vec<(usize, usize)>) -> Vec<Span> {
+    conceal.retain(|&(a, b)| a < b);
+    if conceal.is_empty() {
+        return spans;
+    }
+    conceal.sort_unstable();
+    // Merge adjacent/overlapping conceal ranges.
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(conceal.len());
+    for (a, b) in conceal {
+        if let Some(last) = merged.last_mut()
+            && a <= last.1
+        {
+            last.1 = last.1.max(b);
+        } else {
+            merged.push((a, b));
+        }
+    }
+    let mut out = Vec::with_capacity(spans.len() + merged.len() * 2);
+    let mut ci = 0usize;
+    for sp in spans {
+        let mut s0 = sp.start as usize;
+        let s1 = sp.end as usize;
+        if s0 >= s1 {
+            continue;
+        }
+        while ci < merged.len() && merged[ci].1 <= s0 {
+            let (ca, cb) = merged[ci];
+            out.push(Span { size: Some(CONCEAL_PT), color: Some(Color::TRANSPARENT), ..Span::new(ca, cb) });
+            ci += 1;
+        }
+        let mut k = ci;
+        while k < merged.len() && merged[k].0 < s1 {
+            let (ca, cb) = merged[k];
+            if ca > s0 {
+                out.push(Span { start: s0 as u32, end: ca as u32, ..sp.clone() });
+            }
+            if cb <= s1 {
+                out.push(Span { size: Some(CONCEAL_PT), color: Some(Color::TRANSPARENT), ..Span::new(ca, cb) });
+                s0 = cb;
+                ci = k + 1;
+                k += 1;
+            } else {
+                s0 = s1;
+                break;
+            }
+        }
+        if s0 < s1 {
+            out.push(Span { start: s0 as u32, end: s1 as u32, ..sp });
+        }
+    }
+    while ci < merged.len() {
+        let (ca, cb) = merged[ci];
+        out.push(Span { size: Some(CONCEAL_PT), color: Some(Color::TRANSPARENT), ..Span::new(ca, cb) });
+        ci += 1;
+    }
+    out
+}
+
+/// Unified styling, Typora-level inline syntax concealment, and hanging-mark layout for active
+/// WYSIWYM blocks, matching Preview (`page.rs` + `ui/preview.rs`) across headings, paragraphs,
+/// lists, quotes, code fences, and horizontal rules so flipping between rendered and live-editing
+/// causes minimal layout shift.
+#[allow(clippy::too_many_arguments)]
 fn wysiwym_block_styling(
     text: &str,
+    sel: (usize, usize),
+    has_list_marker: bool,
+    is_list_subblock: bool,
     look: &Look,
     ink: &Ink,
     c: &Roles,
@@ -502,6 +613,8 @@ fn wysiwym_block_styling(
     let mut line_fills = Vec::new();
     let mut line_layouts = Vec::new();
     let mut code_corners = Vec::new();
+    let mut conceal = Vec::new();
+    let mut show_preview_marker = false;
 
     let mut st = LineState::default();
     let mut at = 0usize;
@@ -519,6 +632,49 @@ fn wysiwym_block_styling(
             let (h_size, h_lead) = page::heading_type(b, level);
             (h_size, page::line(h_size, h_lead), heading_weight(level))
         });
+
+        // Conceal inline syntax marks (`**`, `*`, `` ` ``, `[...](url)`, `[[...]]`, `~~`, `==`)
+        // on tokens the caret/selection is NOT touching (Typora-level inline granularity).
+        let mut concealed_code: Vec<(usize, usize)> = Vec::new();
+        if !is_fence_line {
+            for tok in &styled.inline_tokens {
+                let tok_start = at + tok.full.0;
+                let tok_end = at + tok.full.1;
+                let touched = sel.0 <= tok_end && sel.1 >= tok_start;
+                if !touched {
+                    if tok.open.0 < tok.open.1 {
+                        conceal.push((at + tok.open.0, at + tok.open.1));
+                    }
+                    if tok.close.0 < tok.close.1 {
+                        conceal.push((at + tok.close.0, at + tok.close.1));
+                    }
+                    if tok.is_code {
+                        concealed_code.push((tok.full.0, tok.full.1));
+                    }
+                }
+            }
+        }
+
+        // In list items, keep the Preview bullet/checkbox marker in place and conceal the raw
+        // `- ` / `- [ ] ` / `1. ` prefix while the caret is inside the text body; reveal the raw
+        // prefix in the gutter only when the caret moves into the prefix itself.
+        let mut line_hang = styled.hang;
+        if i == 0 && has_list_marker && styled.hang.1 > 0 && !is_fence_line {
+            let pref_end = at + styled.hang.1;
+            if sel.0 >= pref_end {
+                conceal.push((at, pref_end));
+                line_hang = (0, 0);
+                show_preview_marker = true;
+            }
+        } else if is_list_subblock && !is_fence_line {
+            let lead_ws = ln.bytes().take_while(|&ch| ch == b' ' || ch == b'\t').count();
+            if lead_ws > 0 && sel.0 >= at + lead_ws {
+                conceal.push((at, at + lead_ws));
+                if line_hang.1 > 0 {
+                    line_hang = (line_hang.0.saturating_sub(lead_ws), line_hang.1.saturating_sub(lead_ws));
+                }
+            }
+        }
 
         let code_ranges = &styled.code_spans;
         let line_span_start = spans.len();
@@ -550,7 +706,19 @@ fn wysiwym_block_styling(
         if !is_fence_line && look.inline_code_marks {
             let corner_sz = heading_override.map_or_else(|| writer::code_size(b), |(h_size, _, _)| h_size);
             for &(cs, ce) in code_ranges {
-                code_corners.push(preview::inline_code_corner(c, at + cs, at + ce, corner_sz, 0.0));
+                let (a, b) = if let Some(tok) = styled
+                    .inline_tokens
+                    .iter()
+                    .find(|t| t.is_code && t.full == (cs, ce))
+                    && concealed_code.contains(&(cs, ce))
+                {
+                    (tok.open.1, tok.close.0)
+                } else {
+                    (cs, ce)
+                };
+                if a < b {
+                    code_corners.push(preview::inline_code_corner(c, at + a, at + b, corner_sz, 0.0));
+                }
             }
         }
         for (sa, sb, col) in styled.strikes {
@@ -561,7 +729,7 @@ fn wysiwym_block_styling(
             line_fills.push(LineFill::new(at, line_end).left_bar(2.5, crate::roles::mix(c.accent, c.bg, 0.35)));
         }
 
-        let local_spans: Vec<Span> = if styled.hang.1 > 0 {
+        let local_spans: Vec<Span> = if line_hang.1 > 0 {
             spans[line_span_start..]
                 .iter()
                 .map(|s| Span { start: s.start - at as u32, end: s.end - at as u32, ..s.clone() })
@@ -569,13 +737,14 @@ fn wysiwym_block_styling(
         } else {
             Vec::new()
         };
-        line_layouts.push(writer::line_layout(ln, styled.hang, gutter, base_style, &local_spans));
+        line_layouts.push(writer::line_layout(ln, line_hang, gutter, base_style, &local_spans));
 
         st = next_st;
         at = line_end + 1;
     }
 
-    (spans, strikes, line_fills, line_layouts, code_corners)
+    let spans = apply_conceal_ranges(spans, conceal);
+    (spans, strikes, line_fills, line_layouts, code_corners, show_preview_marker)
 }
 
 /// Estimates the height of the active `text_input` at `width` using the same unified `style`
@@ -641,6 +810,7 @@ fn active_block_row(
     gap: f32,
     lines: Range<usize>,
     active_block: Option<&Block>,
+    list_ctx: Option<ActiveListCtx>,
 ) -> El {
     let s = v.s;
     let p = v.p;
@@ -653,10 +823,41 @@ fn active_block_row(
     let edit = s.wysiwym_active_edit_of(v.view).unwrap_or(&fallback);
     let block_text = edit.text.as_str();
     let style = wysiwym_base_style(look, block_text, active_block);
-    let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(room) };
+    let (text_room, text_w, has_list_marker, is_list_subblock, marker_x, marker_el) = match list_ctx {
+        Some(lctx) => {
+            let total_indent = lctx.indent_acc + lctx.indent;
+            let has_m = lctx.marker.is_some();
+            (
+                room + total_indent,
+                (width - total_indent).max(40.0),
+                has_m,
+                !has_m,
+                room + lctx.indent_acc,
+                lctx.marker,
+            )
+        }
+        None => (room, width, false, false, room, None),
+    };
+    let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(text_room) };
+    let sel = (
+        edit.anchor.min(edit.focus).min(block_text.len()),
+        edit.anchor.max(edit.focus).min(block_text.len()),
+    );
     let resolves = |t: &str| s.names.resolve(t).is_some();
-    let (spans, strikes, line_fills, line_layouts, code_corners) = wysiwym_block_styling(block_text, look, &ink, c, gutter, style, &resolves);
-    let input_h = measure_active_input_height(block_text, style, &spans, width);
+    let (spans, strikes, line_fills, line_layouts, code_corners, show_preview_marker) =
+        wysiwym_block_styling(
+            block_text,
+            sel,
+            has_list_marker,
+            is_list_subblock,
+            look,
+            &ink,
+            c,
+            gutter,
+            style,
+            &resolves,
+        );
+    let input_h = measure_active_input_height(block_text, style, &spans, text_w);
     let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
 
     let mut marks = Vec::new();
@@ -704,7 +905,6 @@ fn active_block_row(
     let input = text_input(edit, style)
         .key(v.key("editor"))
         .w_full()
-        .line_height_mode(rune::LineHeightMode::Absolute)
         .color(ink.text);
     let input = writer_caret(input, c)
         .hint("Start writing…", c.ghost)
@@ -753,8 +953,8 @@ fn active_block_row(
 
     let mut host = el()
         .key(v.key("wysiwym-active"))
-        .ml(room - gutter)
-        .w(width + gutter)
+        .ml(text_room - gutter)
+        .w(text_w + gutter)
         .on_press(|_: &mut App| {})
         .child(if is_primary {
             super::focus::note_box(el().w_full()).child(input)
@@ -765,16 +965,26 @@ fn active_block_row(
     if let Some((companion, target_h)) = image_companion {
         let mut stack = col().w_full().min_h(target_h).child(host);
         if let Some(comp) = companion {
-            stack = stack.child(el().ml(room).w(width).child(comp));
+            stack = stack.child(el().ml(text_room).w(text_w).child(comp));
         }
         host = stack;
     }
 
-    el().key(v.key(&format!("wysiwym-active-row:{}", lines.start)))
+    let mut row_el = el()
+        .key(v.key(&format!("wysiwym-active-row:{}", lines.start)))
         .w_full()
         .pt(gap)
         .child(rail)
-        .child(host)
+        .child(host);
+    if show_preview_marker
+        && let Some(m) = marker_el
+    {
+        row_el = row_el.child(
+            el().pin(Some(marker_x), Some(gap), None, None)
+                .child(m),
+        );
+    }
+    row_el
 }
 
 fn is_typing_key(ev: &KeyEvent) -> bool {
@@ -974,6 +1184,10 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 
     if is_motion_or_edit_key(ev) {
         s.note_editor_key(tx);
+    }
+    if ev.key == Key::Enter && ev.mods == (rune::Mods { shift: true, ..Default::default() }) {
+        s.writer_shift_enter(tx);
+        return true;
     }
     if s.writer_auto_pair_key(ev, tx) {
         return true;

@@ -874,6 +874,10 @@ fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.pick_image(tx);
         return true;
     }
+    if shift_only && ev.key == Key::Enter {
+        s.writer_shift_enter(tx);
+        return true;
+    }
     if s.writer_auto_pair_key(ev, tx) {
         return true;
     }

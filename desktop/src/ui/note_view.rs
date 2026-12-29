@@ -65,8 +65,8 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
     let cv = v.with_view(spec);
     let body = match spec.mode {
         Mode::Source => {
-            // m4: leave enough room for hanging `#` heading marks plus a 12 pt left margin.
-            let pad_x = (spec.size[0] * 0.11).clamp(36.0, 46.0);
+            let col_geom = preview::column(cv);
+            let pad_x = col_geom.gutter.max(36.0);
             let width = (spec.size[0] - 2.0 * pad_x).max(80.0);
             editor::source(cv, width, pad_x)
         }

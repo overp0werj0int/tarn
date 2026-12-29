@@ -32,6 +32,7 @@ pub struct PickerModal<'a> {
     max_list_h: f32,
     header: El,
     body: El,
+    preview: Option<El>,
     footer_left: Vec<El>,
     footer_right: Option<El>,
 }
@@ -58,6 +59,7 @@ impl<'a> PickerModal<'a> {
             max_list_h: 360.0,
             header,
             body,
+            preview: None,
             footer_left: Vec::new(),
             footer_right: None,
         }
@@ -65,6 +67,13 @@ impl<'a> PickerModal<'a> {
 
     pub fn max_list_h(mut self, h: f32) -> Self {
         self.max_list_h = h;
+        self
+    }
+
+    /// Attaches a right-hand live preview pane beside the scrollable listbox (e.g. Canvas image
+    /// selector preview).
+    pub fn preview_pane(mut self, preview: El) -> Self {
+        self.preview = Some(preview);
         self
     }
 
@@ -102,7 +111,25 @@ impl<'a> PickerModal<'a> {
             foot = foot.child(right);
         }
 
-        let frame = dialog_frame(p, self.frame_key, Some(size::DIALOG_W_PALETTE))
+        let has_preview = self.preview.is_some();
+        let content = if let Some(preview) = self.preview {
+            row()
+                .w_full()
+                .h(self.max_list_h.max(220.0))
+                .child(scroll_list.grow(1.0).shrink().min_w(0.0).h_full())
+                .child(Divider::vertical(p, None).key("picker-preview-div").md().el())
+                .child(preview)
+        } else {
+            scroll_list
+        };
+
+        let frame_w = if has_preview {
+            size::DIALOG_W_PALETTE + 100.0
+        } else {
+            size::DIALOG_W_PALETTE
+        };
+
+        let frame = dialog_frame(p, self.frame_key, Some(frame_w))
             .role("dialog")
             .label(self.aria_label)
             .child(
@@ -110,7 +137,7 @@ impl<'a> PickerModal<'a> {
                     .key(self.inner_key)
                     .w_full()
                     .child(self.header)
-                    .child(scroll_list)
+                    .child(content)
                     .child(foot),
             );
 

@@ -2215,6 +2215,7 @@ impl App {
             self.board_close_composer(tx);
             if let Some(id) = new_id {
                 self.board_open_card(id, true, tx);
+                self.sheet_seed_task_body();
             }
             return;
         }

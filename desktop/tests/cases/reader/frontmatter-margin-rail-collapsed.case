@@ -2,11 +2,11 @@ Wide-window frontmatter renders collapsed in the 176 pt margin rail 24 pt left o
 state: {"mode": "preview", "left_open": false, "right_open": false}
 size: 1280x800
 events: hover:fm-rail@0.2
-expect: rect:fm-rail: ~[109.0, 84.0, 176.0, 146.0]
+expect: rect:fm-rail: ~[109.0, 84.0, 176.0, 122.0] +-8
 expect: rect:fm-title: ~[309.0, 84.0, 662.0, 39.0]
 expect: rect:fm-rows: None
-expect: text:fm-rail: 'article psychology productivity protocol 2026-01-12 4 more'
-expect: text:fm-date: '2026-01-12'
+expect: text:fm-rail: 'article psychology productivity protocol 5 more'
+expect: rect:fm-date: None
 expect: contrast:root: {any} texts at 4.5:1 or more, {any} marks at 3:1 or more
 --- before
 ---

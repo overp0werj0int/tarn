@@ -303,10 +303,27 @@ impl App {
         self.keys_to_note(tx);
     }
 
-    /// Selects a Trash card and opens its right-click context menu (`Restore`, `Delete`) at `pos`.
+    /// Selects a Trash card and opens its right-click context menu (`Restore`, `Show in folder`, `Delete`) at `pos`.
     pub fn open_trash_item_menu(&mut self, name: &str, pos: (f32, f32), tx: &mut Tx) {
         self.trash.selected = Some(name.to_string());
         self.open_menu(MenuOf::Tree(MenuOn::TrashItem(name.to_string())), pos, tx);
+    }
+
+    /// Builds the `file://` URL of a trashed item's containing folder (`<vault>/.trash`) for
+    /// `Show in folder`.
+    pub fn trash_reveal_url(&self, name: &str) -> Option<String> {
+        let root = self.vault.as_ref().map(|v| &v.path)?;
+        let abs = root.join(TRASH_DIR).join(name);
+        let dir = abs.parent().unwrap_or(root);
+        Some(format!("file://{}", dir.display()))
+    }
+
+    /// Opens the trashed item's containing folder in the system file manager.
+    pub fn trash_reveal_in_folder(&mut self, name: &str, tx: &mut Tx) {
+        let Some(url) = self.trash_reveal_url(name) else { return };
+        if let Err(e) = tx.open_url(&url) {
+            self.notice = Some(format!("Could not open {url}: {e}"));
+        }
     }
 
     /// Matching Trash entry names for the active Find query (`Ctrl+F`).

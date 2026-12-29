@@ -113,6 +113,7 @@ pub enum PalMode {
     Tags,
     MoveFolder,
     CanvasInsert,
+    CanvasInsertImage,
 }
 
 impl PalMode {
@@ -148,7 +149,8 @@ impl PalMode {
             PalMode::Tasks => "Tasks",
             PalMode::Tags => "Tags",
             PalMode::MoveFolder => "Move",
-            PalMode::CanvasInsert => "Insert",
+            PalMode::CanvasInsert => "Insert note",
+            PalMode::CanvasInsertImage => "Insert image",
         }
     }
 
@@ -162,6 +164,7 @@ impl PalMode {
             PalMode::Tags => "pal-scope-tags",
             PalMode::MoveFolder => "pal-scope-move",
             PalMode::CanvasInsert => "pal-scope-canvas-insert",
+            PalMode::CanvasInsertImage => "pal-scope-canvas-insert-image",
         }
     }
 }
