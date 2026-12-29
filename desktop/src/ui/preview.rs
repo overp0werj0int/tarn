@@ -897,16 +897,17 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
             c.bg = bg;
         }
     }
-    // Optically match Default preview body ink to Typeset's calmer Latin Modern prose weight so
-    // headings and **bold** (`c.strong`) clearly lead the hierarchy without body text glaring.
-    if !typeset
-        && !crate::theme::wireframe()
+    // Calibrate Preview body vs heading ink with APCA-W3 (`0.0.98G-4g`) across both Default and
+    // Typeset layouts so headings and **bold** (`c.strong`) lead clearly while body prose stays
+    // inside APCA's fluent reading band (`Lc 75..90`) on every light and dark theme.
+    if !crate::theme::wireframe()
         && v.view.and_then(|sp| sp.ink_override).is_none()
     {
-        let soft = crate::roles::mix(c.text, c.bg, if v.p.dark { 0.18 } else { 0.12 });
+        let (body, heading) = crate::roles::preview_prose_pair(c.text, c.strong, c.bg, typeset);
+        c.strong = heading;
         c.text = [c.bg, c.on_page(c.card), c.on_page(c.selected)]
             .into_iter()
-            .fold(soft, |col, surf| Roles::readable_on(col, surf, 4.8));
+            .fold(body, |col, surf| Roles::readable_on(col, surf, 4.8));
     }
     let (asc, desc) = theme::metrics(family);
     let (mono_asc, mono_desc) = theme::metrics(mono);

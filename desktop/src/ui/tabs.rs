@@ -14,7 +14,7 @@ use rune::{
 use super::V;
 use super::components::{
     Button, Highlight, IconButton, IconButtonSize, MENU_ROW_PX, input_focus_ring, kbd, kbd_measure_w, label,
-    menu_row_frame, menu_surface, name_tip, note_status_icons, popup_frame,
+    menu_row_frame, menu_surface, note_status_icons, popup_frame,
 };
 use super::icons;
 use super::sidebar::{GUIDE_BEND_R, GUIDE_REACH, GUIDE_W, curved_branch};
@@ -943,8 +943,7 @@ fn dropdown_tab_row(v: V, t: &Shelved, name: &str, shortcut: Option<u8>) -> El {
         label(name, styles::nav(styles::scale::CONTROL, false), p.ink)
             .truncate()
             .shrink()
-            .min_w(0.0)
-            .help_when_truncated(name_tip(name)),
+            .min_w(0.0),
     );
     if let Some(sp) = status_path {
         name_row = name_row.children(note_status_icons(

@@ -526,3 +526,77 @@ pub struct Ink {
     pub bold: bool,
     pub underline: bool,
 }
+
+/// APCA-W3 (0.0.98G-4g) estimated screen luminance `Y` from an sRGB-encoded `Color`.
+fn apca_y(c: Color) -> f32 {
+    let [r, g, b] = enc(c);
+    let mut y = 0.2126729 * r.clamp(0.0, 1.0).powf(2.4)
+        + 0.7151522 * g.clamp(0.0, 1.0).powf(2.4)
+        + 0.0721750 * b.clamp(0.0, 1.0).powf(2.4);
+    if y < 0.022 {
+        y += (0.022 - y).powf(1.414);
+    }
+    y
+}
+
+/// Signed APCA-W3 (0.0.98G-4g) Lightness Contrast (`Lc`): positive for dark text on a light
+/// background, negative for light text on a dark background (range roughly `-108..+106`).
+pub fn apca_lc(text: Color, bg: Color) -> f32 {
+    let yt = apca_y(text);
+    let yb = apca_y(bg);
+    if (yb - yt).abs() < 0.0005 {
+        return 0.0;
+    }
+    if yb > yt {
+        let sapc = (yb.powf(0.56) - yt.powf(0.57)) * 1.14;
+        if sapc < 0.1 { 0.0 } else { (sapc - 0.027) * 100.0 }
+    } else {
+        let sapc = (yb.powf(0.65) - yt.powf(0.62)) * 1.14;
+        if sapc > -0.1 { 0.0 } else { (sapc + 0.027) * 100.0 }
+    }
+}
+
+/// Bisects `mix(src, end, t)` until `|apca_lc(c, bg)|` reaches `target_lc`.
+fn apca_reach(src: Color, end: Color, bg: Color, target_lc: f32, higher: bool) -> Color {
+    let cur = apca_lc(src, bg).abs();
+    if (higher && cur >= target_lc) || (!higher && cur <= target_lc) {
+        return src;
+    }
+    let (mut lo, mut hi) = (0.0f32, 1.0f32);
+    for _ in 0..20 {
+        let mid = 0.5 * (lo + hi);
+        let v = apca_lc(mix(src, end, mid), bg).abs();
+        if (higher && v < target_lc) || (!higher && v > target_lc) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    mix(src, end, if higher { hi } else { lo })
+}
+
+/// Polarity-aware APCA-W3 `(body_text, heading_strong)` pair for Preview prose (`Default` and
+/// `Typeset`). Keeps headings at `>= Lc 93` (dark) / `>= Lc 96` (light) and places body prose
+/// inside APCA's fluent long-form band (`75..78` dark / `76..80` light for Default's uniform
+/// strokes; `82..88` dark / `84..90` light for Typeset's finer Latin Modern serif stems) so both
+/// views match optically and never fall below `Lc 75` or exceed `Lc 90` on any theme.
+pub fn preview_prose_pair(text: Color, strong: Color, bg: Color, typeset: bool) -> (Color, Color) {
+    let dark = bg.luminance() < 0.25;
+    let extreme = if dark { Color::WHITE } else { Color::BLACK };
+    let head_min = if dark { 93.0 } else { 96.0 };
+    let (step, body_min, body_max) = match (typeset, dark) {
+        (false, true) => (18.0, 75.0, 78.0),
+        (false, false) => (18.0, 76.0, 80.0),
+        (true, true) => (10.0, 82.0, 88.0),
+        (true, false) => (10.0, 84.0, 90.0),
+    };
+
+    let heading = apca_reach(strong, extreme, bg, head_min, true);
+    let h_lc = apca_lc(heading, bg).abs();
+    let target_body = (h_lc - step).clamp(body_min, body_max);
+    let mut body = apca_reach(text, bg, bg, target_body, false);
+    if apca_lc(body, bg).abs() < body_min {
+        body = apca_reach(text, extreme, bg, body_min, true);
+    }
+    (body, heading)
+}
