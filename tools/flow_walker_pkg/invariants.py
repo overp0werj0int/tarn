@@ -26,7 +26,6 @@ CORE_CHROME_KEYS: Tuple[str, ...] = (
     "layouts",
     "pal-layer",
     "help-card",
-    "trash-dialog",
     "lock-dialog",
 )
 

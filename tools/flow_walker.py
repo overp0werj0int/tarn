@@ -793,7 +793,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not args.tree_only:
             write_gallery_html(out_dir, manifest)
 
-        sev_rank = {"none": 99, "P0": 0, "P1": 1, "P2": 2}
+        sev_rank = {"none": -1, "P0": 0, "P1": 1, "P2": 2}
         fail_rank = sev_rank[args.fail_on]
         geo_gate_failed = [f for f in geo_summary["findings"] if sev_rank.get(f["severity"], 99) <= fail_rank]
 

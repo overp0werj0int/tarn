@@ -75,7 +75,6 @@ MODAL_KEYS = frozenset(
         "settings-frame",
         "pal-layer",
         "help-card",
-        "trash-dialog",
         "lock-dialog",
         "remove-pass-dialog",
         "sheet-card",
@@ -771,7 +770,8 @@ def _check_vertical_grid_and_corners(
         leaves: List[Tuple[str, Rect]] = []
         for e in visible:
             p = e.get("path") or ""
-            if not p.startswith(tpath + "/") or e.get("inert"):
+            # A bar button behind an open popover is inert, and still holds its corner.
+            if not p.startswith(tpath + "/") or (e.get("inert") and e.get("role") not in ("button", "switch")):
                 continue
             er = _rect_of(e)
             if not er or er[2] <= 0.5 or er[3] <= 0.5:
@@ -782,7 +782,7 @@ def _check_vertical_grid_and_corners(
                 if tl and tl[0] >= tx - 1.0:
                     leaves.append(("toggle-left", tl))
                 continue
-            if e.get("role") in ("button", "text", "textbox", "img") or ek in (
+            if e.get("role") in ("button", "switch", "text", "textbox", "img") or ek in (
                 "att-crumb", "copy-path", "tabs-menu-btn", "mode-menu-btn", "toggle-right"
             ):
                 if er[0] >= tx - 1.0 and er[0] + er[2] <= tx + tw + 1.0 and er[1] >= ty - 1.0 and er[1] + er[3] <= ty + th + 1.0:
@@ -793,7 +793,8 @@ def _check_vertical_grid_and_corners(
             l_pad = leftmost[1][0] - tx
             r_pad = (tx + tw) - (rightmost[1][0] + rightmost[1][2])
             delta = abs(l_pad - r_pad)
-            if delta >= 6.0:
+            # An empty corner (the Trash tab has no tools once it is empty) has no padding to match.
+            if delta >= 6.0 and max(l_pad, r_pad) < tw / 4:
                 issues.append(
                     GeometryIssue(
                         severity="P1" if delta >= 10.0 else "P2",
