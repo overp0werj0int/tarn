@@ -1,0 +1,51 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -4932,7 +4932,6 @@
+             self.cancel_rename(tx);
+         } else if self.creating.is_some() {
+             self.creating = None;
+-            tx.focus("create", tx.by_keys());
+         } else {
+             return false;
+         }
+--- a/desktop/src/ui/components/menu.rs
++++ b/desktop/src/ui/components/menu.rs
+@@ -418,7 +418,6 @@
+                     if let Some(ch) = digit_key {
+                         digit_runs.push((ch, direct, run.clone()));
+                     }
+-                    let on_enter = run.clone();
+                     let mut interactive = r
+                         .cursor(Cursor::Pointer)
+                         .focusable(true)
+@@ -428,17 +427,6 @@
+                             } else {
+                                 s.pick(&*run, tx);
+                             }
+-                        })
+-                        .on_key(move |s: &mut App, ev: &KeyEvent, tx| {
+-                            if ev.key == Key::Enter && ev.mods == Mods::default() && tx.focus_visible() {
+-                                if direct {
+-                                    on_enter(s, tx);
+-                                } else {
+-                                    s.pick(&*on_enter, tx);
+-                                }
+-                                return true;
+-                            }
+-                            false
+                         });
+                     if !is_submenu && any_submenu {
+                         let hover_key = row_key.clone();
+--- a/desktop/src/ui/welcome.rs
++++ b/desktop/src/ui/welcome.rs
+@@ -98,9 +98,8 @@
+                         .key("create-buttons")
+                         .gap(8.0)
+                         .justify_end()
+-                        .child(Button::outline(p, "cancel", "Cancel").on_press(|s: &mut App, tx| {
++                        .child(Button::outline(p, "cancel", "Cancel").on_press(|s: &mut App, _| {
+                             s.creating = None;
+-                            tx.focus("create", tx.by_keys());
+                         }))
+                         .child(Button::primary(p, "create-go", "Create").on_press(|s, tx| s.create_vault(tx))),
+                 )

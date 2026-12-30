@@ -1,0 +1,75 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1451,7 +1451,7 @@
+         } else {
+             s
+         };
+-        if step == map::Step::In && self.map_editable() && map::step(&t, lead, step).is_ok_and(|at| !l.sides.same(lead, at.node())) {
++        if step == map::Step::In && self.map_editable() && map::step(&t, lead, step).is_ok_and(|at| !l.at[lead].zip(l.at[at.node()]).is_none_or(|(p, q)| p.dir == q.dir)) {
+             return self.toast(OTHER_SIDE, tx);
+         }
+         if is_batch {
+@@ -2326,8 +2326,7 @@
+         let (x_lo, x_hi, y_lo, y_hi) = if room > 0.0 {
+             let lh = page::line(b, 1.45);
+             let [x_lo, x_hi] = p.task_span(l.metrics.pad_x, room);
+-            let (top, h) = p.content(l.metrics.pad_b);
+-            (x_lo, x_hi, p.y + top, p.y + top + lh.min(h))
++            (x_lo, x_hi, p.y, p.y + lh.min(p.h))
+         } else {
+             (p.x, p.right(), p.y, p.bottom())
+         };
+@@ -3161,11 +3160,6 @@
+         e.multi = !matches!(new.kind, map::NewKind::Heading(_));
+         let t = self.map_tree();
+         let n = s.focus.map_or(ROOT, |l| t.at_line(l));
+-        if let Some(v) = self.map_view_mut()
+-            && v.folds.keep_shown(&shown, &t, n, |id| map::follow(&shown, &t, &change, id))
+-        {
+-            v.fold_ver += 1;
+-        }
+         self.map_open_to(n);
+         self.map_relayout(Some((&*shown, &change)), tx);
+         self.frame_inline_edit(n, tx);
+diff --git a/crates/tarn-core/src/map_fold.rs b/crates/tarn-core/src/map_fold.rs
+--- a/crates/tarn-core/src/map_fold.rs
++++ b/crates/tarn-core/src/map_fold.rs
+@@ -151,7 +151,6 @@
+     /// it had folded, so the layout's way back to two shows both.
+     pub fn open_to(&mut self, t: &Tree, i: usize) -> bool {
+         let sides = &sides(t);
+-        self.side = self.side(sides);
+         let mut opened = false;
+         let mut a = i;
+         while let Some(p) = t.nodes[a].parent {
+@@ -163,10 +162,11 @@
+ 
+     /// The folds after a change turned `old` into `t`, where `to` says which node a node became,
+     /// None when it has gone, and `sel` is the node now selected.
+-    pub fn follow(&mut self, old: &Tree, t: &Tree, sel: usize, to: impl Fn(NodeId) -> Option<NodeId>) {
++    pub fn follow(&mut self, _old: &Tree, t: &Tree, sel: usize, to: impl Fn(NodeId) -> Option<NodeId>) {
+         let shut = |id: &NodeId| t.find(*id).is_some_and(|i| !t.nodes[i].children.is_empty());
+         self.whole = std::mem::take(&mut self.whole).into_iter().filter_map(&to).filter(shut).collect();
+-        self.keep_shown(old, t, sel, to);
++        let sides = sides(t);
++        self.side = self.side(&sides).filter(|&d| sides.way(sel) != Some(d));
+     }
+ 
+     /// After a change turned `old` into `t`: a root that lost a side opens the other, and a
+diff --git a/desktop/src/reader.rs b/desktop/src/reader.rs
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -3437,10 +3437,10 @@
+ 
+     /// Folds or unfolds the heading whose map node is `n`, on the page and on the map.
+     pub fn toggle_page_fold(&mut self, n: usize) {
+-        let t = self.map_tree();
++        let (t, l) = (self.map_tree(), self.map_laid());
+         if let Some(v) = self.map_view_mut() {
+             let fold = !v.folds.whole(t.nodes[n].id);
+-            v.folds.set(&t, &crate::map_fold::sides(&t), n, None, fold);
++            v.folds.set(&t, &l.sides, n, None, fold);
+             v.fold_ver += 1;
+         }
+     }

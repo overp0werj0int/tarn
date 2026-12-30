@@ -1,0 +1,69 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -3581,13 +3581,9 @@
+                     self.map_pick_kind(kind, tx);
+                 }
+                 "mapedit.commit-add-child" => {
+-                    let chain_cam = self.map.inline.as_ref().and_then(|e| e.edit_return_cam);
+                     if self.map_commit(tx) {
+                         self.keys_to_note(tx);
+                         self.map_add(Place::Child, tx);
+-                        if let (Some(cam), Some(e)) = (chain_cam, &mut self.map.inline) {
+-                            e.edit_return_cam.get_or_insert(cam);
+-                        }
+                     }
+                 }
+                 id => match crate::keys::handler(id) {
+@@ -3633,7 +3629,7 @@
+         if !e.held && self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref() {
+             return false;
+         }
+-        let restore = self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref();
++        let restore = matches!(e.what, Editing::Node(_)) && self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref();
+         self.map_commit_inner(restore, tx)
+     }
+ 
+@@ -3665,7 +3661,7 @@
+     pub(crate) fn map_press_node(&mut self, i: usize, tx: &mut Tx) -> Option<usize> {
+         let shown = self.map_tree();
+         let text = self.map.inline.as_ref().and_then(|e| e.preview.as_ref()).map_or_else(|| self.active_text().to_string(), |p| p.1.clone());
+-        let restore = self.map.inline.is_some();
++        let restore = self.map.inline.as_ref().is_some_and(|e| matches!(e.what, Editing::Node(_)));
+         if !self.map_commit_inner(restore, tx) {
+             return Some(i);
+         }
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -870,8 +870,8 @@
+         .on_input_change(move |s: &mut App, _| s.in_view(&sc_c, |s| s.map_inline_changed()))
+         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| s.map_field_key(ev, tx)))
+-        .w(w)
+-        .wrap_anywhere();
++        .w(w);
++    let input = if e.multi { input.wrap_anywhere() } else { input.single_line().clip_soft(0.0) };
+     let input = if v.is_primary() {
+         super::editor::with_edit_menu(input, map_app::FIELD)
+     } else {
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -2534,16 +2534,6 @@
+             let k = page::rk(&bl.kind);
+             h += page::inner_gap(b, prev, k, tight);
+             h += match &bl.kind {
+-                Kind::List(l) => {
+-                    let (_, _, indent, item_gap) = list::layout_metrics(self, l, tone);
+-                    let inner_w = (w - indent).max(1.0);
+-                    let items_h: f32 = l.items.iter().map(|it| self.stack_h_in(&it.blocks, tone, inner_w, l.tight)).sum();
+-                    items_h + item_gap * l.items.len().saturating_sub(1) as f32
+-                }
+-                Kind::Quote { blocks } => {
+-                    let (_, inset, inner) = self.quote_parts(tone);
+-                    self.stack_h_in(blocks, inner, (w - inset).max(1.0), false)
+-                }
+                 Kind::Details { summary, blocks, .. } => self.details_size(summary, blocks, tone, w)[1],
+                 _ => match self.text_block(bl, tone) {
+                     Some((rich, style)) => rune::text::measure_with(if rich.text.is_empty() { " " } else { &rich.text }, &rich.spans, style, Some(w), anywhere).1,

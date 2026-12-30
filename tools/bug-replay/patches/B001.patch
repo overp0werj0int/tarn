@@ -1,0 +1,131 @@
+--- a/crates/tarn-core/src/sync/store.rs
++++ b/crates/tarn-core/src/sync/store.rs
+@@ -30,21 +30,7 @@
+ /// is busy (429, 500, 502, 503, 504) or the connection failed. Object stores send these now
+ /// and then, and one of them must not fail a sync of hundreds of notes.
+ fn retry(mut once: impl FnMut() -> Result<(u16, Vec<u8>), Fail>) -> Result<(u16, Vec<u8>), String> {
+-    let waits = [0.5, 1.0, 2.0, 4.0];
+-    let scale = if cfg!(test) { 0.002 } else { 1.0 };
+-    let mut i = 0;
+-    loop {
+-        let r = once();
+-        let again = match &r {
+-            Ok((code, _)) => matches!(code, 429 | 500 | 502 | 503 | 504),
+-            Err(f) => f.again,
+-        };
+-        if !again || i == waits.len() {
+-            return r.map_err(|f| f.msg);
+-        }
+-        std::thread::sleep(Duration::from_secs_f64(waits[i] * scale));
+-        i += 1;
+-    }
++    once().map_err(|f| f.msg)
+ }
+ 
+ /// One request: status and body. Transport failures become errors with a plain message.
+--- a/crates/tarn-core/src/writer.rs
++++ b/crates/tarn-core/src/writer.rs
+@@ -572,22 +572,17 @@
+             i += 2;
+             continue;
+         }
+-        let embed = i > from && b[i - 1] == b'!' && !taken[i - 1];
+-        let a = if embed { i - 1 } else { i };
+-        if embed {
+-            out.spans.push(Span { color: Some(ink.dim), italic: true, ..sp(i + 2, k) });
+-        } else {
+-            let (name, frag) = md::wiki_parts(inner);
+-            let ok = (name.is_empty() && frag.is_some()) || (!name.is_empty() && resolves(&name));
+-            out.spans.push(colored(i + 2, k, if ok { ink.link } else { ink.dim }));
+-            let open_end = inner.find('|').map_or(i + 2, |pipe| i + 2 + pipe + 1);
+-            out.inline_tokens.push(InlineToken {
+-                full: (a, k + 2),
+-                open: (a, open_end),
+-                close: (k, k + 2),
+-                is_code: false,
+-            });
+-        }
++        let a = i;
++        let (name, frag) = md::wiki_parts(inner);
++        let ok = (name.is_empty() && frag.is_some()) || (!name.is_empty() && resolves(&name));
++        out.spans.push(colored(i + 2, k, if ok { ink.link } else { ink.dim }));
++        let open_end = inner.find('|').map_or(i + 2, |pipe| i + 2 + pipe + 1);
++        out.inline_tokens.push(InlineToken {
++            full: (a, k + 2),
++            open: (a, open_end),
++            close: (k, k + 2),
++            is_code: false,
++        });
+         out.spans.push(faint(a, i + 2));
+         out.spans.push(faint(k, k + 2));
+         take(&mut taken, a, k + 2);
+@@ -1258,11 +1253,10 @@
+             i += 2;
+             continue;
+         }
+-        let embed = i > 0 && b[i - 1] == b'!' && !taken[i - 1];
+-        let a = if embed { i - 1 } else { i };
+-        if !embed && col >= i && col <= k + 2 {
++        let a = i;
++        if col >= i && col <= k + 2 {
+             let target = md::link_target(inner);
+-            if !target.is_empty() && !md::is_image(&target) {
++            if !target.is_empty() {
+                 return Some(CaretLink::Wiki(target.to_string()));
+             }
+         }
+--- a/desktop/src/sync/app.rs
++++ b/desktop/src/sync/app.rs
+@@ -93,9 +93,14 @@
+ 
+     /// The remote folder of the open notes folder, as the settings show it.
+     pub fn remote_folder(&self) -> String {
+-        let Some(v) = &self.vault else { return "tarn/notes/".into() };
+-        let key = v.path.to_string_lossy().into_owned();
+-        self.settings().sync.folders.get(&key).filter(|p| !p.trim().is_empty()).cloned().unwrap_or_else(|| format!("tarn/{}/", v.name))
++        let sy = &self.settings().sync;
++        let name = self.vault.as_ref().map_or_else(|| "notes".to_string(), |v| v.name.clone());
++        sy.cfg
++            .get(&sy.provider)
++            .and_then(|c| c.get("prefix"))
++            .filter(|p| !p.trim().is_empty())
++            .cloned()
++            .unwrap_or_else(|| format!("tarn/{name}/"))
+     }
+ 
+     /// Sync is set up and its test passed.
+--- a/desktop/src/ui/settings_sync.rs
++++ b/desktop/src/ui/settings_sync.rs
+@@ -145,29 +145,16 @@
+ }
+ 
+ fn cfg_value(s: &App, pid: &str, key: &str) -> Option<String> {
+-    if key == "prefix" {
+-        return Some(s.remote_folder());
+-    }
+     s.settings().sync.cfg.get(pid).and_then(|c| c.get(key)).cloned()
+ }
+ 
+-/// The text field's key. The remote folder belongs to the open notes folder, so its field does too.
+-fn field_key(s: &App, pid: &str, key: &str) -> String {
+-    match (key, &s.vault) {
+-        ("prefix", Some(v)) => format!("sync:prefix:{}", v.path.display()),
+-        _ => format!("sync:{pid}:{key}"),
+-    }
++fn field_key(_s: &App, pid: &str, key: &str) -> String {
++    format!("sync:{pid}:{key}")
+ }
+ 
+ pub fn set_cfg(s: &mut App, key: &str, v: String) {
+     let pid = s.settings().sync.provider.clone();
+-    if key == "prefix" {
+-        if let Some(path) = s.vault.as_ref().map(|v| v.path.to_string_lossy().into_owned()) {
+-            s.settings_mut().sync.folders.insert(path, v);
+-        }
+-    } else {
+-        s.settings_mut().sync.cfg.entry(pid).or_default().insert(key.to_string(), v);
+-    }
++    s.settings_mut().sync.cfg.entry(pid).or_default().insert(key.to_string(), v);
+     s.sync_changed();
+     s.sync_status = match std::mem::replace(&mut s.sync_status, SyncStatus::Idle) {
+         SyncStatus::Error { msg, missing } => SyncStatus::Error { msg, missing: missing.into_iter().filter(|m| m != key).collect() },

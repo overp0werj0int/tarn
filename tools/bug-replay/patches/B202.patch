@@ -1,0 +1,81 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -3431,14 +3431,8 @@
+             let slot = Slot { parent: SlotParent::Column(next_ci), index: target_col.cards.len() };
+             match board::move_cards_to_slot(self.active_text(), &t, &model, &sel_cards, slot) {
+                 Ok(sp) => {
++                    let _ = stay_id;
+                     self.board_apply(&t, &sp, tx);
+-                    self.board_clear_multi();
+-                    let new_t = self.map_tree();
+-                    if let Some(stay_next) = stay_id.and_then(|sid| map::follow(&t, &new_t, &sp, sid)) {
+-                        self.board_select(stay_next);
+-                        self.board.pending_reveal = Some(stay_next);
+-                        tx.wake_after(std::time::Duration::ZERO);
+-                    }
+                 }
+                 Err(Some(why)) => self.toast(why, tx),
+                 Err(None) => {}
+@@ -3453,7 +3447,7 @@
+             let want = Slot { parent: SlotParent::Column(next_ci), index: target_col.cards.len() };
+             if let Some(allowed) = board::nearest_allowed(&model, &t, cur, want) {
+                 match board::slot_add(&model, &t, cur, allowed) {
+-                    Ok(add) => self.board_run_move(&t, cur, add, stay_id, tx),
++                    Ok(add) => { let _ = stay_id; self.board_run_move(&t, cur, add, None, tx); }
+                     Err(Some(why)) => self.toast(why, tx),
+                     Err(None) => {}
+                 }
+@@ -3486,16 +3480,8 @@
+             let want = Slot { parent: SlotParent::Column(target_ci), index: model.columns[target_ci].cards.len() };
+             match board::move_cards_to_slot(self.active_text(), &t, &model, &sel_cards, want) {
+                 Ok(sp) => {
++                    let _ = stay_id;
+                     self.board_apply(&t, &sp, tx);
+-                    if stay_id.is_some() {
+-                        self.board_clear_multi();
+-                        let new_t = self.map_tree();
+-                        if let Some(stay_next) = stay_id.and_then(|sid| map::follow(&t, &new_t, &sp, sid)) {
+-                            self.board_select(stay_next);
+-                            self.board.pending_reveal = Some(stay_next);
+-                            tx.wake_after(std::time::Duration::ZERO);
+-                        }
+-                    }
+                 }
+                 Err(Some(why)) => self.toast(why, tx),
+                 Err(None) => {}
+@@ -3511,7 +3497,7 @@
+         if let Some(allowed) = board::nearest_allowed(&model, &t, cur, want) {
+             if !board::is_same_slot(&model, cur, allowed) {
+                 match board::slot_add(&model, &t, cur, allowed) {
+-                    Ok(add) => self.board_run_move(&t, cur, add, stay_id, tx),
++                    Ok(add) => { let _ = stay_id; self.board_run_move(&t, cur, add, None, tx); }
+                     Err(Some(why)) => self.toast(why, tx),
+                     Err(None) => {}
+                 }
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -1178,13 +1178,6 @@
+                         return true;
+                     };
+                     let cid = model.columns[ci].key_id(&t);
+-                    if self.board_is_col_folded(cid) {
+-                        self.board.hold = Hold::None;
+-                        if self.board.pending_reveal.is_some() {
+-                            tx.wake_after(Duration::ZERO);
+-                        }
+-                        return true;
+-                    }
+                     let scroll_cid = if in_swimlanes {
+                         crate::board_app::LANES_SCROLL_ID
+                     } else {
+--- a/desktop/src/ui/board/drag.rs
++++ b/desktop/src/ui/board/drag.rs
+@@ -176,7 +176,7 @@
+                 .rotate_motion(Spring::NONE)
+                 .role("listitem")
+                 .label(t.nodes[i].label.clone())
+-                .focus_selected(rc.sel == Some(id))
++                .focus_selected(true)
+                 .paint_order(40)
+                 .inert();
+             card = if from_drag {

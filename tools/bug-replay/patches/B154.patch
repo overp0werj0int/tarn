@@ -1,0 +1,32 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1057,7 +1057,6 @@
+         c.remove("prefix");
+     }
+     app.mode = Mode::from_id(&app.persist.mode);
+-    app.map.back = Mode::from_id(&app.persist.back);
+     app.board.back = match app.map.back {
+         Mode::Preview => Mode::Preview,
+         Mode::Edit => Mode::Edit,
+@@ -1367,7 +1366,6 @@
+         }
+         if !self.note_mode() {
+             self.persist.mode = self.mode.id().into();
+-            self.persist.back = if self.mode == Mode::Board { self.board.back } else { self.map.back }.id().into();
+         }
+     }
+ 
+@@ -4130,11 +4128,8 @@
+ 
+     /// A new text size. A map shown lands it at once (MAP-034): Rune's layout motion would move
+     /// each fold ring on its own while each branch's curve jumped, so they'd part mid-flight.
+-    pub fn set_text_size(&mut self, size: u32, tx: &mut Tx) {
++    pub fn set_text_size(&mut self, size: u32, _tx: &mut Tx) {
+         self.settings_mut().size = size;
+-        if self.mode == Mode::Map {
+-            tx.instant();
+-        }
+     }
+ 
+     /// Whether opacity-only chrome recession while typing is active for the current mode and

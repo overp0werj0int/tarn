@@ -1,0 +1,20 @@
+--- a/desktop/src/ui/palette.rs
++++ b/desktop/src/ui/palette.rs
+@@ -468,15 +468,8 @@
+             break;
+         }
+     }
+-    let scroll_max_h = if d.items.is_empty() {
+-        avail
+-    } else if all_fit {
+-        (snap_h + LIST_PAD).min(avail)
+-    } else if snap_h > 0.0 {
+-        snap_h
+-    } else {
+-        avail
+-    };
++    let _ = (all_fit, snap_h);
++    let scroll_max_h = avail;
+ 
+     let (enter_t, exit_t) = super::tab_transition_for(pal.slide_dir, pal.slide_source);
+     let body = el()

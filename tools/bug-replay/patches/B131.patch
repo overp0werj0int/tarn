@@ -1,0 +1,39 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -858,22 +858,20 @@
+     /// A wheel or touchpad scroll over the canvas pans or zooms the camera through the shared
+     /// 2D viewport base (`viewport.rs`), throwing on finger lift.
+     pub fn map_wheel(&mut self, e: &rune::WheelEvent, tx: &mut Tx) {
+-        let extent = self.map_size();
+         let scale = self.map.bounds.get().screen_scale(self.effective_view_zoom());
+-        match self.map.viewport.handle_wheel(e, tx.clock(), extent, scale, tx) {
+-            crate::viewport::WheelOutcome::Zoom { x, y, factor } => self.map_zoom_about(x, y, factor, tx),
+-            crate::viewport::WheelOutcome::Pan([dx, dy]) => {
+-                if self.active_view != crate::note_view::ViewId::Primary
+-                    && (dx != 0.0 || dy != 0.0)
+-                    && let Some(v) = self.map_view_mut()
+-                {
+-                    v.user_zoomed = true;
+-                }
+-                let ([px, py], z) = self.map_camera();
+-                self.map_move_inner([px + dx, py + dy], z, tx);
+-            }
+-            crate::viewport::WheelOutcome::Ended => tx.live_only(),
+-        }
++        if e.mods.cmd || e.mods.ctrl {
++            self.map_zoom_about(e.x / scale, e.y / scale, 1.0 - e.dy / 200.0, tx);
++            return;
++        }
++        let (dx, dy) = if e.mods.shift && e.dx == 0.0 { (e.dy / scale, 0.0) } else { (e.dx / scale, e.dy / scale) };
++        if self.active_view != crate::note_view::ViewId::Primary
++            && (dx != 0.0 || dy != 0.0)
++            && let Some(v) = self.map_view_mut()
++        {
++            v.user_zoomed = true;
++        }
++        let ([px, py], z) = self.map_camera();
++        self.map_move([px + dx, py + dy], z, tx);
+     }
+ 
+     /// Scales the camera by `f` about canvas point `(x, y)`: the world point under it stays.

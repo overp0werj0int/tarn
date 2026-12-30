@@ -1,0 +1,87 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -611,7 +611,7 @@
+                 Some((fi, w, h)) if fi == i => [w, h],
+                 _ => size(i),
+             },
+-            |i| pill_size(t.nodes[i].end - i - 1, chip).1,
++            |i| [pill_size(t.nodes[i].end - i - 1, chip).1[0], 0.0],
+         ));
+         *map.laid.borrow_mut() = Some((key, laid.clone()));
+         laid
+@@ -818,9 +818,7 @@
+     /// Before each frame: a camera throw or glide's next step. True when it mounts something new.
+     pub(crate) fn poll_map(&mut self, t: f64, tx: &mut Tx) -> bool {
+         let mut committed = self.place_due() | self.poll_field(tx) | self.poll_zoom_edit(tx) | self.poll_drag(t, tx) | self.poll_relayout(t, tx);
+-        let node_menu = matches!(self.menu(), Some(m) if matches!(m.of, crate::layer::MenuOf::Node(_)));
+-        let focused = node_menu
+-            || if self.active_view == crate::note_view::ViewId::Primary {
++        let focused = if self.active_view == crate::note_view::ViewId::Primary {
+                 tx.focused().is_none_or(|k| k == crate::focus::NOTE || k == FIELD)
+             } else {
+                 let stepped = self.canvas.stepped_in.as_deref()
+diff --git a/desktop/src/map_layout.rs b/desktop/src/map_layout.rs
+--- a/desktop/src/map_layout.rs
++++ b/desktop/src/map_layout.rs
+@@ -500,7 +500,8 @@
+         let p = self.at[j]?;
+         Some(match at {
+             Add::Before(_) | Add::After(_) => {
+-                let desired = (2.5 / zoom).clamp(3.0, 20.0);
++                let _ = zoom;
++                let desired = 3.0f32;
+                 let [a, b] = p.cross();
+                 let [x0, y0, x1, y1] = self.cell[j];
+                 let [lo, hi] = if p.dir.vertical() { [x0, x1] } else { [y0, y1] };
+@@ -523,8 +524,9 @@
+                 DropMark::Bar(p.bar(c, thick))
+             }
+             Add::Child(_) => {
+-                let edge = (2.0 / zoom).clamp(2.0, 16.0);
+-                let pad = 3.0 + (edge - 2.0);
++                let _ = zoom;
++                let edge = 2.0f32;
++                let pad = 3.0f32;
+                 let frame = [p.x - pad, p.y - pad, p.w + 2.0 * pad, p.bottom() - p.y + 2.0 * pad];
+                 DropMark::Child { frame, stub: p.child_stub(STUB, edge, pad), edge }
+             }
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -251,8 +251,8 @@
+         let r = crate::map_layout::glass_rect(g, w, h, l.metrics.pad_b);
+         (r, super::components::GLASS_R.min(r[3] / 2.0))
+     });
+-    let lit = if map_st.canvas_focused { 1.0 } else { 0.6 };
+-    let rim = (1.0 / cam.1.max(map_app::ZOOM_MIN)).max(1.0);
++    let lit = if map_st.canvas_focused { 1.0 } else { 0.5 };
++    let rim = 1.0;
+     let sel_glass = glass.map(|([x, y, w, h], rad)| {
+         super::components::Highlight::spatial("map", v.p, c, [x + W, y + W, w, h])
+             .rim_key(v.key("map-selection"))
+@@ -1155,13 +1155,7 @@
+         .pin(Some(bx_x - x0), Some(bx_y - y0), None, None);
+     let accent = Roles::readable_on(c.accent, c.bg, GRAPHIC);
+     let rad = 2f32.max(crate::page::r(bx * 0.24));
+-    let halo = el()
+-        .size(bx + 6.0, bx + 6.0)
+-        .radius(rad + 2.0)
+-        .fill(accent.alpha(0.18))
+-        .group_opacity(0.0, 1.0)
+-        .pin(Some(bx_x - 3.0 - x0), Some(bx_y - 3.0 - y0), None, None)
+-        .inert();
++    let _ = (accent, rad);
+     el()
+         .key(v.key(&format!("map-task:{}", n.own.start + 1)))
+         .size(x1 - x0, y1 - y0)
+@@ -1171,9 +1165,6 @@
+         .cursor(rune::Cursor::Pointer)
+         .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc, |s| s.map_task_click(i, tx)))
+         .pin(Some(x0), Some(y0), None, None)
+-        .hover_group()
+-        .hover_motion(motion::hover_fade(), motion::hover_fade())
+-        .child(halo)
+         .child(bx_el)
+ }
+ 

@@ -1,0 +1,33 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -552,11 +552,7 @@
+                 toolbar(v)
+             };
+             column = column.child(tb.transition(mode_t));
+-            // A find bar too wide to sit beside the toolbar takes its own row under it, and the
+-            // text starts below that row.
+-            if find_row(v) {
+-                column = column.child(el().key("find-row").h(find_gap(v) + find_h(v)));
+-            }
++            let _ = find_row(v);
+             column = column.child(el().key("toolbar-gap").h(TOOLBAR_GAP));
+         }
+         // On a mode switch the old text and toolbar go at once and the new ones fade in from 40%
+@@ -633,7 +629,7 @@
+     if shows_toolbar(v) {
+         // Text fades out at the top, so the toolbar, and the find bar on its own row under it,
+         // float on a clear band. The caret stays below them while you type.
+-        let mut below = if find_row(v) { find_top(v) + find_h(v) } else { toolbar_top(v) + toolbar_h(v) };
++        let mut below = toolbar_top(v) + toolbar_h(v);
+         if v.s.show_replace_row() || v.s.find_error().is_some() {
+             below = below.max(find_top(v) + find_h(v));
+         }
+@@ -719,7 +715,7 @@
+ /// without a toolbar), which is the formatting toolbar's top when it fits beside it, else on
+ /// its own row under the toolbar (RD-53, WR-122).
+ pub(super) fn find_top(v: V) -> f32 {
+-    if find_row(v) {
++    if shows_toolbar(v) {
+         toolbar_top(v) + toolbar_h(v) + find_gap(v)
+     } else if narrow_find(v) {
+         8.0

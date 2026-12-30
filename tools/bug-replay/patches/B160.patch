@@ -1,0 +1,37 @@
+diff --git a/desktop/src/mcp.rs b/desktop/src/mcp.rs
+--- a/desktop/src/mcp.rs
++++ b/desktop/src/mcp.rs
+@@ -387,9 +387,6 @@
+                 Ok(p) => p,
+                 Err(e) => return fail(e),
+             };
+-            if !visible(&ctx.mcp, &p) {
+-                return fail(format!("Cannot create a note in a hidden folder: {p}"));
+-            }
+             if has_symlink_component(&ctx.root, &p) {
+                 return fail(format!("Not a note path inside the folder: {p}"));
+             }
+@@ -560,7 +557,7 @@
+                         return fail("The new name is empty.");
+                     }
+                     let np = md::join(md::dir(&p), &format!("{name}.md"));
+-                    if !visible(&ctx.mcp, &np) || has_symlink_component(&ctx.root, &np) {
++                    if has_symlink_component(&ctx.root, &np) {
+                         return fail(format!("Cannot rename a note into a hidden folder: {np}"));
+                     }
+                     if std::fs::symlink_metadata(ctx.root.join(&np)).is_ok() {
+diff --git a/desktop/src/ui/settings_mcp.rs b/desktop/src/ui/settings_mcp.rs
+--- a/desktop/src/ui/settings_mcp.rs
++++ b/desktop/src/ui/settings_mcp.rs
+@@ -200,9 +200,8 @@
+             Some("Direct edits enabled · Interactive approval prompts are not available in this version."),
+         ));
+     }
+-    let revealed = s.reveal.contains("mcp-token");
+-    let cfg = config_json_with(v, !revealed);
+-    let cfg_copy = config_json(v);
++    let cfg = config_json(v);
++    let cfg_copy = cfg.clone();
+     let copied = s.mcp_copied;
+     let http_err = http && s.mcp_http_error.is_some();
+     let status = if http {

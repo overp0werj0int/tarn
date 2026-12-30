@@ -1,0 +1,18 @@
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -609,13 +609,12 @@
+         return None;
+     }
+     let h = band_h(v)?;
+-    let (caret, find_at, roof) = (v.caret, v.find_at, super::editor::match_roof(v));
++    let _ = (v.caret, v.find_at, super::editor::match_roof(v));
+     Some(
+         el().key("toast-band")
+             .pin(Some(0.0), None, Some(0.0), Some(0.0))
+             .h(h)
+-            .inert()
+-            .on_layout_tx(move |s: &mut App, r, tx| s.band_laid_out(r, caret, find_at, roof, tx)),
++            .inert(),
+     )
+ }
+ 

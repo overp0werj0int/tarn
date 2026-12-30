@@ -1,0 +1,38 @@
+--- a/desktop/src/ui/components/chrome.rs
++++ b/desktop/src/ui/components/chrome.rs
+@@ -74,33 +74,8 @@
+ 
+ /// The tooltip of a cut note or folder name (C7), in three lines at most.
+ pub fn name_tip(path: &str) -> String {
+-    let style = crate::ui::styles::tooltip();
+-    let size = |t: &str| rune::text::measure(t, &[], style, Some(TIP_W));
+-    let line = size("A").1;
+-    let cut = |t: &str, head: bool, fits: &dyn Fn(&str) -> bool| -> String {
+-        if fits(t) {
+-            return t.to_string();
+-        }
+-        let chars: Vec<char> = t.chars().collect();
+-        let make = |n: usize| -> String {
+-            let part: String = if head { chars[chars.len() - n..].iter().collect() } else { chars[..n].iter().collect() };
+-            if head { format!("…{part}") } else { format!("{}…", part.trim_end()) }
+-        };
+-        let (mut lo, mut hi) = (0, chars.len());
+-        while lo < hi {
+-            let mid = (lo + hi).div_ceil(2);
+-            if fits(&make(mid)) { lo = mid } else { hi = mid - 1 }
+-        }
+-        make(lo)
+-    };
+-    let one = |t: &str| size(t).1 <= line + 0.5;
+-    let two = |t: &str| size(t).1 <= 2.0 * line + 0.5;
+-    let three = |t: &str| size(t).1 <= 3.0 * line + 0.5;
+-    let name = crate::md::base(path);
+-    match crate::md::dir(path) {
+-        dir if !dir.is_empty() && two(name) => format!("{name}\n{}", cut(&format!("in {dir}"), true, &one)),
+-        _ => cut(name, false, &three),
+-    }
++    let _ = TIP_W;
++    path.to_string()
+ }
+ 
+ /// Hairline vertical separator between button groups in toolbars and bars (`0.5 pt`).

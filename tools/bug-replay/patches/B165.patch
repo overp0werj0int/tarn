@@ -1,0 +1,64 @@
+diff --git a/crates/tarn-core/src/vault.rs b/crates/tarn-core/src/vault.rs
+--- a/crates/tarn-core/src/vault.rs
++++ b/crates/tarn-core/src/vault.rs
+@@ -954,14 +954,7 @@
+     }
+ }
+ 
+-pub fn record_trash_meta(root: &Path, trash_name: &str, original_rel: &str) {
+-    let mut meta = read_trash_meta(root);
+-    meta.insert(
+-        trash_name.to_string(),
+-        TrashMetaEntry::Full { orig: sanitize_rel(original_rel), deleted_at: now_ns_epoch() },
+-    );
+-    write_trash_meta(root, &meta);
+-}
++pub fn record_trash_meta(_root: &Path, _trash_name: &str, _original_rel: &str) {}
+ 
+ pub fn remove_trash_meta(root: &Path, trash_name: &str) {
+     let mut meta = read_trash_meta(root);
+@@ -972,21 +965,8 @@
+ 
+ /// Resolves the vault-relative restore path for a `.trash` entry: exact manifest lookup first,
+ /// else legacy fallback that only splits `" - "` prefixes matching an existing vault folder.
+-pub fn original_rel_from_trash(root: &Path, meta: &BTreeMap<String, TrashMetaEntry>, name: &str) -> String {
+-    if let Some(entry) = meta.get(name) {
+-        return sanitize_rel(entry.orig());
+-    }
+-    let parts: Vec<&str> = name.split(" - ").collect();
+-    if parts.len() > 1 {
+-        for split_at in (1..parts.len()).rev() {
+-            let dir_rel = sanitize_rel(&parts[..split_at].join("/"));
+-            if !dir_rel.is_empty() && root.join(&dir_rel).is_dir() {
+-                let tail = parts[split_at..].join(" - ");
+-                return sanitize_rel(&format!("{dir_rel}/{tail}"));
+-            }
+-        }
+-    }
+-    sanitize_rel(name)
++pub fn original_rel_from_trash(_root: &Path, _meta: &BTreeMap<String, TrashMetaEntry>, name: &str) -> String {
++    sanitize_rel(&name.replace(" - ", "/"))
+ }
+ 
+ /// Picks a non-colliding vault-relative destination path for restoring `original_rel` into `root`.
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -3695,16 +3695,7 @@
+                     if cur_root.as_ref() != Some(&root) {
+                         continue;
+                     }
+-                    if let Some(d) = &mut self.deleted {
+-                        d.attachments.retain(|a| a.rel != original_rel);
+-                        let drop_toast = d.rel == original_rel
+-                            || files.iter().any(|(p, _, _, _)| p == &d.rel)
+-                            || folders.iter().any(|f| f == &d.rel)
+-                            || (d.rel.is_empty() && d.attachments.is_empty() && d.moved.is_none() && d.closed_tabs.is_none());
+-                        if drop_toast {
+-                            self.deleted = None;
+-                        }
+-                    }
++                    let _ = &original_rel;
+                     if let Some(v) = &mut self.vault {
+                         for f in folders {
+                             if !v.folders.contains(&f) {

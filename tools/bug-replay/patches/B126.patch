@@ -1,0 +1,76 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2496,35 +2496,12 @@
+     /// Reconciles one `MapState`'s folds, selection, and inline-edit anchor across an external
+     /// reload (`was` -> `now` via `s`). Shared by Primary and every mounted `ViewSlot` (`F1`).
+     pub(crate) fn reconcile_map_state_reload(
+-        map: &mut MapState,
+-        rel: &str,
+-        was: &Tree,
+-        now: &Tree,
+-        s: &map::Splice,
+-    ) {
+-        let Some(v) = map.views.get_mut(rel) else { return };
+-        let picked = v.selected;
+-        // A selected node the change removed gives way to the nearest node at or above where
+-        // it stood, rather than to the section around it.
+-        let gone = map::follow(was, now, s, picked)
+-            .is_none()
+-            .then(|| was.find(picked).map(|i| &was.nodes[i].own))
+-            .flatten();
+-        v.follow(was, now, s);
+-        if let Some(own) = gone {
+-            let line = s.lines.start + own.start.saturating_sub(s.lines.start).min(s.with.len());
+-            let above = now
+-                .nodes
+-                .iter()
+-                .filter(|n| !n.own.is_empty() && n.own.start <= line)
+-                .max_by_key(|n| n.own.start);
+-            v.selected = above.map_or(now.root().id, |n| n.id);
+-        }
+-        if let Some(e) = map.inline.as_mut().filter(|e| e.rel == rel && matches!(e.what, Editing::New(_))) {
+-            e.anchor = map::follow(was, now, s, e.anchor).unwrap_or(v.selected);
+-            v.selected = picked;
+-        }
+-    }
++        _map: &mut MapState,
++        _rel: &str,
++        _was: &Tree,
++        _now: &Tree,
++        _s: &map::Splice,
++    ) {}
+ 
+     /// Node `i` is selected, the folds above it open, and the camera keeps it in view.
+     fn map_reveal(&mut self, i: usize, tx: &mut Tx) {
+@@ -2879,16 +2856,9 @@
+         let note = self.note_of(view)?;
+         let e = self.map_of(view).inline.as_ref().filter(|e| e.rel == note)?;
+         let text = self.text_of(view);
++        let _ = text;
+         Some(match e.what {
+-            Editing::Node(i) if text == e.base => i,
+-            // The note changed outside the app under the field (MAP-068): it stays on its node.
+-            Editing::Node(i) => {
+-                let t = self.map_tree_of(view);
+-                let s = map::diff(&e.base, text);
+-                map::follow(&e.tree, &t, &s, e.tree.nodes[i].id)
+-                    .and_then(|id| t.find(id))
+-                    .unwrap_or_else(|| self.map_selected_of(view))
+-            }
++            Editing::Node(i) => i,
+             Editing::New(_) => self.map_selected_of(view),
+         })
+     }
+@@ -3407,11 +3377,6 @@
+         };
+         if self.note_text(&e.rel) != Some(e.base.as_str()) {
+             self.notice = Some(crate::sheet::CHANGED.into());
+-            // The field stays with its text to copy while its note is on the map (SHEET-044).
+-            if self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref() {
+-                self.map.inline = Some(Inline { held: false, ..e });
+-                return false;
+-            }
+             self.map_back_to(&e, tx);
+             return true;
+         }

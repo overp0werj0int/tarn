@@ -1,0 +1,108 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1926,7 +1926,7 @@
+     pub(crate) fn land_preview_at_line(&mut self, line: usize, tx: &mut Tx) {
+         let doc = self.doc();
+         let block = doc.blocks.iter().rposition(|b| b.lines.start <= line).unwrap_or(0);
+-        self.keys_to_note(tx);
++        tx.blur();
+         if block == 0 {
+             tx.scroll_to_instant(crate::reader::SCROLL, 0.0, 0.0);
+         } else {
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -366,7 +366,8 @@
+             // Away from the notes, only Esc and Quit act; from a text field or when no editable
+             // note is open (empty vault, no tab, locked note), nothing at the note's caret does
+             // (so Tab/Shift+Tab/Enter reach Rune's focus traversal cleanly, `FOCUSMODEL`).
+-            if (!vault && !matches!(a.id, "app.escape" | "app.quit")) || ((field || !writing) && crate::focus::at_caret(a)) {
++            let _ = writing;
++            if (!vault && !matches!(a.id, "app.escape" | "app.quit")) || (field && crate::focus::at_caret(a)) {
+                 continue;
+             }
+             if a.id == "reader.block-menu" && !crate::focus::on_note(tx) {
+--- a/desktop/src/ui/components/search_field.rs
++++ b/desktop/src/ui/components/search_field.rs
+@@ -147,7 +147,6 @@
+                     IconButton::new(p, ck, &CLOSE, self.clear_aria)
+                         .size(IconButtonSize::Sm)
+                         .inner_radius()
+-                        .ring(FocusRing::Inset)
+                         .zone(self.zone)
+                         .focus_stop()
+                         .on_press(move |s, tx| act(s, tx)),
+@@ -161,7 +160,7 @@
+ 
+         match self.variant {
+             SearchFieldVariant::Framed(sz) => {
+-                let mut box_el = input_frame(p, self.box_key, sz, false, self.focused)
++                let mut box_el = input_frame(p, self.box_key, sz, false, true)
+                     .pl(space::PX_8)
+                     .pr(space::PX_4)
+                     .gap(space::PX_8);
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -71,7 +71,7 @@
+     let (count, tone, steppers_enabled) = match state {
+         crate::reader::FindState::Empty | crate::reader::FindState::Invalid => (String::new(), quiet.faint, false),
+         crate::reader::FindState::Pending => (String::new(), quiet.faint, true),
+-        crate::reader::FindState::NoMatches => ("No matches".to_string(), c.readable_err(), false),
++        crate::reader::FindState::NoMatches => ("No matches".to_string(), c.readable_err(), true),
+         crate::reader::FindState::Matches(n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), quiet.faint, true),
+     };
+     let tip = |name: &str, id: &str| s.keymap.tip(name, id);
+@@ -79,7 +79,6 @@
+         IconButton::new(v.p, key, glyph, help)
+             .size(IconButtonSize::Sm)
+             .tint(quiet.faint, c.text)
+-            .ring(super::tokens::FocusRing::Tight)
+             .disabled(!enabled)
+             .focus_stop()
+             .keeps_text_selection()
+@@ -105,7 +104,7 @@
+     let is_source = matches!(v.layout(), Some(crate::layout::Layout::File(crate::app::Mode::Source | crate::app::Mode::Edit))) && !s.active_locked();
+     let show_replace = s.show_replace_row();
+     let has_matches = matches!(state, crate::reader::FindState::Matches(_));
+-    let mut bar = input_focus_ring_when(bar_edge(popup_frame(el(), v.p).radius(radius::CONTROL), &c), v.p, f.q.focused || (show_replace && f.replace.focused))
++    let mut bar = super::components::input_focus_ring(bar_edge(popup_frame(el(), v.p).radius(radius::CONTROL), &c), v.p)
+         .key("find-bar")
+         .paint_order(40)
+         .on_key(|s: &mut App, ev: &KeyEvent, tx| {
+--- a/desktop/src/ui/welcome.rs
++++ b/desktop/src/ui/welcome.rs
+@@ -74,22 +74,8 @@
+                                 .hint("My notes", super::styles::placeholder_ink(p))
+                                 .caret(p.ink, p.sel)
+                                 .on_edit(|s: &mut App| s.creating.get_or_insert_with(|| rune::TextEdit::new("")))
+-                                .on_input_key(|s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx| {
+-                                    for a in s.keymap.lookup(crate::keymap::Ctx::Field, ev) {
+-                                        match a.id {
+-                                            "field.submit" => {
+-                                                s.create_vault(tx);
+-                                                return true;
+-                                            }
+-                                            "field.cancel" => return s.escape(tx),
+-                                            _ => {}
+-                                        }
+-                                    }
+-                                    if matches!(ev.key, rune::Key::Escape) && !ev.mods.logo && s.keymap.chords("field.cancel").contains(&"Esc") {
+-                                        return s.escape(tx);
+-                                    }
+-                                    false
+-                                }),
++                                .on_submit(|s: &mut App, tx| s.create_vault(tx))
++                                .on_input_key(|_: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx| crate::keys::esc_again(ev, tx)),
+                         ),
+                 )
+                 .child(label(path, literal(scale::SMALL), p.mute))
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1709,7 +1709,7 @@
+                 Some((y, block)) if block == top || (offset >= max - 1.0 && top <= block) => tx.scroll_to_instant(crate::reader::SCROLL, 0.0, y),
+                 _ => self.place_line(line, tx),
+             }
+-            self.keys_to_note(tx);
++            self.focus_editor(tx);
+         }
+     }
+ 

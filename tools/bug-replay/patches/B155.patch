@@ -1,0 +1,13 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1451,9 +1451,6 @@
+         } else {
+             s
+         };
+-        if step == map::Step::In && self.map_editable() && map::step(&t, lead, step).is_ok_and(|at| !l.sides.same(lead, at.node())) {
+-            return self.toast(OTHER_SIDE, tx);
+-        }
+         if is_batch {
+             match map::step(&t, lead, step) {
+                 Ok(at) => match map::move_many_to(self.active_text(), &t, &group, at) {

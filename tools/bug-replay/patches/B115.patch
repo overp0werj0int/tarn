@@ -1,0 +1,63 @@
+diff --git a/desktop/src/roles.rs b/desktop/src/roles.rs
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -225,7 +225,7 @@
+         let fills = [self.bg, self.panel];
+         let mut out = self.dim;
+         let mut t = 0.0;
+-        while fills.iter().any(|&f| contrast(out, f) < 5.4) && t < 1.0 {
++        while fills.iter().any(|&f| contrast(out, f) < PANEL_FAINT) && t < 1.0 {
+             t += 0.02;
+             out = mix(self.dim, self.text, t);
+         }
+@@ -236,7 +236,7 @@
+     /// resolved wikilinks and web links rasterize >= 4.5:1 even at 3× zoom-out and 1× DPI while
+     /// keeping Ink's native accent untouched (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_link(&self) -> Color {
+-        Self::readable_on(self.link, self.bg, 6.8)
++        self.link
+     }
+ 
+     /// Error / "No matches" ink (`self.red`) lifted only when needed to reach `>= 5.0:1` on
+@@ -249,13 +249,13 @@
+     /// Diff addition total ink (`self.green`) lifted only when needed to reach `>= 4.8:1` on
+     /// `self.panel` across every theme so 8-bit quantization clears >= 4.60:1 (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_green(&self) -> Color {
+-        Self::readable_on(self.green, self.panel, 4.8)
++        self.green
+     }
+ 
+     /// Diff deletion total ink (`self.red`) lifted only when needed to reach `>= 4.8:1` on
+     /// `self.panel` across every theme so 8-bit quantization clears >= 4.60:1 (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_red(&self) -> Color {
+-        Self::readable_on(self.red, self.panel, 4.8)
++        self.red
+     }
+ 
+     pub fn new(p: &Pal) -> Roles {
+diff --git a/desktop/src/ui/preview/code.rs b/desktop/src/ui/preview/code.rs
+--- a/desktop/src/ui/preview/code.rs
++++ b/desktop/src/ui/preview/code.rs
+@@ -45,7 +45,7 @@
+ /// to preview body size `b / 14.0` (11 pt at default 14 pt body), clamped to >= 10 pt so thin
+ /// zoomed-out mono glyphs stay crisp and readable (`CONTRAST4`).
+ pub(in crate::ui) fn badge_size(b: f32) -> f32 {
+-    r((11.0 * (b / 14.0)).clamp(10.0, 18.0))
++    r((11.0 * (b / 14.0)).clamp(9.0, 18.0))
+ }
+ 
+ /// Top inset for the badge / floating bar and top padding for the code body (BLK-44, BLK-51).
+diff --git a/desktop/src/ui/components/diff_view.rs b/desktop/src/ui/components/diff_view.rs
+--- a/desktop/src/ui/components/diff_view.rs
++++ b/desktop/src/ui/components/diff_view.rs
+@@ -144,8 +144,8 @@
+ 
+     pub fn el(self) -> El {
+         let c = Roles::new(self.p);
+-        let added_ink = if self.ruled { Roles::readable_on(c.green, c.bg, 4.8) } else { c.readable_green() };
+-        let removed_ink = if self.ruled { Roles::readable_on(c.red, c.bg, 4.8) } else { c.readable_red() };
++        let added_ink = c.green;
++        let removed_ink = c.red;
+         let head = if self.ruled {
+             let mut meta = row()
+                 .gap(space::PX_8)

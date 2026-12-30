@@ -1,0 +1,237 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1190,7 +1190,7 @@
+         };
+         if let Some(act) = crate::keymap::action(edit.action_id)
+             && act.ctx.iter().any(|&c| crate::keymap::is_reserved_field_key(c, &spec))
+-            && !matches!(act.id, "palette.next" | "palette.previous")
++            && !matches!(act.id, "palette.next" | "palette.previous" | "palette.back-to-notes")
+         {
+             self.key_edit = Some(KeyEdit { action_id: edit.action_id, error: Some(format!("{} is reserved for text editing", crate::keymap::label_of(&spec))) });
+             return true;
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -1250,69 +1250,44 @@
+                 if !td.tag.eq_ignore_ascii_case(tag) {
+                     return;
+                 }
+-                let just_started = if !td.moved {
+-                    if (wy - td.start_y).abs() <= 4.0 {
+-                        tx.live_only();
+-                        return;
+-                    }
+-                    td.moved = true;
+-                    true
+-                } else {
+-                    false
+-                };
+-                let start_y = td.start_y;
+-                let prev_target = td.target_idx;
+-                let row_w = td.row_w;
+-                let row_h = td.row_h;
+-                let grab_y = td.grab_y;
++                if !td.moved && (wy - td.start_y).abs() <= 4.0 {
++                    tx.live_only();
++                    return;
++                }
++                td.moved = true;
+                 let (t, model) = self.board_model();
+                 let ordered = self.board_ordered_tags(&t, &model);
+-                let rest: Vec<&String> = ordered.iter().filter(|x| !x.eq_ignore_ascii_case(tag)).collect();
+-                let (next_idx, list_origin, total_h) = {
+-                    let mut l = self.board.layout.borrow_mut();
+-                    let origin = l.tag_list_origin;
+-                    if just_started {
+-                        let seed = l
+-                            .tag_rows
+-                            .get(&tag.to_ascii_lowercase())
+-                            .map(|r| [r[0] - origin[0], r[1] - origin[1], r[2], r[3]])
+-                            .unwrap_or([0.0, (start_y - grab_y - origin[1]).max(0.0), row_w, row_h]);
+-                        l.tag_slot_rel = Some(seed);
+-                        self.board.tag_slot_live.set(seed);
+-                    }
+-                    let mut idx = 0usize;
+-                    for (k, tg) in rest.iter().enumerate() {
++                let Some(cur_idx) = ordered.iter().position(|x| x.eq_ignore_ascii_case(tag)) else {
++                    tx.live_only();
++                    return;
++                };
++                let target_idx = {
++                    let l = self.board.layout.borrow();
++                    let mut idx = cur_idx;
++                    for (k, tg) in ordered.iter().enumerate() {
+                         if let Some(&r) = l.tag_rows.get(&tg.to_ascii_lowercase()) {
+                             let mid = r[1] + r[3] * 0.5;
+-                            if wy > mid {
+-                                idx = k + 1;
++                            if k < cur_idx && wy < mid {
++                                idx = k;
++                                break;
++                            }
++                            if k > cur_idx && wy > mid {
++                                idx = k;
+                             }
+                         }
+                     }
+-                    let max_y = (ordered.len() as f32) * (row_h + 1.0);
+-                    (idx.min(rest.len()), origin, max_y)
++                    idx
+                 };
+-                let base_y = start_y - grab_y - list_origin[1];
+-                let min_dy = -base_y;
+-                let max_dy = (total_h - row_h - base_y).max(min_dy);
+-                self.board.tag_drag_offset.set([0.0, (wy - start_y).clamp(min_dy, max_dy)]);
+-                if let Some(ref mut td) = self.board.tag_drag {
+-                    td.target_idx = next_idx;
+-                }
+-                if !(just_started || next_idx != prev_target) {
++                if target_idx != cur_idx {
++                    self.board_reorder_tag_to(tag, target_idx);
++                } else {
+                     tx.live_only();
+                 }
+             }
+             Phase::Up => {
+-                let finished = self.board.tag_drag.take();
++                self.board.tag_drag = None;
+                 self.board.tag_drag_offset.set([0.0, 0.0]);
+                 self.board.layout.borrow_mut().tag_slot_rel = None;
+-                if let Some(td) = finished
+-                    && td.moved
+-                    && td.target_idx != td.from_idx
+-                {
+-                    self.board_reorder_tag_to(&td.tag, td.target_idx);
+-                }
+             }
+         }
+     }
+--- a/desktop/src/commands.rs
++++ b/desktop/src/commands.rs
+@@ -830,8 +830,13 @@
+ }
+ 
+ /// Builds palette items for a given mode, query, and index (shared with idle pre-warming).
+-pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: usize, move_path: Option<&str>) -> PalData {
+-    let q = raw_q.trim();
++pub fn pal_data_for(s: &App, dark: bool, mut mode: PalMode, raw_q: &str, raw_idx: usize, move_path: Option<&str>) -> PalData {
++    let mut q = raw_q;
++    if mode == PalMode::Files && q.starts_with('>') {
++        mode = PalMode::Commands;
++        q = &q[1..];
++    }
++    let q = q.trim();
+     let mut items = Vec::new();
+     let mut section_counts: Vec<(PalSection, usize)> = Vec::new();
+     let total;
+--- a/desktop/src/keymap.rs
++++ b/desktop/src/keymap.rs
+@@ -228,7 +228,7 @@
+     a(81, "palette.next", "Next row", &[Palette], Tarn, &["Down"]),
+     a(82, "palette.previous", "Previous row", &[Palette], Tarn, &["Up"]),
+     a(83, "palette.run", "Open or run", &[Palette], Tarn, &["Enter"]),
+-    a(84, "palette.back-to-notes", "Back to notes", &[Palette], Dropped, &[]),
++    a(84, "palette.back-to-notes", "Back to notes", &[Palette], Tarn, &["Backspace"]),
+     a(85, "palette.close", "Close the palette", &[Palette], Tarn, &["Esc"]),
+     // Field.
+     a(86, "field.submit", "Submit", &[Field], Tarn, &["Enter"]),
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -687,11 +687,6 @@
+     for a in window.iter().flat_map(|c| s.keymap.lookup(*c, ev)) {
+         if a.id == "app.escape" {
+             s.dismiss(tx);
+-            return true;
+-        }
+-        // Inside the palette, scopes switch via Tab/Shift+Tab and the inline scope pill strip
+-        // rather than re-triggering quick-switcher from the footer shortcut.
+-        if kind == Kind::Palette && a.id == "app.quick-switcher" && !s.note_mode() {
+             return true;
+         }
+         let Some(run) = handler(a.id) else { continue };
+--- a/desktop/src/ui/board/mod.rs
++++ b/desktop/src/ui/board/mod.rs
+@@ -187,7 +187,15 @@
+     }
+ 
+     fn sub_transition(&self) -> Transition {
+-        motion::slide_reversible(motion::Travel::Down, self.glide_spring(), true)
++        if self.reduced {
++            Transition::none()
++        } else {
++            let s = motion::layout_glide_spring();
++            let mut t = Transition::move_edge(rune::Edge::Top).springs(SpringPair::new(s, s));
++            t.insertion.opacity = 0.0;
++            t.removal.opacity = 0.0;
++            t
++        }
+     }
+ 
+     /// Whether column `id`'s host is gliding between rail and open column, when it clips to its
+--- a/desktop/src/ui/board/tags.rs
++++ b/desktop/src/ui/board/tags.rs
+@@ -90,7 +90,7 @@
+         );
+     }
+ 
+-    let active_drag = b.tag_drag.as_ref().filter(|td| td.moved);
++    let active_drag: Option<&crate::board_app::TagDrag> = None;
+     let dragging_any = active_drag.is_some();
+ 
+     let sc_list = sc.clone();
+--- a/desktop/src/ui/palette.rs
++++ b/desktop/src/ui/palette.rs
+@@ -519,14 +519,29 @@
+         foot_hints.push(hint(crate::keymap::label_of("Ctrl+Enter"), "New tab"));
+         foot_hints.push(hint("Tab".into(), "Scope"));
+     }
+-    let foot_right = (!single_mode && d.total > 0).then(|| {
+-        label(
+-            format!("{} {}", d.total, if d.total == 1 { "match" } else { "matches" }),
+-            styles::small().features(styles::INTER_FEATURES_TNUM),
+-            p.mute,
++    let foot_right = if !single_mode && d.total > 0 && !pal.q.text.trim().is_empty() {
++        Some(
++            label(
++                format!("{} {}", d.total, if d.total == 1 { "match" } else { "matches" }),
++                styles::small().features(styles::INTER_FEATURES_TNUM),
++                p.mute,
++            )
++            .key("pal-count"),
+         )
+-        .key("pal-count")
+-    });
++    } else if d.mode == PalMode::Commands {
++        Some(hint(km.label("app.quick-switcher"), "for notes"))
++    } else if d.mode == PalMode::Files {
++        Some(
++            row()
++                .gap(5.0)
++                .center_y()
++                .child(label("type", styles::small(), p.mute))
++                .child(super::components::kbd(p, ">").key("kbd"))
++                .child(label("for commands", styles::small(), p.mute)),
++        )
++    } else {
++        None
++    };
+ 
+     let dialog_lbl = match d.mode {
+         PalMode::MoveFolder => "Move to folder",
+@@ -708,6 +723,17 @@
+                 }
+                 return true;
+             }
++            "palette.back-to-notes" => {
++                let Some(p) = s.pal_mut() else { return false };
++                if p.q.text.is_empty() && p.mode == PalMode::Commands {
++                    p.mode = PalMode::Files;
++                    p.slide_dir = -1;
++                    p.mode_gen = p.mode_gen.wrapping_add(1);
++                    p.idx = 0;
++                    return true;
++                }
++                return false;
++            }
+             "palette.close" => {
+                 // IX-03: Esc clears a non-empty filter first; the next Esc closes the palette.
+                 if let Some(p) = s.pal_mut()

@@ -1,0 +1,63 @@
+diff --git a/desktop/src/search.rs b/desktop/src/search.rs
+--- a/desktop/src/search.rs
++++ b/desktop/src/search.rs
+@@ -162,7 +162,7 @@
+             ver,
+             name: md::base(path).to_lowercase(),
+             text: if sealed { Lowered::Sealed } else { lower(text) },
+-            tags: if sealed { Vec::new() } else { md::all_tags(text) },
++            tags: if sealed { Vec::new() } else { md::note_tags(text) },
+             headings: if sealed { Vec::new() } else { md::headings(text) },
+             tasks: if sealed { Vec::new() } else { md::tasks(text) },
+         }
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1084,7 +1084,7 @@
+             s.names_gen,
+             s.images.epoch.get(),
+             reader.copied.map(|(l, _)| l),
+-            (folds.sig, s.note_mode(), crate::motion::reduced()),
++            (folds.sig, crate::motion::reduced()),
+             spec_owned.as_ref().map(|sp| (
+                 sp.interactive,
+                 sp.max_level,
+diff --git a/desktop/src/ui/preview/front.rs b/desktop/src/ui/preview/front.rs
+--- a/desktop/src/ui/preview/front.rs
++++ b/desktop/src/ui/preview/front.rs
+@@ -218,7 +218,7 @@
+     let ink = FmInk::new(cx);
+     let interactive = cx.selectable && cx.doc.is_some();
+     let expanded = interactive && cx.v.s.front_matter_expanded_of(cx.v.view);
+-    let clickable_tags = interactive && !cx.v.s.note_mode();
++    let clickable_tags = interactive;
+     let editable = interactive && !cx.v.s.active_locked();
+     let has_collapsed_visible = !model.collapsed_tags.is_empty();
+     let only_unrecognised = model.props.iter().all(|pr| !pr.recognised);
+@@ -531,7 +531,7 @@
+     let ink = FmInk::new(cx);
+     let interactive = cx.selectable && cx.doc.is_some();
+     let expanded = interactive && cx.v.s.front_matter_expanded_of(cx.v.view);
+-    let clickable_tags = interactive && !cx.v.s.note_mode();
++    let clickable_tags = interactive;
+     let editable = interactive && !cx.v.s.active_locked();
+     let has_collapsed_visible = !model.collapsed_tags.is_empty();
+     let mono_style = styles::literal(styles::scale::MONO_SM);
+@@ -954,7 +954,7 @@
+     let meta_sz = r(cx.look.b * 0.78);
+     let interactive = cx.selectable && cx.doc.is_some();
+     let expanded = interactive && cx.v.s.front_matter_expanded_of(cx.v.view);
+-    let clickable_tags = interactive && !cx.v.s.note_mode();
++    let clickable_tags = interactive;
+ 
+     let mut bar = row()
+         .w_full()
+@@ -1113,7 +1113,7 @@
+     let mut rows = col().key("rows").w_full().gap(row_gap);
+     for (i, f) in fields.iter().enumerate() {
+         let is_tags = matches!(f.key.to_ascii_lowercase().as_str(), "tags" | "tag") && cx.doc.is_some();
+-        let clickable_tags = is_tags && cx.selectable && !cx.v.s.note_mode();
++        let clickable_tags = is_tags && cx.selectable;
+         let make_tag = |j: usize, clean: String| {
+             let badge = TagBadge::new(cx.v.p, clean.clone())
+                 .typeset(ks)

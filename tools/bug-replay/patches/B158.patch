@@ -1,0 +1,20 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2351,15 +2351,8 @@
+             Ok(s) => s,
+             Err(why) => return why.into_iter().for_each(|w| self.toast(w, tx)),
+         };
+-        let whole = self.map_all_in_view();
+         self.map_apply_inner(&old, &s, Reveal::Keep, tx);
+-        let z = self.map_camera().1;
+-        let sel = self.map_selected();
+-        let cam = match whole.then(|| self.fitted(z)) {
+-            Some(fit) if fit.1 >= FIT_FLOOR.min(z) => fit,
+-            Some(_) => self.opening_camera(sel),
+-            None => self.centred_on(sel, z),
+-        };
++        let cam = self.centred_on(self.map_selected(), self.map_camera().1);
+         self.map_glide(cam, tx);
+     }
+ 

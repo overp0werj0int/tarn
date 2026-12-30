@@ -1,0 +1,11 @@
+--- a/desktop/src/ui/layer.rs
++++ b/desktop/src/ui/layer.rs
+@@ -66,7 +66,7 @@
+         // does, which would clear focus and close the drawer; a field asks for itself. Esc with
+         // Shift, Ctrl or Alt is Esc here too: the modal takes Shift+Esc from a button before
+         // `keys::esc_again` can send it round.
+-        el = el.on_key(|s: &mut App, ev: &rune::KeyEvent, _| ev.key == rune::Key::Escape && !ev.mods.logo && s.esc_takes_notice());
++        el = el.on_key(|s: &mut App, ev: &rune::KeyEvent, _| ev.key == rune::Key::Escape && ev.mods == rune::Mods::default() && s.esc_takes_notice());
+     }
+     let (key, paint) = plane(kind);
+     match card.plane {

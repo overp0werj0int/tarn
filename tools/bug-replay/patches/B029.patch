@@ -1,0 +1,12 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2682,8 +2682,7 @@
+         self.edits.clear();
+         self.renaming_folder = None;
+         self.lock_job = None;
+-        // An Undo offer puts a note back into the folder it left, so it ends with that folder.
+-        self.deleted = None;
++        // Bug B029: leave self.deleted alive across folder switches.
+         self.notice_open = None;
+         self.trash_entries.clear();
+         self.trash.reset();

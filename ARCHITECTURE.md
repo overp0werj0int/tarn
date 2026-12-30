@@ -776,12 +776,14 @@ deleted. Otherwise the next sync would upload the old text over the newer remote
 ## Tests and tools
 
 - All tests live outside Rust and drive a single compiled `tarn` binary (`desktop/target/fast/tarn` or `desktop/target/debug/tarn`) through its public CLI, MCP, headless `--script`/`--tree`, and persistent `tarn probe-worker` (reusing one headless `Gpu`, pipeline cache, and font table per worker across isolated cases) interfaces. No Rust `#[test]` or `#[cfg(test)]` blocks exist in the workspace.
-- `cd desktop && ./dev test` automatically rebuilds `target/fast/tarn` when sources are newer (`TARN_NO_REBUILD=1` skips) and runs `desktop/tests/run.py`, which executes five independent external suites (linked git worktrees automatically share the main repo's `desktop/target` via `CARGO_TARGET_DIR`):
-  1. `desktop/tests/lint.py` — static architecture and design-system guardrails (`no_rust_unit_tests`, `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`, `hygiene_guardrails`).
+- `cd desktop && ./dev test` automatically rebuilds `target/fast/tarn` when sources are newer (`TARN_NO_REBUILD=1` skips) and runs `desktop/tests/run.py`, which executes six independent external suites (linked git worktrees automatically share the main repo's `desktop/target` via `CARGO_TARGET_DIR`):
+  1. `desktop/tests/lint.py` — static architecture, design-system, keymap, surface/motion, and lifecycle/IO guardrails (`no_rust_unit_tests`, `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`, `hygiene_guardrails`, `escape_key_discipline`, `keymap_toggle_completeness`, `modal_and_chrome_contracts`, `surface_and_motion_contracts`, `lifecycle_and_io_contracts`).
   2. `docs/reader-writer/tools/check-specs.py` — spec consistency check.
-  3. `tools/agent-eval/check.py` — end-to-end CLI (`ls`, `outline`, `read`, `search`, `edit`, `move`, locked notes, `tarn://`) and MCP JSON-RPC stdio checks.
+  3. `tools/agent-eval/check.py` — end-to-end CLI (`ls`, `outline`, `read`, `search`, `edit`, `move`, locked notes, `tarn://`, standalone Note-mode targets) and MCP JSON-RPC stdio + security boundary checks.
   4. `desktop/tests/component_fsm.py` — parallel external finite-state-machine checks across every canonical component module in `desktop/src/ui/components/`.
-  5. `desktop/tests/cases.py` — parallel headless behavior cases (`desktop/tests/cases/**/*.case`) replaying real user input through `desktop/tests/probe.py` in isolated temporary homes and vaults (`-j` / `TARN_TEST_JOBS`, default 4), driven over persistent `tarn probe-worker` processes for non-realtime cases.
+  5. `desktop/tests/invariants.py` — parallel universal behavioral, contrast, geometry, scroll/reveal physics, and Map/Board invariant checks driven over `tarn probe-worker`.
+  6. `desktop/tests/cases.py` — parallel headless behavior cases (`desktop/tests/cases/**/*.case`) replaying real user input through `desktop/tests/probe.py` in isolated temporary homes and vaults (`-j` / `TARN_TEST_JOBS`, default 4), driven over persistent `tarn probe-worker` processes for non-realtime cases.
+- `tools/bug-replay/replay.py` (scheduled nightly in `.github/workflows/bug-replay.yml`) replays historical bug patches from `tools/bug-replay/patches/` in an isolated worktree and fails if any check stops catching its bug. See [`BUGS.md`](BUGS.md).
 - `./dev check` is the step to repeat while editing, `./dev build` builds the single fast binary once, and `./dev test <filter>` runs matching behavior cases against it. `desktop/README.md` has the full loop.
 - `cargo run -- --snap shot.png` renders one frame without a window. `--scene` picks a scene
   from `main.rs`, and `--script events.json` plays input first.

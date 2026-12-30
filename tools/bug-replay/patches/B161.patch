@@ -1,0 +1,28 @@
+diff --git a/desktop/src/mcp.rs b/desktop/src/mcp.rs
+--- a/desktop/src/mcp.rs
++++ b/desktop/src/mcp.rs
+@@ -309,6 +309,10 @@
+     if !MCP_TOOLS.iter().any(|t| t.0 == name) || !ctx.mcp.allows(name) {
+         return fail(format!("The tool {name} is turned off in Tarn's settings."));
+     }
++    let write = MCP_TOOLS.iter().any(|t| t.0 == name && t.2);
++    if write && ctx.mcp.confirm {
++        return fail("Tarn is set to ask before changes, and this version cannot show that prompt yet. Turn off \"Ask before changes\" in Tarn's MCP settings to allow edits.");
++    }
+     // Single-note tools read or write only the target path without scanning the entire vault.
+     match name {
+         "outline_note" => {
+diff --git a/desktop/src/ui/sheet.rs b/desktop/src/ui/sheet.rs
+--- a/desktop/src/ui/sheet.rs
++++ b/desktop/src/ui/sheet.rs
+@@ -123,9 +123,8 @@
+                         .shrink()
+                         .min_w(0.0),
+                 );
+-            } else {
+-                hints = hints.child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint));
+             }
++            hints = hints.child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint));
+             if dirty {
+                 hints = hints
+                     .child(el().grow(1.0))

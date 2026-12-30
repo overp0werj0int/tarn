@@ -1,0 +1,24 @@
+diff --git a/desktop/src/help.rs b/desktop/src/help.rs
+--- a/desktop/src/help.rs
++++ b/desktop/src/help.rs
+@@ -629,7 +629,7 @@
+         self.slide_dir = if order(layout) > order(self.layout) { 1 } else { -1 };
+         self.slide_gen += 1;
+         self.layout = layout;
+-        self.idx = (!self.q.text.trim().is_empty()).then_some(0);
++        self.idx = None;
+     }
+ }
+ 
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -382,7 +382,7 @@
+                 .on_edit(help_field)
+                 .on_input_change(|s: &mut App, _| {
+                     if let Some(h) = s.help_search_mut() {
+-                        h.idx = (!h.q.text.trim().is_empty()).then_some(0);
++                        h.idx = None;
+                     }
+                 })
+                 // The field takes its editing keys before the window's: the sheet's go first.

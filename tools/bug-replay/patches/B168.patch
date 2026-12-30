@@ -1,0 +1,168 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -3051,7 +3051,6 @@
+                 }
+                 self.nav_fwd.clear();
+             }
+-            self.cancel_unlock_job();
+             let dir = match (old_idx, new_idx) {
+                 (Some(a), Some(b)) if b < a => -1,
+                 (Some(_), _) => 1,
+diff --git a/desktop/src/commands.rs b/desktop/src/commands.rs
+--- a/desktop/src/commands.rs
++++ b/desktop/src/commands.rs
+@@ -343,9 +343,8 @@
+     }
+     if let Some(a) = has.then_some(s.active.as_deref()).flatten() {
+         if s.note_unlocked(a) {
+-            v.push(cmd(lock_name(true), "note.lock", CmdIcon::Lock, &["encrypt", "relock", "seal", "protect"], |s, tx| {
++            v.push(cmd(lock_name(true), "note.lock", CmdIcon::Lock, &["encrypt", "relock", "seal", "protect"], |s, _| {
+                 s.relock();
+-                tx.focus(crate::focus::UNLOCK_PASS, false);
+             }));
+             v.push(cmd("Change password…", "", CmdIcon::Key, &["passphrase", "rekey", "security"], |s, tx| s.ask_change_password(tx)));
+             v.push(cmd("Remove password", "", CmdIcon::LockOpen, &["decrypt", "unlock permanently", "unprotect"], |s, tx| s.ask_remove_password(tx)));
+diff --git a/desktop/src/lock_app.rs b/desktop/src/lock_app.rs
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -125,7 +125,6 @@
+         let Some(a) = self.active.clone() else { return };
+         if self.note_unlocked(&a) {
+             self.relock();
+-            tx.focus(crate::focus::UNLOCK_PASS, false);
+             return;
+         }
+         if self.note_locked(&a) {
+@@ -396,11 +395,9 @@
+                 );
+                 match res {
+                     Ok((plain, key)) => {
+-                        if is_active || is_dialog {
+-                            self.unlock_error = None;
+-                            self.fields.remove("unlock-pass");
+-                            self.reveal.remove("unlock-pass");
+-                        }
++                        self.unlock_error = None;
++                        self.fields.remove("unlock-pass");
++                        self.reveal.remove("unlock-pass");
+                         if is_dialog {
+                             self.close_layer(tx);
+                         }
+@@ -409,12 +406,11 @@
+                         self.sync_note_text_across_views(&rel, None, &plain, None, false);
+                         self.rebuild_names_pub();
+                         self.touch_activity();
+-                        if is_active {
+-                            if matches!(self.mode, Mode::Map | Mode::Board) {
+-                                self.keys_to_note(tx);
+-                            } else {
+-                                self.focus_editor(tx);
+-                            }
++                        let _ = is_active;
++                        if matches!(self.mode, Mode::Map | Mode::Board) {
++                            self.keys_to_note(tx);
++                        } else {
++                            self.focus_editor(tx);
+                         }
+                     }
+                     Err(e) => {
+@@ -430,7 +426,7 @@
+                                 ed.focused = true;
+                             }
+                             tx.focus(crate::focus::UNLOCK_PASS, false);
+-                        } else if is_active {
++                        } else {
+                             self.unlock_error = Some(e);
+                             // Select the wrong password so the user can immediately type a fresh one.
+                             if let Some(ed) = self.fields.get_mut(crate::focus::UNLOCK_PASS) {
+diff --git a/desktop/src/ui/tabs.rs b/desktop/src/ui/tabs.rs
+--- a/desktop/src/ui/tabs.rs
++++ b/desktop/src/ui/tabs.rs
+@@ -344,9 +344,8 @@
+                 .tint(p.acc, p.acc)
+                 .focus_stop()
+                 .keeps_text_selection()
+-                .on_press(super::titlebar::act(|s, tx| {
++                .on_press(super::titlebar::act(|s, _| {
+                     s.relock();
+-                    tx.focus(crate::focus::UNLOCK_PASS, false);
+                 }))
+                 .no_window_drag()
+         } else {
+diff --git a/desktop/src/sheet.rs b/desktop/src/sheet.rs
+--- a/desktop/src/sheet.rs
++++ b/desktop/src/sheet.rs
+@@ -655,7 +655,7 @@
+                 }
+                 return;
+             }
+-            let armed = sh.armed.as_ref().is_some_and(|(at, txt)| now - *at < DISCARD && *txt == sh.edit.text);
++            let armed = sh.armed.as_ref().is_some_and(|(at, _)| now - *at < DISCARD);
+             if sh.edit.text == sh.orig || armed {
+                 if card.return_to_preview {
+                     sh.edit = TextEdit::new(sh.orig.clone());
+@@ -675,7 +675,7 @@
+             }
+             return;
+         }
+-        let armed = sh.armed.as_ref().is_some_and(|(at, txt)| now - *at < DISCARD && *txt == sh.edit.text);
++        let armed = sh.armed.as_ref().is_some_and(|(at, _)| now - *at < DISCARD);
+         if sh.edit.text == sh.orig || armed {
+             self.close_layer(tx);
+             if view_scope.is_primary() {
+diff --git a/desktop/src/ui/sheet.rs b/desktop/src/ui/sheet.rs
+--- a/desktop/src/ui/sheet.rs
++++ b/desktop/src/ui/sheet.rs
+@@ -261,7 +261,7 @@
+         .unwrap_or_default();
+ 
+     let dirty = sh.edit.text != sh.orig;
+-    let armed = sh.armed.as_ref().is_some_and(|(_, txt)| *txt == sh.edit.text);
++    let armed = sh.armed.is_some();
+ 
+     let look = look_ui_at(v, inner);
+     let cx = Cx::map(v, &look, None);
+@@ -752,7 +752,7 @@
+ 
+     // SHEET-030, SHEET-038, SHEET-047: keyboard hints in the footer; icon mini-bar floats
+     // top-right on header or footer hover (`[✓ Save] [× Cancel/Discard]`, `×` rightmost).
+-    let armed = sh.armed.as_ref().is_some_and(|(_, txt)| *txt == sh.edit.text);
++    let armed = sh.armed.is_some();
+     let (leading_btn, close_btn) = edit_actions(v, sh, dirty, armed);
+     let foot = edit_footer(v, sh, dirty, armed);
+ 
+diff --git a/crates/tarn-core/src/blocks.rs b/crates/tarn-core/src/blocks.rs
+--- a/crates/tarn-core/src/blocks.rs
++++ b/crates/tarn-core/src/blocks.rs
+@@ -2654,7 +2654,7 @@
+     };
+     match f.kind {
+         FieldKind::List => f.items.iter().map(|s| clean(s)).filter(|s| !s.is_empty()).collect(),
+-        FieldKind::Pill | FieldKind::Text => f.value.split(',').map(clean).filter(|s| !s.is_empty()).collect(),
++        FieldKind::Pill | FieldKind::Text => [clean(&f.value)].into_iter().filter(|s| !s.is_empty()).collect(),
+         FieldKind::Empty | FieldKind::Link => Vec::new(),
+     }
+ }
+diff --git a/desktop/src/writer_app.rs b/desktop/src/writer_app.rs
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1356,9 +1356,6 @@
+             })
+             .collect();
+         scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)).then_with(|| a.2.cmp(&b.2)));
+-        if !ql.is_empty() && scored.len() == 1 && scored[0].2 == ql {
+-            return (Vec::new(), 0);
+-        }
+         let total = scored.len();
+         let items = scored
+             .into_iter()
+@@ -1587,7 +1584,7 @@
+             });
+         }
+         self.wstate.ac_idx = 0;
+-        self.wstate.ac_dismissed = if matches!(trig.kind, writer::AcKind::Tag | writer::AcKind::Url) {
++        self.wstate.ac_dismissed = if trig.kind == writer::AcKind::Url {
+             rel.map(|a| (target, a, trig.start))
+         } else {
+             None

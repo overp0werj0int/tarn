@@ -1,0 +1,27 @@
+diff --git a/desktop/src/writer_app.rs b/desktop/src/writer_app.rs
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1310,8 +1310,9 @@
+     ) -> (Vec<AcItem>, usize) {
+         use std::collections::BTreeMap;
+         let mut counts: BTreeMap<String, usize> = BTreeMap::new();
++        let _ = active;
+         if let Some(v) = &self.vault {
+-            for (t, n) in self.search.borrow_mut().all_tags_excluding(v, active) {
++            for (t, n) in self.search.borrow_mut().all_tags_excluding(v, "") {
+                 counts.insert(t, n);
+             }
+         }
+@@ -1336,9 +1337,9 @@
+                 }
+             }
+         }
+-        let without_active = writer::omit_span(live_text, active_span, writer::AcKind::Tag);
+-        for t in md::all_tags(&without_active) {
+-            *counts.entry(t).or_insert(0) += 1;
++        let _ = active_span;
++        for t in md::all_tags(live_text) {
++            counts.entry(t).or_insert(1);
+         }
+         let ql = q.to_lowercase();
+         let mut scored: Vec<(i32, usize, String)> = counts

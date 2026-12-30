@@ -1,0 +1,55 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2030,11 +2030,8 @@
+         if (left_shrunk || right_shrunk) && self.mode == Mode::Map && !self.active_locked() {
+             let sel = self.map_selected();
+             if let Some(p) = self.map_laid().at[sel] {
+-                let was_visible = old_pan[0] + p.right() * old_z >= 0.0
+-                    && old_pan[0] + p.x * old_z <= old_size[0]
+-                    && old_pan[1] + p.bottom() * old_z >= 0.0
+-                    && old_pan[1] + p.y * old_z <= old_size[1];
+-                if was_visible {
++                let _ = (old_pan, old_z);
++                if true {
+                     let ([px, py], z) = self.map_target_cam();
+                     let pad = 16.0;
+                     let nudge = if left_shrunk && px + p.x * z < 0.0 {
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1086,9 +1086,7 @@
+     let show_hover = !selected && !editing && !no_hover;
+     if !n.children.is_empty() {
+         e = e.expanded(!folded);
+-        if !folded && !editing {
+-            e = e.hover_group_shared(cx.v.key(&format!("map-row:{tail}"))).hover_motion(motion::hover_fade(), motion::hover_fade());
+-        } else if show_hover {
++        if show_hover {
+             e = e.hover_group().hover_motion(motion::hover_fade(), motion::hover_fade());
+         }
+     } else if show_hover {
+@@ -1305,7 +1303,7 @@
+                     .child(minus)
+             });
+             hit_el = hit_el
+-                .hover_group_shared(v.key(&format!("map-row:{tail}")))
++                .hover_group()
+                 .hover_motion(motion::hover_fade(), motion::hover_fade())
+                 .child(visuals);
+         }
+diff --git a/desktop/src/ui/sidebar/shelf.rs b/desktop/src/ui/sidebar/shelf.rs
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -326,11 +326,6 @@
+         if s.shelved().as_ref() == Some(&press_t) {
+             if sections > 0 {
+                 fold(s, &press_t, !out, tx);
+-                return;
+-            }
+-            if s.drawer() == Some(crate::app::Drawer::Sidebar) {
+-                s.close_drawer(tx);
+-                s.keys_to_note(tx);
+             }
+             return;
+         }

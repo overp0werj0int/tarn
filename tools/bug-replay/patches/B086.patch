@@ -1,0 +1,39 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1580,6 +1580,36 @@
+         let typewriter = self.settings().typewriter_scroll;
+         let has_find = self.find_query().is_some();
+         tx.live_only();
++        if !self.writing() && caret.is_none() && has_find {
++            let [_, y, _, h] = rect;
++            let grew = h > self.reader.reveal.band + 0.5;
++            self.reader.reveal.band = h;
++            self.reader.reveal.room = self.reader.reveal.room.max(h);
++            if !grew {
++                return;
++            }
++            let sig = self.reader.reveal.signal.get();
++            if now - sig.hand_at < crate::reveal::HAND_STILL || matches!(self.reader.reveal.state, crate::reveal::BandState::Deferred) {
++                self.reader.reveal.state = crate::reveal::BandState::Deferred;
++                return;
++            }
++            let [offset, _, vh, _] = scroll;
++            let view = y + h - vh;
++            let m = self.find_matches();
++            let Some(i) = m.get(self.reader.find.cur).map(|m| m.block) else { return };
++            let map = self.reader.map.borrow();
++            let Some(at) = map.block_top(i).filter(|_| map.covers(self.doc().blocks.len())) else { return };
++            let (y0, y1, band) = (at - offset, at - offset + map.height(i), y - view);
++            if y1 <= band || y0 >= vh || y1 <= 0.0 {
++                return;
++            }
++            if y0 - (y1 - band) >= 0.2 * vh {
++                tx.scroll_to(SCROLL, 0.0, offset + y1 - band);
++            } else {
++                tx.scroll_center(FIND_CUR);
++            }
++            return;
++        }
+         if self.reader.reveal.on_band_layout(rect, scroll, caret, find_at, roof, now, typewriter, has_find) {
+             tx.wake_after(std::time::Duration::ZERO);
+         }

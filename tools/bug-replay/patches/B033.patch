@@ -1,0 +1,22 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -801,6 +801,19 @@
+             Layer::Menu(_) => self.layers.pop_if(|o| matches!(o.layer, Layer::Menu(_))).into_iter().collect(),
+             // The Tag Picker opens over a card's mini window, which then shows the tags it set.
+             Layer::TagPicker(_) if self.layer_is(Kind::Sheet) => Vec::new(),
++            Layer::Palette(_) | Layer::Settings | Layer::Lock(_) | Layer::Help(_) | Layer::Sheet(_) => {
++                let mut kept = Vec::new();
++                let mut out = Vec::new();
++                for o in std::mem::take(&mut self.layers) {
++                    if matches!(o.layer, Layer::Drawer(_)) {
++                        kept.push(o);
++                    } else {
++                        out.push(o);
++                    }
++                }
++                self.layers = kept;
++                out
++            }
+             _ => std::mem::take(&mut self.layers),
+         };
+         if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {

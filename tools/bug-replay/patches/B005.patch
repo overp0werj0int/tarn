@@ -1,0 +1,100 @@
+--- a/desktop/src/page.rs
++++ b/desktop/src/page.rs
+@@ -357,8 +357,8 @@
+     if lo <= avail {
+         let slack: f32 = natural.iter().zip(min).map(|(n, m)| n - m).sum();
+         let give = avail - lo;
+-        let w = natural.iter().zip(min).map(|(n, m)| if slack > 0.0 { (m + (n - m) * give / slack).floor() } else { *m }).collect();
++        let w = natural.iter().zip(min).map(|(n, m)| if slack > 0.0 { m + (n - m) * give / slack } else { *m }).collect();
+         return (w, false);
+     }
+-    (natural.iter().zip(min).map(|(n, m)| n.min(scroll_cap).max(*m).ceil()).collect(), true)
+-}
++    (natural.iter().zip(min).map(|(n, m)| n.min(scroll_cap).max(*m)).collect(), true)
++}
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -175,7 +175,7 @@
+     /// it beside the fill, over what is behind; a filled box on the page gets omarky's border
+     /// pixels from its border colour flattened so.
+     pub fn on_page(&self, c: Color) -> Color {
+-        mix(self.bg, Color { a: 1.0, ..c }, c.a)
++        c
+     }
+ 
+     /// `fg`, adjusted in OKLab lightness toward white on a dark surface or black on a light one
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -280,7 +280,7 @@
+         let c = &look.c;
+         // Inline code is at the body's code size wherever it sits: a table cell, a footnote or a
+         // heading (PAGE-75). In Typeset mode, renders as clean LaTeX `\texttt` in Latin Modern Mono.
+-        let code = if look.typeset { r(tone.size * 0.90) } else { r(look.b * 0.86) };
++        let code = if look.typeset { r(tone.size * 0.90) } else { r(tone.size * 0.86) };
+         // The resting link underline: in Typeset mode, a quiet book hairline under body ink;
+         // otherwise link ink lifted to 3:1 across page, cards, and selection.
+         let rest_line = || {
+@@ -2309,7 +2309,6 @@
+         let gap = r(b * 0.5);
+         let title = row()
+             .key("title")
+-            .h(title_h)
+             .gap(gap)
+             .center_y()
+             .child(icon(glyph, isz).color(title_ink))
+--- a/desktop/src/ui/preview/code.rs
++++ b/desktop/src/ui/preview/code.rs
+@@ -233,7 +233,7 @@
+             row().key("lines").w_full().pt(pad_top).pb(pad_b).px(pad_x).items_start().child(el().key("wrap").grow(1.0).min_w(0.0).child(code_el))
+         }
+     } else {
+-        let mut row_body = row().key("lines").w_full().pt(pad_top).pb(pad_b).px(pad_x).items_start();
++        let mut row_body = row().key("lines").pt(pad_top).pb(pad_b).px(pad_x).items_start();
+         if n > 8 {
+             let nums = (1..=shown_n).map(|i| i.to_string()).collect::<Vec<_>>().join("\n");
+             let numw = rune::text::advance(&n.to_string(), style);
+@@ -246,10 +246,10 @@
+                 .key("code")
+                 .font(style)
+                 .color(c.text)
++                .wrap()
+                 .text_highlights(marks),
+         );
+-        let fade = rune::ScrollFade::strength(r(b * 2.4)).full_at(1.0).linear().end_only();
+-        row_body.child(el().key("scroll").grow(1.0).min_w(0.0).scroll_x().scroll_fade(fade).child(code_el))
++        el().key("scroll").w_full().scroll_x().child(row_body.child(code_el))
+     };
+ 
+     let mut code_area = el().key(format!("code-body:{at}")).w_full().child(body);
+--- a/desktop/src/ui/preview/table.rs
++++ b/desktop/src/ui/preview/table.rs
+@@ -90,10 +90,9 @@
+         for i in 0..n {
+             let head = rune::text::advance(&g.heads[i], head_style);
+             let word = g.heads[i].split_whitespace().map(|w| rune::text::advance(w, head_style)).fold(0.0, f32::max);
+-            // omarky pads each cell's measure by 2 % and a point, and each column by 2 points.
+-            let widest = g.body.iter().map(|rw| rune::text::content_widths(&rw[i].text, &rw[i].spans, g.style_of(i)).1 * 1.02 + 1.0).fold(head, f32::max);
+-            natural[i] = (widest.min(r(34.0 * avg)) + 2.0 * px + 2.0).ceil();
+-            min[i] = natural[i].min((word + 2.0 * px + 2.0).max(10.0 * avg + 2.0 * px)).ceil();
++            let widest = g.body.iter().map(|rw| rune::text::content_widths(&rw[i].text, &rw[i].spans, g.style_of(i)).1).fold(head, f32::max);
++            natural[i] = widest.min(34.0 * avg).ceil() + 2.0 * px;
++            min[i] = (word.max(10.0 * avg).ceil() + 2.0 * px).min(natural[i]);
+         }
+         (g.widths, g.scrolls) = page::table_widths(&natural, &min, avail, 24.0 * avg + 2.0 * px);
+         g
+@@ -244,7 +243,6 @@
+             .key(scroll_key)
+             .w_full()
+             .scroll_x()
+-            .scroll_fade(fade(r(b * 2.2)).with_end(fade(r(b * 2.8))))
+             .child(grid),
+         (false, Some(cap)) => col()
+             .key(scroll_key)
+@@ -267,7 +265,6 @@
+         col()
+             .key(frame_key)
+             .border(1.0, c.hairline)
+-            .padding(1.0)
+             .radius(4.0)
+             .clip_rounded(4.0)
+             .child(inner)

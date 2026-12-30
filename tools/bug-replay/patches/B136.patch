@@ -1,0 +1,37 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -611,7 +611,7 @@
+                 Some((fi, w, h)) if fi == i => [w, h],
+                 _ => size(i),
+             },
+-            |i| pill_size(t.nodes[i].end - i - 1, chip).1,
++            |_i| { let _ = chip; [0.0, 0.0] },
+         ));
+         *map.laid.borrow_mut() = Some((key, laid.clone()));
+         laid
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -155,8 +155,7 @@
+         if rich.text.is_empty() {
+             return [0.0, lh];
+         }
+-        let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+-        let (w, h) = rune::text::measure_with(&rich.text, &rich.spans, st, Some(max_w), anywhere);
++        let (w, h) = rune::text::measure(&rich.text, &rich.spans, st, Some(max_w));
+         let cap = text_max_h(self.look.b, lh);
+         [w.min(max_w).ceil(), h.max(lh).min(cap).ceil()]
+     }
+@@ -1043,9 +1042,8 @@
+                     r.marks = label_marks(c, &r.text, f);
+                 }
+                 let inner_w = p.w - 2.0 * pad_x - room;
+-                let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+-                let (_, nat_h) = rune::text::measure_with(&r.text, &r.spans, st, Some(inner_w), anywhere);
+-                let text_el = r.el(st, color, None).wrap_anywhere().w(inner_w);
++                let (_, nat_h) = rune::text::measure(&r.text, &r.spans, st, Some(inner_w));
++                let text_el = r.el(st, color, None).w(inner_w);
+                 if nat_h > content_h + 1.0 {
+                     let clip_h = (((content_h - super::components::OVERFLOW_DOTS_H).max(st.line_height) / st.line_height)
+                         .floor()

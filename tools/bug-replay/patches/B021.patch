@@ -1,0 +1,36 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -718,14 +718,8 @@
+ /// Where the find bar's top sits in the note area: 10 under the title bar (8 when narrow
+ /// without a toolbar), which is the formatting toolbar's top when it fits beside it, else on
+ /// its own row under the toolbar (RD-53, WR-122).
+-pub(super) fn find_top(v: V) -> f32 {
+-    if find_row(v) {
+-        toolbar_top(v) + toolbar_h(v) + find_gap(v)
+-    } else if narrow_find(v) {
+-        8.0
+-    } else {
+-        TOOLBAR_TOP
+-    }
++pub(super) fn find_top(_v: V) -> f32 {
++    TOOLBAR_TOP
+ }
+ 
+ /// Horizontal offset of the formatting toolbar relative to the text column's left edge:
+@@ -736,14 +730,8 @@
+ 
+ /// The open find bar takes its own row under the formatting toolbar: the window is too narrow
+ /// for it to sit beside the toolbar with `FIND_CLEAR` between them.
+-pub(super) fn find_row(v: V) -> bool {
+-    use super::reader::{FIND_RIGHT, FIND_W};
+-    if !v.s.reader.find.open || !shows_toolbar(v) {
+-        return false;
+-    }
+-    let col = if v.s.mode == Mode::Edit { preview::column(v) } else { source_column(v) };
+-    let toolbar_right = col.gutter + toolbar_offset(col) + TOOLBAR_W;
+-    narrow_find(v) || toolbar_right + FIND_CLEAR > doc_width(v) - FIND_RIGHT - FIND_W
++pub(super) fn find_row(_v: V) -> bool {
++    false
+ }
+ 
+ /// The least room between the toolbar and a find bar on its row.

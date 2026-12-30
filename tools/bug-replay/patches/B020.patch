@@ -1,0 +1,52 @@
+--- a/desktop/src/ui/layer.rs
++++ b/desktop/src/ui/layer.rs
+@@ -59,7 +59,11 @@
+     // closes a clean sheet at once, and arms/confirms discard on a dirty sheet, SHEET-015).
+     // As it closes, focus goes back where it was (`App::give_back`); when that is gone, such as
+     // the row a menu deleted, the note has the keyboard, as for any stop that goes away.
+-    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE);
++    let mut el = if matches!(l, Layer::Help(_)) {
++        card.el
++    } else {
++        card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE)
++    };
+     if matches!(kind, Kind::Drawer(_)) {
+         // In a drawer the first Esc takes a showing notice and the keyboard stays where it was
+         // (`App::esc_takes_notice`). This hears it from any stop inside before Rune's modal
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -451,24 +451,15 @@
+     let live = v.s.reader.help_scroll.clone();
+     // Fixed-size card (2 columns + padding on wide windows, 24 px clear of edges on shorter ones)
+     // so switching between Source / Preview / Map / Board never resizes the modal.
++    let _ = live;
+     let scroll = col()
+         .key(crate::reader::HELP_SCROLL)
+         .w(w)
+-        .h(scroll_h)
+-        .scroll(ScrollSpec { stick_bottom: false })
+-        .scroll_margin(SCROLL_FADE)
+-        .on_scroll_offset(move |at| {
+-            let (by_hand, _, t) = rune::scroll_watch_state();
+-            let mut st = live.get();
+-            st.on_offset([at.offset[1], at.max[1], at.viewport[1], at.viewport[0]], by_hand, t);
+-            live.set(st);
+-        })
+         .child(faded("help", c.bg, card.child(body)));
+     let (help_enter, help_exit) = super::tab_transition(search.slide_dir);
+     let page = col()
+         .key(format!("help-page:{}", search.slide_gen))
+         .w(w)
+-        .h(scroll_h)
+         .fill(c.bg)
+         .transition(help_enter)
+         .child_exit(rune::Transition::none())
+@@ -476,8 +467,6 @@
+     let stage = col()
+         .key("help-stage")
+         .w(w)
+-        .h(scroll_h)
+-        .clip_soft(0.0)
+         .child_exit(help_exit)
+         .child(page);
+     let body_wrap = col().key("help-content").w(w).child(search_row).child(stage);

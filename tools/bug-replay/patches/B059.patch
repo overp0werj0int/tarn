@@ -1,0 +1,23 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -3142,8 +3142,7 @@
+             if self.active.is_none() {
+                 self.focus = false;
+             }
+-            // The note that shows now has its editor, so its text shows at once.
+-            self.ensure_edit();
++            // Bug B059: omitted ensure_edit() on next active tab.
+             self.sync_mode_for_active_note(false, false, None);
+             if self.mode == Mode::Map {
+                 self.place_due();
+--- a/desktop/src/ui/layer.rs
++++ b/desktop/src/ui/layer.rs
+@@ -59,7 +59,7 @@
+     // closes a clean sheet at once, and arms/confirms discard on a dirty sheet, SHEET-015).
+     // As it closes, focus goes back where it was (`App::give_back`); when that is gone, such as
+     // the row a menu deleted, the note has the keyboard, as for any stop that goes away.
+-    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE);
++    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx));
+     if matches!(kind, Kind::Drawer(_)) {
+         // In a drawer the first Esc takes a showing notice and the keyboard stays where it was
+         // (`App::esc_takes_notice`). This hears it from any stop inside before Rune's modal

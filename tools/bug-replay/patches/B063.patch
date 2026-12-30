@@ -1,0 +1,57 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -4610,7 +4610,7 @@
+             }
+         };
+         if self.mode == Mode::Source {
+-            self.open_file(path, Some(Sel { start: pos, end: pos, line: Some(line), force_source: false }), tx);
++            self.open_file(path, Some(Sel { start: pos, end: pos + seed.len(), line: Some(line), force_source: false }), tx);
+             {
+                 let f = &mut self.reader.find;
+                 f.open = true;
+--- a/desktop/src/focus.rs
++++ b/desktop/src/focus.rs
+@@ -353,20 +353,8 @@
+     /// Tab from the formatting toolbar, or Shift+Tab from the docked outline's first list, into
+     /// the writer: the editor takes the keyboard with its caret where it was, as F6 gives it.
+     /// Rune's Tab would scroll the whole editor into view, and the caret with it off screen.
+-    pub(crate) fn tab_into_note(&mut self, from: Pane, ev: &KeyEvent, tx: &mut Tx) -> bool {
+-        if ev.key != Key::Tab || chord(ev) || !self.writing_note() {
+-            return false;
+-        }
+-        let shift = ev.mods.shift;
+-        let into = match from {
+-            Pane::Note => !shift,
+-            Pane::Outline => shift && self.docked().1 && tx.focused().is_some_and(|k| k != "help" && (k == "outline-filter" || k == "outline-filter-btn" || k.starts_with("ol-") || !self.outline_stop().starts_with("ol-"))),
+-            Pane::Sidebar => false,
+-        };
+-        if into {
+-            self.focus_editor(tx);
+-        }
+-        into
++    pub(crate) fn tab_into_note(&mut self, _from: Pane, _ev: &KeyEvent, _tx: &mut Tx) -> bool {
++        false
+     }
+ 
+     /// The key that shows or hides `pane`, pressed while the keyboard is in it: it hides the
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1068,8 +1068,6 @@
+             self.focus_editor(tx);
+         } else if self.screen == Screen::Vault && self.active_locked() {
+             tx.focus(crate::focus::UNLOCK_PASS, false);
+-        } else if self.screen == Screen::Vault {
+-            tx.focus(crate::focus::NOTE, false);
+         } else {
+             tx.blur();
+         }
+--- a/desktop/src/ui/lists.rs
++++ b/desktop/src/ui/lists.rs
+@@ -60,7 +60,6 @@
+ pub(super) fn opener(el: El, p: &Pal, current: bool, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
+     item(el, p, current, move |s, tx| {
+         run(s, tx);
+-        s.close_drawer(tx);
+         s.keys_to_note(tx);
+     })
+ }

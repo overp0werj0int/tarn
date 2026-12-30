@@ -1,0 +1,15 @@
+--- a/desktop/src/cli.rs
++++ b/desktop/src/cli.rs
+@@ -255,7 +255,11 @@
+             let rel = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+             Start::Folder(root.clone(), Some(rel), None)
+         }
+-        None => Start::Note(arg),
++        None => {
++            let dir = arg.parent().map(Path::to_path_buf)?;
++            let name = arg.file_name()?.to_string_lossy().into_owned();
++            Start::Folder(dir, Some(name), None)
++        }
+     })
+ }
+ 

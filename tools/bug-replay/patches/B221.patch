@@ -1,0 +1,10 @@
+--- a/desktop/src/ui/board/header.rs
++++ b/desktop/src/ui/board/header.rs
+@@ -189,6 +189,7 @@
+             .pt(header_top)
+             .px(outer_pad)
+             .pb(space::PX_8)
++            .motion(rc.glide_spring())
+             .child_exit(Transition::none())
+             .child(inner),
+     )

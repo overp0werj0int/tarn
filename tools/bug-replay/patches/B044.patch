@@ -1,0 +1,29 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -695,7 +695,7 @@
+             return true;
+         }
+         let Some(run) = handler(a.id) else { continue };
+-        if crate::layer::toggles(a.id) != Some(kind) {
++        if kind != Kind::Lock && crate::layer::toggles(a.id) != Some(kind) {
+             s.close_layers(tx);
+         }
+         run(s, tx);
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -801,6 +801,7 @@
+             Layer::Menu(_) => self.layers.pop_if(|o| matches!(o.layer, Layer::Menu(_))).into_iter().collect(),
+             // The Tag Picker opens over a card's mini window, which then shows the tags it set.
+             Layer::TagPicker(_) if self.layer_is(Kind::Sheet) => Vec::new(),
++            _ if self.layer_is(Kind::Lock) => Vec::new(),
+             _ => std::mem::take(&mut self.layers),
+         };
+         if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+@@ -1091,6 +1092,7 @@
+             }
+             if matches!(open.layer, Layer::Lock(_)) {
+                 self.cancel_lock_job();
++                return;
+             }
+             if matches!(open.layer, Layer::Drawer(_)) {
+                 self.map_drawer_closed(tx);

@@ -1,0 +1,33 @@
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -387,8 +387,13 @@
+         let st = State { folded, hidden, selected: i == sel, editing: editing == Some(i), alpha: dim(i), no_hover: covered, target, chip_compact, found };
+         world = world.child(node(&cx, &t, &l, i, st));
+     }
+-    // The glass's top-lit rim, over the node. Paint it BEFORE fold targets so hover-revealed fold
+-    // controls sit above it. The rim stays at least a pixel wide on screen when zoomed out.
++    let p_pal = v.p;
++    for &i in &nodes {
++        let of = RingOf { v, t: &t, l: &l, i, editing: editing == Some(i), hit, p: p_pal, c, font: map_app::ui_chip_font(b) };
++        for (nth, r) in rings(i).iter().enumerate() {
++            world = world.children(fold(&of, r, nth).into_iter().flatten().map(|e| e.opacity(dim(i))));
++        }
++    }
+     if let Some(g) = sel_glass {
+         world = world.child(g.rim_el());
+     }
+@@ -406,13 +411,6 @@
+             .pin(Some(r[0] + W), Some(r[1] + W), None, None)
+             .size(r[2], r[3]),
+         );
+-    }
+-    let p_pal = v.p;
+-    for &i in &nodes {
+-        let of = RingOf { v, t: &t, l: &l, i, editing: editing == Some(i), hit, p: p_pal, c, font: map_app::ui_chip_font(b) };
+-        for (nth, r) in rings(i).iter().enumerate() {
+-            world = world.children(fold(&of, r, nth).into_iter().flatten().map(|e| e.opacity(dim(i))));
+-        }
+     }
+     // Show Branch Only: small return-to-full-map icon on the side opposite to the branch's
+     // expansion when focused on the isolated branch (hoverable on the branch row too).

@@ -1,0 +1,58 @@
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -279,46 +279,16 @@
+     #[allow(clippy::too_many_arguments)]
+     pub fn on_caret_layout(
+         &mut self,
+-        seq: u32,
+-        [_, top, _, height]: [f32; 4],
+-        [_, vy, _, vh]: [f32; 4],
+-        band: f32,
+-        [offset, max, ..]: [f32; 4],
+-        now: f64,
+-        typewriter: bool,
+-        reduced: bool,
++        _seq: u32,
++        [_, _top, _, _height]: [f32; 4],
++        [_, _vy, _, _vh]: [f32; 4],
++        _band: f32,
++        [_offset, _max, ..]: [f32; 4],
++        _now: f64,
++        _typewriter: bool,
++        _reduced: bool,
+     ) -> RevealAction {
+-        let BandState::AwaitCaret { seq: want, armed_gen, .. } = self.state else {
+-            return RevealAction::None;
+-        };
+-        if want != seq {
+-            return RevealAction::None;
+-        }
+-        if self.signal.get().hand_gen != armed_gen {
+-            self.state = BandState::Deferred;
+-            return RevealAction::None;
+-        }
+-        self.state = BandState::Idle;
+-        if typewriter || band <= 0.0 {
+-            return RevealAction::None;
+-        }
+-        let view_bot = vy + vh;
+-        let band_top = view_bot - band;
+-        let caret_bot = top + height;
+-        // Only reveal when the caret is inside the view and overlaps the foot band.
+-        if top >= view_bot || caret_bot <= vy || caret_bot <= band_top + 0.5 {
+-            return RevealAction::None;
+-        }
+-        let target = (offset + caret_bot - band_top).clamp(0.0, max.max(0.0));
+-        if (target - offset).abs() <= 0.5 {
+-            return RevealAction::None;
+-        }
+-        if reduced {
+-            RevealAction::Instant(target)
+-        } else {
+-            self.state = BandState::Gliding { target, armed_gen, started: now, recheck: false };
+-            RevealAction::Glide(target)
+-        }
++        RevealAction::None
+     }
+ 
+     /// Advances the reveal controller once per frame in `App::poll`:

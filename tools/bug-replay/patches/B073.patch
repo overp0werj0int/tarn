@@ -1,0 +1,18 @@
+--- a/desktop/src/ui/tabs.rs
++++ b/desktop/src/ui/tabs.rs
+@@ -597,14 +597,11 @@
+ fn inline_rename_field(p: &Pal, edit: &TextEdit, is_canvas: bool) -> El {
+     let style = styles::control();
+     let w = rune::text::measure(&edit.text, &[], style, None).0.ceil().max(56.0) + 18.0;
+-    let least = 56.0 + 18.0;
+-    row().key("rename-row").shrink().min_w(0.0).center_y().child(
++    row().key("rename-row").center_y().child(
+         input_focus_ring(
+             el().key("rename-box")
+                 .no_window_drag()
+                 .w(w)
+-                .shrink()
+-                .min_w(least)
+                 .px(space::PX_4)
+                 .py(2.0)
+                 .radius(radius::INNER)

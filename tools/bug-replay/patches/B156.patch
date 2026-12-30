@@ -1,0 +1,16 @@
+diff --git a/crates/tarn-core/src/map.rs b/crates/tarn-core/src/map.rs
+--- a/crates/tarn-core/src/map.rs
++++ b/crates/tarn-core/src/map.rs
+@@ -495,10 +495,10 @@
+         return o;
+     }
+     let body = &lines[1..end - 1];
+-    let Some(at) = body.iter().position(|l| markmap_key(l) == Some("")) else { return o };
++    let Some(at) = body.iter().position(|l| l.trim_end() == "markmap:") else { return o };
+     for l in body[at + 1..].iter().take_while(|l| l.starts_with([' ', '\t']) || l.trim().is_empty()) {
+         let Some((k, v)) = l.trim().split_once(':') else { continue };
+-        let v = scalar(v);
++        let v = v.trim().trim_matches(['"', '\'']);
+         if k.trim() == "layout" {
+             o.layout = Layout::from_word(v).unwrap_or_default();
+             continue;

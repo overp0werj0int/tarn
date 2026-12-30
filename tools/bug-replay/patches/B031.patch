@@ -1,0 +1,28 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -845,23 +845,8 @@
+     // With the find bar on its own row, the stuck toolbar hangs a band of the page's colour
+     // from the view's top edge to that row's foot, the width of the note area, which eases out
+     // across the row's foot. Text scrolling up goes under the band, never beside the bar.
+-    let band = find_row(v).then(|| {
+-        let below = find_top(v) + find_h(v);
+-        let h = below + FIND_FADE_OUT;
+-        let start = below - FIND_FADE_IN;
+-        let mut stops = vec![(0.0, p.bg)];
+-        stops.extend((0..=8).map(|k| {
+-            let t = k as f32 / 8.0;
+-            let y = start + t * (FIND_FADE_IN + FIND_FADE_OUT);
+-            (y / h, p.bg.alpha(1.0 - t * t * (3.0 - 2.0 * t)))
+-        }));
+-        el().key("find-band")
+-            .pin(Some(-(source_column(v).gutter + tb_ml)), Some(-tb_top), None, None)
+-            .size(doc_width(v), h)
+-            .linear_gradient(std::f32::consts::PI, stops)
+-            .inert()
+-            .stuck_reveal(8.0)
+-    });
++    let _ = FIND_FADE_IN;
++    let band: Option<El> = None;
+     super::quiet_chrome(
+         super::focus::stop(super::components::toolbar_row("toolbar"))
+             .self_start()

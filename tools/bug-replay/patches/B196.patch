@@ -1,0 +1,230 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -2013,7 +2013,7 @@
+         self.keys_to_note(tx);
+         if is_head {
+             if double {
+-                self.board_open_column(id, false, tx);
++                self.board_edit_selected(tx);
+             }
+         } else if !double {
+             self.board_open_card(id, false, tx);
+--- a/desktop/src/images.rs
++++ b/desktop/src/images.rs
+@@ -295,8 +295,8 @@
+             }
+             return false;
+         }
+-        // Nothing is copied for a place on the map that takes no image (unless editing in a sheet).
+-        if !self.sheet_editing() && self.mode == crate::app::Mode::Map && self.map_image_place(tx).is_none() {
++        // Nothing is copied for a place on the map that takes no image.
++        if self.mode == crate::app::Mode::Map && self.map_image_place(tx).is_none() {
+             return false;
+         }
+         self.images.came_from = images.last().and_then(|p| p.parent()).map(Path::to_path_buf);
+@@ -343,14 +343,7 @@
+     /// Saves pasted PNG bytes into `Attachments/` and links them at the caret.
+     pub fn paste_image(&mut self, png: &[u8], tx: &mut Tx) -> bool {
+         let Some(root) = self.vault.as_ref().map(|v| v.path.clone()) else { return false };
+-        if !self.has_active_note() {
+-            return false;
+-        }
+-        if self.active.as_deref().is_some_and(|a| self.note_locked(a)) {
+-            self.notice = Some("Unlock the note first, then add the image to it.".into());
+-            return false;
+-        }
+-        if !self.sheet_editing() && self.mode == crate::app::Mode::Map && self.map_image_place(tx).is_none() {
++        if !self.has_active_note() || (self.mode == crate::app::Mode::Map && self.map_image_place(tx).is_none()) {
+             return false;
+         }
+         let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+@@ -461,44 +454,26 @@
+                 format!("![{}]({})", alt.replace(['[', ']'], ""), md::link_path(&md::relative(&dir, r)))
+             })
+             .collect();
+-        if self.sheet_editing() {
+-            let card_mode = self.sheet().and_then(|sh| sh.card).is_some_and(|cv| {
+-                if cv.new_in_column.is_some() {
+-                    return true;
+-                }
+-                let t = self.map_tree();
+-                t.find(cv.node).is_some_and(|i| crate::board::is_task(&t, i))
+-            });
+-            let e = self.target_edit();
+-            let s = format_image_paste(&e.text, e.anchor, e.focus, &lines, card_mode, true);
+-            e.paste(&s);
+-            self.images.forget_index();
+-            self.target_changed(tx);
+-            return true;
+-        }
+         if self.mode == crate::app::Mode::Map {
+             self.images.forget_index();
+             return self.map_insert_images(&lines, tx);
+         }
+-        if self.mode == crate::app::Mode::Board {
+-            self.images.forget_index();
+-            return self.board_insert_images(&lines, tx);
+-        }
+-        let in_source = self.mode == crate::app::Mode::Source;
+         let e = self.cur_edit();
+-        if !in_source && let Some(fm) = crate::front_matter::split(&e.text) {
+-            let body_start = crate::sheet::line_bytes(&e.text, &(fm.end..fm.end)).start;
+-            if e.anchor.min(e.focus) < body_start {
+-                e.set_selection(body_start, body_start);
+-            }
+-        }
+-        let s = format_image_paste(&e.text, e.anchor, e.focus, &lines, false, false);
++        let caret = e.focus.min(e.text.len());
++        let before = e.text[..caret].chars().last();
++        let after = e.text[caret..].chars().next();
++        let mut s = String::new();
++        if before.is_some_and(|c| c != '\n') {
++            s.push('\n');
++        }
++        s.push_str(&lines.join("\n"));
++        if after.is_none_or(|c| c != '\n') {
++            s.push('\n');
++        }
+         e.paste(&s);
+         self.after_edit();
+         self.images.forget_index();
+-        if in_source {
+-            self.focus_editor(tx);
+-        }
++        self.focus_editor(tx);
+         true
+     }
+ }
+--- a/desktop/src/ui/components/mini_bar.rs
++++ b/desktop/src/ui/components/mini_bar.rs
+@@ -85,9 +85,7 @@
+             .px(MINI_BAR_PX * k)
+             .gap(MINI_BAR_GAP * k)
+             .center_y()
+-            .radius(MINI_BAR_RADIUS * k)
+-            .role("toolbar")
+-            .focus_group(),
++            .radius(MINI_BAR_RADIUS * k),
+         p,
+         k,
+     )
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -856,7 +856,6 @@
+     let sc = v.scope();
+     let sc_e = sc.clone();
+     let sc_c = sc.clone();
+-    let sc_p = sc.clone();
+     let sc_k = sc;
+     let x = p.x + p.label_pads(m.pad_x, room)[0] + W;
+     let y = p.y + p.content(m.pad_b).0 + W;
+@@ -868,7 +867,6 @@
+         .spellcheck(v.s.settings().spellcheck)
+         .on_edit(move |s: &mut App| s.map_inline_edit_mut(&sc_e))
+         .on_input_change(move |s: &mut App, _| s.in_view(&sc_c, |s| s.map_inline_changed()))
+-        .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| s.map_field_key(ev, tx)))
+         .w(w)
+         .wrap_anywhere();
+--- a/desktop/src/ui/mod.rs
++++ b/desktop/src/ui/mod.rs
+@@ -507,13 +507,6 @@
+                 s.map_paste(content.text(), tx);
+             }
+         });
+-    } else if s.layer().is_none()
+-        && (s.board_editable() || (s.mode == crate::app::Mode::Preview && s.active.is_some() && !s.active_locked()))
+-    {
+-        // On the Kanban board or unlocked Preview page, pasting an image attaches it directly.
+-        root = root.on_paste_content(|s: &mut App, content: &rune::ClipboardContent, tx: &mut rune::Tx| {
+-            s.paste_content(content, tx);
+-        });
+     }
+     root = match s.screen {
+         Screen::Welcome => root.child(welcome::welcome(v)),
+--- a/desktop/src/ui/sheet.rs
++++ b/desktop/src/ui/sheet.rs
+@@ -658,28 +658,14 @@
+     } else {
+         node_idx.map_or_else(|| "Card details".to_string(), |i| tree.nodes[i].label.clone())
+     };
+-    let sc_drop = v.scope();
+-    let sc_paste = sc_drop.clone();
+-    let mut frame = MiniCard::new(v.p, "sheet-pop", "sheet-chrome", aria)
++    let frame = MiniCard::new(v.p, "sheet-pop", "sheet-chrome", aria)
+         .card_key("card-sheet")
+         .width(w)
+         .pin_actions(card.editing && (armed || sh.problem.is_some()))
+         .anchor(focus_anchor)
+         .action(leading_btn)
+         .close(close_btn)
+-        .build(header, body, footer)
+-        .on_drop_files(move |s: &mut App, files, tx| {
+-            s.drop_over = false;
+-            s.in_view(&sc_drop, |s| {
+-                s.insert_images(files, tx);
+-            });
+-        })
+-        .accepts_extensions(&crate::md::IMAGE_EXT);
+-    if !card.editing {
+-        frame = frame.on_paste_content(move |s: &mut App, content: &rune::ClipboardContent, tx: &mut rune::Tx| {
+-            s.in_view(&sc_paste, |s| s.paste_content(content, tx));
+-        });
+-    }
++        .build(header, body, footer);
+ 
+     let ac_pop = card.editing.then(|| super::editor::ac_popover_for(v, crate::writer::AcTarget::Sheet, None)).flatten();
+     Card { el: frame, plane: Some(col().center().child(sheet_drag(v)).children(ac_pop)) }
+@@ -787,12 +773,7 @@
+         .pin_actions(armed || sh.problem.is_some())
+         .action(leading_btn)
+         .close(close_btn)
+-        .build(header, body, footer)
+-        .on_drop_files(|s: &mut App, files, tx| {
+-            s.drop_over = false;
+-            s.insert_images(files, tx);
+-        })
+-        .accepts_extensions(&crate::md::IMAGE_EXT);
++        .build(header, body, footer);
+ 
+     // SHEET-015: the scrim takes every click and wheel, and only moving the window stays live.
+     let ac_pop = super::editor::ac_popover_for(v, crate::writer::AcTarget::Sheet, None);
+@@ -870,10 +851,6 @@
+         s.scroll_sheet(ev.key.clone(), false, tx);
+         return true;
+     }
+-    if s.keymap.lookup(Ctx::Global, ev).iter().any(|a| a.id == "app.insert-image") {
+-        s.pick_image(tx);
+-        return true;
+-    }
+     if shift_only && ev.key == Key::Enter {
+         s.writer_shift_enter(tx);
+         return true;
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -585,14 +585,14 @@
+ 
+     /// The writer's editing keys act: in the edit sheet, or on an open note in Source or Edit mode.
+     pub(crate) fn writing(&self) -> bool {
+-        self.sheet_editing()
++        self.sheet().is_some()
+             || (matches!(self.mode, Mode::Source | Mode::Edit) && self.has_active_note() && !self.active_locked())
+     }
+ 
+     /// The editor the editing keys change: the edit sheet's while it is open (SHEET-035), the
+     /// active WYSIWYM block in `Mode::Edit`, else the open note's Source editor.
+     pub(crate) fn target_edit(&mut self) -> &mut TextEdit {
+-        if self.sheet_editing() {
++        if self.sheet().is_some() {
+             return self.sheet_edit().expect("the sheet is open");
+         }
+         if self.mode == Mode::Edit {
+@@ -604,7 +604,7 @@
+     /// The target editor's text changed: the note saves soon, and the sheet keeps its text
+     /// until it saves.
+     pub(crate) fn target_changed(&mut self, tx: &mut Tx) {
+-        if self.sheet_editing() {
++        if self.sheet().is_some() {
+             tx.focus(crate::sheet::EDITOR, false);
+         } else if self.mode == Mode::Edit {
+             self.wysiwym_sync_from_edit(tx);

@@ -1,0 +1,52 @@
+diff --git a/desktop/src/sheet.rs b/desktop/src/sheet.rs
+--- a/desktop/src/sheet.rs
++++ b/desktop/src/sheet.rs
+@@ -576,12 +576,6 @@
+         // One step in the note's source history (edit-sheet.md, open questions).
+         if matches!(self.mode, Mode::Map | Mode::Board) && self.active.as_deref() == Some(rel.as_str()) {
+             self.map_replace(lines, &with, tx);
+-        } else if self.mode == Mode::Preview && self.active.as_deref() == Some(rel.as_str()) {
+-            let old_doc = self.doc();
+-            let old_keys = self.snapshot_row_keys(&old_doc);
+-            self.splice_note(&rel, r, &with);
+-            let new_end = lines.start + with.split('\n').count();
+-            self.reconcile_preview_keys(&old_doc, &old_keys, Some((lines.clone(), lines.start..new_end)), tx);
+         } else {
+             self.splice_note(&rel, r, &with);
+         }
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1545,10 +1545,10 @@
+                     } else {
+                         el().w_full().child(band)
+                     };
++                    let _ = glide;
+                     row_host
+                         .pt(gap)
+                         .pb(if !is_primary && i + 1 == doc.blocks.len() { 16.0 } else { 0.0 })
+-                        .fold_glide(glide)
+                         .on_layout_tx(move |s: &mut App, rect, tx| {
+                             s.in_view(&sc_lay, |s| {
+                                 s.row_laid_out(&raw_key_lay, [rect[0] + local_gutter, rect[1], col_geom.width, rect[3]], tx)
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -853,6 +853,8 @@
+ /// The inline field over the node being edited, in the label's place and style (MAP-016).
+ fn field(v: V, p: Place, room: f32, st: rune::TextStyle, w: f32, m: &crate::map_layout::Metrics) -> El {
+     let Some(e) = &v.map().inline else { return el() };
++    let c = Roles::new(v.p);
++    let surface = c.on_page(c.raised);
+     let sc = v.scope();
+     let sc_e = sc.clone();
+     let sc_c = sc.clone();
+@@ -871,6 +873,8 @@
+         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| s.map_field_key(ev, tx)))
+         .w(w)
++        .radius(3.0)
++        .fill(surface)
+         .wrap_anywhere();
+     let input = if v.is_primary() {
+         super::editor::with_edit_menu(input, map_app::FIELD)

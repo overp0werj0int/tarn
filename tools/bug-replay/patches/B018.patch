@@ -1,0 +1,29 @@
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -385,26 +385,6 @@
+         r.hairline_soft = panel_stroke(if p.dark { 1.20 } else { 1.18 }, if p.dark { 0.08 } else { 0.085 });
+         r.guide = panel_stroke(if p.dark { 1.55 } else { 1.52 }, if p.dark { 0.16 } else { 0.18 });
+         r.guide_active = r.accent;
+-        let fills = r.panel_fills(p);
+-        let lift = |c: Color, toward: Color, min: &dyn Fn(Color) -> f32| {
+-            let mut out = c;
+-            let mut t = 0.0;
+-            while fills.iter().any(|f| contrast(out, *f) < min(*f)) && t < 1.0 {
+-                t += 0.02;
+-                out = mix(c, toward, t);
+-            }
+-            out
+-        };
+-        let extreme = if p.dark { Color::WHITE } else { Color::BLACK };
+-        r.faint = lift(r.faint, r.text, &|_| PANEL_FAINT);
+-        r.faint = lift(r.faint, extreme, &|_| PANEL_FAINT);
+-        r.ghost = r.faint;
+-        let faint = r.faint;
+-        r.text = lift(r.text, extreme, &|f| contrast(faint, f) * PANEL_STEP * PANEL_TEXT);
+-        r.dim = lift(r.dim, r.text, &|f| contrast(faint, f) * PANEL_STEP);
+-        let dim = r.dim;
+-        r.text = lift(r.text, extreme, &|f| contrast(dim, f) * PANEL_TEXT);
+-        r.accent_text = lift(r.accent, r.text, &|_| PANEL_FAINT);
+         r
+     }
+ 

@@ -1,0 +1,51 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -4869,8 +4869,6 @@
+         self.reset_search_busy();
+         let n = self.query.text.len();
+         self.query.set_selection(n, n);
+-        self.query.focused = true;
+-        tx.focus("search", false);
+     }
+ 
+     pub fn open_palette(&mut self, mode: PalMode, tx: &mut Tx) {
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1547,23 +1547,6 @@
+         .child(sep)
+         .child(reset)
+         .child(icon_btn("zoom-fit", &super::icons::FIT, "Fit to view", tip("Fit to view", "map.fit"), false, |s, tx| s.map_fit(tx)));
+-    if v.focus() {
+-        // In zen mode, bottom controls reveal on hover (and keyboard focus), matching the top
+-        // zen floating bars in `titlebar::focus_bar`.
+-        let hover = motion::hover(motion::zen_spring());
+-        return Some(
+-            rune::row()
+-                .key("map-zoom-hud-zone")
+-                .pin(None, None, Some(0.0), Some(0.0))
+-                .pt(20.0)
+-                .pl(20.0)
+-                .pr(super::tokens::space::FLOAT_EDGE)
+-                .pb(super::tokens::space::FLOAT_EDGE)
+-                .hover_group()
+-                .hover_motion(hover, hover)
+-                .child(hud.group_opacity(if s.map.zoom_edit.is_some() { 1.0 } else { 0.0 }, 1.0)),
+-        );
+-    }
+     Some(hud.pin(None, None, Some(super::tokens::space::FLOAT_EDGE), Some(super::tokens::space::FLOAT_EDGE)))
+ }
+ 
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -605,7 +605,7 @@
+ /// without painting any fog or curtain behind the pill, so only the floating pill and its small
+ /// elevation shadow appear over the page.
+ pub fn toast_band(v: V) -> Option<El> {
+-    if super::mapping(v.s) || super::boarding(v.s) {
++    if super::boarding(v.s) {
+         return None;
+     }
+     let h = band_h(v)?;

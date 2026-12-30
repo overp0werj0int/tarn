@@ -1,0 +1,21 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -366,7 +366,7 @@
+             // Away from the notes, only Esc and Quit act; from a text field or when no editable
+             // note is open (empty vault, no tab, locked note), nothing at the note's caret does
+             // (so Tab/Shift+Tab/Enter reach Rune's focus traversal cleanly, `FOCUSMODEL`).
+-            if (!vault && !matches!(a.id, "app.escape" | "app.quit")) || ((field || !writing) && crate::focus::at_caret(a)) {
++            if (!vault && !matches!(a.id, "app.escape" | "app.quit")) || (!writing && crate::focus::at_caret(a)) {
+                 continue;
+             }
+             if a.id == "reader.block-menu" && !crate::focus::on_note(tx) {
+@@ -667,8 +667,7 @@
+             return true;
+         }
+         let (own, window) = under.map_or((page_stack(s), &[][..]), layer_stack);
+-        let field = tx.focused().is_some_and(crate::focus::field);
+-        let Some(a) = own.iter().chain(window).flat_map(|c| s.keymap.lookup(*c, ev)).find(|a| handler(a.id).is_some() && !(field && crate::focus::at_caret(a))) else { return false };
++        let Some(a) = own.iter().chain(window).flat_map(|c| s.keymap.lookup(*c, ev)).find(|a| handler(a.id).is_some()) else { return false };
+         if crate::layer::toggles(a.id) == Some(kind) {
+             handler(a.id).expect("found above")(s, tx);
+             return true;

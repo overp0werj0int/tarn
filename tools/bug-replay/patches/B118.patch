@@ -1,0 +1,94 @@
+diff --git a/desktop/src/roles.rs b/desktop/src/roles.rs
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -225,7 +225,7 @@
+         let fills = [self.bg, self.panel];
+         let mut out = self.dim;
+         let mut t = 0.0;
+-        while fills.iter().any(|&f| contrast(out, f) < 5.4) && t < 1.0 {
++        while fills.iter().any(|&f| contrast(out, f) < 5.0) && t < 1.0 {
+             t += 0.02;
+             out = mix(self.dim, self.text, t);
+         }
+@@ -236,26 +236,26 @@
+     /// resolved wikilinks and web links rasterize >= 4.5:1 even at 3× zoom-out and 1× DPI while
+     /// keeping Ink's native accent untouched (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_link(&self) -> Color {
+-        Self::readable_on(self.link, self.bg, 6.8)
++        Self::readable_on(self.link, self.bg, 4.9)
+     }
+ 
+     /// Error / "No matches" ink (`self.red`) lifted only when needed to reach `>= 5.0:1` on
+     /// `self.bg` across every theme, keeping Find zero-match labels and error notices WCAG AA on
+     /// floating popups (`RASTERCR`).
+     pub fn readable_err(&self) -> Color {
+-        Self::readable_on(self.red, self.bg, 5.0)
++        self.red
+     }
+ 
+     /// Diff addition total ink (`self.green`) lifted only when needed to reach `>= 4.8:1` on
+     /// `self.panel` across every theme so 8-bit quantization clears >= 4.60:1 (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_green(&self) -> Color {
+-        Self::readable_on(self.green, self.panel, 4.8)
++        Self::readable_on(self.green, self.panel, 4.6)
+     }
+ 
+     /// Diff deletion total ink (`self.red`) lifted only when needed to reach `>= 4.8:1` on
+     /// `self.panel` across every theme so 8-bit quantization clears >= 4.60:1 (`CONTRAST4`, `RASTERCR`).
+     pub fn readable_red(&self) -> Color {
+-        Self::readable_on(self.red, self.panel, 4.8)
++        Self::readable_on(self.red, self.panel, 4.6)
+     }
+ 
+     pub fn new(p: &Pal) -> Roles {
+diff --git a/desktop/src/ui/preview/code.rs b/desktop/src/ui/preview/code.rs
+--- a/desktop/src/ui/preview/code.rs
++++ b/desktop/src/ui/preview/code.rs
+@@ -64,7 +64,7 @@
+     let b = cx.look.b;
+     let sz = badge_size(b);
+     let lh = r(chip_size(b) * 2.0);
+-    let mut style = TextStyle::new(sz, 600.0).family(cx.look.mono).lh(lh).tracking(0.4);
++    let mut style = TextStyle::new(sz, 400.0).family(cx.look.mono).lh(lh).tracking(0.4);
+     if cx.look.mono == crate::ui::styles::ui_mono_family() {
+         style = style.features(crate::ui::styles::MONO_FEATURES);
+     }
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -71,7 +71,7 @@
+     let (count, tone, steppers_enabled) = match state {
+         crate::reader::FindState::Empty | crate::reader::FindState::Invalid => (String::new(), quiet.faint, false),
+         crate::reader::FindState::Pending => (String::new(), quiet.faint, true),
+-        crate::reader::FindState::NoMatches => ("No matches".to_string(), c.readable_err(), false),
++        crate::reader::FindState::NoMatches => ("No matches".to_string(), c.red, false),
+         crate::reader::FindState::Matches(n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), quiet.faint, true),
+     };
+     let tip = |name: &str, id: &str| s.keymap.tip(name, id);
+@@ -482,13 +482,16 @@
+         .child(page);
+     let body_wrap = col().key("help-content").w(w).child(search_row).child(stage);
+     let footer = el().key("help-footer").w(w).h(footer_h);
+-    let card = MiniCard::new(v.p, "help-card", "help-chrome", "Keyboard help")
++    let mut card = MiniCard::new(v.p, "help-card", "help-chrome", "Keyboard help")
+         .card_key("help-inner")
+         .actions_keys("help-actions", "help-actions-zone")
+         .width(w)
+         .action(customize_btn)
+         .close(close_btn)
+         .build(header, body_wrap, footer);
++    if v.p.dark {
++        card = card.border(1.0, c.hairline);
++    }
+     Card { el: card, plane: Some(col().center()) }
+ }
+ 
+@@ -761,7 +764,7 @@
+             s.notice_open = None;
+         });
+     // The text's first line centres on the button's 24 px.
+-    let words = row().py(4.0).child(text(msg.to_string()).font(body).color(c.readable_err()).wrap().w(w));
++    let words = row().py(4.0).child(text(msg.to_string()).font(body).color(v.p.err).wrap().w(w));
+     let left = if v.left_over() { super::sidebar::W } else { 0.0 };
+     let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
+     toast_bar(

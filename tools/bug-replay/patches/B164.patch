@@ -1,0 +1,189 @@
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -803,9 +803,6 @@
+             Layer::TagPicker(_) if self.layer_is(Kind::Sheet) => Vec::new(),
+             _ => std::mem::take(&mut self.layers),
+         };
+-        if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-            self.cancel_lock_job();
+-        }
+         if !matches!(layer, Layer::Layouts(_)) && replaced.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+             self.canvas.picker_node = None;
+         }
+@@ -1019,9 +1016,6 @@
+     /// Opens a layer outside any event (a scene, a test): focus goes back where Rune's modal
+     /// found it.
+     pub fn show_layer(&mut self, layer: Layer) {
+-        if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-            self.cancel_lock_job();
+-        }
+         if !matches!(layer, Layer::Layouts(_)) && self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+             self.canvas.picker_node = None;
+         }
+@@ -1088,9 +1082,6 @@
+                 self.sys_font_picker = None;
+                 self.sys_font_query = rune::TextEdit::new("");
+                 self.attachments.disarm_clean();
+-            }
+-            if matches!(open.layer, Layer::Lock(_)) {
+-                self.cancel_lock_job();
+             }
+             if matches!(open.layer, Layer::Drawer(_)) {
+                 self.map_drawer_closed(tx);
+@@ -1138,9 +1129,6 @@
+     /// than a stop in the drawer.
+     pub(crate) fn field_opened(&mut self, field: Field) {
+         if !self.layers.is_empty() && field.drawer() != self.drawer() {
+-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-                self.cancel_lock_job();
+-            }
+             if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+                 self.canvas.picker_node = None;
+             }
+@@ -1216,9 +1204,6 @@
+             self.sys_font_picker = None;
+             self.sys_font_query = rune::TextEdit::new("");
+             self.attachments.disarm_clean();
+-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-                self.cancel_lock_job();
+-            }
+             if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+                 self.canvas.picker_node = None;
+             }
+@@ -1274,9 +1259,6 @@
+         };
+         let stale = |o: &Open| o.over.screen != now.screen || o.over.folder != now.folder || (o.layer.kind().light() && o.over != now) || gone(o);
+         let Some(i) = self.layers.iter().position(stale) else { return false };
+-        if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-            self.cancel_lock_job();
+-        }
+         if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+             self.canvas.picker_node = None;
+         }
+diff --git a/desktop/src/lock_app.rs b/desktop/src/lock_app.rs
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -357,8 +357,8 @@
+ 
+     fn finish_lock_job(&mut self, res: LockResult, tx: &mut Tx) {
+         match res {
+-            LockResult::Locked { id, rel, text, key, changing } => {
+-                if id != self.lock_job_seq || !self.files().contains_key(&rel) {
++            LockResult::Locked { id: _, rel, text, key, changing } => {
++                if !self.files().contains_key(&rel) {
+                     return;
+                 }
+                 if changing && !self.note_unlocked(&rel) {
+@@ -385,10 +385,7 @@
+                 self.touch_activity();
+                 self.focus_editor(tx);
+             }
+-            LockResult::Unlocked { id, rel, res } => {
+-                if id != self.lock_job_seq {
+-                    return;
+-                }
++            LockResult::Unlocked { id: _, rel, res } => {
+                 let is_active = self.active.as_deref() == Some(rel.as_str());
+                 let is_dialog = matches!(
+                     self.layer(),
+diff --git a/desktop/src/ui/lock.rs b/desktop/src/ui/lock.rs
+--- a/desktop/src/ui/lock.rs
++++ b/desktop/src/ui/lock.rs
+@@ -180,7 +180,7 @@
+             .gap(space::GAP_CONTROL)
+             .mt(space::PX_4)
+             .child(el().grow(1.0))
+-            .child(Button::outline(p, "lock-cancel", "Cancel").on_press(|s, tx| s.cancel_lock(tx)))
++            .child(Button::outline(p, "lock-cancel", "Cancel").on_press(|s, tx| s.close_layer(tx)))
+             .child(lock_btn),
+     );
+     let panel = dialog_frame(p, "lock-dialog", Some(size::DIALOG_W_SM))
+diff --git a/desktop/src/ui/editor.rs b/desktop/src/ui/editor.rs
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -530,7 +530,6 @@
+             .pb(pad_b)
+             .px(if reader || writer || wysiwym { 0.0 } else { pad_x })
+             .on_press(|s: &mut App, tx: &mut Tx| {
+-                s.touch_activity();
+                 // A click below the text puts the caret at the end, as the design's column does.
+                 if s.mode == Mode::Source {
+                     let e = s.cur_edit();
+@@ -589,7 +588,6 @@
+     let signal = s.reader.reveal.signal.clone();
+     let bar = s.reader.bar.clone();
+     let map = s.reader.map.clone();
+-    let activity = s.last_activity.clone();
+     let (thumb, shown) = (s.reader.thumb.clone(), s.reader.thumb_shown.clone());
+     let mut scroll = col()
+         .key("doc-scroll")
+@@ -609,9 +607,6 @@
+             let mut sig = signal.get();
+             let hand = sig.on_scroll_offset(moved, by_hand, t);
+             signal.set(sig);
+-            if moved && (hand || by_hand) && t > activity.get() {
+-                activity.set(t);
+-            }
+             // The progress line (RD-38, WR-178) and live outline mark. A scroll that follows the
+             // caret leaves the mark on the caret's heading.
+             map.borrow_mut().follow(now, hand, &bar);
+diff --git a/desktop/src/ui/lists.rs b/desktop/src/ui/lists.rs
+--- a/desktop/src/ui/lists.rs
++++ b/desktop/src/ui/lists.rs
+@@ -49,7 +49,6 @@
+         .keeps_text_selection()
+         .selection(p, super::tokens::Zone::Panel)
+         .on_press(move |s: &mut App, tx: &mut Tx| {
+-            s.touch_activity();
+             run(s, tx);
+         })
+ }
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -611,7 +611,6 @@
+         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_lay, |s| s.map_laid_out(r, tx)))
+         .on_drawn_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_drw, |s| s.map_drawn_laid_out(r, tx)))
+         .on_wheel(move |s: &mut App, e: WheelEvent, tx: &mut Tx| {
+-            s.touch_activity();
+             s.in_view(&sc_whl, |s| {
+                 s.map_wheel(&e, tx);
+                 true
+@@ -619,14 +618,10 @@
+         })
+         .pointer_buttons([PointerButton::Middle])
+         .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
+-            if matches!(d.phase, rune::Phase::Down | rune::Phase::Up) {
+-                s.touch_activity();
+-            }
+             s.in_view(&sc_drg, |s| s.map_pan_drag(d, tx));
+         });
+     if !is_card_view {
+         canvas_el = canvas_el.on_magnify(move |s: &mut App, e: MagnifyEvent, tx: &mut Tx| {
+-            s.touch_activity();
+             s.in_view(&sc_mag, |s| {
+                 s.map_zoom_about(e.x, e.y, 1.0 + e.delta, tx);
+                 true
+diff --git a/desktop/src/ui/mod.rs b/desktop/src/ui/mod.rs
+--- a/desktop/src/ui/mod.rs
++++ b/desktop/src/ui/mod.rs
+@@ -472,7 +472,6 @@
+     let shell = v.shell_frame();
+     let win_bg = if shell.framed { p.side } else { p.bg };
+     let mut root = col().key("root").w_full().h_full().fill(win_bg).on_background_press(|s: &mut App| {
+-        s.touch_activity();
+         s.close_bloom_instant();
+     });
+     if focus || s.quiet_typing_enabled() || s.quiet_typing.is_receded() {
+diff --git a/desktop/src/ui/components/chrome.rs b/desktop/src/ui/components/chrome.rs
+--- a/desktop/src/ui/components/chrome.rs
++++ b/desktop/src/ui/components/chrome.rs
+@@ -49,7 +49,6 @@
+         let on_return = run.clone();
+         self.focusable(true)
+             .on_press(move |s: &mut App, tx: &mut Tx| {
+-                s.touch_activity();
+                 run(s, tx);
+             })
+             .on_key(move |s: &mut App, ev: &KeyEvent, tx| {

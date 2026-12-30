@@ -1,0 +1,15 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1927,11 +1927,7 @@
+         let doc = self.doc();
+         let block = doc.blocks.iter().rposition(|b| b.lines.start <= line).unwrap_or(0);
+         self.keys_to_note(tx);
+-        if block == 0 {
+-            tx.scroll_to_instant(crate::reader::SCROLL, 0.0, 0.0);
+-        } else {
+-            self.land(block, false, tx);
+-        }
++        self.land(block, false, tx);
+     }
+ 
+     /// Runs one shared `TextEdit` undo or redo step on the active note; returns the pre-step text

@@ -1,0 +1,154 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -1984,9 +1984,6 @@
+         self.board_clear_drafts();
+         let m = tx.mods();
+         let ctrl = m.cmd || m.ctrl;
+-        if (ctrl || m.shift) && double {
+-            return;
+-        }
+         if ctrl && m.shift {
+             self.board_range_select_to(id, is_head, true);
+             self.keys_to_note(tx);
+@@ -3945,7 +3942,6 @@
+             return;
+         }
+         if !self.board.multi_sel.contains(&id) {
+-            self.board_clear_multi();
+             self.board_select(id);
+         }
+         let pos = at.unwrap_or_else(|| {
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -1209,13 +1209,7 @@
+                         tx.wake_after(Duration::from_millis(16));
+                         return false;
+                     };
+-                    if !visible {
+-                        self.board.hold = Hold::None;
+-                        if self.board.pending_reveal.is_some() {
+-                            tx.wake_after(Duration::ZERO);
+-                        }
+-                        return true;
+-                    }
++                    let _ = visible;
+                     let dest = [r[0] - view[0], r[1] - view[1]];
+                     if let Hold::Settling { to, start, awaiting_target, .. } = &mut self.board.hold {
+                         *to = dest;
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -306,16 +306,7 @@
+         return true;
+     }
+     if vault && s.mode == crate::app::Mode::Map && !s.active_locked() && crate::focus::on_note(tx) && menu_key(ev) {
+-        let target = {
+-            let t = s.map_tree();
+-            let cur = s.map_selected();
+-            if s.map_view().is_some_and(|v| !v.multi_sel.is_empty() && !v.multi_sel.contains(&t.nodes[cur].id)) {
+-                s.map_selected_group(&t).first().copied().unwrap_or(cur)
+-            } else {
+-                cur
+-            }
+-        };
+-        s.map_node_menu(target, None, tx);
++        s.map_node_menu(s.map_selected(), None, tx);
+         return true;
+     }
+     if vault && s.mode == crate::app::Mode::Board && !s.active_locked() && crate::focus::on_note(tx) && menu_key(ev) {
+@@ -324,15 +315,7 @@
+         }
+         let (target, is_col) = {
+             let (t, model) = s.board_model();
+-            let cur = s.board_selected();
+-            let id = if !s.board.multi_sel.is_empty() && !cur.is_some_and(|id| s.board.multi_sel.contains(&id)) {
+-                s.board_selected_cards(&t, &model)
+-                    .first()
+-                    .map(|&i| t.nodes[i].id)
+-                    .or(cur)
+-            } else {
+-                cur
+-            };
++            let id = s.board_selected();
+             let col = id.is_some_and(|cid| t.find(cid).is_some_and(|i| model.columns.iter().any(|c| c.heading == i)));
+             (id, col)
+         };
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1265,51 +1265,14 @@
+         let next_id = t.nodes[next].id;
+         let prev_ok = Self::map_node_selectable(&t, prev);
+         let next_ok = Self::map_node_selectable(&t, next);
+-        let sibs: Option<Vec<usize>> = if prev_ok && next_ok && matches!(rel, Some(Rel::Prev | Rel::Next)) {
+-            t.nodes[prev].parent.map(|p| {
+-                let l = self.map_laid();
+-                t.nodes[p]
+-                    .children
+-                    .iter()
+-                    .copied()
+-                    .filter(|&c| l.at[c].is_some() && l.sides.same(prev, c))
+-                    .collect()
+-            })
+-        } else {
+-            None
+-        };
+         if let Some(v) = self.map_view_mut() {
+-            if let Some(sibs) = sibs
+-                && let (Some(pos), Some(next_pos)) = (sibs.iter().position(|&c| c == prev), sibs.iter().position(|&c| c == next))
+-            {
+-                let apos = v
+-                    .multi_anchor
+-                    .filter(|_| v.multi_sel.contains(&prev_id))
+-                    .and_then(|a| sibs.iter().position(|&c| t.nodes[c].id == a))
+-                    .unwrap_or_else(|| {
+-                        v.multi_anchor = Some(prev_id);
+-                        pos
+-                    });
+-                v.multi_sel.clear();
+-                let (lo, hi) = (apos.min(next_pos), apos.max(next_pos));
+-                for &c in &sibs[lo..=hi] {
+-                    if Self::map_node_selectable(&t, c) {
+-                        v.multi_sel.insert(t.nodes[c].id);
+-                    }
+-                }
+-            } else {
+-                if !v.multi_sel.contains(&prev_id) {
+-                    v.multi_sel.clear();
+-                    v.multi_anchor = None;
+-                }
+-                if prev_ok {
+-                    v.multi_sel.insert(prev_id);
+-                    v.multi_anchor.get_or_insert(prev_id);
+-                }
+-                if next_ok {
+-                    v.multi_sel.insert(next_id);
+-                    v.multi_anchor.get_or_insert(next_id);
+-                }
++            if prev_ok {
++                v.multi_sel.insert(prev_id);
++                v.multi_anchor.get_or_insert(prev_id);
++            }
++            if next_ok {
++                v.multi_sel.insert(next_id);
++                v.multi_anchor.get_or_insert(next_id);
+             }
+             v.selected = next_id;
+         }
+@@ -1451,7 +1414,7 @@
+         } else {
+             s
+         };
+-        if step == map::Step::In && self.map_editable() && map::step(&t, lead, step).is_ok_and(|at| !l.sides.same(lead, at.node())) {
++        if step == map::Step::In && self.map_editable() && map::step(&t, s, step).is_ok_and(|at| !l.sides.same(s, at.node())) {
+             return self.toast(OTHER_SIDE, tx);
+         }
+         if is_batch {
+@@ -1918,9 +1881,6 @@
+         let id = t.nodes[i].id;
+         let m = tx.mods();
+         let ctrl = m.cmd || m.ctrl;
+-        if (ctrl || m.shift) && double {
+-            return;
+-        }
+         if ctrl && m.shift {
+             self.map_range_select_to(i, true);
+             self.keys_to_note(tx);

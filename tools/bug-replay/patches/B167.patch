@@ -1,0 +1,119 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -3466,7 +3466,7 @@
+         {
+             let now = self.now.get();
+             let h = edit_hash(&e.edit);
+-            if !e.armed_esc.is_some_and(|(at, ah)| now - at <= 2.0 && ah == h) {
++            if !e.armed_esc.is_some_and(|(at, _)| now - at <= 2.0) {
+                 e.armed_esc = Some((now, h));
+                 self.toast("Press Esc again to discard", tx);
+                 tx.wake_after(std::time::Duration::from_millis(2050));
+@@ -3486,9 +3486,6 @@
+ 
+     /// Disarms any pending double-Esc discard when the inline field is edited again.
+     pub fn map_inline_changed(&mut self) {
+-        if let Some(e) = &mut self.map.inline {
+-            e.armed_esc = None;
+-        }
+         self.ac_after_edit();
+     }
+ 
+@@ -3610,7 +3607,6 @@
+             e.insert(&ed.insert);
+             e.set_selection(ed.sel.0, ed.sel.1);
+         });
+-        e.armed_esc = None;
+         self.ac_after_edit();
+         true
+     }
+@@ -3625,7 +3621,6 @@
+             let h = edit_hash(&e.edit);
+             if h != e.last_hash {
+                 e.last_hash = h;
+-                e.armed_esc = None;
+                 self.ensure_inline_visible(tx);
+             }
+             return false;
+diff --git a/desktop/src/ui/editor.rs b/desktop/src/ui/editor.rs
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -306,53 +306,30 @@
+         ));
+         ("Sync conflict", msg, buttons)
+     };
+-    let narrow = doc_width(v) < 860.0;
+-    let banner = if narrow {
+-        col()
+-            .key("conflict-banner")
+-            .w_full()
+-            .px(16.0)
+-            .py(8.0)
+-            .gap(6.0)
+-            .fill(bg)
+-            .border_sides([0.0, 0.0, 1.0, 0.0], edge)
+-            .border_layout()
+-            .role("region")
+-            .label(region_label)
+-            .child(
+-                row()
+-                    .w_full()
+-                    .gap(8.0)
+-                    .center_y()
+-                    .child(icon(&super::icons::WARNING, 15.0).color(c.readable_err()))
+-                    .child(text(msg).font(styles::control_medium()).color(p.ink).wrap().grow(1.0).min_w(0.0)),
+-            )
+-            .child(buttons.w_full())
+-    } else {
+-        row()
+-            .key("conflict-banner")
+-            .w_full()
+-            .px(16.0)
+-            .py(8.0)
+-            .gap(10.0)
+-            .center_y()
+-            .fill(bg)
+-            .border_sides([0.0, 0.0, 1.0, 0.0], edge)
+-            .border_layout()
+-            .role("region")
+-            .label(region_label)
+-            .child(
+-                row()
+-                    .grow(1.0)
+-                    .shrink()
+-                    .min_w(280.0)
+-                    .gap(8.0)
+-                    .center_y()
+-                    .child(icon(&super::icons::WARNING, 15.0).color(c.readable_err()))
+-                    .child(text(msg).font(styles::control_medium()).color(p.ink).truncate().shrink().min_w(0.0)),
+-            )
+-            .child(buttons)
+-    };
++    let banner = row()
++        .key("conflict-banner")
++        .w_full()
++        .px(16.0)
++        .py(8.0)
++        .gap(10.0)
++        .center_y()
++        .flex_wrap()
++        .fill(bg)
++        .border_sides([0.0, 0.0, 1.0, 0.0], edge)
++        .border_layout()
++        .role("region")
++        .label(region_label)
++        .child(
++            row()
++                .grow(1.0)
++                .shrink()
++                .min_w(180.0)
++                .gap(8.0)
++                .center_y()
++                .child(icon(&super::icons::WARNING, 15.0).color(c.readable_err()))
++                .child(text(msg).font(styles::control_medium()).color(p.ink).truncate().shrink().min_w(0.0)),
++        )
++        .child(buttons);
+     Some(banner)
+ }
+ 

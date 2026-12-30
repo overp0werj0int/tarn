@@ -1,0 +1,12 @@
+--- a/desktop/src/ui/preview/code.rs
++++ b/desktop/src/ui/preview/code.rs
+@@ -107,7 +107,8 @@
+ }
+ 
+ pub(super) fn code(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: usize) -> El {
+-    if cx.diagrams && super::mermaid::is_mermaid(lang) {
++    let _ = cx.diagrams;
++    if cx.page_chrome && super::mermaid::is_mermaid(lang) {
+         return super::mermaid::block(cx, src, pid, at);
+     }
+     code_raw(cx, lang, src, pid, at)

@@ -1,0 +1,123 @@
+diff --git a/desktop/src/help.rs b/desktop/src/help.rs
+--- a/desktop/src/help.rs
++++ b/desktop/src/help.rs
+@@ -610,7 +610,7 @@
+ 
+ impl Search {
+     pub fn for_layout(layout: Layout) -> Self {
+-        Self { q: TextEdit::default(), layout, idx: None, slide_gen: 0, slide_dir: 0 }
++        Self { q: TextEdit::default(), layout, idx: Some(0), slide_gen: 0, slide_dir: 0 }
+     }
+ 
+     pub fn set_layout(&mut self, layout: Layout) {
+@@ -768,7 +768,7 @@
+             Key::Escape if query => {
+                 if let Some(h) = self.help_search_mut() {
+                     h.q = TextEdit::new("");
+-                    h.idx = None;
++                    h.idx = Some(0);
+                 }
+                 return true;
+             }
+@@ -783,13 +783,8 @@
+                 if let Some(h) = self.help_search_mut()
+                     && n > 0
+                 {
+-                    let next = match (ev.key.clone(), h.idx) {
+-                        (Key::Down, None) => Some(0),
+-                        (Key::Down, Some(i)) => Some((i + 1).min(n - 1)),
+-                        (Key::Up, Some(0)) => None,
+-                        (Key::Up, Some(i)) => Some(i - 1),
+-                        _ => None,
+-                    };
++                    let cur_i = h.idx.unwrap_or(0);
++                    let next = Some(if ev.key == Key::Down { (cur_i + 1).min(n - 1) } else { cur_i.saturating_sub(1) });
+                     h.idx = next;
+                     if let Some(i) = next {
+                         tx.scroll_into_view(row_key(i));
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -269,16 +269,17 @@
+     let help_layout = search.layout;
+     // Fixed two-column geometry across all layouts, matching regular menu typography and row rhythm
+     // (`ui/menu.rs`: 30 pt rows, 2 pt row gap, 8 pt horizontal padding, `nav(CONTROL)` labels).
+-    const ROW_H: f32 = size::MENU_ROW;
+-    const ROW_GAP: f32 = space::GAP_MICRO;
+-    const KEYS_W: f32 = 216.0;
+-    const COL_W: f32 = 510.0;
++    let (row_h, row_gap, keys_w, col_w) = match help_layout {
++        Layout::File(crate::app::Mode::Source) => (26.0, 7.0, 210.0, 490.0),
++        Layout::File(crate::app::Mode::Preview) => (24.0, 2.0, 210.0, 520.0),
++        _ => (size::MENU_ROW, space::GAP_MICRO, 216.0, 510.0),
++    };
+     const COL_GAP: f32 = 40.0;
+     let menu_label = styles::nav(styles::scale::CONTROL, false);
+     let (found, pick) = v.s.help_found();
+     let query = !search.q.text.is_empty();
+-    let cols = if v.vw > 1040.0 { 2 } else { 1 };
+-    let content = COL_W * cols as f32 + COL_GAP * (cols - 1) as f32;
++    let cols = if !matches!(help_layout, Layout::File(crate::app::Mode::Preview)) && v.vw > 1040.0 { 2 } else { 1 };
++    let content = col_w * cols as f32 + COL_GAP * (cols - 1) as f32;
+     let w = (v.vw - 48.0).min(content + 2.0 * MINI_CARD_PAD);
+     let narrow_header = v.vw < 600.0;
+     let header_h = if narrow_header { 96.0 } else { MINI_CARD_HEADER_H };
+@@ -391,18 +392,15 @@
+         .w(w)
+         .px(MINI_CARD_PAD);
+     let card = col().key("help-body").w(w).px(MINI_CARD_PAD).py(MINI_CARD_PAD).gap(16.0);
+-    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(COL_W.min(w - 2.0 * MINI_CARD_PAD)).gap(16.0)).collect();
+-    let scroll_h = (v.vh - space::DIALOG_MARGIN_BOTH - header_h - search_h - footer_h).clamp(80.0, 620.0);
+-    // With no query each group keeps its column; with one the matches flow from the top-left
+-    // (WR-163, RD-105), so a few never sit under an empty left half. Rows run in that order too,
+-    // so Up and Down step through them as they are drawn.
+-    let room = ((scroll_h - 32.0) / (ROW_H + ROW_GAP)).max(0.0) as usize;
++    let mut columns: Vec<El> = (0..cols).map(|i| col().key(format!("help-col-{i}")).w(col_w.min(w - 2.0 * MINI_CARD_PAD)).gap(16.0)).collect();
++    let scroll_h = (v.vh - space::DIALOG_MARGIN_BOTH - header_h - search_h - footer_h).max(80.0);
++    let room = ((scroll_h - 32.0) / (row_h + row_gap)).max(0.0) as usize;
+     let split = if cols == 2 { crate::help::left_groups(help_layout, &found, query, room) } else { found.len() };
+     let mut n = 0;
+     for (gi, (title, rows)) in found.iter().enumerate() {
+-        let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(caption(title, false, v.p).mb(8.0));
++        let mut g = col().key(format!("help-{title}")).w_full().gap(row_gap).child(caption(title, false, v.p).mb(8.0));
+         for (i, r) in rows.iter().enumerate() {
+-            let mut keys = KeycapGroup::new(v.p).w(KEYS_W).wrap();
++            let mut keys = KeycapGroup::new(v.p).w(keys_w).wrap();
+             for tok in crate::help::row_tokens(km, r, &search.q.text) {
+                 keys = match tok {
+                     crate::help::KeyToken::Kbd(k) => keys.kbd(k),
+@@ -412,7 +410,7 @@
+             let keys = keys.el();
+             let mut line = row()
+                 .key(format!("r-{i}"))
+-                .min_h(ROW_H)
++                .min_h(row_h)
+                 .py(space::PX_2)
+                 .w_full()
+                 .gap(space::GAP_CONTROL)
+@@ -454,7 +452,7 @@
+     let scroll = col()
+         .key(crate::reader::HELP_SCROLL)
+         .w(w)
+-        .h(scroll_h)
++        .max_h(scroll_h)
+         .scroll(ScrollSpec { stick_bottom: false })
+         .scroll_margin(SCROLL_FADE)
+         .on_scroll_offset(move |at| {
+@@ -610,11 +608,16 @@
+     }
+     let h = band_h(v)?;
+     let (caret, find_at, roof) = (v.caret, v.find_at, super::editor::match_roof(v));
++    let bg = Roles::new(v.p).bg;
++    let stops = [(0.0, bg.alpha(0.0)), (BAND_FADE / h, bg), (1.0, bg)];
++    let fade = rune::SpringPair::new(rune::Spring::new(0.14, 0.0), rune::Spring::new(0.14, 0.0));
+     Some(
+         el().key("toast-band")
+             .pin(Some(0.0), None, Some(0.0), Some(0.0))
+             .h(h)
++            .linear_gradient(std::f32::consts::PI, stops)
+             .inert()
++            .transition(rune::Transition::opacity().springs(fade))
+             .on_layout_tx(move |s: &mut App, r, tx| s.band_laid_out(r, caret, find_at, roof, tx)),
+     )
+ }

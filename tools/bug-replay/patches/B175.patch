@@ -1,0 +1,33 @@
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -2105,8 +2105,10 @@
+         } else {
+             r(look.b * 0.6)
+         };
++        use super::components::Control;
+         let hover = crate::ui::tokens::motion::hover_reveal();
+-        let mut hash = el()
++        let (rw, rg, rc) = super::focus_ring(self.v.p);
++        let mut hash = super::focus::stop(el())
+             .key("anchor")
+             .pr(gap)
+             .hover_group()
+@@ -2114,14 +2116,15 @@
+             .group_opacity(0.0, 1.0)
+             .cursor(rune::Cursor::Pointer)
+             .role("button")
++            .focus_ring(rw, rg, rc)
+             .child(text("#").font(hash_style).color(look.c.faint).group_color(look.c.accent))
+             .pin(Some(gutter_l - (w + gap)), Some(0.0), None, None);
+         if let Some((n, _, _)) = fold {
+             let tip = self.v.s.keymap.tip("Fold section", "reader.toggle-fold");
+-            hash = hash.label(tip.clone()).help(tip).on_press(move |s: &mut App| s.toggle_page_fold(n));
++            hash = hash.label(tip.clone()).help(tip).control(move |s: &mut App, _| s.toggle_page_fold(n));
+         } else {
+             let slug = slug.clone();
+-            hash = hash.label("Copy a link to this heading").help("Copy link to heading").on_press(move |s: &mut App, tx: &mut Tx| s.copy_heading_link(&slug, tx));
++            hash = hash.label("Copy a link to this heading").help("Copy link to heading").control(move |s: &mut App, tx| s.copy_heading_link(&slug, tx));
+         }
+         Some(hash)
+     }

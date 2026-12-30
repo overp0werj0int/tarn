@@ -1,0 +1,35 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -752,10 +752,9 @@
+     use crate::format::Fmt;
+     use crate::map_geom::Arrow;
+     // The closed note's editor goes away with it: the note shown now gets the keys.
+-    fn close_tab(s: &mut App, tx: &mut Tx) {
++    fn close_tab(s: &mut App, _tx: &mut Tx) {
+         if let Some(a) = s.active.clone() {
+             s.close_tab(&a);
+-            s.keys_to_note(tx);
+         }
+     }
+     Some(match id {
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -2267,7 +2267,7 @@
+             let h = self.find_slot_h();
+             self.drop_find();
+             self.compensate_find_slot(false, h, tx);
+-            self.keys_to_note(tx);
++            tx.blur();
+         }
+     }
+ 
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -290,7 +290,6 @@
+             }
+             match (&ev.key, &first, &last) {
+                 (rune::Key::Escape, _, _) if s.search_escape(tx) => {}
+-                (rune::Key::Escape, _, _) if s.layer().is_none() => s.leave_search(tx),
+                 (rune::Key::Down, Some(k), _) => {
+                     s.res_focus = Some(k.clone());
+                     s.query.focused = false;

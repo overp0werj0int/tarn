@@ -1,0 +1,21 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -137,7 +137,7 @@
+ /// note's fold comments, are version 0 and need a layout of their own. The trailing option
+ /// carries an active provisional `Editing::New(_)` node's reserved size so Flextree keeps it
+ /// clear of sibling subtrees while typing.
+-type LaidKey = (String, u64, Option<u64>, Option<NodeId>, u32, u64, &'static str, &'static str, u64, Option<(usize, u32, u32)>);
++type LaidKey = (String, u64, u64, Option<NodeId>, u32, u64, &'static str, &'static str, u64, Option<(usize, u32, u32)>);
+ /// Label sizes, kept while the font epoch and the two fonts stay the same.
+ type Sizes = (u64, &'static str, &'static str, HashMap<SizeKey, [f32; 2]>);
+ /// Per-tree O(1) indexed size cache independent of `fold_ver` so folding/unfolding reuses
+@@ -547,7 +547,7 @@
+         let (prose, mono, prose_id, mono_id) = self.fonts();
+         let epoch = rune::text::font_epoch();
+         let empty = Folds::default();
+-        let (folds, fold_ver, view_branch_id) = self.map_view_of(view).map_or((&empty, None, None), |v| (&v.folds, Some(v.fold_ver), v.branch_only));
++        let (folds, fold_ver, view_branch_id) = self.map_view_of(view).map_or((&empty, 0, None), |v| (&v.folds, v.fold_ver, v.branch_only));
+         let branch_id = view.and_then(|sp| sp.branch_only).or(view_branch_id);
+         let branch_root = branch_id.and_then(|id| t.find(id)).filter(|&i| i != ROOT);
+         let pics = self.images.epoch.get();

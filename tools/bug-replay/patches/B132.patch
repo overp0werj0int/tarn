@@ -1,0 +1,73 @@
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1145,11 +1145,12 @@
+     let bx = crate::page::task_box(b);
+     let hit = target.max(bx);
+     let bx_y = crate::theme::px(super::baseline(label_style) - bx);
++    let _ = cell;
+     let (vcx, vcy) = (bx_x + bx / 2.0, bx_y + bx / 2.0);
+-    let x0 = (vcx - hit / 2.0).max(cell[0]).min(bx_x);
+-    let x1 = (vcx + hit / 2.0).min(cell[2]).max(bx_x + bx);
+-    let y0 = (vcy - hit / 2.0).max(cell[1]).min(bx_y);
+-    let y1 = (vcy + hit / 2.0).min(cell[3]).max(bx_y + bx);
++    let x0 = vcx - hit / 2.0;
++    let x1 = vcx + hit / 2.0;
++    let y0 = vcy - hit / 2.0;
++    let y1 = vcy + hit / 2.0;
+     let scale = bx / super::components::CheckboxSize::Sm.box_px();
+     let bx_el = super::components::checkbox_box_sized(p, done, super::components::CheckboxSize::Sm, scale)
+         .pin(Some(bx_x - x0), Some(bx_y - y0), None, None);
+@@ -1208,8 +1209,9 @@
+     let (d, folded) = (ring.side.dir, ring.folded);
+     let tail = key_tail(&node_key(t, i)).to_string();
+     let branch = branch_color(c, t.nodes[i].branch);
+-    let (Some(p), Some([x0, y0, x1, y1])) = (l.at[i], l.ring_hit(i, d, hit)) else { return [dot, target, pill] };
++    let Some(p) = l.at[i] else { return [dot, target, pill] };
+     let [cx, cy] = p.ring(d);
++    let [x0, y0, x1, y1] = [cx - hit / 2.0, cy - hit / 2.0, cx + hit / 2.0, cy + hit / 2.0];
+     let sc = v.scope();
+     // A node with a ring on each side keys the second by its number.
+     let key = |name: &str| {
+@@ -1222,22 +1224,17 @@
+         let [x, y, w, h] = p.pill_box(d, size);
+         let pk = key("map-pill");
+         pill = Some(
+-            super::components::fold_pill(
+-                pal,
+-                pk,
+-                hidden,
+-                format!("Unfold, {hidden} hidden"),
+-                h,
+-                0.0,
+-                1.5,
+-                branch,
+-                c.bg,
+-                Roles::readable_on(c.dim, c.bg, 4.8),
+-                font,
+-                fold_press(sc.clone(), i, d),
+-            )
+-            .size(w, h)
+-            .pin(Some(x + W), Some(y + W), None, None),
++            text(format!("+{hidden}"))
++                .key(pk)
++                .font(font)
++                .color(Roles::readable_on(c.dim, c.bg, 4.8))
++                .fill(c.bg)
++                .border(1.5, branch)
++                .radius(h / 2.0)
++                .size(w, h)
++                .center()
++                .pin(Some(x + W), Some(y + W), None, None)
++                .on_press(fold_press(sc.clone(), i, d)),
+         );
+     } else {
+         // The ring the branches leave from, at rest too; hovering adds its `−` and a halo.
+@@ -1267,7 +1264,6 @@
+                         .radius(FOLD_DOT_R)
+                         .role("button")
+                         .label(if folded { "Unfold" } else { "Fold" })
+-                        .cursor(rune::Cursor::Pointer)
+                         .control(fold_press(sc, i, d)),
+                 ),
+             );

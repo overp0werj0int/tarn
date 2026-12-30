@@ -1,0 +1,20 @@
+--- a/desktop/src/ui/sidebar/tree.rs
++++ b/desktop/src/ui/sidebar/tree.rs
+@@ -527,7 +527,7 @@
+         .clip_rounded(0.0)
+         .child(el().w(lead(depth) - ICON_IN - INSET))
+         .child(icon(glyph, ICON).key(icon_key).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
+-        .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
++        .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP).grow(1.0));
+     let trailing = if is_journal {
+         add_on_hover(
+             v,
+@@ -750,7 +750,7 @@
+         .center_y()
+         .clip_rounded(0.0)
+         .child(el().w(lead(depth) - INSET))
+-        .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
++        .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }).grow(1.0));
+     let pin_right = if locked || conflict { 20.0 } else { 0.0 };
+     let pin_veil = (!pinned).then(|| {
+         let surf = if on {

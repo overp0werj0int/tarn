@@ -1,0 +1,71 @@
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1199,9 +1199,6 @@
+             self.layer_swap_shown.set(false);
+         }
+         self.layers.retain(|o| !matches!(o.layer, Layer::Drawer(_)));
+-        if had_drawer {
+-            self.map_drawer_closed(tx);
+-        }
+     }
+ 
+     /// Closes every open layer.
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1089,13 +1089,10 @@
+     /// If the user switched to another note while the drawer was open, restore the old note's
+     /// saved pan quietly instead of moving the newly active note.
+     pub(crate) fn map_drawer_closed(&mut self, tx: &mut Tx) {
+-        let Some((rel, pan)) = self.map.drawer_return_pan.take() else { return };
+-        if self.mode == Mode::Map && !self.active_locked() && self.active.as_deref() == Some(rel.as_str()) {
++        let Some((_rel, pan)) = self.map.drawer_return_pan.take() else { return };
++        if self.mode == Mode::Map && !self.active_locked() {
+             let z = self.map_target_cam().1;
+             self.map_glide((pan, z), tx);
+-        } else if let Some(v) = self.map.views.get_mut(&rel) {
+-            v.pan = pan;
+-            v.live_pan.set(pan);
+         }
+     }
+ 
+@@ -1636,8 +1633,8 @@
+             }
+         }
+         self.map_relayout_shifted(None, shift, tx);
+-        if reveal_clipped
+-            && let Some(p) = new_p
++        let _ = reveal_clipped;
++        if let Some(p) = new_p
+         {
+             let ([px, py], z) = self.map_camera();
+             let [fx0, fy0, fx1, fy1] = self.map_visible_free();
+@@ -2027,7 +2024,7 @@
+         }
+         let left_shrunk = placed && x > old_origin[0];
+         let right_shrunk = placed && (x + w) < (old_origin[0] + old_size[0]);
+-        if (left_shrunk || right_shrunk) && self.mode == Mode::Map && !self.active_locked() {
++        if false && (left_shrunk || right_shrunk) && self.mode == Mode::Map && !self.active_locked() {
+             let sel = self.map_selected();
+             if let Some(p) = self.map_laid().at[sel] {
+                 let was_visible = old_pan[0] + p.right() * old_z >= 0.0
+@@ -2321,16 +2318,8 @@
+         let Some(p) = l.at[i] else { return false };
+         let ([px, py], z) = self.map_camera();
+         let [fx0, fy0, fx1, fy1] = self.map_free();
+-        let b = self.map_body_size(None);
+-        let room = task_room(&t.nodes[i], b);
+-        let (x_lo, x_hi, y_lo, y_hi) = if room > 0.0 {
+-            let lh = page::line(b, 1.45);
+-            let [x_lo, x_hi] = p.task_span(l.metrics.pad_x, room);
+-            let (top, h) = p.content(l.metrics.pad_b);
+-            (x_lo, x_hi, p.y + top, p.y + top + lh.min(h))
+-        } else {
+-            (p.x, p.right(), p.y, p.bottom())
+-        };
++        let _ = t;
++        let (x_lo, x_hi, y_lo, y_hi) = (p.x, p.right(), p.y, p.bottom());
+         px + x_lo * z < fx0 || px + x_hi * z > fx1 || py + y_lo * z < fy0 || py + y_hi * z > fy1
+     }
+ 

@@ -1,0 +1,53 @@
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -68,14 +68,7 @@
+     let b = v.s.map_body_size(v.view);
+     let mut look = look_ui_at(v, crate::map_layout::card_max_w(b));
+     look.c.dim = look.c.readable_dim();
+-    let bg_card = look.c.on_page(look.c.card);
+-    let panel = look.c.on_page(look.c.panel);
+-    let tile_card = crate::roles::mix(crate::roles::mix(panel, look.c.text, look.c.raised.a), look.c.text, look.c.card.a);
+-    let mut faint = look.c.faint;
+-    for surf in [look.c.bg, bg_card, panel, tile_card] {
+-        faint = Roles::readable_on(faint, surf, 4.8);
+-    }
+-    look.c.faint = faint;
++    // Unlifted faint on map cards/placeholders.
+     look
+ }
+ 
+diff --git a/desktop/src/ui/map/card.rs b/desktop/src/ui/map/card.rs
+--- a/desktop/src/ui/map/card.rs
++++ b/desktop/src/ui/map/card.rs
+@@ -147,7 +147,7 @@
+         let code_w = (clip_w - nums_w.map_or(0.0, |nw| nw + gap)).max(1.0);
+         let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+         let (wrapped_el, wrapped_h) = if let Some(nw) = nums_w {
+-            let num_ink = Roles::readable_on(c.dim, c.on_page(c.panel), 4.8);
++            let num_ink = c.ghost;
+             let num_style = style.features(styles::MONO_CODE_TNUM);
+             let mut line_ranges = Vec::with_capacity(shown);
+             let mut off = 0usize;
+@@ -192,8 +192,7 @@
+         let mut lines = row().items_start().pin(Some(0.0), Some(0.0), None, None);
+         if let Some(nw) = nums_w {
+             let nums = (1..=shown).map(|k| k.to_string()).collect::<Vec<_>>().join("\n");
+-            let num_ink = Roles::readable_on(c.dim, c.on_page(c.panel), 4.8);
+-            lines = lines.child(text(nums).font(style.features(styles::MONO_CODE_TNUM)).color(num_ink).align(rune::Align::End).w(nw).mr(gap));
++            lines = lines.child(text(nums).font(style.features(styles::MONO_CODE_TNUM)).color(c.ghost).align(rune::Align::End).w(nw).mr(gap));
+         }
+         let marks = cx.marks(pid, &body, 0).0;
+         lines = lines.child(text(body).spans(spans).key("code").font(style).color(c.text).text_highlights(marks));
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -2303,7 +2303,7 @@
+         };
+         let fill = look.ld(0.075, 0.09);
+         let surf = mix(c.bg, tint, fill);
+-        let title_ink = if self.doc.is_none() { Roles::readable_on(tint, surf, 4.8) } else { tint };
++        let title_ink = tint;
+         let (isz, title_style, title_h) = self.alert_title();
+         let pad = r(b * 1.05);
+         let gap = r(b * 0.5);

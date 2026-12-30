@@ -1,0 +1,31 @@
+--- a/desktop/src/ui/components/panel_card.rs
++++ b/desktop/src/ui/components/panel_card.rs
+@@ -45,7 +45,6 @@
+         .w_full()
+         .scroll(ScrollSpec { stick_bottom: false })
+         .scroll_fade(rune::ScrollFade::strength(space::SCROLL_FADE_PANEL).full_at(1.0).linear())
+-        .scroll_margin(panel::RING_ROOM)
+         .child(body)
+ }
+ 
+--- a/desktop/src/ui/outline.rs
++++ b/desktop/src/ui/outline.rs
+@@ -589,7 +589,6 @@
+     let mut list = col()
+         .key("outline-list")
+         .w_full()
+-        .pt(panel::RING_ROOM)
+         .pb(12.0)
+         .child_exit(rune::Transition::none())
+         .child(contents);
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -222,7 +222,7 @@
+ /// row: a row that takes focus scrolls in far enough to show it, and the list leaves that room
+ /// at its ends (RING).
+ pub(super) fn scroll(key: &str, body: El) -> El {
+-    panel_scroll(key, col().w_full().pt(panel::RING_ROOM).pb(12.0).child(body)).grow(1.0)
++    panel_scroll(key, col().w_full().pb(12.0).child(body)).grow(1.0)
+ }
+ 
+ /// The collapsible search bar directly below the 40 pt header when expanded (SB-01, SB-09):

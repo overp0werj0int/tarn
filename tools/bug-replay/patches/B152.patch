@@ -1,0 +1,15 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1490,11 +1490,7 @@
+     /// window, matching Rune's built-in flings.
+     pub fn touchpad_hold(&mut self) {
+         let now = self.now.get();
+-        self.map.viewport.touchpad_hold(now);
+         self.canvas.viewport.touchpad_hold(now);
+-        for slot in self.view_slots.values_mut() {
+-            slot.map.viewport.touchpad_hold(now);
+-        }
+     }
+ 
+     /// Cached sync conflict copies for `active`, invalidated only when the vault's write counter

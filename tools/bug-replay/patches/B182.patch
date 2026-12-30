@@ -1,0 +1,125 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2847,7 +2847,6 @@
+     /// in any mode takes the change back, then the note saves as `set_text` does. The caret
+     /// keeps its place in the text around the change.
+     pub fn splice_note(&mut self, rel: &str, r: std::ops::Range<usize>, with: &str) {
+-        self.board_cancel_hold();
+         let Some(base) = self.note_text(rel).map(str::to_string) else { return };
+         let text = format!("{}{with}{}", &base[..r.start], &base[r.end..]);
+         self.ensure_edit_of(rel);
+diff --git a/desktop/src/board_drag.rs b/desktop/src/board_drag.rs
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -274,19 +274,11 @@
+     /// True when the active hold's page context has changed (note, text revision, vault, lock
+     /// state, mode, screen, or an open layer) and the hold must end with nothing written (A2, A3).
+     pub(crate) fn board_hold_stale(&self) -> bool {
+-        match &self.board.hold {
+-            Hold::None => false,
+-            Hold::Pressed { origin, .. } | Hold::Held { origin, .. } => {
+-                !self.board_editable() || !self.layers.is_empty() || !origin.matches(self.active_text_key())
+-            }
+-            Hold::Settling { origin, .. } => {
+-                !self.board_editable() || !origin.matches(self.active_text_key())
+-            }
+-        }
++        false
+     }
+ 
+     fn board_begin_press(&mut self, what: Held, pt: [f32; 2], fallback_size: [f32; 2], tx: &mut Tx) {
+-        if !self.board_editable() || !self.layers.is_empty() {
++        if !self.board_editable() {
+             return;
+         }
+         let origin = self.active_text_key().to_owned();
+@@ -430,20 +422,10 @@
+                 }
+             }
+             Phase::Up => {
+-                match &self.board.hold {
+-                    Hold::Pressed { what: Held::Card(cid), .. } if *cid == id => {
+-                        self.board.hold = Hold::None;
+-                        return;
+-                    }
+-                    Hold::Held { what: Held::Card(cid), .. } if *cid == id => {}
+-                    _ => return,
+-                }
+-                let Hold::Held { what: Held::Card(cid), stack, origin, grab, at, size, origin_pos, slot, target_lane, refused, lean, .. } = std::mem::take(&mut self.board.hold) else {
++                let hold = std::mem::take(&mut self.board.hold);
++                let Hold::Held { what: Held::Card(cid), stack, origin: _, grab, at, size, origin_pos, slot, target_lane, refused, lean, .. } = hold else {
+                     return;
+                 };
+-                if !self.board_editable() || !self.layers.is_empty() || !origin.matches(self.active_text_key()) {
+-                    return;
+-                }
+                 let release_pt = if d.cancelled() { at } else { pt };
+                 let from = [release_pt[0] - grab[0], release_pt[1] - grab[1]];
+                 if d.cancelled() {
+@@ -957,20 +939,10 @@
+                 }
+             }
+             Phase::Up => {
+-                match &self.board.hold {
+-                    Hold::Pressed { what: Held::Column(cid), .. } if *cid == id => {
+-                        self.board.hold = Hold::None;
+-                        return;
+-                    }
+-                    Hold::Held { what: Held::Column(cid), .. } if *cid == id => {}
+-                    _ => return,
+-                }
+-                let Hold::Held { what: Held::Column(cid), stack, origin, grab, at, size, origin_pos, col_slot, refused, lean, .. } = std::mem::take(&mut self.board.hold) else {
++                let hold = std::mem::take(&mut self.board.hold);
++                let Hold::Held { what: Held::Column(cid), stack, origin: _, grab, at, size, origin_pos, col_slot, refused, lean, .. } = hold else {
+                     return;
+                 };
+-                if !self.board_editable() || !self.layers.is_empty() || !origin.matches(self.active_text_key()) {
+-                    return;
+-                }
+                 let release_pt = if d.cancelled() { at } else { pt };
+                 let from = [release_pt[0] - grab[0], release_pt[1] - grab[1]];
+                 if d.cancelled() {
+diff --git a/desktop/src/keys.rs b/desktop/src/keys.rs
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -319,9 +319,6 @@
+         return true;
+     }
+     if vault && s.mode == crate::app::Mode::Board && !s.active_locked() && crate::focus::on_note(tx) && menu_key(ev) {
+-        if s.board.hold.active() {
+-            return true;
+-        }
+         let (target, is_col) = {
+             let (t, model) = s.board_model();
+             let cur = s.board_selected();
+@@ -386,10 +383,6 @@
+             }
+             if a.id == "board.escape" {
+                 return s.board_escape(tx);
+-            }
+-            // While a card or column is held on the board, Board keys do nothing except Esc (A1).
+-            if *ctx == Ctx::Board && s.board.hold.active() {
+-                return true;
+             }
+             // A locked note's map or board is hidden behind the lock panel: its item keys select nothing.
+             if *ctx == Ctx::Map
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -820,7 +820,6 @@
+         }
+         self.quiet_typing.wake(false);
+         self.reader.bloom.reset();
+-        self.board_cancel_hold();
+         self.board_clear_drafts();
+         let back = match (&layer, replaced.into_iter().next()) {
+             (Layer::Menu(Menu { of: MenuOf::Edit(field), .. }), _) => Some(field.to_string()),
+@@ -1028,7 +1027,6 @@
+         self.layers.clear();
+         self.quiet_typing.wake(false);
+         self.reader.bloom.reset();
+-        self.board_cancel_hold();
+         self.board_clear_drafts();
+         self.layers.push(Open { layer, opened_by: crate::motion::InputSource::Pointer, back: None, over: self.context(), size: self.window_size(), view_scope: self.current_view_scope() });
+     }

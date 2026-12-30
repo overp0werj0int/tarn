@@ -1,0 +1,150 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1058,11 +1058,6 @@
+     }
+     app.mode = Mode::from_id(&app.persist.mode);
+     app.map.back = Mode::from_id(&app.persist.back);
+-    app.board.back = match app.map.back {
+-        Mode::Preview => Mode::Preview,
+-        Mode::Edit => Mode::Edit,
+-        _ => Mode::Source,
+-    };
+     let known: Vec<PathBuf> = app.persist.vaults.iter().map(|v| v.path.clone()).collect();
+     let (start, note, heading) = match crate::cli::start_target(&known, app.persist.last.as_deref()) {
+         Some(crate::cli::Start::Note(file)) => {
+@@ -1367,7 +1362,7 @@
+         }
+         if !self.note_mode() {
+             self.persist.mode = self.mode.id().into();
+-            self.persist.back = if self.mode == Mode::Board { self.board.back } else { self.map.back }.id().into();
++            self.persist.back = self.map.back.id().into();
+         }
+     }
+ 
+diff --git a/desktop/src/board_app.rs b/desktop/src/board_app.rs
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -1530,15 +1530,9 @@
+         }
+         tx.clear_text_selection();
+         let from = self.mode;
+-        self.board.back = match from {
+-            Mode::Source | Mode::Edit | Mode::Preview => from,
+-            Mode::Map => match self.map.back {
+-                Mode::Preview => Mode::Preview,
+-                Mode::Edit => Mode::Edit,
+-                _ => Mode::Source,
+-            },
+-            Mode::Board => self.board.back,
+-        };
++        if matches!(from, Mode::Source | Mode::Edit | Mode::Preview) {
++            self.board.back = from;
++        }
+         let line = if !self.active_locked() && matches!(from, Mode::Source | Mode::Edit | Mode::Preview) {
+             Some(self.current_source_line())
+         } else {
+@@ -1583,8 +1577,9 @@
+             t.nodes[sel].own.start
+         };
+         if to == Mode::Map {
+-            self.board_ensure_selection();
+-            self.enter_map(tx);
++            self.mode = Mode::Map;
++            self.close_find(tx);
++            self.keys_to_note(tx);
+             return;
+         }
+         self.mode = to;
+@@ -2733,7 +2728,7 @@
+             Phase::Move => {
+                 if let Some((from_x, start_px)) = self.board.pan_drag {
+                     let z = self.board.layout.borrow().bounds.screen_scale(self.effective_view_zoom());
+-                    let next = (from_x - (d.window_point()[0] - start_px) / z).clamp(0.0, self.board_max_scroll_x());
++                    let next = (from_x - (d.window_point()[0] - start_px) / z).max(0.0);
+                     self.board.scroll_x.set(next);
+                     let sk = self.vk("board-scroll");
+                     tx.scroll_to_instant(sk, next, 0.0);
+diff --git a/desktop/src/board_drag.rs b/desktop/src/board_drag.rs
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -1239,9 +1239,7 @@
+             Hold::Held { what, at, lean, sign, poll_x, vx, tick, reaim, .. } => {
+                 let what = *what;
+                 let at = *at;
+-                if std::mem::take(reaim) {
+-                    do_reaim = Some(what);
+-                }
++                let _ = reaim;
+                 let raw_dt = (now - *tick).max(0.0);
+                 let dt = raw_dt.min(0.05) as f32;
+                 *tick = now;
+@@ -1348,8 +1346,7 @@
+                     let key = self.active_view.key("board-scroll");
+                     tx.scroll_to_instant(key, next_x, 0.0);
+                     changed = true;
+-                    *reaim = true;
+-                    keep_waking = true;
++                    do_reaim = Some(what);
+                 }
+                 if let Some((key_id, next_y)) = v_scroll {
+                     self.board.col_scroll.borrow_mut().insert(key_id, next_y);
+@@ -1361,8 +1358,7 @@
+                     let key = self.active_view.key(&key);
+                     tx.scroll_to_instant(key, 0.0, next_y);
+                     changed = true;
+-                    *reaim = true;
+-                    keep_waking = true;
++                    do_reaim = Some(what);
+                 }
+             }
+             Hold::None => {
+diff --git a/desktop/src/commands.rs b/desktop/src/commands.rs
+--- a/desktop/src/commands.rs
++++ b/desktop/src/commands.rs
+@@ -362,8 +362,7 @@
+     let help_action = match s.mode {
+         Mode::Preview => "reader.help",
+         Mode::Map => "map.help",
+-        Mode::Board => "board.help",
+-        Mode::Source | Mode::Edit => "app.help",
++        Mode::Source | Mode::Edit | Mode::Board => "app.help",
+     };
+     v.push(cmd("Keyboard shortcuts", help_action, CmdIcon::Help, &["hotkeys", "keybindings", "cheatsheet", "help"], |s, tx| s.toggle_help(tx)));
+     v.push(cmd("Open trash", "", CmdIcon::Trash, &["bin", "deleted", "recover", "restore"], |s, tx| s.open_trash(tx)));
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1299,7 +1299,7 @@
+ pub fn toggles(id: &str) -> Option<Kind> {
+     match id {
+         "app.settings" | "reader.settings" | "map.settings" | "board.settings" => Some(Kind::Settings),
+-        "app.help" | "reader.help" | "map.help" | "board.help" => Some(Kind::Help),
++        "app.help" | "reader.help" | "map.help" => Some(Kind::Help),
+         "app.toggle-sidebar" | "reader.toggle-sidebar" | "map.toggle-sidebar" | "board.toggle-sidebar" => Some(Kind::Drawer(Drawer::Sidebar)),
+         "app.toggle-outline" | "reader.toggle-outline" | "map.toggle-outline" | "board.toggle-outline" => Some(Kind::Drawer(Drawer::Outline)),
+         "map.layout" | "board.layout" | "reader.layout" => Some(Kind::Layouts),
+diff --git a/desktop/src/lock_app.rs b/desktop/src/lock_app.rs
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -410,7 +410,7 @@
+                         self.rebuild_names_pub();
+                         self.touch_activity();
+                         if is_active {
+-                            if matches!(self.mode, Mode::Map | Mode::Board) {
++                            if self.mode == Mode::Map {
+                                 self.keys_to_note(tx);
+                             } else {
+                                 self.focus_editor(tx);
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2185,7 +2185,7 @@
+         }
+         tx.clear_text_selection();
+         let span = self.place_span_now();
+-        self.map.back = self.linear_back_mode();
++        self.map.back = self.mode;
+         self.mode = Mode::Map;
+         self.close_find(tx);
+         self.keys_to_note(tx);

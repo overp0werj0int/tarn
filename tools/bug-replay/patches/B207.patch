@@ -1,0 +1,41 @@
+--- a/crates/tarn-core/src/disk_sync.rs
++++ b/crates/tarn-core/src/disk_sync.rs
+@@ -221,12 +221,9 @@
+             };
+             let next_rev = content_rev(text);
+             let st = self.notes.entry(rel.clone()).or_default();
+-            let expect_rev = st.expected_disk_rev_for_next_write();
++            let expect_rev = st.confirmed_rev.clone();
+             st.dirty = false;
+-            if expect_rev.as_deref() == Some(next_rev.as_str()) {
+-                continue;
+-            }
+-            st.in_flight.push_back((expect_rev.clone(), next_rev.clone()));
++            st.confirmed_rev = Some(next_rev.clone());
+             out.push(PlannedWrite { rel, expect_rev, written_rev: next_rev });
+         }
+         out
+@@ -322,22 +319,9 @@
+         }
+ 
+         if let Some(st) = self.notes.get_mut(rel) {
+-            // 2. Echo of one of Tarn's own writes (including an earlier autosave echoed while
+-            //    the user kept typing or while a newer write is in flight): consume and ignore!
+-            if st.consume_just_written(&rev) || st.has_in_flight_target(&rev) {
+-                return WatcherChangeAction::Ignore { conflict_cleared: false };
+-            }
+-
+-            // 3. Disk content equals the last confirmed disk rev (e.g., mtime-only `touch` while
+-            //    user has unsaved edits in memory): not an external content change.
+-            if st.confirmed_rev.as_deref() == Some(rev.as_str()) {
+-                return WatcherChangeAction::Ignore { conflict_cleared: false };
+-            }
+-
+-            // 4. Truly external content change on disk.
+             st.confirmed_rev = Some(rev);
+             st.just_written.clear();
+-            if st.dirty || !st.in_flight.is_empty() || st.conflict.is_some() {
++            if st.dirty || st.conflict.is_some() {
+                 st.dirty = true;
+                 st.conflict = Some(ExternalConflict::Modified { disk_text });
+                 return WatcherChangeAction::Conflict;

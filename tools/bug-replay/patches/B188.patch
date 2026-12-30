@@ -1,0 +1,31 @@
+diff --git a/desktop/src/focus.rs b/desktop/src/focus.rs
+--- a/desktop/src/focus.rs
++++ b/desktop/src/focus.rs
+@@ -287,8 +287,8 @@
+ /// The actions that show and hide a pane.
+ fn toggles(pane: Pane, id: &str) -> bool {
+     match pane {
+-        Pane::Sidebar => matches!(id, "app.toggle-sidebar" | "reader.toggle-sidebar" | "map.toggle-sidebar" | "board.toggle-sidebar"),
+-        Pane::Outline => matches!(id, "app.toggle-outline" | "reader.toggle-outline" | "map.toggle-outline" | "board.toggle-outline"),
++        Pane::Sidebar => matches!(id, "app.toggle-sidebar" | "reader.toggle-sidebar" | "map.toggle-sidebar"),
++        Pane::Outline => matches!(id, "app.toggle-outline" | "reader.toggle-outline" | "map.toggle-outline"),
+         Pane::Note => false,
+     }
+ }
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1298,10 +1298,10 @@
+ /// closes it, rather than closing it and acting.
+ pub fn toggles(id: &str) -> Option<Kind> {
+     match id {
+-        "app.settings" | "reader.settings" | "map.settings" | "board.settings" => Some(Kind::Settings),
++        "app.settings" | "reader.settings" | "map.settings" => Some(Kind::Settings),
+         "app.help" | "reader.help" | "map.help" | "board.help" => Some(Kind::Help),
+-        "app.toggle-sidebar" | "reader.toggle-sidebar" | "map.toggle-sidebar" | "board.toggle-sidebar" => Some(Kind::Drawer(Drawer::Sidebar)),
+-        "app.toggle-outline" | "reader.toggle-outline" | "map.toggle-outline" | "board.toggle-outline" => Some(Kind::Drawer(Drawer::Outline)),
++        "app.toggle-sidebar" | "reader.toggle-sidebar" | "map.toggle-sidebar" => Some(Kind::Drawer(Drawer::Sidebar)),
++        "app.toggle-outline" | "reader.toggle-outline" | "map.toggle-outline" => Some(Kind::Drawer(Drawer::Outline)),
+         "map.layout" | "board.layout" | "reader.layout" => Some(Kind::Layouts),
+         _ => None,
+     }

@@ -1,0 +1,80 @@
+--- a/desktop/src/ui/tag_picker.rs
++++ b/desktop/src/ui/tag_picker.rs
+@@ -5,7 +5,7 @@
+ use rune::{El, Key, KeyEvent, Tx, col, el, icon, row, text, text_input};
+ 
+ use super::V;
+-use super::components::{Hint, Button, Highlight, checkbox_box, key_hint, tag_badge};
++use super::components::{Hint, Button, Highlight, checkbox_box, dialog_frame, key_hint, tag_badge};
+ use super::icons::PLUS;
+ use super::layer::Card;
+ use super::styles::{self, nav};
+@@ -105,28 +105,46 @@
+     }
+ 
+     let list_max_h = (v.vh - (v.vh * super::components::PICKER_TOP_FRAC).round() - 90.0 - super::components::PICKER_FOOTER_H - LAYER_BOTTOM).clamp(160.0, 360.0);
+-    super::components::PickerModal::new(
+-        p,
+-        "tag-picker-card",
+-        "tag-picker",
+-        "tag-picker-scroll",
+-        "tag-picker-foot",
+-        "Edit card tags",
+-        input_row,
+-        list,
+-    )
+-    .max_list_h(list_max_h)
+-    .footer_hints(vec![
+-        key_hint(p, "Tab", "Complete", p.mute),
+-        key_hint(p, "Space", "Toggle", p.mute),
+-        key_hint(p, "Enter", "Add / apply", p.mute),
+-    ])
+-    .footer_right(
+-        Button::primary(p, "tag-picker-apply", "Apply")
+-            .sm()
+-            .on_press(|s: &mut App, tx| s.tag_picker_apply(tx)),
+-    )
+-    .build(v.vh)
++    let scroll = el()
++        .key("tag-picker-scroll")
++        .w_full()
++        .max_h(list_max_h)
++        .scroll(rune::ScrollSpec { stick_bottom: false })
++        .child(list);
++    let foot = row()
++        .key("tag-picker-foot")
++        .w_full()
++        .h(super::components::PICKER_FOOTER_H)
++        .px(space::PX_12)
++        .gap(space::PX_12)
++        .center_y()
++        .border_sides([1.0, 0.0, 0.0, 0.0], c.hairline)
++        .border_layout()
++        .child(key_hint(p, "Tab", "Complete", p.mute))
++        .child(key_hint(p, "Space", "Toggle", p.mute))
++        .child(key_hint(p, "Enter", "Add / apply", p.mute))
++        .child(el().grow(1.0))
++        .child(
++            Button::primary(p, "tag-picker-apply", "Apply")
++                .sm()
++                .on_press(|s: &mut App, tx| s.tag_picker_apply(tx)),
++        );
++    let card_w = size::DIALOG_W_PALETTE.min((v.vw - 32.0).max(280.0));
++    let card = dialog_frame(p, "tag-picker-card", Some(card_w))
++        .w(card_w)
++        .child(input_row)
++        .child(scroll)
++        .child(foot)
++        .role("dialog")
++        .label("Edit card tags");
++    let plane = col()
++        .w_full()
++        .h_full()
++        .pt((v.vh * super::components::PICKER_TOP_FRAC).round())
++        .pb(LAYER_BOTTOM)
++        .px(space::PX_16)
++        .items_center();
++    Card { el: card, plane: Some(plane) }
+ }
+ 
+ fn section_hdr(p: &crate::theme::Pal, key: &'static str, title: &'static str) -> El {

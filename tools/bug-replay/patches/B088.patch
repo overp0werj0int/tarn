@@ -1,0 +1,15 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -20,10 +20,10 @@
+     if !matches!(ev.key, rune::Key::Escape) && !crate::focus::chord(ev) && s.mode == crate::app::Mode::Preview {
+         s.dismiss_selection_bar_quiet();
+     }
+-    if esc_again(ev, tx) {
++    let stop = tx.focused().and_then(crate::focus::stop);
++    if (stop.is_some() || s.mode != crate::app::Mode::Preview || s.layer().is_some()) && esc_again(ev, tx) {
+         return true;
+     }
+-    let stop = tx.focused().and_then(crate::focus::stop);
+     page_key(s, ev, tx, stop)
+ }
+ 

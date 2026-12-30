@@ -1,0 +1,76 @@
+--- a/desktop/src/ui/preview/list.rs
++++ b/desktop/src/ui/preview/list.rs
+@@ -51,7 +51,7 @@
+     let yc = look.bullet_mid(t, lh);
+     let done = it.task == Task::Done;
+     match it.task {
+-        Task::None if l.ordered => text(format!("{}.", it.number)).font(numbers).color(c.readable_dim()).align(rune::Align::End).w(mw).pin(Some(mx), Some(0.0), None, None),
++        Task::None if l.ordered => text(format!("{}.", it.number)).font(numbers).color(c.faint).align(rune::Align::End).w(mw).pin(Some(mx), Some(0.0), None, None),
+         Task::None => match l.depth % 3 {
+             0 => {
+                 let d = if look.typeset { r(t * 0.28) } else { r(t * 0.34) };
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -69,16 +69,16 @@
+     let state = s.find_state();
+     let find_err = s.find_error();
+     let (count, tone, steppers_enabled) = match state {
+-        crate::reader::FindState::Empty | crate::reader::FindState::Invalid => (String::new(), quiet.faint, false),
+-        crate::reader::FindState::Pending => (String::new(), quiet.faint, true),
++        crate::reader::FindState::Empty | crate::reader::FindState::Invalid => (String::new(), c.faint, false),
++        crate::reader::FindState::Pending => (String::new(), c.faint, true),
+         crate::reader::FindState::NoMatches => ("No matches".to_string(), c.readable_err(), false),
+-        crate::reader::FindState::Matches(n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), quiet.faint, true),
++        crate::reader::FindState::Matches(n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), c.faint, true),
+     };
+     let tip = |name: &str, id: &str| s.keymap.tip(name, id);
+     let button = |key: &'static str, glyph: &'static rune::Icon, help: String, enabled: bool, run: fn(&mut App, &mut Tx)| {
+         IconButton::new(v.p, key, glyph, help)
+             .size(IconButtonSize::Sm)
+-            .tint(quiet.faint, c.text)
++            .tint(c.faint, c.text)
+             .ring(super::tokens::FocusRing::Tight)
+             .disabled(!enabled)
+             .focus_stop()
+@@ -92,7 +92,7 @@
+         .grow(1.0)
+         .min_w(0.0)
+         .color(c.text)
+-        .hint(find_lbl, quiet.faint)
++        .hint(find_lbl, c.ghost)
+         .label(find_lbl)
+         .caret(c.text, c.selection)
+         .on_edit(|s: &mut App| &mut s.reader.find.q)
+@@ -144,7 +144,7 @@
+             .on_press(run)
+     };
+     top_row = top_row
+-        .child(icon(&SEARCH, 14.0).color(quiet.faint))
++        .child(icon(&SEARCH, 14.0).color(c.faint))
+         .child(field)
+         .child(
+             row()
+--- a/desktop/src/ui/sidebar/tree.rs
++++ b/desktop/src/ui/sidebar/tree.rs
+@@ -845,7 +845,7 @@
+                     .single_line()
+                     .w_full()
+                     .color(p.ink)
+-                    .hint("Folder name", c.faint)
++                    .hint("Folder name", crate::theme::hex("#9a9184"))
+                     .caret(p.ink, p.sel)
+                     .label(aria_label)
+                     .on_edit(on_edit)
+--- a/desktop/src/ui/styles.rs
++++ b/desktop/src/ui/styles.rs
+@@ -333,8 +333,8 @@
+ 
+ /// The ink of text field placeholders across panels, bars and dialogs: reaches 4.5:1 on the
+ /// window, sidebar and card surfaces in every theme.
+-pub fn placeholder_ink(p: &Pal) -> Color {
+-    Roles::panel(p).faint
++pub fn placeholder_ink(_p: &Pal) -> Color {
++    crate::theme::hex("#9a9184")
+ }
+ 
+ /// The note's own type in `family`, not chrome: the editor's field and Settings' font samples.

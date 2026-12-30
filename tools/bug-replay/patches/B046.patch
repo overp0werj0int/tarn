@@ -1,0 +1,17 @@
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -662,12 +662,8 @@
+     };
+     let full = if show_words { format!("{count} · {leave}") } else { leave };
+     let fallback = if show_words { count } else { String::new() };
+-    let full_w = rune::text::measure(&full, &[], sans(12.0, 400.0), None).0;
+-    let words = if full_w <= v.vw - 2.0 * right_room.max(left_room) || full_w <= v.vw - left_room - right_room {
+-        full
+-    } else {
+-        fallback
+-    };
++    let _ = (right_room, left_room, fallback);
++    let words = full;
+     let hint = (!words.is_empty()).then(|| {
+         let text_w = rune::text::measure(&words, &[], sans(12.0, 400.0), None).0;
+         let pill_w = text_w + 2.0 * super::tokens::space::PX_12 + 2.0;

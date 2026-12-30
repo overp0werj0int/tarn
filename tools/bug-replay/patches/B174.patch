@@ -1,0 +1,31 @@
+diff --git a/desktop/src/focus.rs b/desktop/src/focus.rs
+--- a/desktop/src/focus.rs
++++ b/desktop/src/focus.rs
+@@ -80,6 +80,7 @@
+     ("map-pill:", Pane::Note),
+     ("map-fold:", Pane::Note),
+     ("page-fold:", Pane::Note),
++    ("page-anchor:", Pane::Note),
+     ("fm-tag:", Pane::Note),
+     ("fm-grid-tag:", Pane::Note),
+     ("fm-link:", Pane::Note),
+@@ -163,7 +164,6 @@
+     "board-empty-add",
+     "fm-toggle",
+     "fm-add",
+-    "anchor",
+     "marker",
+ ];
+ 
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -2107,7 +2107,7 @@
+         };
+         let hover = crate::ui::tokens::motion::hover_reveal();
+         let mut hash = el()
+-            .key("anchor")
++            .key(format!("page-anchor:{slug}"))
+             .pr(gap)
+             .hover_group()
+             .hover_motion(hover, hover)

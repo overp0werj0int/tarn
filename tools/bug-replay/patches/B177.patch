@@ -1,0 +1,34 @@
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1147,19 +1147,18 @@
+     let gutter_l = if fm_rail_active {
+         page::FRONT_RAIL_GAP
+     } else if is_primary {
+-        col_geom.gutter.min(r(look.b * 4.0).max(48.0))
++        0.0
+     } else {
+         col_geom.gutter
+     };
+     let gutter_r = if sidenotes_active {
+         (sidenote_gap + sidenote_w).min(right_free)
+-    } else if in_margin {
+-        (bar_w + bridge).min(right_free)
+     } else if !is_primary {
+         right_free
+     } else {
+         0.0
+     };
++    let _ = (in_margin, bar_w, bridge);
+     let glide = if crate::motion::reduced() {
+         rune::Spring::NONE
+     } else {
+@@ -2100,7 +2099,7 @@
+         let lh = line(size, lead);
+         let hash_style = TextStyle::new(size, 400.0).family(look.mono).lh(lh);
+         let w = rune::text::advance("#", hash_style).ceil();
+-        let gap = if gutter_l <= page::FRONT_RAIL_GAP + 0.5 {
++        let gap = if gutter_l > 0.0 && gutter_l <= page::FRONT_RAIL_GAP + 0.5 {
+             r(look.b * 0.35).min((gutter_l - w - 2.0).max(2.0))
+         } else {
+             r(look.b * 0.6)

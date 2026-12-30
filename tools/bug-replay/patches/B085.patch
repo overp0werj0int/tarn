@@ -1,0 +1,37 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -1416,9 +1416,8 @@
+     if is_typing_key(ev) {
+         s.quiet_record_typing(tx);
+     }
+-    // The field would keep Escape, so the writer's Esc order runs here (WR-77), for Esc with
+-    // a modifier too: the field gives up the keyboard on any Esc.
+-    if matches!(ev.key, Key::Escape) {
++    // The field would keep Escape, so the writer's Esc order runs here (WR-77).
++    if matches!(ev.key, Key::Escape) && !ev.mods.shift {
+         if s.ac_dismiss() {
+             return true;
+         }
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -242,7 +242,7 @@
+ /// dismisses the notice first, as on the page (RD-85, WR-77). Esc with a modifier does the
+ /// same, since the field gives up the keyboard on any Esc.
+ fn on_find_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+-    if matches!(ev.key, Key::Escape) && !ev.mods.logo {
++    if matches!(ev.key, Key::Escape) && !ev.mods.shift {
+         if !s.esc_takes_notice() {
+             s.close_find(tx);
+         }
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -271,9 +271,6 @@
+         // is the drawer's, as from a row (SB-92). Esc with Shift, Ctrl or Alt goes round again as
+         // Esc (`keys::esc_again`).
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx| {
+-            if crate::keys::esc_again(ev, tx) {
+-                return true;
+-            }
+             if ev.key == rune::Key::Enter
+                 && (ev.mods.cmd || ev.mods.ctrl)
+                 && !ev.mods.alt

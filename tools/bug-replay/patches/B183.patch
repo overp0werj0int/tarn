@@ -1,0 +1,146 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1428,7 +1428,6 @@
+         changed |= self.poll_board(t, tx);
+         changed |= self.poll_canvas(t, tx);
+         changed |= self.poll_canvas_views(t, tx);
+-        self.write_probe_state();
+         if self.want_editor_focus && self.laid_out.get() {
+             self.want_editor_focus = false;
+             if self.layers.is_empty() && tx.focused().is_none() {
+diff --git a/desktop/src/board_drag.rs b/desktop/src/board_drag.rs
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -413,16 +413,16 @@
+                         self.board_aim_card();
+                         tx.wake_after(Duration::from_millis(16));
+                     }
+-                    Hold::Held { what: Held::Card(cid), at, lean, sign, sign_x, vx, .. } if *cid == id => {
+-                        if !reduced {
+-                            let (new_sign, new_sign_x) = advance_sign(*sign, *sign_x, pt[0]);
+-                            if new_sign != *sign {
+-                                *sign = new_sign;
+-                                *lean = tilt_radians(new_sign, 0.0, *vx, false, false).0;
+-                            }
+-                            *sign_x = new_sign_x;
+-                        }
++                    Hold::Held { what: Held::Card(cid), at, lean, sign, poll_x, tick, .. } if *cid == id => {
++                        let dx = pt[0] - *poll_x;
++                        let dt = (now - *tick).max(1.0 / 240.0) as f32;
++                        let vx = dx / dt;
++                        let (new_lean, new_sign) = tilt_radians(*sign, dx, vx, reduced, false);
+                         *at = pt;
++                        *lean = new_lean;
++                        *sign = new_sign;
++                        *poll_x = pt[0];
++                        *tick = now;
+                         self.board_aim_card();
+                         tx.wake_after(Duration::from_millis(16));
+                     }
+@@ -940,16 +940,16 @@
+                         self.board_aim_column();
+                         tx.wake_after(Duration::from_millis(16));
+                     }
+-                    Hold::Held { what: Held::Column(cid), at, lean, sign, sign_x, vx, .. } if *cid == id => {
+-                        if !reduced {
+-                            let (new_sign, new_sign_x) = advance_sign(*sign, *sign_x, pt[0]);
+-                            if new_sign != *sign {
+-                                *sign = new_sign;
+-                                *lean = tilt_radians(new_sign, 0.0, *vx, false, true).0;
+-                            }
+-                            *sign_x = new_sign_x;
+-                        }
++                    Hold::Held { what: Held::Column(cid), at, lean, sign, poll_x, tick, .. } if *cid == id => {
++                        let dx = pt[0] - *poll_x;
++                        let dt = (now - *tick).max(1.0 / 240.0) as f32;
++                        let vx = dx / dt;
++                        let (new_lean, new_sign) = tilt_radians(*sign, dx, vx, reduced, true);
+                         *at = pt;
++                        *lean = new_lean;
++                        *sign = new_sign;
++                        *poll_x = pt[0];
++                        *tick = now;
+                         self.board_aim_column();
+                         tx.wake_after(Duration::from_millis(16));
+                     }
+@@ -1246,30 +1246,18 @@
+                 let dt = raw_dt.min(0.05) as f32;
+                 *tick = now;
+ 
+-                // 1. Poll-interval smoothed velocity and still-hand relaxation to 3 deg (BRD-015, B2).
++                // 1. Velocity relaxation when hand pauses (BRD-015).
++                let _ = (poll_x, vx);
+                 let reduced = crate::motion::reduced();
+-                if raw_dt > 1e-4 {
+-                    let dx = at[0] - *poll_x;
+-                    *poll_x = at[0];
+-                    let inst_vx = dx / raw_dt as f32;
+-                    let alpha = 1.0 - (-(raw_dt as f32) / 0.05).exp();
+-                    *vx += (inst_vx - *vx) * alpha;
+-                    if dx.abs() < 0.01 && vx.abs() < 1.0 {
+-                        *vx = 0.0;
+-                    }
+-                    let (target_lean, _) = tilt_radians(*sign, 0.0, *vx, reduced, what.is_column());
+-                    if (target_lean - *lean).abs() > 1e-4 {
+-                        *lean = target_lean;
+-                        changed = true;
+-                    }
+-                    if !reduced && vx.abs() > 0.0 {
+-                        keep_waking = true;
+-                    }
+-                } else if reduced {
+-                    let (target_lean, _) = tilt_radians(1.0, 0.0, 0.0, true, what.is_column());
+-                    if (target_lean - *lean).abs() > 1e-4 {
+-                        *lean = target_lean;
+-                        changed = true;
++                if !reduced {
++                    let rest = *sign * BASE_DEG.to_radians() * if what.is_column() { 0.5 } else { 1.0 };
++                    if (*lean - rest).abs() > 0.001 {
++                        if raw_dt > 0.08 {
++                            *lean = rest;
++                            changed = true;
++                        } else {
++                            keep_waking = true;
++                        }
+                     }
+                 }
+ 
+diff --git a/desktop/src/ui/board/drag.rs b/desktop/src/ui/board/drag.rs
+--- a/desktop/src/ui/board/drag.rs
++++ b/desktop/src/ui/board/drag.rs
+@@ -190,10 +190,9 @@
+             let h = t.find(id)?;
+             let ci = model.find_column(h)?;
+             let col_data = &model.columns[ci];
+-            let bw = 1.5;
+-            let pos = [at[0] - grab[0] - bw, at[1] - grab[1] - bw];
+-            let ox = ((grab[0] + bw) / (sz[0] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
+-            let oy = ((grab[1] + bw) / (sz[1] + 2.0 * bw).max(1.0)).clamp(0.0, 1.0);
++            let pos = [at[0] - grab[0], at[1] - grab[1]];
++            let ox = (grab[0] / sz[0].max(1.0)).clamp(0.0, 1.0);
++            let oy = (grab[1] / sz[1].max(1.0)).clamp(0.0, 1.0);
+             let mut lifted = lifted_column_el(rc, ci, model.columns.len(), col_data, sz, true)
+                 .origin(ox, oy)
+                 .rotate(lean)
+@@ -299,10 +298,9 @@
+         stack = stack.child(card);
+     }
+ 
+-    let scroll_y = rc.v.board().col_scroll.borrow().get(&id).copied().unwrap_or(0.0);
+     let mut frame = col()
+         .key(rc.key(&col_key(id)))
+-        .size(sz[0] + 2.0 * bw, sz[1] + 2.0 * bw)
++        .size(sz[0], sz[1])
+         .radius(radius::FIELD)
+         .fill(c.bg)
+         .clip_soft(0.0)
+@@ -310,7 +308,7 @@
+         .label(n.label.clone())
+         .focus_selected(true)
+         .child(header)
+-        .child(el().w_full().grow(1.0).min_h(0.0).clip_soft(0.0).child(stack.pin(Some(0.0), Some(-scroll_y), Some(0.0), None)));
++        .child(el().w_full().grow(1.0).min_h(0.0).clip_soft(0.0).child(stack));
+ 
+     if accent_border {
+         frame = frame.border(bw, c.accent).border_layout();

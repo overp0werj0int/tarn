@@ -1,0 +1,104 @@
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -203,7 +203,6 @@
+         self.unlocked.remove(rel);
+         self.purge_note_editors(rel);
+         if self.active.as_deref() == Some(rel) {
+-            self.drop_find();
+             self.unlock_error = None;
+             self.fields.remove("unlock-pass");
+             self.reveal.remove("unlock-pass");
+@@ -221,7 +220,6 @@
+         self.flush_notes();
+         self.unlocked.remove(&a);
+         self.purge_note_editors(&a);
+-        self.drop_find();
+         self.unlock_error = None;
+         self.fields.remove("unlock-pass");
+         self.reveal.remove("unlock-pass");
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1864,9 +1864,6 @@
+     }
+ 
+     pub fn copy_all(&mut self, tx: &mut Tx) {
+-        if self.active.is_none() || self.active_locked() {
+-            return;
+-        }
+         tx.copy(self.active_text().to_string());
+         self.toast("Copied the whole note", tx);
+     }
+@@ -2221,9 +2218,6 @@
+ 
+     /// Ctrl+F or `/` (RD-52): open the bar, or select its text when it is open.
+     pub fn open_find(&mut self, tx: &mut Tx) {
+-        if self.active.is_none() || self.active_locked() {
+-            return;
+-        }
+         // Find and a drawer never share the page.
+         self.close_layers(tx);
+         self.close_bloom_instant();
+@@ -2251,7 +2245,6 @@
+             self.close_find(tx);
+         } else if let Some(layout) = self.active_layout()
+             && layout.spec().supports_find
+-            && !(layout.is_file() && self.active_locked())
+         {
+             if matches!(layout, crate::layout::Layout::File(Mode::Source | Mode::Edit)) {
+                 self.writer_find(tx);
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -45,6 +45,7 @@
+     bar_toggle_in(p, Zone::Chrome, key, glyph, help, on, run)
+ }
+ 
++#[allow(dead_code)]
+ fn bar_button_disabled(p: &crate::theme::Pal, key: &str, glyph: &'static rune::Icon, help: &str) -> El {
+     IconButton::new(p, key, glyph, help)
+         .size(IconButtonSize::Sm)
+@@ -404,12 +405,8 @@
+     let mut has_section_1 = true;
+     match layout {
+         Layout::File(Mode::Preview) => {
+-            if s.active_locked() {
+-                r = r.child(bar_button_disabled(p, "copy-all", &COPY, "Unlock note to copy"));
+-            } else {
+-                let all = tip("Copy the whole note", "reader.copy-all");
+-                r = r.child(bar_button(p, "copy-all", &COPY, &all, act(|s, tx| s.copy_all(tx))));
+-            }
++            let all = tip("Copy the whole note", "reader.copy-all");
++            r = r.child(bar_button(p, "copy-all", &COPY, &all, act(|s, tx| s.copy_all(tx))));
+             let wide = s.wide();
+             let (glyph, name) = if wide { (&NARROW, "Use readable width") } else { (&WIDEN, "Use full width") };
+             let help = tip(name, "reader.toggle-wide");
+@@ -520,13 +517,11 @@
+     }
+ 
+     // 3. Global all-layout actions (right section: Find, Zen, Outline/Inspector).
+-    if spec.supports_find {
+-        if layout.is_file() && s.active_locked() {
+-            r = r.child(bar_button_disabled(p, "find", &SEARCH, "Unlock note to find"));
+-        } else if let Some(find_action) = layout.find_action() {
+-            let find = tip(spec.find_label, find_action);
+-            r = r.child(bar_toggle(p, "find", &SEARCH, &find, s.reader.find.open, act(|s, tx| s.toggle_find(tx))));
+-        }
++    if spec.supports_find
++        && let Some(find_action) = layout.find_action()
++    {
++        let find = tip(spec.find_label, find_action);
++        r = r.child(bar_toggle(p, "find", &SEARCH, &find, s.reader.find.open, act(|s, tx| s.toggle_find(tx))));
+     }
+     if spec.supports_zen {
+         let help = tip(crate::commands::zen_name(s), if zen && !s.is_canvas_tab() { "app.escape" } else { "app.focus-mode" });
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -880,9 +880,6 @@
+     /// outside the Find bar (WR-115); pressing Ctrl+F while already inside Find selects the
+     /// existing query for instant overwrite (`P-PAL-04`).
+     pub fn writer_find(&mut self, tx: &mut Tx) {
+-        if self.active.is_none() || self.active_locked() {
+-            return;
+-        }
+         let in_find = self.reader.find.open
+             && tx.focused().is_some_and(|k| k == "find-input" || k == "replace-input" || k.starts_with("find-"));
+         if !in_find {

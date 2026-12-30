@@ -1,0 +1,34 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1529,7 +1529,7 @@
+             return self.reveal_match(glide);
+         };
+         let (y0, y1) = (top - offset, top - offset + map.height(i));
+-        if !just_expanded && y0 >= 0.2 * vh && y1 <= 0.75 * vh && y1 <= vh - band {
++        if !just_expanded && y0 >= 0.2 * vh && y1 <= 0.75 * vh {
+             // Its line is not reported, so the next match is not held by it.
+             self.reader.reveal.find_line = None;
+             return;
+@@ -1546,7 +1546,8 @@
+         drop(map);
+         let roof = 0.0;
+         let line_h = crate::page::match_line_with_lead(self.b(), b, hit.pid, self.settings().line_height.preview_lead());
+-        let to = crate::reveal::match_to(vh, line_h, roof, band);
++        let _ = band;
++        let to = crate::reveal::match_to(vh, line_h, roof, 0.0);
+         let n = self.reader.reveal.begin_match(self.now.get(), false, true, line_h);
+         tx.scroll_key_to(format!("{}/{}", self.row_key(&doc, i), place_key(n)), to);
+     }
+@@ -1558,10 +1559,10 @@
+     }
+ 
+     /// Places the current match once its highlight lays out (`crate::reveal::Reveal`).
+-    pub(crate) fn place_match(&mut self, n: u32, rect: [f32; 4], view: [f32; 4], roof: f32, band: f32, tx: &mut Tx) {
++    pub(crate) fn place_match(&mut self, n: u32, rect: [f32; 4], view: [f32; 4], roof: f32, _band: f32, tx: &mut Tx) {
+         let scroll_offset = self.reader.scroll.get()[0];
+         let now = self.now.get();
+-        match self.reader.reveal.on_match_layout(n, rect, view, roof, band, scroll_offset, now) {
++        match self.reader.reveal.on_match_layout(n, rect, view, roof, 0.0, scroll_offset, now) {
+             crate::reveal::MatchAction::None => {}
+             crate::reveal::MatchAction::Glide(to) => {
+                 // The step asked for a glide, though the layout's report comes in a commit of its own.

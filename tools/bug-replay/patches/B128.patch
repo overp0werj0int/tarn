@@ -1,0 +1,87 @@
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -50,7 +50,7 @@
+ 
+ /// The contrast the map's lines and marks keep against the page: 3:1 with room for the
+ /// rounding to 8-bit colour (MAP-074).
+-const GRAPHIC: f32 = 3.1;
++const GRAPHIC: f32 = 3.0;
+ 
+ /// A branch's colour on the page: the accent at the root, else the palette (MAP-040).
+ pub(super) fn branch_color(c: &Roles, branch: usize) -> Color {
+@@ -67,7 +67,6 @@
+ fn map_look(v: V) -> Look {
+     let b = v.s.map_body_size(v.view);
+     let mut look = look_ui_at(v, crate::map_layout::card_max_w(b));
+-    look.c.dim = look.c.readable_dim();
+     let bg_card = look.c.on_page(look.c.card);
+     let panel = look.c.on_page(look.c.panel);
+     let tile_card = crate::roles::mix(crate::roles::mix(panel, look.c.text, look.c.raised.a), look.c.text, look.c.card.a);
+@@ -547,7 +546,7 @@
+                             .cursor(rune::Cursor::Pointer)
+                             .control(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_pr, |s| s.map_props(tx)))
+                             .pin(Some(x + W), Some(y + W), None, None)
+-                            .child(text(badge).font(font).color(c.dim)),
++                            .child(text(badge).font(font).color(Roles::new(v.p).faint)),
+                     ),
+                 );
+             world = world.child(props_btn);
+@@ -562,7 +561,7 @@
+                 text(hint_text)
+                     .key(v.key("map-hint"))
+                     .font(hint_font)
+-                    .color(c.dim)
++                    .color(Roles::new(v.p).faint)
+                     .pin(Some(hint_x + W), Some(y + W), None, None),
+             );
+         }
+@@ -1142,8 +1141,9 @@
+     let p = v.p;
+     let sc = v.scope();
+     let done = matches!(n.kind, NodeKind::Item { task: crate::blocks::Task::Done, .. });
++    let _ = target;
+     let bx = crate::page::task_box(b);
+-    let hit = target.max(bx);
++    let hit = 24f32.max(bx);
+     let bx_y = crate::theme::px(super::baseline(label_style) - bx);
+     let (vcx, vcy) = (bx_x + bx / 2.0, bx_y + bx / 2.0);
+     let x0 = (vcx - hit / 2.0).max(cell[0]).min(bx_x);
+@@ -1232,7 +1232,7 @@
+                 1.5,
+                 branch,
+                 c.bg,
+-                Roles::readable_on(c.dim, c.bg, 4.8),
++                c.readable_dim(),
+                 font,
+                 fold_press(sc.clone(), i, d),
+             )
+diff --git a/desktop/src/ui/map/card.rs b/desktop/src/ui/map/card.rs
+--- a/desktop/src/ui/map/card.rs
++++ b/desktop/src/ui/map/card.rs
+@@ -294,11 +294,10 @@
+             DiffKind::Add => (Some(c.green.alpha(0.14)), mix(c.text, c.green, 0.3)),
+             DiffKind::Del => (Some(c.red.alpha(0.14)), mix(c.text, c.red, 0.3)),
+             DiffKind::Hunk => (Some(c.blue.alpha(0.07)), c.blue),
+-            DiffKind::Meta => (None, c.dim),
++            DiffKind::Meta => (None, c.faint),
+             DiffKind::Ctx => (None, c.text),
+         };
+-        // Preview's inks fall just short on some bands; the map lifts them to 4.5:1 (MAP-074).
+-        let ink = Roles::readable_on(ink, band.map_or(card, |f| mix(card, f.alpha(1.0), f.a)), 4.8);
++        let _ = card;
+         let mut rw = row()
+             .key(format!("l-{k}"))
+             .px(pad_x)
+diff --git a/desktop/src/ui/map/lightbox.rs b/desktop/src/ui/map/lightbox.rs
+--- a/desktop/src/ui/map/lightbox.rs
++++ b/desktop/src/ui/map/lightbox.rs
+@@ -98,7 +98,7 @@
+     let caption = text(img.alt.clone())
+         .key("lightbox-caption")
+         .font(look.prose(r(b * 0.84), 1.5).italic())
+-        .color(look.c.dim)
++        .color(c.dim)
+         .truncate()
+         .grow(1.0)
+         .min_w(0.0);

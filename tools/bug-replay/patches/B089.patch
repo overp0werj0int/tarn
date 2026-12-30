@@ -1,0 +1,36 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1569,6 +1569,12 @@
+                 tx.scroll_to(SCROLL, 0.0, to);
+             }
+             crate::reveal::MatchAction::Jump(to) => tx.scroll_to_instant(SCROLL, 0.0, to),
++            crate::reveal::MatchAction::Center { glide } => {
++                if glide {
++                    tx.animated();
++                }
++                tx.scroll_center(FIND_CUR);
++            }
+         }
+     }
+ 
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -121,6 +121,7 @@
+     None,
+     Glide(f32),
+     Jump(f32),
++    Center { glide: bool },
+ }
+ 
+ /// Where a find match `h` tall goes (its top below the view's top) in a view `vh` tall whose top
+@@ -463,6 +464,10 @@
+                     self.place = None;
+                     return MatchAction::None;
+                 }
++                if band <= 0.0 || room - roof < h {
++                    self.place = None;
++                    return MatchAction::Center { glide: p.glide };
++                }
+                 let to = match_to(vh, h, roof, band);
+                 p.to = Some(to);
+                 self.place = Some(p);

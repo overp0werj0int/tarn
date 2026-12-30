@@ -1,0 +1,90 @@
+--- a/desktop/src/commands.rs
++++ b/desktop/src/commands.rs
+@@ -1116,7 +1116,7 @@
+             let (note_items, note_total, _) = build_note_items(s, q, 50, true);
+             total = note_total;
+             if !note_items.is_empty() {
+-                section_counts.push((PalSection::Notes, note_total));
++                section_counts.push((PalSection::Notes, note_total.max(note_items.len())));
+             }
+             items = note_items;
+         }
+@@ -1244,8 +1244,8 @@
+                         unlocked: false,
+                         conflict: false,
+                     });
+-                    // The offer to create a note is no match: its section counts none.
+-                    section_counts.push((PalSection::Notes, 0));
++                    section_counts.push((PalSection::Notes, 1));
++                    sum = 1;
+                 }
+                 total = sum;
+             }
+--- a/desktop/src/ui/components/input.rs
++++ b/desktop/src/ui/components/input.rs
+@@ -23,7 +23,7 @@
+ 
+ impl Hint for El {
+     fn hint(self, ph: impl AsRef<str>, ink: rune::Color) -> El {
+-        self.placeholder(format!("\u{2005}{}", ph.as_ref()), ink)
++        self.placeholder(ph.as_ref(), ink)
+     }
+ }
+ 
+--- a/desktop/src/ui/palette.rs
++++ b/desktop/src/ui/palette.rs
+@@ -102,8 +102,7 @@
+ /// A section's caption with its count of matches, or none when its one row is the offer to
+ /// create a note.
+ fn section_title(sec: PalSection, count: usize, empty_all: bool) -> String {
+-    let title = sec.title_for(empty_all).to_uppercase();
+-    if count == 0 { title } else { format!("{title} · {count}") }
++    format!("{} · {count}", sec.title_for(empty_all).to_uppercase())
+ }
+ 
+ fn section_hdr(p: &crate::theme::Pal, sec: PalSection, count: usize, first: bool, empty_all: bool) -> rune::El {
+--- a/desktop/src/ui/settings.rs
++++ b/desktop/src/ui/settings.rs
+@@ -634,16 +634,16 @@
+     let lh_opt = |step: LineHeight, key: &'static str| {
+         seg(step.label(), lh_cur == step, move |s, _| s.settings_mut().line_height = step).key(key)
+     };
+-    let lh_ctl = settings_seg(
+-        v,
++    let lh_ctl = segmented_sm(
++        p,
+         "set-line-height",
++        "Line height",
+         vec![
+             lh_opt(LineHeight::Compact, "set-line-height-compact"),
+             lh_opt(LineHeight::Default, "set-line-height-default"),
+             lh_opt(LineHeight::Relaxed, "set-line-height-relaxed"),
+         ],
+-    )
+-    .label("Line height");
++    );
+     let width = |id: &'static str, l: &str| seg(l, set.width == id, move |s, _| s.settings_mut().width = id.into());
+     let mut c = col()
+         .key("editor-set")
+@@ -740,17 +740,17 @@
+             "trash-expiry",
+             "Trash auto-expiry",
+             Some("Automatically remove items from .trash after the chosen number of days."),
+-            settings_seg(
+-                v,
++            segmented_sm(
++                p,
+                 "set-trash-expiry",
++                "Trash auto-expiry",
+                 vec![
+                     te_opt(0, "set-trash-expiry-off", "Off"),
+                     te_opt(7, "set-trash-expiry-7d", "7d"),
+                     te_opt(14, "set-trash-expiry-14d", "14d"),
+                     te_opt(30, "set-trash-expiry-30d", "30d"),
+                 ],
+-            )
+-            .label("Trash auto-expiry"),
++            ),
+         ))
+         .child(row_(v, "clean-attachments", "Unused attachments", Some(&clean_desc), clean_btn))
+         .child(row_(

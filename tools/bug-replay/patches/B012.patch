@@ -1,0 +1,20 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2305,6 +2305,9 @@
+     /// Keeps the shown note's editor, unlocked text and map while another note shows in Note
+     /// mode.
+     fn park(&mut self) {
++        return;
++        #[allow(unreachable_code)]
++        {
+         self.map_settle();
+         let Some(file) = self.note_path() else { return };
+         let Some(rel) = self.active.clone() else { return };
+@@ -2316,6 +2319,7 @@
+             self.outline_collapsed.remove(&rel),
+         );
+         self.parked.insert(file, Parked { text, edit, unlocked, map, outline_collapsed });
++        }
+     }
+ 
+     /// Starts the app in Note mode on `file`, in zen; leaving zen shows the page with the

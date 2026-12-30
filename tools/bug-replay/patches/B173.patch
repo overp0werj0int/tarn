@@ -1,0 +1,44 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1409,7 +1409,6 @@
+         changed |= self.sync_mcp_http(tx);
+         changed |= self.check_link_click(tx);
+         changed |= self.poll_lock(t, tx);
+-        changed |= self.poll_map_paste(t, tx);
+         changed |= self.poll_auto_lock(t, tx);
+         changed |= self.poll_trash(tx);
+         changed |= self.poll_attachments(tx);
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2804,10 +2804,7 @@
+         if !self.map_editable() || self.map.inline.is_some() {
+             return;
+         }
+-        self.map.pending_paste = Some(self.now.get());
+-        tx.wake_after(Duration::from_millis(60));
+         tx.read_clipboard(|s: &mut App, content, tx| {
+-            s.map.pending_paste = None;
+             if !s.paste_content(content, tx) {
+                 let text = content.text();
+                 if !text.trim().is_empty() {
+diff --git a/desktop/src/ui/components/diff_view.rs b/desktop/src/ui/components/diff_view.rs
+--- a/desktop/src/ui/components/diff_view.rs
++++ b/desktop/src/ui/components/diff_view.rs
+@@ -213,11 +213,12 @@
+             body = body.child(rw);
+         }
+ 
+-        let scroller = if let Some(mh) = self.max_body_h {
++        let scroller = if self.max_body_h.is_some() {
+             col()
+                 .key("scroll")
+-                .w_full()
+-                .max_h(mh)
++                .grow(1.0)
++                .min_h(0.0)
++                .w_full()
+                 .scroll(ScrollSpec { stick_bottom: false })
+                 .child(body)
+         } else {

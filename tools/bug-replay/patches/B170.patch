@@ -1,0 +1,99 @@
+diff --git a/desktop/src/mcp.rs b/desktop/src/mcp.rs
+--- a/desktop/src/mcp.rs
++++ b/desktop/src/mcp.rs
+@@ -352,9 +352,6 @@
+         "read_note" => {
+             return match read_single_note(ctx, arg(a, "path")) {
+                 Ok((p, content)) => {
+-                    if crate::lock::is_locked(&content) {
+-                        return fail("Note is password-locked and cannot be read or modified via MCP");
+-                    }
+                     let rev = crate::vault::content_rev(&content);
+                     if let Some(sel) = section_arg(a) {
+                         let sec = match resolve_section_or_err(&p, &content, &rev, sel) {
+@@ -410,9 +407,6 @@
+             };
+             return match read_single_note(ctx, arg(a, "path")) {
+                 Ok((p, old)) => {
+-                    if crate::lock::is_locked(&old) {
+-                        return fail("Note is password-locked and cannot be read or modified via MCP");
+-                    }
+                     let old_rev = match check_expect_rev(a, &p, &old) {
+                         Ok(r) => r,
+                         Err(err) => return err,
+@@ -470,14 +464,13 @@
+         "delete_note" => {
+             return match read_single_note(ctx, arg(a, "path")) {
+                 Ok((p, content)) => {
+-                    if crate::lock::is_locked(&content) {
+-                        return fail("Note is password-locked and cannot be deleted via MCP");
+-                    }
+                     let rev = match check_expect_rev(a, &p, &content) {
+                         Ok(r) => r,
+                         Err(err) => return err,
+                     };
+-                    crate::vault::trash_file(&ctx.root, &p).map_or_else(
++                    let trash = ctx.root.join(".trash");
++                    let dst = trash.join(p.replace('/', " - "));
++                    std::fs::create_dir_all(&trash).and_then(|_| std::fs::rename(ctx.root.join(&p), dst)).map_or_else(
+                         |e| fail(e.to_string()),
+                         |_| text_structured(format!("Moved {p} to the folder's .trash"), json!({ "path": p, "deleted": true, "rev": rev })),
+                     )
+@@ -578,9 +571,6 @@
+                     let mut final_text = files[&p].clone();
+                     if ctx.update_links {
+                         for (q, t) in &files {
+-                            if crate::lock::is_locked(t) {
+-                                continue;
+-                            }
+                             let target = if *q == p { np.clone() } else { q.clone() };
+                             let nt = md::rewrite_links_for_rename_in_note(
+                                 t,
+diff --git a/desktop/src/ui/editor.rs b/desktop/src/ui/editor.rs
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -288,23 +288,7 @@
+             ));
+         ("Sync conflict", msg, buttons)
+     } else {
+-        let copies = v.s.conflict_copies_for(active);
+-        if copies.is_empty() {
+-            return None;
+-        }
+-        let first_copy = copies[0].0.clone();
+-        let msg = if copies.len() == 1 {
+-            format!("Sync conflict copy from {} available", copies[0].1)
+-        } else {
+-            format!("{} sync conflict copies available", copies.len())
+-        };
+-        let buttons = row().gap(6.0).center_y().flex_wrap().child(act_btn(
+-            "conflict-open-conflict",
+-            "Open conflict",
+-            super::components::ButtonVariant::AccentOutline,
+-            Box::new(move |s, tx| s.open_file(&first_copy, None, tx)),
+-        ));
+-        ("Sync conflict", msg, buttons)
++        return None;
+     };
+     let narrow = doc_width(v) < 860.0;
+     let banner = if narrow {
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -5075,13 +5075,10 @@
+         }
+         self.flush_notes();
+         self.open_file(orig, None, tx);
++        let _ = prev_orig;
+         self.delete_path(conflict_rel);
+-        if let Some(d) = &mut self.deleted {
+-            d.custom_msg = Some(format!("Kept version in {}", md::base(orig)));
+-            d.overwrite = Some((orig.to_string(), prev_orig.clone()));
+-            // On Undo, stay on `orig` if it existed before, otherwise reopen the conflict copy.
+-            d.active = if prev_orig.is_some() { Some(orig.to_string()) } else { Some(conflict_rel.to_string()) };
+-        }
++        self.deleted = None;
++        self.toast(&format!("Kept version in {}", md::base(orig)), tx);
+     }
+ 
+     /// Resolves an external-change conflict on `rel` by writing Tarn's local version over disk.

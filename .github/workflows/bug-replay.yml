@@ -1,0 +1,71 @@
+# Nightly bug-replay guard: reintroduces every historical caught bug from
+# `tools/bug-replay/manifest.json` one at a time in an isolated worktree and
+# fails the build if any check stops catching its bug.
+name: Nightly Bug Replay
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Optional comma-separated bug IDs (blank runs full corpus)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Linux build and headless GPU packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxkbcommon-dev libwayland-dev libdbus-1-dev pkg-config \
+            libvulkan1 mesa-vulkan-drivers
+
+      - name: Install Cranelift nightly toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-17 --profile minimal -c rustc-codegen-cranelift-preview
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+          prefix-key: bug-replay-fast
+          cache-directories: |
+            /tmp/tarn-replay-target
+
+      - name: Run historical bug replay
+        env:
+          WGPU_BACKEND: vulkan
+        run: |
+          mkdir -p /tmp/tarn-replay-target
+          if [ -n "${{ github.event.inputs.ids }}" ]; then
+            if [ "${{ matrix.shard }}" != "1/4" ]; then
+              echo "Skipping shard ${{ matrix.shard }} for targeted --ids run"
+              exit 0
+            fi
+            python3 tools/bug-replay/replay.py \
+              --ci \
+              --target /tmp/tarn-replay-target \
+              --ids "${{ github.event.inputs.ids }}"
+          else
+            python3 tools/bug-replay/replay.py \
+              --ci \
+              --target /tmp/tarn-replay-target \
+              --shard "${{ matrix.shard }}"
+          fi

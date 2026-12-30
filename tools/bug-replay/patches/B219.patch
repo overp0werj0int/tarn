@@ -1,0 +1,14 @@
+--- a/desktop/src/images.rs
++++ b/desktop/src/images.rs
+@@ -100,9 +100,9 @@
+         Some(image)
+     }
+ 
+-    /// An image's size in pixels: decoded, or while it decodes, what its file's header says.
++    /// An image's size in pixels once decoded (none while decoding).
+     pub fn size(&self, image: &rune::Image) -> Option<[u32; 2]> {
+-        image.size().or_else(|| self.heads.borrow().get(&image.id()).copied()).filter(|[w, h]| *w > 0 && *h > 0)
++        image.size().filter(|[w, h]| *w > 0 && *h > 0)
+     }
+ 
+     /// An attachment thumbnail decoded asynchronously at gallery tile resolution (`320 pt` max),

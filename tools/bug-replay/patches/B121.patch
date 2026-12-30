@@ -1,0 +1,16 @@
+diff --git a/crates/tarn-core/src/map.rs b/crates/tarn-core/src/map.rs
+--- a/crates/tarn-core/src/map.rs
++++ b/crates/tarn-core/src/map.rs
+@@ -178,11 +178,7 @@
+     pub fn at_line(&self, line: usize) -> usize {
+         let own = self.nodes.iter().rposition(|n| n.own.contains(&line));
+         let span = || self.nodes.iter().rposition(|n| n.span.contains(&line) && !matches!(n.kind, NodeKind::Footnotes));
+-        let above = || {
+-            let starts = self.nodes.iter().enumerate().filter(|(_, n)| !n.own.is_empty() && n.own.start <= line);
+-            starts.max_by_key(|(_, n)| n.own.start).map(|(i, _)| i)
+-        };
+-        own.or_else(span).or_else(above).unwrap_or(ROOT)
++        own.or_else(span).unwrap_or(ROOT)
+     }
+ 
+     /// The folds a note opens with: front matter's `initialExpandLevel`, `markmap:` directives

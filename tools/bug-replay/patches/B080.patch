@@ -1,0 +1,16 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -515,9 +515,10 @@
+         // (WR-86, WR-87). Below it: half the view in the writer (WR-86), the reader's room
+         // (PAGE-29), and at least the toast band's height, given back a little each frame (RD-104).
+         let pad_t = if focus { v.vh * 0.16 } else if bar { toolbar_top(v) } else { crate::page::TOP_ROOM };
+-        let pad_b = if reader || writer || wysiwym {
+-            let band = super::reader::band_h(v).unwrap_or(0.0).max(s.reader.reveal.room);
+-            crate::page::end_room(writer || wysiwym, v.vh, band)
++        let pad_b = if reader {
++            crate::page::bottom_room(v.vh)
++        } else if writer || wysiwym {
++            v.vh * 0.5
+         } else if focus {
+             v.vh * 0.48
+         } else {

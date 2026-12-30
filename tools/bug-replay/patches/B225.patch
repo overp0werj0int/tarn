@@ -1,0 +1,41 @@
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2855,14 +2855,9 @@
+ /// The add toolbar's box `[x, y, w, h]` by new node `i`'s glass `[x, y, w, h]`, both in map
+ /// points, `k` map points to a point on screen (MAP-087). It sits `KIND_BAR_GAP` above the glass,
+ /// or as far under it when another node lies in that band, so the row above stays in view.
+-pub fn kind_bar_box(l: &Laid, i: usize, [x, y, _, h]: [f32; 4], k: f32) -> [f32; 4] {
++pub fn kind_bar_box(_l: &Laid, _i: usize, [x, y, _, _h]: [f32; 4], k: f32) -> [f32; 4] {
+     let (bw, bh, gap) = (KIND_BAR_W * k, KIND_BAR_H * k, KIND_BAR_GAP * k);
+-    let top = y - gap - bh;
+-    let taken = l.shown.iter().filter(|&&j| j != i).filter_map(|&j| l.at[j]).any(|p| {
+-        let [x0, y0, x1, y1] = p.rect();
+-        x0 < x + bw && x < x1 && y0 < top + bh && top < y1
+-    });
+-    if taken { [x, y + h + gap, bw, bh] } else { [x, top, bw, bh] }
++    [x, y - gap - bh, bw, bh]
+ }
+ 
+ /// What a new node is placed by: Tab, Enter, Shift+Enter (MAP-021, MAP-023).
+--- a/desktop/src/ui/components/mini_bar.rs
++++ b/desktop/src/ui/components/mini_bar.rs
+@@ -46,7 +46,7 @@
+ /// HUD): the opaque page background, unified `Elevation::Toolbar` hairline border and soft shadow
+ /// scaled by `k`.
+ pub fn toolbar_surface(e: El, p: &Pal, k: f32) -> El {
+-    Elevation::Toolbar.frame(e.fill(p.bg), p, k)
++    Elevation::Toolbar.frame(e.fill(p.bg.alpha(0.94)), p, k)
+ }
+ 
+ /// Shared primary 40 pt toolbar row (without surface backing, for bars whose backing reveals on
+--- a/desktop/src/ui/components/tooltip.rs
++++ b/desktop/src/ui/components/tooltip.rs
+@@ -12,7 +12,7 @@
+ pub fn tooltip_look(p: &Pal) -> rune::HelpLook {
+     let (bw, bc) = Elevation::Toolbar.border_spec(p);
+     rune::HelpLook::system(p.dark)
+-        .fill(p.bg)
++        .fill(p.bg.alpha(0.94))
+         .ink(p.ink)
+         .ring(bw, bc)
+         .radius(radius::CONTROL)

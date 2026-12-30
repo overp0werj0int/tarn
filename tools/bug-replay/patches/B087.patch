@@ -1,0 +1,141 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1526,7 +1526,7 @@
+         let map = self.reader.map.borrow();
+         let Some(top) = map.block_top(i).filter(|_| map.covers(doc.blocks.len())) else {
+             drop(map);
+-            return self.reveal_match(glide);
++            return self.reveal_match(glide, tx);
+         };
+         let (y0, y1) = (top - offset, top - offset + map.height(i));
+         if !just_expanded && y0 >= 0.2 * vh && y1 <= 0.75 * vh && y1 <= vh - band {
+@@ -1536,7 +1536,7 @@
+         }
+         if top > offset - vh && top < offset + 2.0 * vh {
+             drop(map);
+-            return self.reveal_match(glide);
++            return self.reveal_match(glide, tx);
+         }
+         // Rune's anchor goes where the list's estimates put the row, which mounts it, and places
+         // the match's highlight again from its layout before the frame draws, centred by the
+@@ -1553,8 +1553,13 @@
+ 
+     /// Brings the current match into view once it has laid out (`App::place_match`). Nothing
+     /// scrolls before then, so the page makes one move, to one place.
+-    pub(crate) fn reveal_match(&mut self, glide: bool) {
+-        self.reader.reveal.begin_match(self.now.get(), glide, false, 0.0);
++    pub(crate) fn reveal_match(&mut self, _glide: bool, tx: &mut Tx) {
++        tx.scroll_center(FIND_CUR);
++        let band = self.foot_shows() && self.reader.reveal.band > 0.0;
++        self.reader.reveal.place = None;
++        if band {
++            self.reader.reveal.begin_match(self.now.get(), true, false, 0.0);
++        }
+     }
+ 
+     /// Places the current match once its highlight lays out (`crate::reveal::Reveal`).
+@@ -2452,7 +2457,7 @@
+             return;
+         }
+         if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
+-            self.source_found();
++            self.source_found(tx);
+         } else {
+             self.reader.find.cur = self.find_start().1;
+             self.show_match(false, tx);
+@@ -2486,7 +2491,7 @@
+             self.reader.find.searched = self.reader.find.q.text.clone();
+             self.reader.find.due = None;
+             self.sync_find_err_slot(had_err, tx);
+-            return self.source_found();
++            return self.source_found(tx);
+         }
+         if self.reader.find.q.text.is_empty() {
+             self.reader.find.searched.clear();
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -439,7 +439,7 @@
+             return MatchAction::None;
+         }
+         let (y, vh) = (y - view[1], view[3]);
+-        let line = self.find_line.replace(y);
++        let _line = self.find_line.replace(y);
+         if p.anchored {
+             self.place = None;
+             // When `page::match_line` predicted the highlight's height, Rune's anchor landed
+@@ -457,12 +457,7 @@
+         let to = match p.to {
+             Some(to) => to,
+             None => {
+-                let shown = y - scroll_offset;
+-                let room = vh - band;
+-                if line.is_some_and(|l| (l - y).abs() < 0.5) && shown >= roof && shown + h <= room {
+-                    self.place = None;
+-                    return MatchAction::None;
+-                }
++                let _ = (scroll_offset, roof);
+                 let to = match_to(vh, h, roof, band);
+                 p.to = Some(to);
+                 self.place = Some(p);
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -907,12 +907,12 @@
+         self.open_find(tx);
+         self.reader.find.searched = self.reader.find.q.text.clone();
+         if self.find_query().is_some() {
+-            self.source_found();
++            self.source_found(tx);
+         }
+     }
+ 
+     /// The query changed: the first match at or after the editor's selection (WR-117).
+-    pub fn source_found(&mut self) {
++    pub fn source_found(&mut self, tx: &mut Tx) {
+         let m = self.source_matches();
+         let from = if self.mode == Mode::Edit {
+             self.wysiwym_caret_global().map_or(0, |(a, f)| a.min(f))
+@@ -920,7 +920,7 @@
+             self.cur_edit_opt().map_or(0, |e| e.anchor.min(e.focus))
+         };
+         self.reader.find.cur = m.iter().position(|r| r.start >= from).unwrap_or(0);
+-        self.select_match(&m, false);
++        self.select_match(&m, false, tx);
+     }
+ 
+     /// Ctrl+G, F3 and Shift+F3, or Enter in the bar (WR-119, WR-120).
+@@ -939,12 +939,12 @@
+         let n = m.len();
+         let cur = self.reader.find.cur.min(n - 1);
+         self.reader.find.cur = if forward { (cur + 1) % n } else { (cur + n - 1) % n };
+-        self.select_match(&m, true);
++        self.select_match(&m, true, tx);
+     }
+ 
+     /// Selects the current match in the editor and brings it into view (WR-118), above the
+     /// toast's band while one shows (RD-104): a step glides, a search as you type jumps.
+-    fn select_match(&mut self, m: &[Range<usize>], glide: bool) {
++    fn select_match(&mut self, m: &[Range<usize>], glide: bool, tx: &mut Tx) {
+         let Some(r) = m.get(self.reader.find.cur).cloned() else { return };
+         if self.mode == Mode::Edit {
+             self.wysiwym_commit_active();
+@@ -978,7 +978,7 @@
+             e.set_selection(r.start, r.end);
+             e.break_history_group();
+         }
+-        self.reveal_match(glide);
++        self.reveal_match(glide, tx);
+     }
+ 
+     // ---------- Find & Replace in Source & Edit (`Ctrl+H`) ----------
+@@ -1078,9 +1078,8 @@
+             self.reader.find.cur = 0;
+         } else {
+             self.reader.find.cur = m2.iter().position(|x| x.start >= after).unwrap_or(0);
+-            self.select_match(&m2, true);
+-        }
+-        let _ = tx;
++            self.select_match(&m2, true, tx);
++        }
+     }
+ 
+     /// Replaces every Find match in the active Source/Edit note in a single undo group.

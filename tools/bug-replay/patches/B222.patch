@@ -1,0 +1,53 @@
+--- a/desktop/src/ui/components/badge.rs
++++ b/desktop/src/ui/components/badge.rs
+@@ -246,12 +246,12 @@
+         } else {
+             tag_hue_color(&c, clean, pill_bg)
+         };
+-        let ink = if self.find_match {
+-            Roles::readable_on(c.strong, pill_bg, 4.8)
++        let (fill, ink) = if self.find_match {
++            (fill, Roles::readable_on(c.strong, pill_bg, 4.8))
+         } else if self.dimmed {
+-            Roles::readable_on(c.faint, pill_bg, 4.5)
++            (p.soft, p.acc)
+         } else {
+-            Roles::readable_on(c.dim, pill_bg, 4.8)
++            (p.soft, p.acc)
+         };
+         (fill, ink, dot_col, border_col, border_w)
+     }
+@@ -262,21 +262,22 @@
+     /// 4.5:1 once drawn in 8-bit colour.
+     fn colors(&self) -> (Color, Color) {
+         let p = self.p;
+-        let wash = |col: Color| crate::roles::mix(p.bg, col, if p.dark { 0.14 } else { 0.12 });
+-        let (fill, col) = match self.tone {
++        match self.tone {
+             TagTone::Tag => {
+                 let (fill, ink, ..) = self.tag_pill_colors();
+-                return (fill, ink);
+-            }
++                (fill, ink)
++            }
++            TagTone::Accent => (p.soft, p.acc),
+             TagTone::Neutral => {
+                 let c = Roles::panel(p);
+-                return (c.hover, c.dim);
+-            }
+-            TagTone::Accent if !p.dark => (p.soft, p.acc),
+-            TagTone::Accent => (wash(p.acc), p.acc),
+-            TagTone::Tinted(col) => (wash(col), col),
+-        };
+-        (fill, Roles::readable_on(col, fill, 4.8))
++                (c.hover, c.dim)
++            }
++            TagTone::Tinted(col) => {
++                let fill = crate::roles::mix(p.bg, col, if p.dark { 0.20 } else { 0.12 });
++                let ink = Roles::readable_on(col, fill, 4.5);
++                (fill, ink)
++            }
++        }
+     }
+ 
+     /// The chip as a run inside a line of text, where it has to wrap with the words around it

@@ -1,0 +1,133 @@
+diff --git a/crates/tarn-core/src/blocks.rs b/crates/tarn-core/src/blocks.rs
+--- a/crates/tarn-core/src/blocks.rs
++++ b/crates/tarn-core/src/blocks.rs
+@@ -2153,10 +2153,7 @@
+     for b in blocks {
+         let mut h = std::collections::hash_map::DefaultHasher::new();
+         let (a, z) = (b.lines.start.min(lines.len()), b.lines.end.min(lines.len()));
+-        (z - a).hash(&mut h);
+-        for &ln in &lines[a..z] {
+-            hash_block_line(ln, &mut h);
+-        }
++        lines[a..z].hash(&mut h);
+         std::mem::discriminant(&b.kind).hash(&mut h);
+         let hash = h.finish();
+         let n = seen.entry(hash).or_insert(0);
+diff --git a/desktop/src/reader.rs b/desktop/src/reader.rs
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -925,26 +925,9 @@
+ 
+     /// The row of outline `m` current at scroll `now` (`[offset, max, vh, _]`): the last heading
+     /// whose top is at or above `scan_y`.
+-    pub fn head_row(&self, m: &Marks, [offset, max, vh, _]: [f32; 4]) -> Option<usize> {
+-        let y = if self.reading {
+-            Self::scan_y(offset, max, vh)
+-        } else if self.writing {
+-            let [fy, fh] = self.field;
+-            if fh <= 0.0 || self.lines == 0 {
+-                return m.first_row;
+-            }
+-            let top = fy - self.content_y;
+-            let end = (top + fh - vh).clamp(0.0, max.max(0.0));
+-            if end > 0.5 && offset >= end - 1.0 {
+-                top + fh
+-            } else {
+-                let eff_max = if end > 0.5 { end } else { max };
+-                Self::scan_y(offset.min(eff_max), eff_max, vh)
+-            }
+-        } else {
+-            return m.first_row;
+-        };
+-        m.heads.iter().rev().find(|(k, _)| self.heading_y(*k).is_some_and(|t| t <= y)).map_or(m.first_row, |(_, row)| *row)
++    pub fn head_row(&self, m: &Marks, [offset, _max, _vh, _]: [f32; 4]) -> Option<usize> {
++        let y = offset + 100.0;
++        m.heads.iter().rev().find(|(k, _)| self.block_top(*k).is_some_and(|t| t <= y)).map_or(m.first_row, |(_, row)| *row)
+     }
+ 
+     /// The row of outline `m` current at source `line` (when `m.heads` stores `(h.line, row)`).
+@@ -954,17 +937,11 @@
+ 
+     /// The outline highlight and the reading progress line (RD-38) at the scroll `now`
+     /// ([offset, max, height, width]), without a view run (VER-32).
+-    pub fn follow(&mut self, now: [f32; 4], by_hand: bool, bar: &Live<[f32; 4]>) {
++    pub fn follow(&mut self, now: [f32; 4], _by_hand: bool, bar: &Live<[f32; 4]>) {
+         let k = if self.reading {
+             self.mark(now);
+             self.progress(now)
+         } else {
+-            if self.writing && (by_hand || !self.source_from_caret) {
+-                if by_hand {
+-                    self.source_from_caret = false;
+-                }
+-                self.mark(now);
+-            }
+             self.source_progress(now)
+         };
+         bar.set([0.0, 0.0, now[3] * k.clamp(0.0, 1.0), 2.0]);
+diff --git a/desktop/src/ui/sheet.rs b/desktop/src/ui/sheet.rs
+--- a/desktop/src/ui/sheet.rs
++++ b/desktop/src/ui/sheet.rs
+@@ -83,7 +83,6 @@
+         .max_h(limit)
+         .scroll(ScrollSpec { stick_bottom: false })
+         .scroll_fade(ScrollFade::strength(FADE).full_at(0.5).linear())
+-        .scroll_margin(FADE)
+         .on_scroll_offset(move |at| {
+             let (by_hand, _, t) = rune::scroll_watch_state();
+             let mut st = scroll_state.get();
+diff --git a/desktop/src/ui/sidebar/mod.rs b/desktop/src/ui/sidebar/mod.rs
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -292,16 +292,12 @@
+                 (rune::Key::Escape, _, _) if s.search_escape(tx) => {}
+                 (rune::Key::Escape, _, _) if s.layer().is_none() => s.leave_search(tx),
+                 (rune::Key::Down, Some(k), _) => {
+-                    s.res_focus = Some(k.clone());
+                     s.query.focused = false;
+                     tx.focus(k.clone(), true);
+-                    tx.scroll_into_view(k.clone());
+                 }
+                 (rune::Key::Up, _, Some(k)) => {
+-                    s.res_focus = Some(k.clone());
+                     s.query.focused = false;
+                     tx.focus(k.clone(), true);
+-                    tx.scroll_into_view(k.clone());
+                 }
+                 (rune::Key::Enter, Some(k), _) => s.choose_result(k, tx),
+                 (rune::Key::Enter, None, _) => {}
+diff --git a/desktop/src/ui/sidebar/results.rs b/desktop/src/ui/sidebar/results.rs
+--- a/desktop/src/ui/sidebar/results.rs
++++ b/desktop/src/ui/sidebar/results.rs
+@@ -152,29 +152,14 @@
+         if ev.mods != rune::Mods::default() {
+             return false;
+         }
+-        let go = |s: &mut App, tx: &mut rune::Tx, target: usize| {
+-            if let Some(next) = keys.get(target) {
+-                s.res_focus = Some(next.clone());
+-                tx.focus(next.clone(), true);
+-                tx.scroll_into_view(next.clone());
+-            }
+-            true
+-        };
++        let _ = &keys;
+         match ev.key {
+-            rune::Key::Escape => {
+-                s.res_focus = None;
+-                s.search_escape(tx)
+-            }
++            rune::Key::Escape => s.search_escape(tx),
+             rune::Key::Up if idx == 0 => {
+-                s.res_focus = None;
+                 s.query.focused = true;
+                 tx.focus("search", false);
+                 true
+             }
+-            rune::Key::Up => go(s, tx, idx - 1),
+-            rune::Key::Down => go(s, tx, (idx + 1).min(keys.len().saturating_sub(1))),
+-            rune::Key::Home => go(s, tx, 0),
+-            rune::Key::End => go(s, tx, keys.len().saturating_sub(1)),
+             _ => false,
+         }
+     })

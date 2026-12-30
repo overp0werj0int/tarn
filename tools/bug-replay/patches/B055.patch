@@ -1,0 +1,17 @@
+--- a/desktop/src/ui/focus.rs
++++ b/desktop/src/ui/focus.rs
+@@ -10,12 +10,12 @@
+ /// hides it, ahead of a list's letters; when the pane goes away, the keyboard goes to the note.
+ /// Shift+Tab back into the writer keeps the caret where it was (`App::tab_into_note`).
+ pub(super) fn pane(el: El, pane: Pane) -> El {
+-    el.focus_return(NOTE).on_key(move |s: &mut App, ev: &KeyEvent, tx| s.tab_into_note(pane, ev, tx) || s.pane_toggle_key(pane, ev, tx))
++    el.on_key(move |s: &mut App, ev: &KeyEvent, tx| s.tab_into_note(pane, ev, tx))
+ }
+ 
+ /// A stop: when it goes away with the keyboard on it, the keyboard goes to the note.
+ pub(super) fn stop(el: El) -> El {
+-    el.focus_return(NOTE)
++    el
+ }
+ 
+ /// The note's keyboard where no editor shows (the reader, a locked note): a point no one sees

@@ -1,0 +1,15 @@
+--- a/desktop/src/ui/preview/list.rs
++++ b/desktop/src/ui/preview/list.rs
+@@ -220,9 +220,8 @@
+ /// Hit target dimensions `(width, height)` for a task checkbox at text size `t`, line box `lh`,
+ /// and inter-item `item_gap` (BLK-32). Width stays `>= 24 pt`; height clamps to the row stride
+ /// `floor(lh + item_gap)` so adjacent zoomed-out task targets never overlap vertically.
+-pub(super) fn task_hit(t: f32, lh: f32, item_gap: f32) -> (f32, f32) {
++pub(super) fn task_hit(t: f32, _lh: f32, _item_gap: f32) -> (f32, f32) {
+     let bx = r(t * 0.9);
+     let w = (bx + r(t * 0.5)).max(24.0);
+-    let h = w.min((lh + item_gap).floor()).max(bx);
+-    (w, h)
+-}
++    (w, w)
++}

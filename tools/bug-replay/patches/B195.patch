@@ -1,0 +1,34 @@
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -302,6 +302,12 @@
+                     s.query.focused = false;
+                     tx.focus(k.clone(), true);
+                     tx.scroll_into_view(k.clone());
++                }
++                (rune::Key::Down, None, _) if s.query.text.trim().is_empty() => {
++                    let stop = s.sidebar_stop();
++                    if stop != "search" {
++                        tx.focus(stop, true);
++                    }
+                 }
+                 (rune::Key::Enter, Some(k), _) => s.choose_result(k, tx),
+                 (rune::Key::Enter, None, _) => {}
+--- a/desktop/src/ui/tabs.rs
++++ b/desktop/src/ui/tabs.rs
+@@ -662,16 +662,6 @@
+                         if !s.esc_takes_notice() {
+                             s.cancel_rename(tx);
+                         }
+-                        return true;
+-                    }
+-                    if ev.key == Key::Tab && !crate::focus::chord(ev) {
+-                        s.commit_rename_inline();
+-                        let next = if ev.mods.shift {
+-                            if s.docked().0 { "foot-settings" } else { "toggle-left" }
+-                        } else {
+-                            "tabs-menu-btn"
+-                        };
+-                        tx.focus(next, true);
+                         return true;
+                     }
+                     false

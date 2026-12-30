@@ -1,0 +1,42 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -661,7 +661,7 @@
+         return 0.0;
+     }
+     if find_row(v) {
+-        find_top(v) + find_h(v) + FIND_FADE_OUT
++        find_top(v) + find_h(v) + 12.0
+     } else if v.s.show_replace_row() || v.s.find_error().is_some() {
+         (toolbar_top(v) + toolbar_h(v) + 12.0).max(find_top(v) + find_h(v) + 12.0)
+     } else {
+@@ -750,11 +750,8 @@
+ const FIND_CLEAR: f32 = 16.0;
+ /// From the toolbar to the find bar under it.
+ const FIND_GAP: f32 = 8.0;
+-/// The fade at the foot of the band that covers a find bar on its own row: it starts
+-/// `FIND_FADE_IN` above the bar's foot and ends `FIND_FADE_OUT` below it, longer than a heading's
+-/// line, so a line crossing it dims gradually instead of showing only its lower half.
+-const FIND_FADE_IN: f32 = 12.0;
+-const FIND_FADE_OUT: f32 = 40.0;
++/// The fade under the band that covers a find bar on its own row.
++const FIND_FADE: f32 = 24.0;
+ 
+ /// The space above the floating toolbar, at rest and while it sticks.
+ pub(super) const TOOLBAR_TOP: f32 = crate::page::TOOLBAR_TOP;
+@@ -847,14 +844,8 @@
+     // across the row's foot. Text scrolling up goes under the band, never beside the bar.
+     let band = find_row(v).then(|| {
+         let below = find_top(v) + find_h(v);
+-        let h = below + FIND_FADE_OUT;
+-        let start = below - FIND_FADE_IN;
+-        let mut stops = vec![(0.0, p.bg)];
+-        stops.extend((0..=8).map(|k| {
+-            let t = k as f32 / 8.0;
+-            let y = start + t * (FIND_FADE_IN + FIND_FADE_OUT);
+-            (y / h, p.bg.alpha(1.0 - t * t * (3.0 - 2.0 * t)))
+-        }));
++        let h = below + FIND_FADE;
++        let stops = [(0.0, p.bg), (below / h, p.bg), (1.0, p.bg.alpha(0.0))];
+         el().key("find-band")
+             .pin(Some(-(source_column(v).gutter + tb_ml)), Some(-tb_top), None, None)
+             .size(doc_width(v), h)

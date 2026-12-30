@@ -1,0 +1,70 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1252,13 +1252,7 @@
+     /// Stable element key for Preview block `i` of `doc`, reading reconciled row keys for the
+     /// current document version so unchanged siblings never shift keys and edited blocks resize in
+     /// place (`P-PRV-02`).
+-    pub fn row_key_of(&self, view: Option<&crate::note_view::NoteViewSpec>, doc: &Doc, i: usize) -> String {
+-        if let Some((ver, keys)) = &self.reader_of(view).row_keys
+-            && Some(*ver) == self.doc_hash_of(view)
+-            && let Some(k) = keys.get(i)
+-        {
+-            return k.clone();
+-        }
++    pub fn row_key_of(&self, _view: Option<&crate::note_view::NoteViewSpec>, doc: &Doc, i: usize) -> String {
+         doc.blocks.get(i).map_or_else(String::new, block_key)
+     }
+ 
+@@ -1276,26 +1270,13 @@
+     /// block's top edge via `tx.keep_on_screen` (`P-PRV-02`).
+     pub(crate) fn reconcile_preview_keys(
+         &mut self,
+-        old_doc: &Doc,
+-        old_keys: &[String],
+-        edited_lines: Option<(std::ops::Range<usize>, std::ops::Range<usize>)>,
+-        tx: &mut Tx,
++        _old_doc: &Doc,
++        _old_keys: &[String],
++        _edited_lines: Option<(std::ops::Range<usize>, std::ops::Range<usize>)>,
++        _tx: &mut Tx,
+     ) {
+-        let new_doc = self.doc();
+-        let Some(ver) = self.doc_hash() else { return };
+-        let top_block = self.top();
+-        let rec = reconcile_block_keys(
+-            &old_doc.blocks,
+-            old_keys,
+-            &new_doc.blocks,
+-            edited_lines,
+-            top_block,
+-            &mut self.reader.row_key_gen,
+-        );
+-        self.reader.row_keys = Some((ver, rec.keys));
+-        if let Some(anchor) = rec.anchor_key {
+-            tx.keep_on_screen(anchor);
+-        }
++        let _ = reconcile_block_keys;
++        self.reader.row_keys = None;
+     }
+ 
+     /// Carries the active Preview row-key table forward across a same-structure edit (such as a
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1192,7 +1192,7 @@
+         .key(v.key("preview"))
+         .selection_group(true)
+         .on_selection_change(move |s: &mut App, ch, tx| s.in_view(&sel_sc, |s| s.on_preview_selection_change(ch, tx)))
+-        .growth(rune::GrowthSpec { spring: glide, ..rune::GrowthSpec::default() })
++        .growth(rune::GrowthSpec::default())
+         .virtual_rows(
+             doc.blocks.len(),
+             estimate,
+@@ -1548,7 +1548,7 @@
+                     row_host
+                         .pt(gap)
+                         .pb(if !is_primary && i + 1 == doc.blocks.len() { 16.0 } else { 0.0 })
+-                        .fold_glide(glide)
++                        .fold_glide(super::tokens::motion::layout_glide_spring())
+                         .on_layout_tx(move |s: &mut App, rect, tx| {
+                             s.in_view(&sc_lay, |s| {
+                                 s.row_laid_out(&raw_key_lay, [rect[0] + local_gutter, rect[1], col_geom.width, rect[3]], tx)

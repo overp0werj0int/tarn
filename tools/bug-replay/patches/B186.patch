@@ -1,0 +1,79 @@
+diff --git a/desktop/src/writer_app.rs b/desktop/src/writer_app.rs
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1723,8 +1723,9 @@
+             } else {
+                 self.cur_edit_opt().map(|e| e.focus)
+             };
++            let _ = follow;
+             let at = self.active.clone().zip(focus_pos);
+-            if self.wstate.center || (self.settings().typewriter_scroll && follow && at != self.wstate.caret) {
++            if self.wstate.center || (self.settings().typewriter_scroll && at != self.wstate.caret) {
+                 tx.scroll_center(CARET);
+             }
+             self.wstate.caret = at;
+diff --git a/desktop/src/ui/focus.rs b/desktop/src/ui/focus.rs
+--- a/desktop/src/ui/focus.rs
++++ b/desktop/src/ui/focus.rs
+@@ -23,7 +23,7 @@
+ /// window's shortcuts, as the reader does with nothing focused. Tab goes on from it into the
+ /// note's links.
+ pub(super) fn note_anchor() -> El {
+-    el().key(NOTE).absolute(0.0, 0.0).size(1.0, 1.0).focusable(true).tab_index(-1).no_focus_ring().focus_return(NOTE).label("Note").on_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| crate::keys::on_key(s, ev, tx))
++    el().key(NOTE).absolute(0.0, 0.0).size(1.0, 1.0).focusable(true).tab_index(-1).no_focus_ring().label("Note").on_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| crate::keys::on_key(s, ev, tx))
+ }
+ 
+ /// The editor's box in the writer, keyed as the note's anchor so focus comes back to the
+diff --git a/desktop/src/ui/settings.rs b/desktop/src/ui/settings.rs
+--- a/desktop/src/ui/settings.rs
++++ b/desktop/src/ui/settings.rs
+@@ -88,7 +88,7 @@
+     };
+     let scroll = col()
+         .key("set-scroll")
+-        .grow(1.0)
++        .shrink()
+         .min_h(0.0)
+         .w_full()
+         .scroll(ScrollSpec { stick_bottom: false })
+@@ -97,7 +97,7 @@
+     let (set_enter, set_exit) = super::slide_transition_v(s.set_slide);
+     let page = col()
+         .key(format!("set-page:{}", s.set_gen))
+-        .grow(1.0)
++        .shrink()
+         .min_h(0.0)
+         .w_full()
+         .fill(p.bg)
+@@ -106,7 +106,7 @@
+         .child(scroll);
+     let stage = col()
+         .key("set-stage")
+-        .grow(1.0)
++        .shrink()
+         .min_h(0.0)
+         .w_full()
+         .clip_soft(0.0)
+@@ -122,12 +122,11 @@
+     // Fixed height across sections so switching tabs never resizes the dialog. The shadow sits on
+     // an outer box: a rounded clip would cut it off.
+     let panel = dialog_frame(p, "settings-frame", Some(size::DIALOG_W_SETTINGS))
+-        .h(max_h(v))
++        .max_h(max_h(v))
+         .child(
+             row()
+                 .key("settings")
+                 .w_full()
+-                .h_full()
+                 .radius(radius::DIALOG)
+                 .clip_rounded(radius::DIALOG)
+                 .role("dialog")
+@@ -597,7 +596,7 @@
+         .padding(space::PX_12)
+         .child(inner);
+         card_row = card_row.child(b);
+-        if i % cols == cols - 1 || i + 1 == EDITOR_FONTS.len() {
++        if i % cols == cols - 1 {
+             cards = cards.child(std::mem::replace(&mut card_row, row().w_full().gap(space::PX_12)));
+         }
+     }

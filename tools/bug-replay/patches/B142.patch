@@ -1,0 +1,34 @@
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -554,16 +554,12 @@
+         }
+         if t.nodes.len() == 1 {
+             let y = p.bottom() + 6.0 + if badge_under { 28.0 } else { 0.0 };
+-            let hint_text = "Press Tab to add a branch, or F2 to name the root";
+-            let hint_font = styles::sans((b * 0.86).round(), 400.0);
+-            let hint_w = rune::text::measure(hint_text, &[], hint_font, None).0.ceil();
+-            let hint_x = p.x + p.w / 2.0 - hint_w / 2.0;
+             world = world.child(
+-                text(hint_text)
++                text("Press Tab to add a branch, or F2 to name the root")
+                     .key(v.key("map-hint"))
+-                    .font(hint_font)
++                    .font(styles::sans(12.0, 400.0))
+                     .color(c.dim)
+-                    .pin(Some(hint_x + W), Some(y + W), None, None),
++                    .pin(Some(p.x + l.metrics.pad_x + W), Some(y + W), None, None),
+             );
+         }
+     }
+diff --git a/desktop/src/help.rs b/desktop/src/help.rs
+--- a/desktop/src/help.rs
++++ b/desktop/src/help.rs
+@@ -198,7 +198,6 @@
+         "Edit",
+         &[
+             h("Edit the node / its branch", &["map.edit", "map.edit-subtree"]),
+-            k("Node menu", &["map.node-menu"]),
+             h("Add a child / sibling / sibling before", &["map.add-child", "map.add-sibling", "map.add-sibling-before"]),
+             h("Delete the branch", &["map.delete"]),
+             h("Tick the task", &["map.toggle-task"]),

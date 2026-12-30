@@ -1,0 +1,23 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -4915,10 +4915,6 @@
+     /// lock dialog, the edit sheet, a menu, a menu over a drawer) takes Esc before the notice,
+     /// so under one this does nothing.
+     pub(crate) fn esc_takes_notice(&mut self) -> bool {
+-        if matches!(self.layer().map(Layer::kind), None | Some(crate::layer::Kind::Drawer(_))) && self.notice.take().is_some() {
+-            self.notice_open = None;
+-            return true;
+-        }
+         false
+     }
+ 
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -755,7 +755,6 @@
+     let dismiss = Button::ghost(v.p, "notice-x", "Dismiss")
+         .sm()
+         .aria_label("Dismiss")
+-        .keeps_text_selection()
+         .on_press(|s: &mut App, _| {
+             s.notice = None;
+             s.notice_open = None;

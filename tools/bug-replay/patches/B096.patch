@@ -1,0 +1,59 @@
+--- a/desktop/src/ui/sidebar/tree.rs
++++ b/desktop/src/ui/sidebar/tree.rs
+@@ -505,7 +505,7 @@
+     let c = Roles::panel(p);
+     let key = row_key("dir", &f.path);
+     let target = v.s.dragging.as_ref().is_some_and(|d| d.active && d.target.as_deref() == Some(f.path.as_str()));
+-    let mut r = shade(v, &key).pr(0.0).gap(4.0).hover_group().role("treeitem").label(f.name().to_string()).expanded(open);
++    let mut r = shade(v, &key).pl(lead(depth) - ICON_IN - INSET).pr(0.0).gap(ICON_GAP).hover_group().role("treeitem").label(f.name().to_string()).expanded(open);
+     if target {
+         r = r.fill(p.soft).border(1.0, p.acc.alpha(0.45));
+     }
+@@ -517,17 +517,6 @@
+     } else {
+         (&FOLDER_FILL, "folder-shut")
+     };
+-    let head = row()
+-        .key("head")
+-        .grow(1.0)
+-        .shrink()
+-        .min_w(0.0)
+-        .h_full()
+-        .center_y()
+-        .clip_rounded(0.0)
+-        .child(el().w(lead(depth) - ICON_IN - INSET))
+-        .child(icon(glyph, ICON).key(icon_key).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
+-        .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
+     let trailing = if is_journal {
+         add_on_hover(
+             v,
+@@ -544,7 +533,10 @@
+             move |s: &mut App, tx| s.new_note_in(Some(&path), None, tx),
+         )
+     };
+-    r.child(head).child(trailing)
++    r.child(icon(glyph, ICON).key(icon_key).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
++        .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text))
++        .child(el().grow(1.0))
++        .child(trailing)
+ }
+ 
+ /// The `Canvases/` folder row in the vault tree: uses the `&CANVAS` icon, expands to list canvases
+@@ -742,15 +734,8 @@
+     let locked = v.s.is_locked(path);
+     let unlocked = v.s.note_unlocked(path);
+     let conflict = md::conflict_origin(path).is_some();
+-    let head = row()
+-        .grow(1.0)
+-        .shrink()
+-        .min_w(0.0)
+-        .h_full()
+-        .center_y()
+-        .clip_rounded(0.0)
+-        .child(el().w(lead(depth) - INSET))
+-        .child(name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim }));
++    r = r.pl(lead(depth) - INSET);
++    let head = name(md::base(path), path, nav(ROW_TEXT, on), if on { c.text } else { c.dim });
+     let pin_right = if locked || conflict { 20.0 } else { 0.0 };
+     let pin_veil = (!pinned).then(|| {
+         let surf = if on {

@@ -1,0 +1,13 @@
+--- a/desktop/src/sample.rs
++++ b/desktop/src/sample.rs
+@@ -89,8 +89,8 @@
+                 key("app.mode-preview"),
+                 key("app.mode-map"),
+                 key("writer.follow-link-click"),
+-                key("app.quick-switcher"),
+-                key("app.command-palette"),
++                if cfg!(target_os = "macos") { "⌘O".to_string() } else { "Ctrl+O".to_string() },
++                if cfg!(target_os = "macos") { "⌘P".to_string() } else { "Ctrl+P".to_string() },
+                 key("app.focus-mode")
+             ),
+         ),

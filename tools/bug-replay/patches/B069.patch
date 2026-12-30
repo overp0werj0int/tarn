@@ -1,0 +1,45 @@
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -516,8 +516,7 @@
+ /// covers, 16 px clear of its edges (`foot_row`).
+ fn foot_room(v: V) -> f32 {
+     let (left, right) = if v.is_vault() { super::editor::docked(v) } else { (0.0, 0.0) };
+-    let over = if v.left_over() { super::sidebar::W } else { 0.0 } + if v.right_over() { super::outline::PANEL_W } else { 0.0 };
+-    (v.vw - left - right - over - 32.0).max(0.0)
++    (v.vw - left - right - 32.0).max(0.0)
+ }
+ 
+ fn width(t: &str, style: rune::TextStyle) -> f32 {
+@@ -528,8 +527,8 @@
+ /// edge, over `toast_band` in scrolling modes. Shares the floating toolbar surface.
+ pub fn toast(v: V, msg: &str) -> El {
+     let c = Roles::new(v.p);
+-    let left = if v.left_over() { super::sidebar::W } else { 0.0 };
+-    let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
++    let left = 0.0;
++    let right = 0.0;
+     // Clear the floating bottom canvas tool bar (`bottom: FLOAT_EDGE, height: TOOLBAR_H`) when a canvas is open.
+     let lift = if v.s.is_canvas_tab() {
+         space::FLOAT_EDGE + super::components::TOOLBAR_H + space::PX_8
+@@ -687,8 +686,8 @@
+         undo_btn = undo_btn.trailing(kbd(v.p, key));
+     }
+     let undo = undo_btn.on_press(|s: &mut App, tx| s.undo_delete(tx));
+-    let left = if v.left_over() { super::sidebar::W } else { 0.0 };
+-    let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
++    let left = 0.0;
++    let right = 0.0;
+     let lift = if v.s.is_canvas_tab() {
+         space::FLOAT_EDGE + super::components::TOOLBAR_H + space::PX_8
+     } else {
+@@ -762,8 +761,8 @@
+         });
+     // The text's first line centres on the button's 24 px.
+     let words = row().py(4.0).child(text(msg.to_string()).font(body).color(c.readable_err()).wrap().w(w));
+-    let left = if v.left_over() { super::sidebar::W } else { 0.0 };
+-    let right = if v.right_over() { super::outline::PANEL_W } else { 0.0 };
++    let left = 0.0;
++    let right = 0.0;
+     toast_bar(
+         v.p,
+         "notice-row",

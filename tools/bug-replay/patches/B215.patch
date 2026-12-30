@@ -1,0 +1,25 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -1875,7 +1875,7 @@
+         self.board_clear_multi();
+         if fold {
+             if !is_strips {
+-                self.board_hold_row_for_fold(changed.len(), tx);
++                let _ = (changed.len(), Self::board_hold_row_for_fold);
+             }
+             self.board_ensure_selection();
+         } else {
+--- a/desktop/src/ui/board/mod.rs
++++ b/desktop/src/ui/board/mod.rs
+@@ -428,10 +428,7 @@
+         }
+         cols_row
+     };
+-    let cols_row = match board.row_hold {
+-        Some(h) => cols_row.min_w(h.w),
+-        None => cols_row,
+-    };
++    let _ = &board.row_hold;
+ 
+     let sel_layer = board_selection_layer(&rc, folded_cols);
+ 

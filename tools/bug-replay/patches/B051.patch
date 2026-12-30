@@ -1,0 +1,22 @@
+--- a/desktop/src/folders.rs
++++ b/desktop/src/folders.rs
+@@ -976,7 +976,6 @@
+             self.row_deleted(tx);
+         } else {
+             self.open_menu(crate::layer::MenuOf::DeleteFolder(folder.to_string()), at, tx);
+-            tx.focus("tm-cancel", true);
+         }
+     }
+ 
+--- a/desktop/src/ui/components/menu.rs
++++ b/desktop/src/ui/components/menu.rs
+@@ -736,7 +736,7 @@
+             row()
+                 .gap(space::GAP_CONTROL)
+                 .child(el().grow(1.0))
+-                .child(Button::outline(p, cancel_key, "Cancel").sm().on_press(|s: &mut App, tx| s.close_layer(tx)))
+-                .child(Button::destructive(p, confirm_key, confirm_label).sm().on_press(on_confirm)),
++                .child(Button::outline(p, cancel_key, "Cancel").sm().on_press(|s: &mut App, tx| s.close_layer(tx)).focusable(false))
++                .child(Button::destructive(p, confirm_key, confirm_label).sm().on_press(on_confirm).focusable(false)),
+         )
+ }

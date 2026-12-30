@@ -1,0 +1,113 @@
+diff --git a/crates/tarn-core/src/format.rs b/crates/tarn-core/src/format.rs
+--- a/crates/tarn-core/src/format.rs
++++ b/crates/tarn-core/src/format.rs
+@@ -130,24 +130,22 @@
+ 
+ /// Leading indentation (spaces/tabs) and the start of a line's text after a list marker, a task
+ /// box, a quote mark or a heading's `#` run: `(indent, marker, end_of_marker)`.
+-fn prefix(line: &str) -> (&str, &str, usize) {
+-    let lead = line.bytes().take_while(|&c| c == b' ' || c == b'\t').count();
+-    let indent = &line[..lead];
+-    let t = &line[lead..];
++fn prefix(line: &str) -> (&str, usize) {
++    let t = line;
+     for p in ["- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ ", "> "] {
+         if t.starts_with(p) {
+-            return (indent, p, lead + p.len());
++            return (p, p.len());
+         }
+     }
+     let digits = t.bytes().take_while(u8::is_ascii_digit).count();
+     if digits > 0 && t[digits..].starts_with(". ") {
+-        return (indent, &t[..digits + 2], lead + digits + 2);
++        return (&t[..digits + 2], digits + 2);
+     }
+     let hashes = t.bytes().take_while(|&c| c == b'#').count();
+     if (1..=6).contains(&hashes) && t[hashes..].starts_with(' ') {
+-        return (indent, &t[..hashes + 1], lead + hashes + 1);
+-    }
+-    (indent, "", lead)
++        return (&t[..hashes + 1], hashes + 1);
++    }
++    ("", 0)
+ }
+ 
+ fn kind(p: &str) -> Option<Fmt> {
+@@ -170,7 +168,7 @@
+     let block: Vec<&str> = text[ls..le].split('\n').collect();
+     let many = block.len() > 1;
+     let used: Vec<&&str> = block.iter().filter(|l| !many || !l.trim().is_empty()).collect();
+-    let all = !used.is_empty() && used.iter().all(|l| kind(prefix(l).1) == Some(f));
++    let all = !used.is_empty() && used.iter().all(|l| kind(prefix(l).0) == Some(f));
+     let level = |l: &str| l.bytes().take_while(|&c| c == b'#').count();
+     let mut n = 0;
+     let out: Vec<String> = block
+@@ -179,20 +177,20 @@
+             if many && l.trim().is_empty() {
+                 return l.to_string();
+             }
+-            let (indent, p, len) = prefix(l);
++            let (p, len) = prefix(l);
+             let rest = &l[len..];
+             match f {
+                 Fmt::Heading => {
+                     let next = if kind(p) == Some(Fmt::Heading) { (level(p) + 1) % 4 } else { 1 };
+                     if next == 0 { rest.to_string() } else { format!("{} {rest}", "#".repeat(next)) }
+                 }
+-                _ if all => format!("{indent}{rest}"),
+-                Fmt::Bullet => format!("{indent}- {rest}"),
+-                Fmt::Task => format!("{indent}- [ ] {rest}"),
++                _ if all => rest.to_string(),
++                Fmt::Bullet => format!("- {rest}"),
++                Fmt::Task => format!("- [ ] {rest}"),
+                 Fmt::Quote => format!("> {l}"),
+                 Fmt::Number => {
+                     n += 1;
+-                    format!("{indent}{n}. {rest}")
++                    format!("{n}. {rest}")
+                 }
+                 _ => l.to_string(),
+             }
+diff --git a/crates/tarn-core/src/writer.rs b/crates/tarn-core/src/writer.rs
+--- a/crates/tarn-core/src/writer.rs
++++ b/crates/tarn-core/src/writer.rs
+@@ -2390,11 +2390,8 @@
+         return Some(ed);
+     }
+     per_line(text, a, b, |ln| {
+-        if let Some(l) = md::list_line(ln) {
+-            let n = if ln.starts_with('\t') { 1 } else { step(&l).min(l.indent) };
+-            return (n > 0).then(|| (ln[n..].to_string(), -(n as isize)));
+-        }
+-        let n = if ln.starts_with('\t') { 1 } else { ln.bytes().take_while(|&c| c == b' ').count().min(4) };
++        let l = md::list_line(ln)?;
++        let n = step(&l).min(l.indent);
+         (n > 0).then(|| (ln[n..].to_string(), -(n as isize)))
+     })
+ }
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -230,7 +230,8 @@
+                     row()
+                         .gap(4.0)
+                         .center_y()
+-                        .child(rep_btn("replace-one", "Replace", |s, tx| s.replace_one(tx)).preserve_focus_on_press(true))
++                        .preserve_focus_on_press(true)
++                        .child(rep_btn("replace-one", "Replace", |s, tx| s.replace_one(tx)))
+                         .child(rep_btn("replace-all", "Replace all", |s, tx| s.replace_all(tx))),
+                 ),
+         );
+diff --git a/desktop/src/writer_app.rs b/desktop/src/writer_app.rs
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1119,9 +1119,6 @@
+             self.wysiwym_ensure_active();
+         }
+         self.reader.find.cur = 0;
+-        self.reader.find.replace.focused = false;
+-        self.reader.find.q.focused = false;
+-        self.focus_editor(tx);
+         self.toast(&format!("Replaced {} {}", count, if count == 1 { "match" } else { "matches" }), tx);
+     }
+ 

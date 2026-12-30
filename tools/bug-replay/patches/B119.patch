@@ -1,0 +1,12 @@
+diff --git a/desktop/src/ui/outline.rs b/desktop/src/ui/outline.rs
+--- a/desktop/src/ui/outline.rs
++++ b/desktop/src/ui/outline.rs
+@@ -822,7 +822,7 @@
+         let wc = count.words;
+         let words = match sel_range {
+             None => format!("{} {}", group(wc), if wc == 1 { "word" } else { "words" }),
+-            Some((a, b)) => format!("{} of {} words", group(crate::writer::count_words_range(doc, a, b)), group(wc)),
++            Some((a, b)) => format!("{} of {} words", group(crate::writer::count_words(&doc[a..b])), group(wc)),
+         };
+         inner
+             .child(label(words, style, c.faint).key("word-count").help(format!("{} characters", group(count.chars))))

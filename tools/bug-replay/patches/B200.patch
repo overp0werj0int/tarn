@@ -1,0 +1,126 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -859,11 +859,12 @@
+         if crate::focus::chord(ev) {
+             return false;
+         }
+-        // Dispatch Board context shortcuts (Enter, Space, f, n, x, e, j/k/h/l, Home/End, etc.).
++        // Dispatch Board context shortcuts (excluding single-key mode switches).
+         if let Some(run) = self
+             .keymap
+             .lookup(crate::keymap::Ctx::Board, ev)
+             .into_iter()
++            .filter(|a| !matches!(a.id, "board.mode-preview" | "board.mode-map" | "board.mode-board"))
+             .find_map(|a| crate::keys::handler(a.id))
+         {
+             run(self, tx);
+@@ -1520,6 +1521,25 @@
+             }
+         } else {
+             self.board.note_modes.insert(rel, self.mode);
++        }
++    }
++
++    /// `Ctrl+Shift+K` (`app.mode-board`, BRD-029): switches to Board on a kanban note, and from
++    /// Board back to the last linear mode (`Source` or `Preview`).
++    pub fn toggle_board(&mut self, tx: &mut Tx) {
++        if self.active.is_none() {
++            return;
++        }
++        if self.mode == Mode::Board {
++            let back = match self.board.back {
++                Mode::Preview => Mode::Preview,
++                _ => Mode::Source,
++            };
++            self.show_mode(back, tx);
++        } else if self.active_is_kanban() {
++            self.show_mode(Mode::Board, tx);
++        } else {
++            self.toast("Add kanban-plugin to front matter to use Board", tx);
+         }
+     }
+ 
+--- a/desktop/src/help.rs
++++ b/desktop/src/help.rs
+@@ -78,7 +78,7 @@
+             h("Choose the layout", &["reader.layout"]),
+             h("Fold / unfold section", &["reader.toggle-fold"]),
+             h("Zoom text", &["app.zoom-in", "app.zoom-out", "app.zoom-reset"]),
+-            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "reader.mode-preview", "app.mode-preview", "reader.mode-map", "app.mode-map", "reader.mode-board"]),
++            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "reader.mode-preview", "app.mode-preview", "reader.mode-map", "app.mode-map", "reader.mode-board", "app.mode-board"]),
+             h("Zen / settings / image", &["reader.focus-mode", "reader.settings", "reader.insert-image"]),
+         ],
+     ),
+@@ -145,7 +145,7 @@
+     (
+         "View",
+         &[
+-            h("Source / edit / preview / map", &["app.mode-source", "app.mode-edit", "app.mode-preview", "app.mode-map"]),
++            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "app.mode-preview", "app.mode-map", "app.mode-board"]),
+             h("Find", &["writer.find"]),
+             h("Find and replace", &["writer.replace"]),
+             h("Next / previous match", &["writer.find-next", "writer.find-previous"]),
+@@ -244,7 +244,7 @@
+             h("Close find or cancel drag", &["map.escape", "app.escape"]),
+             h("Sidebar", &["map.toggle-sidebar"]),
+             h("Outline", &["map.toggle-outline", "app.toggle-outline"]),
+-            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "map.mode-preview", "app.mode-preview", "map.mode-map", "app.mode-map", "map.mode-board"]),
++            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "map.mode-preview", "app.mode-preview", "map.mode-map", "app.mode-map", "map.mode-board", "app.mode-board"]),
+             h("Zen / settings / image", &["map.focus-mode", "map.settings", "map.insert-image"]),
+             h("This sheet", &["map.help", "app.help"]),
+         ],
+@@ -308,7 +308,7 @@
+             h("Close find or cancel drag", &["board.escape", "app.escape"]),
+             h("Sidebar", &["board.toggle-sidebar"]),
+             h("Outline", &["board.toggle-outline", "app.toggle-outline"]),
+-            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "board.mode-preview", "app.mode-preview", "board.mode-map", "app.mode-map", "board.mode-board"]),
++            h("Source / edit / preview / map / board", &["app.mode-source", "app.mode-edit", "board.mode-preview", "app.mode-preview", "board.mode-map", "app.mode-map", "board.mode-board", "app.mode-board"]),
+             h("Zen / settings / image", &["board.focus-mode", "board.settings", "board.insert-image"]),
+             h("Zoom text", &["app.zoom-in", "app.zoom-out", "app.zoom-reset"]),
+             h("This sheet", &["board.help", "app.help"]),
+--- a/desktop/src/keymap.rs
++++ b/desktop/src/keymap.rs
+@@ -96,7 +96,7 @@
+     a(261, "app.mode-edit", "Edit mode", &[Global], Tarn, &["Ctrl+Shift+E"]),
+     a(160, "app.mode-preview", "Preview mode", &[Global], Adapted, &["Ctrl+P"]),
+     a(102, "app.mode-map", "Map mode", &[Global], Adapted, &["Ctrl+M"]),
+-    a(195, "app.mode-board", "Board mode", &[Global], Dropped, &[]),
++    a(195, "app.mode-board", "Board mode", &[Global], Adapted, &["Ctrl+Shift+K"]),
+     a(14, "app.settings", "Settings", &[Global], Tarn, &["Ctrl+,"]),
+     a(15, "app.focus-mode", "Zen mode", &[Global], Tarn, &["Ctrl+."]),
+     a(16, "app.new-note", "New note", &[Global], Tarn, &["Ctrl+N"]),
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -769,6 +769,7 @@
+         "app.mode-preview" | "reader.mode-preview" | "map.mode-preview" | "board.mode-preview" => |s, tx| s.show_mode(Mode::Preview, tx),
+         "app.mode-map" | "reader.mode-map" | "map.mode-map" | "board.mode-map" => |s, tx| s.show_mode(Mode::Map, tx),
+         "reader.mode-board" | "map.mode-board" | "board.mode-board" => |s, tx| s.show_mode(Mode::Board, tx),
++        "app.mode-board" => |s, tx| s.toggle_board(tx),
+         "app.settings" | "reader.settings" | "map.settings" | "board.settings" => |s, tx| s.toggle_settings(tx),
+         "app.focus-mode" | "reader.focus-mode" | "map.focus-mode" | "board.focus-mode" => |s, tx| s.toggle_focus(tx),
+         "app.new-note" => |s, tx| s.new_note(None, tx),
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1418,21 +1418,7 @@
+                                                     }
+                                                     true
+                                                 }
+-                                                _ => {
+-                                                    if s.layer().is_none()
+-                                                        && let Some(run) = s
+-                                                            .keymap
+-                                                            .lookup(crate::keymap::Ctx::Reader, ev)
+-                                                            .into_iter()
+-                                                            .filter(|a| matches!(a.id, "reader.mode-preview" | "reader.mode-map" | "reader.mode-board"))
+-                                                            .find_map(|a| crate::keys::handler(a.id))
+-                                                    {
+-                                                        run(s, tx);
+-                                                        true
+-                                                    } else {
+-                                                        false
+-                                                    }
+-                                                }
++                                                _ => false,
+                                             }
+                                         })
+                                     })

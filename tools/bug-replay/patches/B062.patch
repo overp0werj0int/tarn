@@ -1,0 +1,11 @@
+--- a/desktop/src/ui/panel.rs
++++ b/desktop/src/ui/panel.rs
+@@ -18,7 +18,7 @@
+ /// The room a focused row's ring takes past the row's edge: its 3 point gap and 2 point stroke
+ /// (`ui::focus_ring`). A side list keeps it clear at both ends, at rest and as a row scrolls in
+ /// to take focus (RING).
+-pub const RING_ROOM: f32 = 5.0;
++pub const RING_ROOM: f32 = 3.0;
+ /// The row shade's inset from each side of the panel (aligned with sidebar, SP-01).
+ pub const INSET: f32 = super::tokens::space::PX_16;
+ /// A row's text starts here, plus `INDENT` a level (`INSET + 8`, aligned with sidebar, SP-01).

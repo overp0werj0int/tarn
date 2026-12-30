@@ -1,0 +1,50 @@
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -222,10 +222,12 @@
+     /// or code panel (ordered-list numerals, language badges, unresolved wiki links) reach
+     /// WCAG AA with anti-aliasing headroom (`>= 5.4:1` nominal so 10 pt 1× glyphs rasterize >= 4.5:1).
+     pub fn readable_dim(&self) -> Color {
+-        let fills = [self.bg, self.panel];
++        if contrast(self.dim, self.bg) >= 5.4 {
++            return self.dim;
++        }
+         let mut out = self.dim;
+         let mut t = 0.0;
+-        while fills.iter().any(|&f| contrast(out, f) < 5.4) && t < 1.0 {
++        while contrast(out, self.bg) < 5.4 && t < 1.0 {
+             t += 0.02;
+             out = mix(self.dim, self.text, t);
+         }
+--- a/desktop/src/ui/preview/code.rs
++++ b/desktop/src/ui/preview/code.rs
+@@ -51,9 +51,9 @@
+ /// Top inset for the badge / floating bar and top padding for the code body (BLK-44, BLK-51).
+ /// Keeps at least 4 pt of vertical clearance between the floating mini-bar and line 1 at every zoom.
+ pub(in crate::ui) fn top_clearance(b: f32) -> (f32, f32) {
+-    let bar_h = crate::ui::components::MINI_BAR_H;
+-    let top = 4f32.max(r(b * 0.3));
+-    let pad_top = r(b * 1.25).max(top + bar_h + 4.0);
++    let chip_h = r(chip_size(b) * 2.0);
++    let pad_top = r(b * 1.25);
++    let top = 4f32.max(r((pad_top - chip_h) / 2.0));
+     (top, pad_top)
+ }
+ 
+@@ -68,7 +68,7 @@
+     if cx.look.mono == crate::ui::styles::ui_mono_family() {
+         style = style.features(crate::ui::styles::MONO_FEATURES);
+     }
+-    text(lang.to_lowercase()).key("badge").font(style).color(cx.look.c.readable_dim())
++    text(lang.to_lowercase()).key("badge").font(style).color(cx.look.c.faint)
+ }
+ 
+ /// Inline-code-matched monospace style (same family, regular weight, and `round(B × 0.86)` size)
+@@ -80,7 +80,7 @@
+ /// Compact inline language label for regular ruled code blocks: lowercase monospace matching
+ /// inline code's family, regular weight, and size.
+ fn header_badge(cx: &Cx, lang: &str) -> El {
+-    text(lang.to_lowercase()).key("badge").font(header_label_style(cx)).color(cx.look.c.readable_dim())
++    text(lang.to_lowercase()).key("badge").font(header_label_style(cx)).color(cx.look.c.faint)
+ }
+ 
+ /// Syntax colours for `src` in `lang` (PAGE-49 to PAGE-53).

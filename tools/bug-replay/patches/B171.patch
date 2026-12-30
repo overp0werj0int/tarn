@@ -1,0 +1,153 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1434,7 +1434,7 @@
+             if self.layers.is_empty() && tx.focused().is_none() {
+                 if self.writing_note() {
+                     tx.focus("editor", false);
+-                } else if self.active_locked() {
++                } else if self.mode == Mode::Map && self.active_locked() {
+                     tx.focus(crate::focus::UNLOCK_PASS, false);
+                 }
+             }
+@@ -2936,14 +2936,14 @@
+             }
+             return;
+         }
+-        if self.active_locked() {
+-            tx.focus(crate::focus::UNLOCK_PASS, false);
+-            self.want_editor_focus = !self.laid_out.get();
+-        } else if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
++        if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
+             if self.mode == Mode::Edit {
+                 self.wysiwym_ensure_active();
+             }
+             tx.focus("editor", false);
++            self.want_editor_focus = !self.laid_out.get();
++        } else if self.mode == Mode::Map && self.active_locked() {
++            tx.focus(crate::focus::UNLOCK_PASS, false);
+             self.want_editor_focus = !self.laid_out.get();
+         }
+     }
+@@ -2964,7 +2964,7 @@
+             if self.mode == Mode::Edit {
+                 self.wysiwym_ensure_active();
+             }
+-            self.want_editor_focus = matches!(self.mode, Mode::Source | Mode::Edit) || self.active_locked();
++            self.want_editor_focus = matches!(self.mode, Mode::Source | Mode::Edit) || (self.mode == Mode::Map && self.active_locked());
+         }
+     }
+ 
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1066,7 +1066,7 @@
+         }
+         if self.writing_note() {
+             self.focus_editor(tx);
+-        } else if self.screen == Screen::Vault && self.active_locked() {
++        } else if self.screen == Screen::Vault && self.mode == Mode::Map && self.active_locked() {
+             tx.focus(crate::focus::UNLOCK_PASS, false);
+         } else if self.screen == Screen::Vault {
+             tx.focus(crate::focus::NOTE, false);
+diff --git a/desktop/src/commands.rs b/desktop/src/commands.rs
+--- a/desktop/src/commands.rs
++++ b/desktop/src/commands.rs
+@@ -353,7 +353,7 @@
+             v.push(cmd(lock_name(false), "note.lock", CmdIcon::Lock, &["encrypt", "protect", "password", "private", "seal"], |s, tx| s.ask_lock(tx)));
+         }
+     }
+-    if !s.unlocked.is_empty() || s.parked_has_unlocked() {
++    if !s.unlocked.is_empty() {
+         v.push(cmd("Lock all notes", "note.lock-all", CmdIcon::Lock, &["encrypt all", "relock all", "panic"], |s, tx| {
+             s.lock_all_notes(tx);
+             s.toast("Locked all notes", tx);
+diff --git a/desktop/src/lock_app.rs b/desktop/src/lock_app.rs
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -243,7 +243,7 @@
+     /// Locks every currently unlocked note (including parked Note-mode notes), clearing plain text
+     /// and editor buffers from memory, and focuses `unlock-pass` if the active note is now locked.
+     pub fn lock_all_notes(&mut self, tx: &mut Tx) {
+-        if self.unlocked.is_empty() && !self.parked_has_unlocked() {
++        if self.unlocked.is_empty() {
+             return;
+         }
+         self.flush_notes();
+@@ -252,7 +252,6 @@
+         for k in keys {
+             self.purge_note_editors(&k);
+         }
+-        self.clear_parked_unlocked();
+         self.drop_find();
+         self.unlock_error = None;
+         self.fields.remove("unlock-pass");
+@@ -432,12 +431,6 @@
+                             tx.focus(crate::focus::UNLOCK_PASS, false);
+                         } else if is_active {
+                             self.unlock_error = Some(e);
+-                            // Select the wrong password so the user can immediately type a fresh one.
+-                            if let Some(ed) = self.fields.get_mut(crate::focus::UNLOCK_PASS) {
+-                                let n = ed.text.len();
+-                                ed.set_selection(0, n);
+-                                ed.focused = true;
+-                            }
+                             tx.focus(crate::focus::UNLOCK_PASS, false);
+                         }
+                     }
+@@ -449,7 +442,7 @@
+     /// Re-locks every unlocked note once inactivity exceeds `settings.auto_lock_mins`.
+     pub(crate) fn poll_auto_lock(&mut self, t: f64, tx: &mut Tx) -> bool {
+         let mins = self.settings().auto_lock_mins;
+-        if mins == 0 || (self.unlocked.is_empty() && !self.parked_has_unlocked()) {
++        if mins == 0 || self.unlocked.is_empty() {
+             return false;
+         }
+         let limit = (mins as f64) * 60.0;
+diff --git a/desktop/src/ui/lock.rs b/desktop/src/ui/lock.rs
+--- a/desktop/src/ui/lock.rs
++++ b/desktop/src/ui/lock.rs
+@@ -15,15 +15,7 @@
+ pub use crate::focus::UNLOCK_PASS as PASS;
+ 
+ fn password(v: V, key: &'static str, ph: &'static str, bad: bool, submit: fn(&mut App, &mut Tx)) -> El {
+-    let on_change: fn(&mut App) = if key == PASS {
+-        |s| {
+-            s.unlock_error = None;
+-            s.clear_lock_dialog_error();
+-        }
+-    } else {
+-        |s| s.clear_lock_dialog_error()
+-    };
+-    password_field(v, key, ph, bad, on_change, submit)
++    password_field(v, key, ph, bad, |_| {}, submit)
+ }
+ 
+ /// In place of a locked note's text: the password field and the Unlock button.
+@@ -157,7 +149,7 @@
+                 .child(label(title, styles::title(), p.ink))
+                 .child(label(desc, styles::desc(), p.mute).wrap()),
+         )
+-        .child(field("lock-pass", if changing { "New password" } else { "Password" }, "At least 8 characters", focus_repeat))
++        .child(field("lock-pass", if changing { "New password" } else { "Password" }, "At least 8 characters", |s, tx| s.lock_note(tx)))
+         .child(field("lock-repeat", if changing { "Repeat new password" } else { "Repeat password" }, "The same password again", |s, tx| s.lock_note(tx)));
+     if let Some(e) = err {
+         inner = inner.child(error_line(p, e));
+diff --git a/desktop/src/ui/components/badge.rs b/desktop/src/ui/components/badge.rs
+--- a/desktop/src/ui/components/badge.rs
++++ b/desktop/src/ui/components/badge.rs
+@@ -979,13 +979,10 @@
+         );
+     }
+     if let Some(unlocked) = lock_state {
+-        let tip = if unlocked { "Unlocked in this session" } else { "Locked note" };
+         out.push(
+             icon(&LOCK, 12.0)
+                 .key(format!("lock-{kind}:{path}"))
+-                .color(if unlocked { p.acc } else { c.faint })
+-                .label(tip)
+-                .help(tip),
++                .color(if unlocked { p.acc } else { c.faint }),
+         );
+     }
+     out

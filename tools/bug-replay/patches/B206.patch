@@ -1,0 +1,43 @@
+--- a/crates/tarn-core/src/format.rs
++++ b/crates/tarn-core/src/format.rs
+@@ -44,7 +44,7 @@
+ 
+ /// `m` is the whole mark at `at`: a `*` that is not part of `**`.
+ fn mark_at(text: &str, at: usize, m: &str) -> bool {
+-    if text.as_bytes().get(at..at + m.len()) != Some(m.as_bytes()) {
++    if at + m.len() > text.len() || &text[at..at + m.len()] != m {
+         return false;
+     }
+     if m != "*" {
+--- a/crates/tarn-core/src/writer.rs
++++ b/crates/tarn-core/src/writer.rs
+@@ -2333,10 +2333,11 @@
+ fn shift(pos: usize, edits: &[(usize, isize)]) -> usize {
+     let mut p = pos as isize;
+     for &(at, d) in edits {
+-        if d > 0 && pos >= at {
++        if pos > at || (pos == at && d > 0) {
+             p += d;
+-        } else if d < 0 && pos > at {
+-            p -= (pos - at).min((-d) as usize) as isize;
++            if d < 0 {
++                p = p.max(at as isize);
++            }
+         }
+     }
+     p.max(0) as usize
+@@ -3017,11 +3018,6 @@
+         let next = &text[next_start..next_end];
+         let delta = next.len() + 1;
+         let insert = format!("{next}\n{block}");
+-        Some(Edit {
+-            start,
+-            end: next_end,
+-            insert,
+-            sel: ((a + delta).min(text.len()), (b + delta).min(text.len())),
+-        })
+-    }
+-}
++        Some(Edit { start, end: next_end, insert, sel: (a + delta, b + delta) })
++    }
++}

@@ -1,0 +1,54 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -14,7 +14,7 @@
+ # Dependencies build at a low level and without debug info, so a debug build fits in `./dev`'s
+ # 2.4 GB memory cap. Debug builds run slower than release builds; measure in release.
+ [profile.dev.package."*"]
+-opt-level = 1
++opt-level = 2
+ debug = false
+ 
+ # The fast loop (`./dev`, see that script): the crate being edited is unoptimized and keeps
+diff --git a/desktop/src/mcp.rs b/desktop/src/mcp.rs
+--- a/desktop/src/mcp.rs
++++ b/desktop/src/mcp.rs
+@@ -83,7 +83,7 @@
+ /// A safe note path inside the folder: relative, no `..`, no dotfiles, no `node_modules`, ending in `.md`.
+ fn clean_path(p: &str) -> Result<String, String> {
+     let p = p.trim().trim_start_matches("./").replace('\\', "/");
+-    if p.is_empty() || p.starts_with('/') || p.split('/').any(|c| c == ".." || c.is_empty() || c.starts_with('.') || c == "node_modules") {
++    if p.is_empty() || p.starts_with('/') || p.split('/').any(|c| c == ".." || c.is_empty() || c.starts_with('.')) {
+         return Err(format!("Not a note path inside the folder: {p}"));
+     }
+     Ok(if p.to_lowercase().ends_with(".md") { p } else { format!("{p}.md") })
+@@ -255,14 +255,14 @@
+ 
+ fn read_single_note(ctx: &Ctx, raw_path: &str) -> Result<(String, String), Value> {
+     let p = clean_path(raw_path).map_err(fail)?;
+-    if !visible(&ctx.mcp, &p) || has_symlink_component(&ctx.root, &p) {
++    if !visible(&ctx.mcp, &p) {
+         return Err(fail(format!("No note at {p}")));
+     }
+     let full = ctx.root.join(&p);
+-    let Ok(meta) = std::fs::symlink_metadata(&full) else {
++    let Ok(meta) = std::fs::metadata(&full) else {
+         return Err(fail(format!("No note at {p}")));
+     };
+-    if !meta.file_type().is_file() {
++    if !meta.is_file() {
+         return Err(fail(format!("No note at {p}")));
+     }
+     let text = std::fs::read_to_string(&full).map_err(|e| fail(format!("Cannot read {p}: {e}")))?;
+@@ -390,10 +390,7 @@
+             if !visible(&ctx.mcp, &p) {
+                 return fail(format!("Cannot create a note in a hidden folder: {p}"));
+             }
+-            if has_symlink_component(&ctx.root, &p) {
+-                return fail(format!("Not a note path inside the folder: {p}"));
+-            }
+-            if std::fs::symlink_metadata(ctx.root.join(&p)).is_ok() {
++            if ctx.root.join(&p).exists() {
+                 return fail(format!("A note already exists at {p}"));
+             }
+             let content = arg(a, "content").replace("\r\n", "\n");

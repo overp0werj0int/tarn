@@ -1,0 +1,30 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -642,11 +642,10 @@
+     } else {
+         scroll = scroll.scroll_fade(super::main_edge_scroll_fade());
+     }
+-    let lower_with_band = s.writing()
+-        && v.caret.is_some_and(|c| c[1] + c[3] / 2.0 > v.vh / 2.0)
+-        && super::reader::band_h(v).is_some();
+-    if lower_with_band {
+-        margin = 0.0;
++    if s.writing()
++        && let Some(band) = super::reader::band_h(v)
++    {
++        margin = margin.max(band);
+     }
+     if margin > 0.0 {
+         scroll = scroll.scroll_margin(margin);
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -572,7 +572,8 @@
+         (Some(t), Some(n)) => t + PILL_GAP + n,
+         (t, n) => t.or(n)?,
+     };
+-    Some(TOAST_LIFT + stack + BAND_CLEAR + BAND_FADE)
++    let _ = BAND_FADE;
++    Some(TOAST_LIFT + stack + BAND_CLEAR)
+ }
+ 
+ /// Reports the fresh caret rect to the unified reveal controller after an editor key/edit while a

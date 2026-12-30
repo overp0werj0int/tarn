@@ -1,0 +1,105 @@
+diff --git a/crates/tarn-core/src/map.rs b/crates/tarn-core/src/map.rs
+--- a/crates/tarn-core/src/map.rs
++++ b/crates/tarn-core/src/map.rs
+@@ -1062,14 +1062,14 @@
+         if has_h1(t) {
+             return None;
+         }
+-        let fe = front_end(&old);
+         let real = old.len() - usize::from(src.ends_with('\n'));
+-        if let Some(at) = (fe..real).find(|&l| !blank(old[l])) {
+-            new.splice(at..at, [format!("# {label}"), String::new()]);
+-            return Some(splice_of(&old, &new, Some(at)));
+-        }
+-        new.splice(fe..new.len(), [format!("# {label}"), String::new()]);
+-        return Some(splice_of(&old, &new, Some(fe)));
++        let at = (front_end(&old)..real).find(|&l| !blank(old[l])).unwrap_or(real);
++        let mut add = vec![format!("# {label}")];
++        if at < real {
++            add.push(String::new());
++        }
++        new.splice(at..at, add);
++        return Some(splice_of(&old, &new, Some(at)));
+     }
+     let x = text(&old, t, i)?;
+     let typed: Vec<&str> = lines.iter().map(String::as_str).collect();
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -508,18 +508,8 @@
+     /// node, or is it: what the outline marks on the map (MAP-067). While a provisional new node
+     /// is being named, resolve from the base tree so Outline stays on the real owning heading.
+     pub fn map_heading_line(&self, max: usize) -> Option<usize> {
+-        let name = self.active.as_deref().unwrap_or("");
+-        let (t, mut i) = match self.map.inline.as_ref().filter(|e| e.rel == name && e.preview.is_some()) {
+-            Some(e) => {
+-                let start = match e.what {
+-                    Editing::New(NewNode { at: map::Add::Child(j), .. }) => Some(j),
+-                    Editing::New(NewNode { at: map::Add::Before(j) | map::Add::After(j), .. }) => e.tree.nodes[j].parent.or(Some(j)),
+-                    Editing::Node(j) => Some(j),
+-                };
+-                (e.tree.clone(), start)
+-            }
+-            None => (self.map_tree(), Some(self.map_selected())),
+-        };
++        let t = self.map_tree();
++        let mut i = Some(self.map_selected());
+         while let Some(k) = i {
+             if matches!(t.nodes[k].kind, NodeKind::Heading { level, .. } if level <= max) {
+                 return Some(t.nodes[k].own.start);
+@@ -3265,14 +3255,7 @@
+ 
+     /// Ensures the active inline-edit field is framed at a legible scale (>= `EDIT_ZOOM_MIN`)
+     /// and fully visible inside the free canvas.
+-    fn frame_inline_edit(&mut self, i: usize, tx: &mut Tx) {
+-        let cam = self.map_target_cam();
+-        if cam.1 < EDIT_ZOOM_MIN {
+-            let to = self.centred_on(i, 1.0);
+-            self.map_glide(to, tx);
+-        }
+-        self.ensure_inline_visible(tx);
+-    }
++    fn frame_inline_edit(&mut self, _i: usize, _tx: &mut Tx) {}
+ 
+     /// Adjusts `cam` by the least pan needed if node `i` would be clipped outside `map_visible_free`.
+     fn keep_in_view_cam(&self, i: usize, cam: ([f32; 2], f32)) -> ([f32; 2], f32) {
+@@ -3359,7 +3342,8 @@
+         let base = self.active_text().to_string();
+         let anchor = tree.nodes[self.map_selected()].id;
+         let cam = self.map_target_cam();
+-        let edit_return_cam = Some(cam).filter(|c| c.1 < EDIT_ZOOM_MIN);
++        let _ = cam;
++        let edit_return_cam = None;
+         let last_hash = edit_hash(&edit);
+         let original = edit.text.clone();
+         self.map.inline = Some(Inline { rel, base, tree, what, edit, multi, preview, anchor, held: false, edit_return_cam, last_hash, original, armed_esc: None });
+@@ -3626,7 +3610,6 @@
+             if h != e.last_hash {
+                 e.last_hash = h;
+                 e.armed_esc = None;
+-                self.ensure_inline_visible(tx);
+             }
+             return false;
+         }
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -165,9 +165,7 @@
+ /// What a screen reader hears for node `i`, with `hidden` nodes folded away under it (MAP-075).
+ fn spoken(t: &Tree, i: usize, folded: bool, hidden: usize) -> String {
+     let n = &t.nodes[i];
+-    let shown = map_app::shown_label(n);
+-    let name = if n.label.is_empty() || n.label == "\u{200b}" || shown == "\u{200b}" { "New node" } else { shown.as_str() };
+-    let mut s = format!("{name}, level {}", n.depth + 1);
++    let mut s = format!("{}, level {}", map_app::shown_label(n), n.depth + 1);
+     if !n.children.is_empty() {
+         s += if folded { ", collapsed" } else { ", expanded" };
+         if hidden > 0 {
+@@ -871,6 +869,7 @@
+         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| s.map_field_key(ev, tx)))
+         .w(w)
++        .fill(Roles::new(v.p).bg)
+         .wrap_anywhere();
+     let input = if v.is_primary() {
+         super::editor::with_edit_menu(input, map_app::FIELD)

@@ -1,0 +1,18 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -544,7 +544,14 @@
+         if writer || locked {
+             column = column.pl(page.gutter);
+         }
+-        let mode_t = if s.mode_swapped { super::swap() } else { rune::Transition::none() };
++        let mode_t = if s.mode_swapped {
++            rune::Transition::opacity().springs(rune::SpringPair::new(
++                super::tokens::motion::swap_spring(),
++                super::tokens::motion::swap_spring(),
++            ))
++        } else {
++            rune::Transition::none()
++        };
+         if bar {
+             let tb = if wysiwym {
+                 toolbar(v).ml(page.gutter + if compact_toolbar(v) { FIND_NARROW_X - page.gutter } else { toolbar_offset(page) })

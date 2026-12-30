@@ -1,0 +1,36 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1106,7 +1106,7 @@
+ 
+     /// The whole map centred in the free canvas, zoomed in no further than `most`.
+     fn fitted(&self, most: f32) -> ([f32; 2], f32) {
+-        let [x0, y0, x1, y1] = self.map_extent();
++        let [x0, y0, x1, y1] = self.map_laid().bounds;
+         let [fx0, fy0, fx1, fy1] = self.map_free();
+         let (w, h) = (fx1 - fx0, fy1 - fy0);
+         let (bw, bh) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+@@ -1121,7 +1121,7 @@
+         {
+             v.user_zoomed = true;
+         }
+-        let [x0, y0, x1, y1] = self.map_extent();
++        let [x0, y0, x1, y1] = self.map_laid().bounds;
+         let [fx0, fy0, fx1, fy1] = self.map_free();
+         let (w, h) = (fx1 - fx0, fy1 - fy0);
+         let (bw, bh) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -244,10 +244,7 @@
+     // The selected node sits under a glass card (MAP-055). Only its content grows under the glass
+     // (`node`); its underline, links and fold ring stay put, so no line moves or breaks there.
+     let glass = nodes.contains(&sel).then(|| l.at[sel]).flatten().map(|g| {
+-        let [w, h] = match field_at {
+-            Some((i, _, room, _, [fw, fh])) if i == sel => [g.w.max(fw + room + 2.0 * l.metrics.pad_x), g.h.max(fh + l.metrics.pad_b)],
+-            _ => [g.w, g.h],
+-        };
++        let [w, h] = [g.w, g.h];
+         let r = crate::map_layout::glass_rect(g, w, h, l.metrics.pad_b);
+         (r, super::components::GLASS_R.min(r[3] / 2.0))
+     });

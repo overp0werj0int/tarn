@@ -1,0 +1,118 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -1341,7 +1341,6 @@
+             l.lane_cells.clear();
+         }
+         self.board.col_scroll.borrow_mut().clear();
+-        self.board.col_glide.clear();
+         self.board_ensure_selection();
+         self.keys_to_note(tx);
+     }
+@@ -3014,12 +3013,10 @@
+ 
+         if let Some(next_x) = h_target {
+             let sk = self.vk("board-scroll");
++            self.board.scroll_x.set(next_x);
+             if reduced {
+-                self.board.scroll_x.set(next_x);
+-                self.board.row_glide = None;
+                 tx.scroll_to_instant(sk, next_x, 0.0);
+             } else {
+-                self.board.row_glide = Some((next_x, now));
+                 tx.animated();
+                 tx.scroll_to(sk, next_x, 0.0);
+             }
+@@ -3038,12 +3035,10 @@
+                 format!("board-col-scroll:{scroll_cid}")
+             };
+             let key = self.vk(&raw_key);
++            self.board.col_scroll.borrow_mut().insert(scroll_cid, next_y);
+             if reduced {
+-                self.board.col_scroll.borrow_mut().insert(scroll_cid, next_y);
+-                self.board.col_glide.remove(&scroll_cid);
+                 tx.scroll_to_instant(key, 0.0, next_y);
+             } else {
+-                self.board.col_glide.insert(scroll_cid, (next_y, now));
+                 tx.animated();
+                 tx.scroll_to(key, 0.0, next_y);
+             }
+@@ -3260,12 +3255,11 @@
+                     format!("board-col-scroll:{cid}")
+                 };
+                 let key = self.vk(&raw_key);
++                self.board.col_scroll.borrow_mut().insert(cid, to);
++                self.board.col_glide.insert(cid, (to, now));
+                 if reduced {
+-                    self.board.col_scroll.borrow_mut().insert(cid, to);
+-                    self.board.col_glide.remove(&cid);
+                     tx.scroll_to_instant(key, 0.0, to);
+                 } else {
+-                    self.board.col_glide.insert(cid, (to, now));
+                     tx.scroll_to_with(key, 0.0, to, rune::Spring::new(0.16, 0.0));
+                 }
+                 tx.live_only();
+--- a/desktop/src/ui/board/mod.rs
++++ b/desktop/src/ui/board/mod.rs
+@@ -481,18 +481,16 @@
+                     let sel_off = board.sel_scroll_offset.clone();
+                     let sel_vis = board.sel_scroll_opacity.clone();
+                     move |at| {
++                        let _ = &sel_vis;
+                         let off_x = at.offset[0];
+                         sx.set(off_x);
+                         if let Some(a) = anchor.get() {
+-                            let dx = a.base_offset_x - (off_x - a.base_scroll_x);
++                            let dx = -(off_x - a.base_scroll_x);
+                             let dy = a.col_id.map_or(0.0, |cid| {
+                                 let cur_y = col_map.borrow().get(&cid).copied().unwrap_or(a.base_scroll);
+                                 -(cur_y - a.base_scroll)
+                             });
+-                            sel_off.set([dx, a.base_offset_y + dy]);
+-                            if a.col_id.is_some() {
+-                                sel_vis.set(sel_card_alpha(a.vis_top + dy, a.card_h, a.col_h));
+-                            }
++                            sel_off.set([dx, dy]);
+                         }
+                     }
+                 })
+@@ -536,6 +534,7 @@
+     let board = rc.v.board();
+     let c = &rc.cx.look.c;
+     let settling_col = board.hold.settling_column();
++    board.sel_scroll_offset.set([0.0, 0.0]);
+     let sel_rim = if !rc.holding
+         && let Some(sid) = rc.sel
+         && rc.settling_card != Some(sid)
+@@ -656,9 +655,8 @@
+ /// Opacity of a card's selection glass relative to its column's scroll viewport so it fades out
+ /// strictly inside `[0.0, col_h]` and stays at `1.0` on the first and last cards.
+ pub(super) fn sel_card_alpha(vis_top: f32, card_h: f32, col_h: f32) -> f32 {
+-    const EDGE_FADE: f32 = 6.0;
+-    let top_a = (vis_top / EDGE_FADE).clamp(0.0, 1.0);
+-    let bot_a = ((col_h - (vis_top + card_h)) / EDGE_FADE).clamp(0.0, 1.0);
++    let top_a = ((vis_top + 2.0) / COL_FADE).clamp(0.0, 1.0);
++    let bot_a = ((col_h - (vis_top + card_h) + 2.0) / COL_FADE).clamp(0.0, 1.0);
+     top_a.min(bot_a)
+ }
+ 
+@@ -674,7 +672,7 @@
+     if view[2] <= 0.0 {
+         return None;
+     }
+-    let [off_x, off_y] = board.sel_scroll_offset.get();
++    let [off_x, off_y] = [0.0f32, 0.0f32];
+     if layout.row_w <= 0.0 {
+         return None;
+     }
+@@ -821,9 +819,9 @@
+         if let Some(a) = anchor.get()
+             && a.col_id == Some(scroll_id)
+         {
+-            let dx = a.base_offset_x - (sx.get() - a.base_scroll_x);
++            let dx = -(sx.get() - a.base_scroll_x);
+             let dy = -(off - a.base_scroll);
+-            sel_off.set([dx, a.base_offset_y + dy]);
++            sel_off.set([dx, dy]);
+             sel_vis.set(sel_card_alpha(a.vis_top + dy, a.card_h, a.col_h));
+         }
+     })

@@ -1,0 +1,11 @@
+--- a/desktop/src/ui/components/dialog.rs
++++ b/desktop/src/ui/components/dialog.rs
+@@ -115,7 +115,7 @@
+ /// Lightweight popup backing (menus, find bar, layout picker): page background and unified
+ /// `Elevation::Popup` hairline border + soft shadow from `ui/tokens.rs`.
+ pub fn popup_frame(e: El, p: &Pal) -> El {
+-    Elevation::Popup.frame(e.fill(p.bg), p, 1.0)
++    Elevation::Popup.apply(e.fill(p.bg), p, 1.0)
+ }
+ 
+ /// Floating bar corner radius and unified 0.5 px hairline (formatting toolbar and find bar).

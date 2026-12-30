@@ -1,0 +1,52 @@
+diff --git a/desktop/src/ui/editor.rs b/desktop/src/ui/editor.rs
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -56,15 +56,13 @@
+         && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked())
+         && v.s.reader.find.open
+         && !shows_toolbar(v);
++    let find_slot_h = if has_find_slot { super::reader::find_backing_h(v) } else { 0.0 };
+     let c = Roles::new(v.p);
+     let scroll_thumb = || {
+-        // The thumb fades over 300 ms (WR-93), and snaps immediately on/off while keeping its
+-        // 700 ms hold under reduced motion (`Spring::NONE`, PAGE-84, `THUMBFIX`). Shared by
+-        // Preview and Source (`PREVFADE`).
+-        let spring = if crate::motion::reduced() { rune::Spring::NONE } else { rune::Spring::new(0.3, 0.0) };
+-        let shown = v.s.reader.thumb_shown.smooth(spring);
++        let shown = &v.s.reader.thumb_shown;
++        let shown = if crate::motion::reduced() { shown.into() } else { shown.smooth(rune::Spring::new(0.3, 0.0)) };
+         el().key("thumb")
+-            .pin(Some(0.0), Some(0.0), None, None)
++            .pin(Some(0.0), Some(find_slot_h), None, None)
+             .radius(1.5)
+             .fill(c.faint)
+             .paint_order(30)
+@@ -112,7 +110,7 @@
+         .clip_soft(0.0)
+         .child_exit(tab_exit)
+         .child(tab_page);
+-    let mut view = col()
++    let view = col()
+         .key("doc-view")
+         .grow(1.0)
+         .min_w(0.0)
+@@ -120,9 +118,6 @@
+         .w_full()
+         .child_exit(rune::Transition::none())
+         .child(stage);
+-    if spec.is_some_and(|sp| sp.surface == crate::layout::SurfaceKind::Page) && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked()) {
+-        view = view.child(scroll_thumb());
+-    }
+     // In zen mode the progress bar runs along the window's top edge (`ui::view`).
+     let progress = if focus { None } else { progress(v) };
+     let mut main_area = col()
+@@ -134,6 +129,9 @@
+         .children((!writer).then(super::focus::note_anchor))
+         .children(has_find_slot.then(|| super::reader::find_backing(v)))
+         .child(view);
++    if spec.is_some_and(|sp| sp.surface == crate::layout::SurfaceKind::Page) && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked()) {
++        main_area = main_area.child(scroll_thumb());
++    }
+     if reading || writer {
+         main_area = main_area.children(progress).children(ac_popover(v));
+     }

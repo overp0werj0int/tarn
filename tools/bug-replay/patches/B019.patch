@@ -1,0 +1,14 @@
+--- a/desktop/src/ui/palette.rs
++++ b/desktop/src/ui/palette.rs
+@@ -437,9 +437,8 @@
+ 
+     // Snap the scrollport height to whole rows (accounting for section captions and scope bar)
+     // so no row is sliced in half across the bottom edge on open (`PALFOLD`).
+-    let top = (v.vh * super::components::PICKER_TOP_FRAC).round();
+-    let head_h = if single_mode { HEAD_H } else { HEAD_H + SCOPE_BAR_H };
+-    let avail = (v.vh - top - LAYER_BOTTOM - head_h - super::components::PICKER_FOOTER_H).clamp(0.0, 392.0);
++    let _ = (single_mode, HEAD_H, SCOPE_BAR_H, LAYER_BOTTOM);
++    let avail = 392.0f32;
+     let mut y = LIST_PAD;
+     let mut snap_h = 0.0f32;
+     let mut first_child = true;

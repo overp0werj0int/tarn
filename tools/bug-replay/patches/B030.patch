@@ -1,0 +1,38 @@
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -663,21 +663,12 @@
+     let body = styles::popup();
+     let key = v.s.keymap.label("app.undo-delete");
+     let words = |t: &str| text(t.to_string()).font(body).color(c.text);
+-    let (hint, msg) = if let Some(custom) = &d.custom_msg {
+-        let btn_w = 18.0 + width("Undo", styles::control_medium()) + crate::ui::tokens::space::GAP_CONTROL + crate::ui::components::kbd_measure_w(&key);
+-        let hint = width(custom, body) + 24.0 + btn_w <= foot_room(v);
+-        let msg = row().key("toast-msg").shrink().min_w(0.0).center_y().child(words(custom).truncate().shrink().min_w(0.0));
+-        (hint, msg)
++    let _ = undo_fit(foot_room(v), &d.name, &key);
++    let hint = true;
++    let msg = if let Some(custom) = &d.custom_msg {
++        words(custom).key("toast-msg")
+     } else {
+-        let fit = undo_fit(foot_room(v), &d.name, &key);
+-        let hint = matches!(fit, UndoFit::Named(_, true));
+-        let msg = row().key("toast-msg").shrink().min_w(0.0).center_y();
+-        let msg = match fit {
+-            UndoFit::Named(shown, _) => msg.child(words("Moved ")).child(words(&shown)).child(words(" to the trash")),
+-            // Below the short sentence's own width (a window narrower than Tarn allows) it is cut.
+-            UndoFit::Short => msg.child(words("Moved to the trash").truncate().shrink().min_w(0.0)),
+-        };
+-        (hint, msg)
++        words(&format!("Moved {} to the trash", d.name)).key("toast-msg")
+     };
+     let mut undo_btn = Button::ghost_accent(v.p, "toast-undo", "Undo")
+         .sm()
+@@ -705,7 +696,7 @@
+         16.0,
+         4.0,
+         4.0,
+-        row().gap(space::PX_8).center_y().shrink().min_w(0.0).child(msg).child(undo),
++        row().gap(space::PX_8).center_y().child(msg).child(undo),
+     )
+ }
+ 

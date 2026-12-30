@@ -1,0 +1,30 @@
+diff --git a/desktop/src/ui/sidebar/shelf.rs b/desktop/src/ui/sidebar/shelf.rs
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -324,13 +324,13 @@
+         // sections to expand. When there are no sections, activating the active tab in a narrow
+         // drawer closes the drawer and returns to the note.
+         if s.shelved().as_ref() == Some(&press_t) {
+-            if sections > 0 {
+-                fold(s, &press_t, !out, tx);
+-                return;
+-            }
+             if s.drawer() == Some(crate::app::Drawer::Sidebar) {
+                 s.close_drawer(tx);
+                 s.keys_to_note(tx);
++                return;
++            }
++            if sections > 0 {
++                fold(s, &press_t, !out, tx);
+             }
+             return;
+         }
+@@ -447,7 +447,7 @@
+     let tab = t.key();
+     lists::item(row_el, v.p, false, move |s: &mut App, tx| {
+         s.jump(line, tx);
+-        if s.drawer() == Some(crate::app::Drawer::Sidebar) || tx.by_keys() {
++        if tx.by_keys() {
+             s.close_drawer(tx);
+             s.keys_to_note(tx);
+         }

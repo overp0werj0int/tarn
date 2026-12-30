@@ -1,0 +1,171 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2944,7 +2944,7 @@
+                 self.wysiwym_ensure_active();
+             }
+             tx.focus("editor", false);
+-            self.want_editor_focus = !self.laid_out.get();
++            self.want_editor_focus = true;
+         }
+     }
+ 
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -380,14 +380,13 @@
+ /// wider than `max_w`).
+ pub fn field_size(text: &str, least: f32, st: TextStyle, max_w: f32) -> [f32; 2] {
+     let shown = if text.is_empty() { "M" } else { text };
+-    let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+-    let w = (rune::text::measure_with(shown, &[], st, Some(max_w), anywhere).0.ceil() + 2.0).max(least).min(max_w);
+-    [w, rune::text::measure_with(shown, &[], st, Some(w), anywhere).1.ceil()]
++    let w = (rune::text::measure(shown, &[], st, Some(max_w)).0.ceil() + 2.0).max(least).min(max_w);
++    [w, rune::text::measure(shown, &[], st, Some(w)).1.ceil()]
+ }
+ 
+ fn edit_hash(e: &TextEdit) -> u64 {
+     let mut h = std::collections::hash_map::DefaultHasher::new();
+-    (e.text.as_str(), e.anchor, e.focus).hash(&mut h);
++    e.text.as_str().hash(&mut h);
+     h.finish()
+ }
+ 
+@@ -2109,7 +2108,7 @@
+     /// branches grow away from, so they fill the view, or centred when it is a leaf or a lone
+     /// root (MAP-065, MAP-071).
+     fn opening_camera(&self, sel: usize) -> ([f32; 2], f32) {
+-        if self.map_tree().nodes[sel].children.is_empty() {
++        if self.map_tree().nodes.len() == 1 {
+             return self.centred_on(sel, 1.0);
+         }
+         self.map_laid().opening_pan(sel, self.map_free(), 1.0).map_or_else(|| self.map_camera(), |pan| (pan, 1.0))
+@@ -3275,13 +3274,8 @@
+     }
+ 
+     /// Adjusts `cam` by the least pan needed if node `i` would be clipped outside `map_visible_free`.
+-    fn keep_in_view_cam(&self, i: usize, cam: ([f32; 2], f32)) -> ([f32; 2], f32) {
+-        let l = self.map_laid();
+-        let Some(p) = l.at[i] else { return cam };
+-        let ([px, py], z) = cam;
+-        let item = [px + p.x * z, py + p.y * z, px + p.right() * z, py + p.bottom() * z];
+-        let [dx, dy] = crate::viewport::ViewportBounds::keep_rect_visible_soft(item, self.map_visible_free(), MARGIN);
+-        ([px + dx, py + dy], z)
++    fn keep_in_view_cam(&self, _i: usize, cam: ([f32; 2], f32)) -> ([f32; 2], f32) {
++        cam
+     }
+ 
+     /// Pans by the least needed to keep the live inline-edit field rect (growing as text is
+@@ -3317,37 +3311,7 @@
+             (p.y, p.y + h)
+         };
+         let (lo_y, hi_y) = (py + top * z, py + bot * z);
+-        let dy = if hi_y - lo_y > (y1 - y0) - 2.0 * MARGIN {
+-            let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+-            let mut end = e.edit.focus.min(e.edit.text.len());
+-            while end > 0 && !e.edit.text.is_char_boundary(end) {
+-                end -= 1;
+-            }
+-            let pre = &e.edit.text[..end];
+-            let extra = if pre.ends_with('\n') { st.line_height } else { 0.0 };
+-            let body = pre.strip_suffix('\n').unwrap_or(pre);
+-            let base = if body.is_empty() {
+-                st.line_height
+-            } else {
+-                rune::text::measure_with(body, &[], st, Some(fw), anywhere).1.ceil()
+-            };
+-            let caret_h = (base + extra).max(st.line_height).min(fh);
+-            let top = p.content(l.metrics.pad_b).0;
+-            let under = if p.overlined() { 0.0 } else { l.metrics.pad_b + p.line_room() };
+-            let tail = if end == e.edit.text.len() { under } else { 0.0 };
+-            let caret_bot = py + (p.y + top + caret_h + tail) * z;
+-            let caret_top = py + (p.y + top + (caret_h - st.line_height).max(0.0)) * z;
+-            let pad = 16.0f32.min(((y1 - y0) - st.line_height * z).max(0.0) / 2.0);
+-            if caret_bot > y1 - pad {
+-                (y1 - pad) - caret_bot
+-            } else if caret_top < y0 + pad {
+-                (y0 + pad) - caret_top
+-            } else {
+-                0.0
+-            }
+-        } else {
+-            crate::viewport::ViewportBounds::keep_rect_visible([0.0, lo_y, 0.0, hi_y], free, MARGIN)[1]
+-        };
++        let dy = crate::viewport::ViewportBounds::keep_rect_visible([0.0, lo_y, 0.0, hi_y], free, MARGIN)[1];
+         if dx != 0.0 || dy != 0.0 {
+             self.map_glide(([px + dx, py + dy], z), tx);
+         }
+@@ -3359,7 +3323,7 @@
+         let base = self.active_text().to_string();
+         let anchor = tree.nodes[self.map_selected()].id;
+         let cam = self.map_target_cam();
+-        let edit_return_cam = Some(cam).filter(|c| c.1 < EDIT_ZOOM_MIN);
++        let edit_return_cam = matches!(what, Editing::Node(_)).then_some(cam).filter(|c| c.1 < EDIT_ZOOM_MIN);
+         let last_hash = edit_hash(&edit);
+         let original = edit.text.clone();
+         self.map.inline = Some(Inline { rel, base, tree, what, edit, multi, preview, anchor, held: false, edit_return_cam, last_hash, original, armed_esc: None });
+@@ -3633,8 +3597,7 @@
+         if !e.held && self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref() {
+             return false;
+         }
+-        let restore = self.mode == Mode::Map && Some(e.rel.as_str()) == self.active.as_deref();
+-        self.map_commit_inner(restore, tx)
++        self.map_commit(tx)
+     }
+ 
+     /// A click on node `i`'s task box (MAP-053): toggles in place without panning a task
+@@ -3665,8 +3628,7 @@
+     pub(crate) fn map_press_node(&mut self, i: usize, tx: &mut Tx) -> Option<usize> {
+         let shown = self.map_tree();
+         let text = self.map.inline.as_ref().and_then(|e| e.preview.as_ref()).map_or_else(|| self.active_text().to_string(), |p| p.1.clone());
+-        let restore = self.map.inline.is_some();
+-        if !self.map_commit_inner(restore, tx) {
++        if !self.map_commit(tx) {
+             return Some(i);
+         }
+         let t = self.map_tree();
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -870,8 +870,7 @@
+         .on_input_change(move |s: &mut App, _| s.in_view(&sc_c, |s| s.map_inline_changed()))
+         .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
+         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| s.map_field_key(ev, tx)))
+-        .w(w)
+-        .wrap_anywhere();
++        .w(w);
+     let input = if v.is_primary() {
+         super::editor::with_edit_menu(input, map_app::FIELD)
+     } else {
+diff --git a/desktop/src/ui/preview.rs b/desktop/src/ui/preview.rs
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -2012,7 +2012,6 @@
+                 self.rich_at(runs, tone, bl.pid)
+                     .el(self.look.prose(tone.size, tone.lead), tone.color, self.sel())
+                     .w_full()
+-                    .wrap_anywhere()
+             }
+             Kind::List(l) => list::list(self, l, tone),
+             Kind::Quote { blocks } => self.quote(blocks, tone),
+@@ -2080,7 +2079,7 @@
+         if level == 6 {
+             style = style.tracking(0.6);
+         }
+-        let mut e = self.rich_at(runs, Tone { size, ..tone }, pid).el(style, color, self.sel()).w_full().wrap_anywhere().role("heading").level(level as u32).label(label.to_string());
++        let mut e = self.rich_at(runs, Tone { size, ..tone }, pid).el(style, color, self.sel()).w_full().role("heading").level(level as u32).label(label.to_string());
+         if level == 6 {
+             e = e.text_case(TextCase::Uppercase);
+         }
+@@ -2546,7 +2545,10 @@
+                 }
+                 Kind::Details { summary, blocks, .. } => self.details_size(summary, blocks, tone, w)[1],
+                 _ => match self.text_block(bl, tone) {
+-                    Some((rich, style)) => rune::text::measure_with(if rich.text.is_empty() { " " } else { &rich.text }, &rich.spans, style, Some(w), anywhere).1,
++                    Some((rich, style)) => {
++                        let _ = anywhere;
++                        rune::text::measure(if rich.text.is_empty() { " " } else { &rich.text }, &rich.spans, style, Some(w)).1
++                    }
+                     None => bl.lines.len() as f32 * line(tone.size, tone.lead),
+                 },
+             };

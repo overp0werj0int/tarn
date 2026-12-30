@@ -1,0 +1,31 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1580,6 +1580,12 @@
+         let typewriter = self.settings().typewriter_scroll;
+         let has_find = self.find_query().is_some();
+         tx.live_only();
++        let grew = rect[3] > self.reader.reveal.band + 0.5;
++        if grew && caret.is_none() && has_find && self.writing() {
++            self.reader.reveal.band = rect[3];
++            self.reader.reveal.room = self.reader.reveal.room.max(rect[3]);
++            return tx.scroll_into_view(FIND_CUR);
++        }
+         if self.reader.reveal.on_band_layout(rect, scroll, caret, find_at, roof, now, typewriter, has_find) {
+             tx.wake_after(std::time::Duration::ZERO);
+         }
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -647,6 +647,13 @@
+         && super::reader::band_h(v).is_some();
+     if lower_with_band {
+         margin = 0.0;
++    }
++    if s.writing()
++        && v.caret.is_none()
++        && s.find_query().is_some()
++        && let Some(band) = super::reader::band_h(v)
++    {
++        margin = margin.max(band);
+     }
+     if margin > 0.0 {
+         scroll = scroll.scroll_margin(margin);

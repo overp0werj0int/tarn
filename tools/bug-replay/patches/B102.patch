@@ -1,0 +1,46 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2661,10 +2661,6 @@
+         // Preserve a saved session's explicitly empty `expanded: []` (SB-134). Only auto-expand
+         // ancestors (and `Canvases` when canvases exist) when no saved session exists for this vault.
+         if !has_saved && self.expanded.is_empty() {
+-            if let Some(a) = self.active.clone() {
+-                self.expand_ancestors(&a);
+-                self.tree_reveal = Some(a);
+-            }
+             if v.scope == Scope::Folder && !v.canvases().is_empty() {
+                 self.expanded.insert(crate::canvas::CANVASES_DIR.to_string());
+             }
+@@ -2956,7 +2952,6 @@
+             if !self.tabs.iter().any(|t| t == n) {
+                 self.tabs.push(n.to_string());
+             }
+-            self.expand_ancestors(n);
+             self.active = Some(n.to_string());
+             self.tree_reveal = Some(n.to_string());
+             self.ensure_edit();
+--- a/desktop/src/ui/sidebar/tree.rs
++++ b/desktop/src/ui/sidebar/tree.rs
+@@ -363,7 +363,7 @@
+ /// root, one step in for each level up to `MAX_DEPTH` (SB-50, SB-129). A row's icon starts
+ /// `ICON_IN` before it.
+ fn lead(depth: usize) -> f32 {
+-    TEXT_X + depth.min(MAX_DEPTH) as f32 * STEP
++    TEXT_X + depth as f32 * STEP
+ }
+ 
+ /// A tree row keyed `key`: the hover fill under the pointer, cut names offering their whole
+@@ -421,11 +421,11 @@
+ /// at `1.0 px` in `c.guide_active` (replacing the left accent bar on nested rows).
+ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
+     let c = Roles::panel(v.p);
+-    let depths: Vec<usize> = rows.iter().map(|r| r.depth.min(MAX_DEPTH)).collect();
++    let depths: Vec<usize> = rows.iter().map(|r| r.depth).collect();
+     let active_idx = rows.iter().position(|r| r.active);
+     let active_spans: Vec<(usize, usize)> = if let Some(ai) = active_idx {
+         let anc = &rows[ai].ancestors;
+-        let levels = anc.len().min(MAX_DEPTH);
++        let levels = anc.len();
+         (0..levels)
+             .filter_map(|k| {
+                 let start = rows[..ai]

@@ -1,0 +1,37 @@
+--- a/desktop/src/ui/sidebar/results.rs
++++ b/desktop/src/ui/sidebar/results.rs
+@@ -110,18 +110,7 @@
+                 Row::Text(h) => note_row(v, &k, &h.path, (md::base(&h.path).to_string(), Vec::new()), Some(snip(v, h, h.len)), Some(h.count), on),
+                 Row::Tag(t, n) => tag_row(v, &k, t, n, on),
+             };
+-            let el = if !matches!(row, Row::Tag(..)) {
+-                let enter_lbl = crate::keymap::label_of("Enter");
+-                if on {
+-                    el.child(kbd(v, enter_lbl))
+-                } else {
+-                    // Reserve the Enter keycap slot so truncated titles and match-count pills never
+-                    // jump horizontally when selection moves across rows (N5-04).
+-                    el.child(kbd_spacer(v.p, &enter_lbl))
+-                }
+-            } else {
+-                el
+-            };
++            let el = if on && !matches!(row, Row::Tag(..)) { el.child(kbd(v, crate::keymap::label_of("Enter"))) } else { el };
+             choose(v, el, k.clone(), on, idx, keys)
+         }));
+     }
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -551,11 +551,9 @@
+                 }
+             }
+             Phase::Up => {
++                tx.instant();
+                 let r = s.reorder.take();
+                 s.dropped = r.is_some_and(|r| r.lifted().is_some());
+-                if s.dropped {
+-                    tx.instant();
+-                }
+                 if let Some((from, to)) = r.and_then(Reorder::end) {
+                     s.move_shelved(from, to);
+                 }

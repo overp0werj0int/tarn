@@ -1,0 +1,54 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2660,7 +2660,8 @@
+         self.tree_reveal = None;
+         // Preserve a saved session's explicitly empty `expanded: []` (SB-134). Only auto-expand
+         // ancestors (and `Canvases` when canvases exist) when no saved session exists for this vault.
+-        if !has_saved && self.expanded.is_empty() {
++        let _ = has_saved;
++        if self.expanded.is_empty() {
+             if let Some(a) = self.active.clone() {
+                 self.expand_ancestors(&a);
+                 self.tree_reveal = Some(a);
+@@ -3000,16 +3001,8 @@
+     }
+ 
+     /// Scrolls `side-scroll` to show `tree_reveal` once the vault tree is visible.
+-    fn reveal_tree(&mut self, tx: &mut Tx) {
+-        if !self.tree_visible() {
+-            return;
+-        }
+-        let Some(path) = self.tree_reveal.take() else { return };
+-        if self.files().contains_key(&path) && self.ancestors_expanded(&path) {
+-            tx.scroll_into_view_in("side-scroll", crate::folders::row_key("file", &path));
+-        } else if self.canvases().contains_key(&path) && self.ancestors_expanded(&path) {
+-            tx.scroll_into_view_in("side-scroll", crate::folders::row_key("canvas", &path));
+-        }
++    fn reveal_tree(&mut self, _tx: &mut Tx) {
++        self.tree_reveal = None;
+     }
+ 
+     pub(crate) fn bump_tab(&mut self, dir: i8) {
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -840,19 +840,7 @@
+                 };
+                 tx.focus(target, true);
+             }
+-            // When the sidebar drawer opens, scroll an expanded active note into view so deep
+-            // notes are visible even inside short drawers (520×400, 640×480).
+-            if *d == Drawer::Sidebar
+-                && !self.note_mode()
+-                && self.query.text.trim().is_empty()
+-                && self.side_folded() != Some(crate::sidebar::Section::Vault)
+-                && let Some(a) = self.active.as_deref()
+-                && self.files().contains_key(a)
+-                && self.ancestors_expanded(a)
+-            {
+-                self.tree_reveal = None;
+-                tx.scroll_into_view_in("side-scroll", crate::folders::row_key("file", a));
+-            }
++            // Reintroduced B106: drawer open does not scroll deep active note into view.
+         }
+         let opened_by = crate::motion::InputSource::from_tx(tx);
+         if opened_by.is_keyboard() {

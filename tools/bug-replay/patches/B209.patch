@@ -1,0 +1,88 @@
+--- a/desktop/src/ui/board/header.rs
++++ b/desktop/src/ui/board/header.rs
+@@ -88,23 +88,34 @@
+             .focus_stop()
+             .on_press(move |s: &mut App, tx| s.in_view(&sc_p, |s| s.board_toggle_header_fold(tx)))
+             .on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+-                if ev.mods != rune::Mods::default() {
++                let plain = ev.mods == rune::Mods::default();
++                let shift_only = ev.mods == (rune::Mods { shift: true, ..Default::default() });
++                if plain || shift_only {
++                    match &ev.key {
++                        rune::Key::Text(t) if t == "}" => {
++                            s.in_view(&sc_k, |s| s.board_set_header_expanded(true));
++                            return true;
++                        }
++                        rune::Key::Text(t) if t == "{" => {
++                            s.in_view(&sc_k, |s| s.board_set_header_expanded(false));
++                            return true;
++                        }
++                        _ => {}
++                    }
++                }
++                if !plain {
+                     return false;
+                 }
+                 s.in_view(&sc_k, |s| match &ev.key {
+-                    rune::Key::Right | rune::Key::Text(_) if matches!(&ev.key, rune::Key::Right) || matches!(&ev.key, rune::Key::Text(t) if t == "]") => {
++                    rune::Key::Right => {
+                         s.board_set_header_expanded(true);
+                         true
+                     }
+-                    rune::Key::Left | rune::Key::Text(_) if matches!(&ev.key, rune::Key::Left) || matches!(&ev.key, rune::Key::Text(t) if t == "[") => {
++                    rune::Key::Left => {
+                         s.board_set_header_expanded(false);
+                         true
+                     }
+                     rune::Key::Up | rune::Key::Down | rune::Key::Enter => {
+-                        s.board_toggle_header_fold(tx);
+-                        true
+-                    }
+-                    rune::Key::Text(t) if t == "f" => {
+                         s.board_toggle_header_fold(tx);
+                         true
+                     }
+--- a/desktop/src/ui/board/swimlanes.rs
++++ b/desktop/src/ui/board/swimlanes.rs
+@@ -194,23 +194,34 @@
+             .focus_stop()
+             .on_press(move |s: &mut App, tx| s.in_view(&sc_lp, |s| s.board_toggle_lane_fold(&lk_ctrl, tx)))
+             .on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
+-                if ev.mods != rune::Mods::default() {
++                let plain = ev.mods == rune::Mods::default();
++                let shift_only = ev.mods == (rune::Mods { shift: true, ..Default::default() });
++                if plain || shift_only {
++                    match &ev.key {
++                        rune::Key::Text(t) if t == "}" => {
++                            s.in_view(&sc_lk, |s| s.board_set_lane_folded(&lk_key, false, tx));
++                            return true;
++                        }
++                        rune::Key::Text(t) if t == "{" => {
++                            s.in_view(&sc_lk, |s| s.board_set_lane_folded(&lk_key, true, tx));
++                            return true;
++                        }
++                        _ => {}
++                    }
++                }
++                if !plain {
+                     return false;
+                 }
+                 s.in_view(&sc_lk, |s| match &ev.key {
+-                    rune::Key::Right | rune::Key::Text(_) if matches!(&ev.key, rune::Key::Right) || matches!(&ev.key, rune::Key::Text(t) if t == "]") => {
++                    rune::Key::Right => {
+                         s.board_set_lane_folded(&lk_key, false, tx);
+                         true
+                     }
+-                    rune::Key::Left | rune::Key::Text(_) if matches!(&ev.key, rune::Key::Left) || matches!(&ev.key, rune::Key::Text(t) if t == "[") => {
++                    rune::Key::Left => {
+                         s.board_set_lane_folded(&lk_key, true, tx);
+                         true
+                     }
+                     rune::Key::Up | rune::Key::Down | rune::Key::Enter => {
+-                        s.board_toggle_lane_fold(&lk_key, tx);
+-                        true
+-                    }
+-                    rune::Key::Text(t) if t == "f" => {
+                         s.board_toggle_lane_fold(&lk_key, tx);
+                         true
+                     }

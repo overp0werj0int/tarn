@@ -1,0 +1,112 @@
+--- a/desktop/src/focus.rs
++++ b/desktop/src/focus.rs
+@@ -438,12 +438,7 @@
+             return shown.map_or_else(|| "open-notes".into(), |t| t.key());
+         }
+         if let Some(r) = self.results() {
+-            return self
+-                .res_focus
+-                .clone()
+-                .filter(|k| r.rows().any(|row| row.key() == *k))
+-                .or_else(|| r.first().map(|row| row.key()))
+-                .unwrap_or_else(|| "search".into());
++            return r.first().map_or_else(|| "search".into(), |row| row.key());
+         }
+         let folded = self.side_folded();
+         if let Some(t) = self.shelved().filter(|_| self.shelf_shows() && folded != Some(Section::Shelf)) {
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -833,12 +833,7 @@
+         // key visibly acts on it. Rune's modal would focus it without one.
+         if let Layer::Drawer(d) = &layer {
+             if tx.by_keys() {
+-                let target = if *d == Drawer::Sidebar {
+-                    if self.note_mode() { self.sidebar_stop() } else { "search".into() }
+-                } else {
+-                    "outline-over".into()
+-                };
+-                tx.focus(target, true);
++                tx.focus(if *d == Drawer::Sidebar { "sidebar-over" } else { "outline-over" }, true);
+             }
+             // When the sidebar drawer opens, scroll an expanded active note into view so deep
+             // notes are visible even inside short drawers (520×400, 640×480).
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -356,7 +356,7 @@
+             } else {
+                 "Open sync settings".to_string()
+             };
+-            let sync_text = if failed { "Retry sync".to_string() } else { lbl.clone() };
++            let sync_text = if failed { "Sync failed · Retry".to_string() } else { lbl.clone() };
+             let sync = Button::new(p, "side-sync", sync_text.clone())
+                 .variant(if failed { ButtonVariant::PillError } else { ButtonVariant::Ghost })
+                 .sm()
+--- a/desktop/src/ui/sidebar/results.rs
++++ b/desktop/src/ui/sidebar/results.rs
+@@ -192,7 +192,7 @@
+             .w_full()
+             .gap(6.0)
+             .center_y()
+-            .child(title_text.shrink().min_w(0.0))
++            .child(title_text.grow(1.0).shrink().min_w(0.0))
+             .child(super::super::components::count_pill_on(v.p, format!("search-count:{}", path.replace('/', "|")), n, on)),
+         None => title_text.w_full(),
+     };
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -406,23 +406,18 @@
+     for (n, h) in heads.iter().enumerate() {
+         let on = cur == Some(n);
+         let ink = |on: bool| if on { c.accent_text } else { c.faint };
+-        let tick_col = |on: bool| if on { v.p.acc } else { Color::TRANSPARENT };
+         let mut name = text(h.text.clone()).key(format!("shelf-h:{n}")).font(nav(OUT_TEXT, on)).color(ink(on)).truncate().shrink().min_w(0.0).help_when_truncated(h.text.clone());
+-        let mut tick = active_bar(format!("toc-tick:{n}"), tick_col(on), 5.0)
+-            .pin(Some(-ENTRY_IN - 1.5), Some(5.0), None, Some(5.0));
+         if live {
+-            // Both text ink and the 2 pt left tick follow Preview/Writer scroll live with zero view runs.
+             let mark = crate::reader::Mark {
+-                on: [tick_col(true), ink(true)],
+-                off: [tick_col(false), ink(false)],
+-                fill: Live::new(tick_col(on)),
++                on: [Color::TRANSPARENT, ink(true)],
++                off: [Color::TRANSPARENT, ink(false)],
++                fill: Live::new(Color::TRANSPARENT),
+                 ink: Live::new(ink(on)),
+             };
+             name = name.live_text_color(&mark.ink);
+-            tick = tick.live_fill(&mark.fill);
+             map.shelf.marks.push(mark);
+         }
+-        inner = inner.child(entry(v, t, n, h, name, tick));
++        inner = inner.child(entry(v, t, n, h, name, on));
+     }
+     let mut wrap = col().w_full().py(OUTLINE_PY).child(inner);
+     if has_divider {
+@@ -432,9 +427,9 @@
+ }
+ 
+ /// Entry `n` of tab `t`'s outline, for heading `h`, its text `name`.
+-fn entry(v: V, t: &Shelved, n: usize, h: &md::Heading, name: El, tick: El) -> El {
++fn entry(v: V, t: &Shelved, n: usize, h: &md::Heading, name: El, on: bool) -> El {
+     let line = h.line;
+-    let row_el = row()
++    let mut row_el = row()
+         .key(format!("toc:{n}"))
+         .h(ENTRY_H)
+         .ml(ENTRY_IN)
+@@ -442,8 +437,13 @@
+         .center_y()
+         .radius(RADIUS)
+         .role("listitem")
+-        .label(h.text.clone())
+-        .child(tick);
++        .label(h.text.clone());
++    if on {
++        row_el = row_el.child(
++            active_bar("toc-active-mark", v.p.acc, 5.0)
++                .pin(Some(-ENTRY_IN - 1.5), Some(5.0), None, Some(5.0)),
++        );
++    }
+     let tab = t.key();
+     lists::item(row_el, v.p, false, move |s: &mut App, tx| {
+         s.jump(line, tx);

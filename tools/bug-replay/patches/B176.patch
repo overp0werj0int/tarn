@@ -1,0 +1,57 @@
+diff --git a/desktop/src/help.rs b/desktop/src/help.rs
+--- a/desktop/src/help.rs
++++ b/desktop/src/help.rs
+@@ -709,7 +709,7 @@
+         let layout = self.current_help_layout();
+         let (q, idx) = self.help_search().map_or(("", None), |h| (h.q.text.as_str(), h.idx));
+         let found = filter_for(&self.keymap, layout, q);
+-        let pick = idx.and_then(|i| self.help_picks(layout, &found).get(i).copied());
++        let pick = idx.and_then(|i| picks(&found).get(i).copied());
+         (found, pick)
+     }
+ 
+@@ -779,7 +779,7 @@
+                     return self.scroll_help(Key::Up, tx);
+                 }
+                 let (found, _) = self.help_found();
+-                let n = self.help_picks(layout, &found).len();
++                let n = picks(&found).len();
+                 if let Some(h) = self.help_search_mut()
+                     && n > 0
+                 {
+diff --git a/desktop/src/ui/menu.rs b/desktop/src/ui/menu.rs
+--- a/desktop/src/ui/menu.rs
++++ b/desktop/src/ui/menu.rs
+@@ -1673,24 +1673,14 @@
+                 }
+             }
+             if !root && !locked && crate::map::can_convert(&t, i) {
+-                use crate::blocks::Task;
+-                use crate::map::{BlockKind, NewKind};
+-                let mut conv = Vec::new();
+-                if !matches!(n.kind, NodeKind::Block(BlockKind::Paragraph)) {
+-                    conv.push(on("menu-convert-para", &icons::PARAGRAPH, "Convert to paragraph", "map.paragraph", true, false, |s, _, tx| s.map_convert(NewKind::Paragraph, tx)));
+-                }
+-                if !matches!(n.kind, NodeKind::Heading { .. }) {
+-                    conv.push(on("menu-convert-heading", &icons::HEADING, "Convert to heading", "map.heading-2", true, false, |s, _, tx| s.map_convert(NewKind::Heading(2), tx)));
+-                }
+-                if !matches!(n.kind, NodeKind::Item { ordered: false, task, .. } if task != Task::None) {
+-                    conv.push(on("menu-convert-task", &icons::TASK, "Convert to task", "map.task", true, false, |s, _, tx| s.map_convert(NewKind::Task, tx)));
+-                }
+-                if !matches!(n.kind, NodeKind::Item { ordered: false, task: Task::None, .. }) {
+-                    conv.push(on("menu-convert-bullet", &icons::BULLETS, "Convert to bulleted list", "map.bulleted", true, false, |s, _, tx| s.map_convert(NewKind::Bullet, tx)));
+-                }
+-                if !matches!(n.kind, NodeKind::Item { ordered: true, .. }) {
+-                    conv.push(on("menu-convert-number", &icons::NUMBERS, "Convert to numbered list", "map.numbered", true, false, |s, _, tx| s.map_convert(NewKind::Number, tx)));
+-                }
++                use crate::map::NewKind;
++                let conv = vec![
++                    on("menu-convert-para", &icons::PARAGRAPH, "Convert to paragraph", "map.paragraph", true, false, |s, _, tx| s.map_convert(NewKind::Paragraph, tx)),
++                    on("menu-convert-heading", &icons::HEADING, "Convert to heading", "map.heading-2", true, false, |s, _, tx| s.map_convert(NewKind::Heading(2), tx)),
++                    on("menu-convert-task", &icons::TASK, "Convert to task", "map.task", true, false, |s, _, tx| s.map_convert(NewKind::Task, tx)),
++                    on("menu-convert-bullet", &icons::BULLETS, "Convert to bulleted list", "map.bulleted", true, false, |s, _, tx| s.map_convert(NewKind::Bullet, tx)),
++                    on("menu-convert-number", &icons::NUMBERS, "Convert to numbered list", "map.numbered", true, false, |s, _, tx| s.map_convert(NewKind::Number, tx)),
++                ];
+                 if !conv.is_empty() {
+                     push_sep(&mut entries);
+                     entries.extend(conv.into_iter().map(entry));

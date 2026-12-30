@@ -1,0 +1,13 @@
+diff --git a/desktop/src/mcp.rs b/desktop/src/mcp.rs
+--- a/desktop/src/mcp.rs
++++ b/desktop/src/mcp.rs
+@@ -549,9 +549,6 @@
+                     if has_symlink_component(&ctx.root, &p) {
+                         return fail(format!("No note at {p}"));
+                     }
+-                    if crate::lock::is_locked(&files[&p]) {
+-                        return fail("Note is password-locked and cannot be renamed via MCP");
+-                    }
+                     if let Err(err) = check_expect_rev(a, &p, &files[&p]) {
+                         return err;
+                     }

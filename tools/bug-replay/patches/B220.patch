@@ -1,0 +1,66 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -999,20 +999,10 @@
+     /// highlight the user can see. Single-action pointer menus that arm Enter immediately
+     /// (`RecentVault`) show visible focus on their item right away (`REVEALWEL`).
+     pub fn open_menu(&mut self, of: MenuOf, at: (f32, f32), tx: &mut Tx) {
+-        let mark = tx.by_keys() || matches!(of, MenuOf::RecentVault(_));
+-        let focus_target = match of {
+-            MenuOf::OpenTabs => self
+-                .tab_bar_model()
+-                .hidden_tabs()
+-                .into_iter()
+-                .next()
+-                .map(|t| format!("tabs-item:{}", t.key()))
+-                .unwrap_or_else(|| of.key().to_string()),
+-            _ => of.key().to_string(),
+-        };
++        let arm = matches!(of, MenuOf::RecentVault(_));
+         self.open_layer(Layer::Menu(Menu::new(at, of)), tx);
+-        if mark {
+-            tx.focus(focus_target, true);
++        if arm {
++            tx.focus("recent-menu", true);
+         }
+     }
+ 
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -2385,6 +2385,9 @@
+         let [mx, my] = p.menu_at();
+         let win = self.map.bounds.get().local_to_window([px + mx * z, py + my * z], self.effective_view_zoom());
+         self.open_menu(crate::layer::MenuOf::Node(id), at.unwrap_or((win[0], win[1])), tx);
++        if at.is_none() {
++            tx.focus("node-menu", true);
++        }
+     }
+ 
+     /// `M` (`map.move-to-heading`): opens a quick-move heading picker popup (`1`..`9`) anchored
+@@ -2430,6 +2433,7 @@
+             return;
+         }
+         self.open_menu(crate::layer::MenuOf::MapMove(id), at, tx);
++        tx.focus("map-move-menu", true);
+     }
+ 
+     /// Moves Map node `id` (or the entire multi-selected group when `id` is part of it) to become
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1769,6 +1769,7 @@
+         let at = self.reader.map.borrow().menu_at(i, self.reader.scroll.get()[0], self.b() * self.settings().line_height.preview_lead());
+         if let Some(at) = at {
+             self.open_menu(crate::layer::MenuOf::Block(lines.start), at, tx);
++            tx.focus("block-menu", true);
+         }
+     }
+ 
+@@ -1802,6 +1803,9 @@
+             return;
+         }
+         self.open_menu(crate::layer::MenuOf::TableCopy(line), at, tx);
++        if tx.by_keys() {
++            tx.focus("table-copy-menu", true);
++        }
+     }
+ 
+     /// Copies the table starting at source `line` in `fmt` (`Markdown`, `CSV`, or `TSV`), updates

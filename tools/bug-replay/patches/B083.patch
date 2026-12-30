@@ -1,0 +1,93 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1620,7 +1620,25 @@
+         let base = crate::page::end_room(matches!(self.mode, Mode::Source | Mode::Edit), self.view_h.get(), 0.0);
+         let scroll_offset = self.reader.scroll.get()[0];
+         let reduced = crate::motion::reduced();
+-        let (action, rebuild, wake) = self.reader.reveal.poll(foot, now, base, scroll_offset, reduced);
++        let (action, mut rebuild, wake) = self.reader.reveal.poll(foot, now, base, scroll_offset, reduced);
++        let want = self.reader.reveal.band;
++        if self.reader.reveal.room <= want + 0.5 {
++            self.reader.reveal.leaving = None;
++        } else {
++            let page = self.active.as_deref().is_some_and(|a| !self.note_locked(a));
++            let [offset, max, _, _] = self.reader.scroll.get();
++            let to = max - (self.reader.reveal.room.max(base) - want.max(base));
++            if page && offset > to + 0.5 && self.reader.reveal.leaving.is_none_or(|since| now - since < 1.0) {
++                if self.reader.reveal.leaving.is_none() {
++                    self.reader.reveal.leaving = Some(now);
++                    tx.scroll_to_with(SCROLL, 0.0, to, Spring::new(0.14, 0.0));
++                }
++            } else {
++                self.reader.reveal.room = want;
++                self.reader.reveal.leaving = None;
++                rebuild = true;
++            }
++        }
+         match action {
+             crate::reveal::RevealAction::None | crate::reveal::RevealAction::Wake => {}
+             crate::reveal::RevealAction::Glide(to) => {
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -29,10 +29,7 @@
+ /// How long a find placement follows its match while surrounding virtual rows measure.
+ const PLACE_FOR: f64 = 0.6;
+ 
+-/// The page's extra end room closes in on this time constant, in seconds (RD-104)...
+-const ROOM_EASE: f32 = 0.08;
+-/// ...and never faster than this, in points per second.
+-const ROOM_SPEED: f32 = 240.0;
++// Reintroduced B083: one-shot glide + 1s timeout instead of per-frame end-room shrink.
+ 
+ /// Per-frame scroll telemetry shared between `doc-scroll`'s `on_scroll_offset` callback and
+ /// `Reveal`. Updated directly inside the scroll handler with no view rebuild.
+@@ -137,9 +134,10 @@
+     pub state: BandState,
+     /// How tall the toast/notice band last laid out, 0 while no pill shows (RD-104).
+     pub band: f32,
+-    /// Extra end room held after the page's last line for the band, released gradually.
++    /// Extra end room held after the page's last line for the band.
+     pub room: f32,
+-    room_at: f64,
++    /// When the view began its one-shot glide out of that room.
++    pub leaving: Option<f64>,
+     last_poll: f64,
+     caret_seq: u32,
+     /// Active find-match placement awaiting layout.
+@@ -156,7 +154,7 @@
+             state: BandState::Idle,
+             band: 0.0,
+             room: 0.0,
+-            room_at: 0.0,
++            leaving: None,
+             last_poll: f64::NEG_INFINITY,
+             caret_seq: 0,
+             place: None,
+@@ -329,7 +327,7 @@
+     /// - gradually releases the band's extra end room when the band shrinks or disappears.
+     ///
+     /// Returns `(action, needs_view_rebuild, wake_next_frame)`.
+-    pub fn poll(&mut self, foot_shows: bool, now: f64, base_room: f32, scroll_offset: f32, reduced: bool) -> (RevealAction, bool, bool) {
++    pub fn poll(&mut self, foot_shows: bool, now: f64, _base_room: f32, scroll_offset: f32, reduced: bool) -> (RevealAction, bool, bool) {
+         let same_frame = now == self.last_poll;
+         self.last_poll = now;
+         let mut sig = self.signal.get();
+@@ -391,17 +389,7 @@
+             BandState::Idle | BandState::Deferred => {}
+         }
+ 
+-        let dt = (now - std::mem::replace(&mut self.room_at, now)).clamp(0.0, 0.05) as f32;
+-        let (room, want) = (self.room.max(base_room), self.band.max(base_room));
+-        if room <= want + 0.25 || reduced {
+-            self.room = self.band;
+-            rebuild |= room > want;
+-        } else {
+-            let step = ((room - want) * (1.0 - (-dt / ROOM_EASE).exp())).min(ROOM_SPEED * dt);
+-            self.room = room - step;
+-            rebuild = true;
+-            wake = true;
+-        }
++        // End room release moved back to one-shot glide + timeout in App::poll_reveal.
+ 
+         (action, rebuild, wake)
+     }

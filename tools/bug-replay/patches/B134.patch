@@ -1,0 +1,52 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1619,33 +1619,8 @@
+     /// Shifts the camera pan so node `anchor` stays at its pre-change screen position `(old_p)`,
+     /// runs a shifted relayout glide around it, and when `reveal_clipped` is true (keyboard
+     /// expand/collapse-all), reveals the anchor if it sits clipped outside the free viewport (MAP-043).
+-    fn finish_anchored_fold(&mut self, anchor: usize, old_p: Option<map_layout::Place>, reveal_clipped: bool, tx: &mut Tx) {
+-        let new_p = self.map_laid().at[anchor];
+-        let shift = match (old_p, new_p) {
+-            (Some(a), Some(b)) => {
+-                let ([ax, ay], [bx, by]) = (a.ring(a.dir), b.ring(b.dir));
+-                [bx - ax, by - ay]
+-            }
+-            _ => [0.0, 0.0],
+-        };
+-        if shift[0] != 0.0 || shift[1] != 0.0 {
+-            let ([px, py], z) = self.map_camera();
+-            self.set_camera([px - shift[0] * z, py - shift[1] * z], z);
+-            if let Some(g) = &mut self.map.viewport.glide {
+-                g.shift_world(shift);
+-            }
+-        }
+-        self.map_relayout_shifted(None, shift, tx);
+-        if reveal_clipped
+-            && let Some(p) = new_p
+-        {
+-            let ([px, py], z) = self.map_camera();
+-            let [fx0, fy0, fx1, fy1] = self.map_visible_free();
+-            let clipped = px + p.x * z < fx0 || px + p.right() * z > fx1 || py + p.y * z < fy0 || py + p.bottom() * z > fy1;
+-            if clipped {
+-                self.ensure_visible(anchor, tx);
+-            }
+-        }
++    fn finish_anchored_fold(&mut self, _anchor: usize, _old_p: Option<map_layout::Place>, _reveal_clipped: bool, tx: &mut Tx) {
++        self.map_relayout(None, tx);
+     }
+ 
+     /// Folds or unfolds node `i` (`all = false`), or folds/unfolds sub-branches recursively
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -212,8 +212,7 @@
+         .key(v.key("map-world"))
+         .pin(Some(-W), Some(-W), None, None)
+         .size(2.0 * W, 2.0 * W)
+-        .transition(if v.is_primary() && s.mode_swapped { super::swap() } else { rune::Transition::none() })
+-        .child_exit(rune::Transition::none());
++        .transition(if v.is_primary() && s.mode_swapped { super::swap() } else { rune::Transition::none() });
+     if let Some(mv) = view {
+         world = world.live_offset(&mv.live_pan).live_scale(&mv.live_zoom);
+     }

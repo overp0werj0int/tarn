@@ -1,0 +1,64 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -387,7 +387,7 @@
+ 
+ fn edit_hash(e: &TextEdit) -> u64 {
+     let mut h = std::collections::hash_map::DefaultHasher::new();
+-    (e.text.as_str(), e.anchor, e.focus).hash(&mut h);
++    (e.text.as_str(), e.focus).hash(&mut h);
+     h.finish()
+ }
+ 
+@@ -3270,8 +3270,9 @@
+         if cam.1 < EDIT_ZOOM_MIN {
+             let to = self.centred_on(i, 1.0);
+             self.map_glide(to, tx);
+-        }
+-        self.ensure_inline_visible(tx);
++        } else {
++            self.ensure_inline_visible(tx);
++        }
+     }
+ 
+     /// Adjusts `cam` by the least pan needed if node `i` would be clipped outside `map_visible_free`.
+@@ -3301,11 +3302,7 @@
+         let w = p.w.max(fw + room + 2.0 * l.metrics.pad_x);
+         let h = p.h.max(fh + l.metrics.pad_b) + p.line_room();
+         let ([px, py], z) = self.map_target_cam();
+-        let [x0, y0, x1, mut y1] = self.map_visible_free();
+-        let [cw, ch] = self.map_size();
+-        if self.active_view == crate::note_view::ViewId::Primary && !self.active_locked() && cw >= 360.0 && !(self.foot_shows() && cw < 640.0) {
+-            y1 = y1.min(ch - 48.0).max(y0 + 1.0);
+-        }
++        let [x0, y0, x1, y1] = self.map_visible_free();
+         let free = [x0, y0, x1, y1];
+         let dx = crate::viewport::ViewportBounds::keep_rect_visible([px + p.x * z, 0.0, px + (p.x + w) * z, 0.0], free, MARGIN)[0];
+         // A new node's add toolbar sits above or under its glass, and shows with it (MAP-087).
+diff --git a/desktop/src/ui/editor.rs b/desktop/src/ui/editor.rs
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -148,10 +148,10 @@
+     } else {
+         v.s.reader.toast.as_ref().map(|(msg, _)| super::reader::toast(v, msg))
+     };
+-    main_area = main_area.children(super::reader::toast_band(v));
+     if mapping {
+         main_area = main_area.children(super::map::zoom_hud(v));
+     }
++    main_area = main_area.children(super::reader::toast_band(v));
+     main_area = main_area.children(toast);
+     if let Some(n) = &v.s.notice {
+         main_area = main_area.child(super::reader::notice(v, n));
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1539,7 +1539,7 @@
+     };
+     let _ = (sep_color, hud_hover);
+     let reset = icon_btn("zoom-reset", &super::icons::RESET, "Reset zoom to 100%", tip("Zoom 100%", "app.zoom-reset"), pct_num == 100, |s, tx| s.map_zoom_reset(tx));
+-    let sep = super::components::bar_sep(v.p, "zoom-sep", 14.0).mx(2.0);
++    let sep = el().key("zoom-sep").size(1.0, 14.0).mx(2.0).fill(c.on_page(c.hairline_soft)).inert();
+     let hud = super::components::mini_bar(v.p, "map-zoom-hud")
+         .child(icon_btn("zoom-out", &super::icons::MINUS, "Zoom out", tip("Zoom out", "map.zoom-out"), false, |s, tx| s.map_zoom_step(0.8, tx)))
+         .child(pct_slot)

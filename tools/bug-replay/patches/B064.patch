@@ -1,0 +1,22 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1136,18 +1136,7 @@
+     /// When it shows behind the layers still open (a note's name in the title bar, behind the
+     /// sidebar's drawer), they close, with no hand-back, so the field takes the keys rather
+     /// than a stop in the drawer.
+-    pub(crate) fn field_opened(&mut self, field: Field) {
+-        if !self.layers.is_empty() && field.drawer() != self.drawer() {
+-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
+-                self.cancel_lock_job();
+-            }
+-            if self.layers.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+-                self.canvas.picker_node = None;
+-            }
+-            self.layers.clear();
+-            self.handed = None;
+-        }
+-    }
++    pub(crate) fn field_opened(&mut self, _field: Field) {}
+ 
+     /// A row's menu deleted what the row showed. The row cannot take focus back, so the drawer
+     /// it was in closes and the note gets the keys, as when the open note is deleted.

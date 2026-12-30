@@ -1,0 +1,26 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -817,7 +817,7 @@
+ 
+     /// Before each frame: a camera throw or glide's next step. True when it mounts something new.
+     pub(crate) fn poll_map(&mut self, t: f64, tx: &mut Tx) -> bool {
+-        let mut committed = self.place_due() | self.poll_field(tx) | self.poll_zoom_edit(tx) | self.poll_drag(t, tx) | self.poll_relayout(t, tx);
++        let mut committed = self.poll_field(tx) | self.poll_zoom_edit(tx) | self.poll_drag(t, tx) | self.poll_relayout(t, tx);
+         let node_menu = matches!(self.menu(), Some(m) if matches!(m.of, crate::layer::MenuOf::Node(_)));
+         let focused = node_menu
+             || if self.active_view == crate::note_view::ViewId::Primary {
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2269,9 +2269,7 @@
+                         self.edits.insert(rel, e);
+                     }
+                 }
+-                if self.mode == Mode::Map {
+-                    self.place_due();
+-                }
++                // Initial map camera skipped on open_note.
+                 self.sync_mode_for_active_note(false, !new, None);
+                 if self.mode == Mode::Edit {
+                     self.wysiwym_ensure_active();

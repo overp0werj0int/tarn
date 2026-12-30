@@ -1,0 +1,13 @@
+--- a/desktop/src/folders.rs
++++ b/desktop/src/folders.rs
+@@ -535,9 +535,9 @@
+         let made = if keep { self.commit_new_folder() } else { None };
+         self.new_folder = None;
+         if self.drawer() == Some(crate::app::Drawer::Sidebar) {
++            let _ = parent;
+             let row = match made {
+                 Some(path) => row_key("dir", &path),
+-                None if !parent.is_empty() => row_key("dir", &parent),
+                 None => self.tree_stop().unwrap_or_else(|| self.sidebar_stop()),
+             };
+             tx.focus(row, true);

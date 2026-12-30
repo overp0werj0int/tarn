@@ -1,0 +1,108 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2793,17 +2793,11 @@
+         self.open_vault(path, tx);
+     }
+ 
+-    pub fn forget_vault(&mut self, path: &Path, tx: &mut Tx) {
+-        let idx = self.persist.vaults.iter().position(|v| v.path == path);
++    pub fn forget_vault(&mut self, path: &Path, _tx: &mut Tx) {
+         self.persist.vaults.retain(|v| v.path != path);
+         self.persist_later();
+         if self.screen == Screen::Welcome {
+             self.refresh_detected_vaults();
+-            let target = match (idx, self.persist.vaults.len()) {
+-                (Some(i), n) if n > 0 => format!("recent-{}", i.min(n - 1)),
+-                _ => "create".to_string(),
+-            };
+-            tx.focus(&target, tx.by_keys());
+         }
+     }
+ 
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -999,7 +999,7 @@
+     /// highlight the user can see. Single-action pointer menus that arm Enter immediately
+     /// (`RecentVault`) show visible focus on their item right away (`REVEALWEL`).
+     pub fn open_menu(&mut self, of: MenuOf, at: (f32, f32), tx: &mut Tx) {
+-        let mark = tx.by_keys() || matches!(of, MenuOf::RecentVault(_));
++        let mark = tx.by_keys();
+         let focus_target = match of {
+             MenuOf::OpenTabs => self
+                 .tab_bar_model()
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -191,10 +191,6 @@
+         if !writing_with_foot || typewriter {
+             return false;
+         }
+-        if let BandState::Gliding { recheck, .. } = &mut self.state {
+-            *recheck = true;
+-            return false;
+-        }
+         self.caret_seq = self.caret_seq.wrapping_add(1);
+         self.state = BandState::AwaitCaret { seq: self.caret_seq, armed_gen: sig.hand_gen, woken: false };
+         true
+@@ -206,10 +202,6 @@
+         sig.editor_key_frame = true;
+         self.signal.set(sig);
+         if !writing_with_foot || typewriter {
+-            return;
+-        }
+-        if let BandState::Gliding { recheck, .. } = &mut self.state {
+-            *recheck = true;
+             return;
+         }
+         if !matches!(self.state, BandState::AwaitCaret { .. }) {
+@@ -247,10 +239,6 @@
+         if matches!(self.state, BandState::Deferred) {
+             return false;
+         }
+-        if let BandState::Gliding { recheck, .. } = &mut self.state {
+-            *recheck = true;
+-            return false;
+-        }
+         let [offset, _, vh, _] = scroll;
+         let view = y + h - vh;
+         let under = |top: f32, height: f32| top < y + h && top + height > view && top + height > y;
+@@ -313,12 +301,8 @@
+         if (target - offset).abs() <= 0.5 {
+             return RevealAction::None;
+         }
+-        if reduced {
+-            RevealAction::Instant(target)
+-        } else {
+-            self.state = BandState::Gliding { target, armed_gen, started: now, recheck: false };
+-            RevealAction::Glide(target)
+-        }
++        let _ = now;
++        if reduced { RevealAction::Instant(target) } else { RevealAction::Glide(target) }
+     }
+ 
+     /// Advances the reveal controller once per frame in `App::poll`:
+@@ -357,12 +341,9 @@
+                     }
+                     action = RevealAction::Wake;
+                     wake = true;
+-                } else if reduced {
++                } else {
+                     self.state = BandState::Idle;
+-                    action = RevealAction::Instant(target);
+-                } else {
+-                    self.state = BandState::Gliding { target, armed_gen, started: now, recheck: false };
+-                    action = RevealAction::Glide(target);
++                    action = if reduced { RevealAction::Instant(target) } else { RevealAction::Glide(target) };
+                 }
+             }
+             BandState::AwaitCaret { seq, armed_gen, woken } => {
+--- a/desktop/src/ui/components/menu.rs
++++ b/desktop/src/ui/components/menu.rs
+@@ -430,7 +430,7 @@
+                             }
+                         })
+                         .on_key(move |s: &mut App, ev: &KeyEvent, tx| {
+-                            if ev.key == Key::Enter && ev.mods == Mods::default() && tx.focus_visible() {
++                            if ev.key == Key::Enter && ev.mods == Mods::default() {
+                                 if direct {
+                                     on_enter(s, tx);
+                                 } else {

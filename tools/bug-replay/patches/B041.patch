@@ -1,0 +1,53 @@
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -400,7 +400,7 @@
+     let split = if cols == 2 { crate::help::left_groups(help_layout, &found, query, room) } else { found.len() };
+     let mut n = 0;
+     for (gi, (title, rows)) in found.iter().enumerate() {
+-        let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(caption(title, false, v.p).mb(8.0));
++        let mut g = col().key(format!("help-{title}")).w_full().gap(ROW_GAP).child(styles::caps(title, false).color(c.faint).mb(8.0));
+         for (i, r) in rows.iter().enumerate() {
+             let mut keys = KeycapGroup::new(v.p).w(KEYS_W).wrap();
+             for tok in crate::help::row_tokens(km, r, &search.q.text) {
+--- a/desktop/src/ui/settings.rs
++++ b/desktop/src/ui/settings.rs
+@@ -64,7 +64,7 @@
+         .h_full()
+         .padding(space::PAD_CARD_MODAL)
+         .fill(p.side)
+-        .child(styles::caption("settings", false, p).px(space::PX_8).pb(space::PX_12))
++        .child(styles::caps("settings", false).color(p.mute).px(space::PX_8).pb(space::PX_12))
+         .child(tabs);
+     let title = SECS.iter().find(|x| x.0 == s.set_sec).map_or("", |x| x.1);
+     // Align the 28 × 28 close button at exact 16 × 16 pt from the top-right corner (`(60 - 28)/2 = 16`).
+@@ -903,7 +903,7 @@
+             continue;
+         }
+         total_shown += shown.len();
+-        c = c.child(section_header(p, title, false).key(format!("keys-{title}")).pt(18.0).pb(6.0));
++        c = c.child(styles::caps(title, false).color(p.mute).key(format!("keys-{title}")).pt(18.0).pb(6.0));
+         for a in shown {
+             let id = a.id;
+             let mouse_only = a.default_chords().iter().all(|s| s.contains("click"));
+--- a/desktop/src/ui/styles.rs
++++ b/desktop/src/ui/styles.rs
+@@ -316,7 +316,7 @@
+ /// (`nav`) and in Inter Variable elsewhere, with no colour. The panel tabs take it with their
+ /// own colours; a section label takes `caption`.
+ pub fn caps(t: &str, nav_: bool) -> El {
+-    let style = if nav_ { nav(CAPTION, true) } else { sans(CAPTION, weight::SEMIBOLD) };
++    let style = if nav_ { nav(CAPTION, true) } else { sans(10.5, weight::SEMIBOLD) };
+     text(t.to_uppercase()).font(style.tracking(1.0))
+ }
+ 
+--- a/desktop/src/ui/welcome.rs
++++ b/desktop/src/ui/welcome.rs
+@@ -107,7 +107,7 @@
+         }
+     };
+ 
+-    let mut recent = col().key("recent").gap(2.0).child(caption("recent", false, p).pb(8.0));
++    let mut recent = col().key("recent").gap(2.0).child(super::styles::caps("recent", false).color(p.mute).pb(8.0));
+     let name_style = sans(scale::ROW_TITLE, weight::MEDIUM);
+     let small = literal(scale::SMALL);
+     let shift = baseline_shift(name_style, small);

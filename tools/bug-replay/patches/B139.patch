@@ -1,0 +1,127 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1020,16 +1020,8 @@
+             return [0.0, 0.0, w, h];
+         }
+         let [w, _] = bounds.size_or(fallback);
+-        let left = if self.drawer() == Some(crate::app::Drawer::Sidebar) && !self.focus && self.view_w.get() < crate::app::SIDEBAR_DOCK_W {
+-            crate::page::SIDEBAR_W
+-        } else {
+-            0.0
+-        };
+-        let right = if self.drawer() == Some(crate::app::Drawer::Outline) && !self.focus && self.view_w.get() < crate::app::OUTLINE_DOCK_W {
+-            crate::page::OUTLINE_W
+-        } else {
+-            0.0
+-        };
++        let left = 0.0;
++        let right = 0.0;
+         let top = if self.reader.find.open { crate::page::find_slot_h_for_width(w, crate::app::SIDEBAR_DOCK_W) } else { 0.0 };
+         let bottom = if self.foot_shows() { self.reader.reveal.band } else { 0.0 };
+         bounds.visible_local_rect(None, [left, top, right, bottom], fallback, 1.0)
+@@ -1055,35 +1047,7 @@
+ 
+     /// When an overlay sidebar or outline drawer opens over the map at narrow widths, nudge the
+     /// selected node clear of the drawer so it stays readable beside it.
+-    pub(crate) fn map_drawer_opened(&mut self, tx: &mut Tx) {
+-        if self.mode != Mode::Map || self.active_locked() {
+-            return;
+-        }
+-        let sel = self.map_selected();
+-        let l = self.map_laid();
+-        let Some(p) = l.at[sel] else { return };
+-        let ([px, py], z) = self.map_target_cam();
+-        let [fx0, _, fx1, _] = self.map_free();
+-        let pad = 16.0;
+-        let dx = if fx0 > 0.0 && px + p.x * z < fx0 + pad {
+-            fx0 + pad - (px + p.x * z)
+-        } else if fx1 < self.map_size()[0] && px + p.right() * z > fx1 - pad {
+-            let room = (fx1 - fx0 - 2.0 * pad).max(0.0);
+-            if p.w * z <= room {
+-                fx1 - pad - (px + p.right() * z)
+-            } else {
+-                fx0 + pad - (px + p.x * z)
+-            }
+-        } else {
+-            0.0
+-        };
+-        if dx != 0.0 {
+-            if let Some(rel) = self.active.clone() {
+-                self.map.drawer_return_pan.get_or_insert((rel, [px, py]));
+-            }
+-            self.map_glide(([px + dx, py], z), tx);
+-        }
+-    }
++    pub(crate) fn map_drawer_opened(&mut self, _tx: &mut Tx) {}
+ 
+     /// When an overlay drawer closes, restore the camera pan if we nudged it clear of the drawer.
+     /// If the user switched to another note while the drawer was open, restore the old note's
+@@ -2013,18 +1977,7 @@
+         next.record_layout([x, y, w, h]);
+         self.map.bounds.set(next);
+         let placed = old_size[0] > 0.0 && self.map_view().is_some_and(|v| v.placed);
+-        if placed && (old_origin[0] != x || old_origin[1] != y) {
+-            let dx = old_origin[0] - x;
+-            let dy = old_origin[1] - y;
+-            if let Some(v) = self.map_view_mut() {
+-                let pan = [v.pan[0] + dx, v.pan[1] + dy];
+-                let z = v.zoom;
+-                self.set_camera(pan, z);
+-                if let Some(g) = &mut self.map.viewport.glide {
+-                    g.shift_screen([dx, dy]);
+-                }
+-            }
+-        }
++        // Origin compensation disabled (B139).
+         let left_shrunk = placed && x > old_origin[0];
+         let right_shrunk = placed && (x + w) < (old_origin[0] + old_size[0]);
+         if (left_shrunk || right_shrunk) && self.mode == Mode::Map && !self.active_locked() {
+@@ -2656,8 +2609,9 @@
+             return;
+         }
+         let t = self.map_tree();
++        let _ = from_pointer;
+         if let Some(s) = map::toggle_task(self.active_text(), &t, i) {
+-            self.map_apply_inner(&t, &s, if from_pointer { Reveal::IfClipped } else { Reveal::Always }, tx);
++            self.map_apply_inner(&t, &s, Reveal::Always, tx);
+         }
+     }
+ 
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1348,27 +1348,13 @@
+     let pill_text = (below > 0).then(|| format!("+{below}"));
+     let pill_w = pill_text.as_deref().map_or(0.0, |pt| rune::text::measure(pt, &[], pill_font, None).0.ceil() + 10.0 + gap);
+     let label_text = map_app::shown_label(n);
+-    let label_nat = rune::text::measure(&label_text, &[], st, None).0.ceil() + 2.0;
+-    let max_label_w = (GHOST_MAX_W - 2.0 * pad_x - task_w - pill_w).max(40.0);
+-    let label_w = label_nat.min(max_label_w);
++    let _ = (canvas_size, child_bottom, task_w, pill_w);
++    let label_w = rune::text::measure(&label_text, &[], st, None).0.ceil() + 2.0;
+     let ref_font = styles::sans((b * 0.78).round().max(styles::scale::SMALL), styles::weight::MEDIUM);
+-    let ref_w = refused.map_or(0.0, |r| rune::text::measure(r, &[], ref_font, None).0.ceil() + 22.0);
+-    let ghost_w = (2.0 * pad_x + task_w + label_w + pill_w).max(2.0 * pad_x + ref_w).ceil().min(GHOST_MAX_W);
+-    let ghost_h = (st.line_height + 10.0 + if refused.is_some() { 20.0 } else { 0.0 }).ceil().max(28.0);
+-    let [cw, ch] = canvas_size;
+-    let mut x = pointer[0] + GHOST_DX;
+-    if x + ghost_w > cw - GHOST_EDGE {
+-        x = pointer[0] - GHOST_DX - ghost_w;
+-    }
+-    x = x.clamp(GHOST_EDGE, (cw - ghost_w - GHOST_EDGE).max(GHOST_EDGE));
+-    let mut y = pointer[1] + GHOST_DY;
+-    if let Some(cb) = child_bottom {
+-        y = y.max(cb + 8.0);
+-    }
+-    if y + ghost_h > ch - GHOST_EDGE {
+-        y = pointer[1] - GHOST_DY - ghost_h;
+-    }
+-    y = y.clamp(GHOST_EDGE, (ch - ghost_h - GHOST_EDGE).max(GHOST_EDGE));
++    let _ = refused.map_or(0.0, |r| rune::text::measure(r, &[], ref_font, None).0.ceil() + 22.0);
++    let ghost_w = 2.0 * pad_x + label_w + 16.0;
++    let x = pointer[0] + GHOST_DX;
++    let y = pointer[1] + GHOST_DY;
+     let label_ink = Roles::readable_on(c.text, surface, 4.8);
+     let pill_bg = crate::roles::mix(surface, c.chip_fill.alpha(1.0), c.chip_fill.a);
+     let pill_ink = Roles::readable_on(c.dim, pill_bg, 4.8);

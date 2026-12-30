@@ -1,0 +1,72 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -660,6 +660,8 @@
+     /// Glide the block's top to 20 points under the view's top; `to` is the offset asked for
+     /// last.
+     Glide { to: f32 },
++    /// Centre the current find match after its row lays out.
++    Center,
+ }
+ 
+ /// What a row laid out asks of the scroll viewport.
+@@ -668,6 +670,7 @@
+     /// Anchor the row `at` points under the view's top, then glide to `to`.
+     CutKey(f32, f32),
+     Glide(f32),
++    Center,
+ }
+ 
+ /// How long a trip waits for its row, in seconds.
+@@ -855,6 +858,10 @@
+                 let at = *at;
+                 self.pending = None;
+                 Some(Arrival::Key(at))
++            }
++            Arrive::Center => {
++                self.pending = None;
++                Some(Arrival::Center)
+             }
+             Arrive::Cut { gap } => {
+                 let gap = *gap;
+@@ -1520,10 +1527,10 @@
+         let i = hit.block;
+         self.unfold_to_block(i);
+         let just_expanded = self.expand_code_for_match(&doc, hit);
+-        let Some(b) = doc.blocks.get(i) else { return };
+-        let [offset, _, vh, _] = self.reader.scroll.get();
++        let Some(_b) = doc.blocks.get(i) else { return };
++        let [offset, max, vh, _] = self.reader.scroll.get();
+         let band = if self.foot_shows() { self.reader.reveal.band } else { 0.0 };
+-        let map = self.reader.map.borrow();
++        let mut map = self.reader.map.borrow_mut();
+         let Some(top) = map.block_top(i).filter(|_| map.covers(doc.blocks.len())) else {
+             drop(map);
+             return self.reveal_match(glide);
+@@ -1538,17 +1545,8 @@
+             drop(map);
+             return self.reveal_match(glide);
+         }
+-        // Rune's anchor goes where the list's estimates put the row, which mounts it, and places
+-        // the match's highlight again from its layout before the frame draws, centred by the
+-        // matched sub-block's rendered line height (including headings inside quotes). Preview's
+-        // `doc-scroll` starts strictly below `find_backing` whenever Find is open, so the match
+-        // roof inside `doc-scroll` is 0 (`FINDSTATE`, RD-104).
+-        drop(map);
+-        let roof = 0.0;
+-        let line_h = crate::page::match_line_with_lead(self.b(), b, hit.pid, self.settings().line_height.preview_lead());
+-        let to = crate::reveal::match_to(vh, line_h, roof, band);
+-        let n = self.reader.reveal.begin_match(self.now.get(), false, true, line_h);
+-        tx.scroll_key_to(format!("{}/{}", self.row_key(&doc, i), place_key(n)), to);
++        tx.scroll_to_instant(SCROLL, 0.0, (top - 0.5 * vh).clamp(0.0, max.max(0.0)));
++        map.wait(self.row_key(&doc, i), Arrive::Center, self.now.get());
+     }
+ 
+     /// Brings the current match into view once it has laid out (`App::place_match`). Nothing
+@@ -1674,6 +1672,7 @@
+                 tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0));
+             }
+             Some(Arrival::Glide(to)) => tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0)),
++            Some(Arrival::Center) => self.reveal_match(false),
+             None => tx.live_only(),
+         }
+     }

@@ -1,0 +1,28 @@
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -669,15 +669,16 @@
+         let msg = row().key("toast-msg").shrink().min_w(0.0).center_y().child(words(custom).truncate().shrink().min_w(0.0));
+         (hint, msg)
+     } else {
+-        let fit = undo_fit(foot_room(v), &d.name, &key);
+-        let hint = matches!(fit, UndoFit::Named(_, true));
+-        let msg = row().key("toast-msg").shrink().min_w(0.0).center_y();
+-        let msg = match fit {
+-            UndoFit::Named(shown, _) => msg.child(words("Moved ")).child(words(&shown)).child(words(" to the trash")),
+-            // Below the short sentence's own width (a window narrower than Tarn allows) it is cut.
+-            UndoFit::Short => msg.child(words("Moved to the trash").truncate().shrink().min_w(0.0)),
+-        };
+-        (hint, msg)
++        let _ = undo_fit;
++        let msg = row()
++            .key("toast-msg")
++            .shrink()
++            .min_w(0.0)
++            .center_y()
++            .child(words("Moved "))
++            .child(words(&d.name).truncate().shrink().min_w(0.0))
++            .child(words(" to the trash"));
++        (true, msg)
+     };
+     let mut undo_btn = Button::ghost_accent(v.p, "toast-undo", "Undo")
+         .sm()

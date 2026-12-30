@@ -1,0 +1,10 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1152,7 +1152,6 @@
+     /// A row's menu deleted what the row showed. The row cannot take focus back, so the drawer
+     /// it was in closes and the note gets the keys, as when the open note is deleted.
+     pub fn row_deleted(&mut self, tx: &mut Tx) {
+-        self.close_drawer(tx);
+         self.keys_to_note(tx);
+     }
+ 

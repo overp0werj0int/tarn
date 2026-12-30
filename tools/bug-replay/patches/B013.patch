@@ -1,0 +1,36 @@
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -662,11 +662,11 @@
+         // clears the closing corner cleanly while inner clearance stays symmetric on all 4 sides.
+         let side = 0.32 * around / look.mono_w;
+         let a = self.text.len();
+-        self.text.push('\u{a0}');
++        self.text.push(' ');
+         let b = self.text.len();
+         self.text.push_str(t);
+         let c = self.text.len();
+-        self.text.push('\u{a0}');
++        self.text.push(' ');
+         let d = self.text.len();
+         self.spans.push(Span { mono: true, size: Some(side), ..Span::new(a, b) });
+         self.spans.push(Span { start: b as u32, end: c as u32, mono: true, size: Some(size), ..style });
+--- a/desktop/src/ui/preview/table.rs
++++ b/desktop/src/ui/preview/table.rs
+@@ -175,7 +175,7 @@
+             if !booktabs {
+                 h_el = h_el.text_case(TextCase::Uppercase);
+             }
+-            let cell = cx.selectable_text(h_el.wrap_anywhere().align(self.align(i)).w_full().text_highlights(marks));
++            let cell = cx.selectable_text(h_el.wrap().align(self.align(i)).w_full().text_highlights(marks));
+             head = head.child(el().key(format!("c-{i}")).w(*w).px(self.px).pt(head_pt).pb(head_pb).child(cell));
+         }
+         let zebra = c.text.alpha(look.ld(0.022, 0.018));
+@@ -195,7 +195,7 @@
+             for (i, cell) in cells.into_iter().enumerate() {
+                 // A word wider than its column (a URL, a long name) breaks inside, as Qt's wrap does
+                 // in omarky, instead of running into the next column.
+-                let e = cell.el(styles[i].0, self.tone.color, cx.sel()).wrap_anywhere().align(styles[i].1).w_full();
++                let e = cell.el(styles[i].0, self.tone.color, cx.sel()).align(styles[i].1).w_full();
+                 rw = rw.child(el().key(format!("c-{i}")).w(self.widths[i]).px(self.px).pt(row_pt).pb(row_pb).child(e));
+             }
+             body = body.child(rw);

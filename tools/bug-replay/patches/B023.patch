@@ -1,0 +1,49 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -792,7 +792,7 @@
+         {
+             sh.view_scope = view_scope.clone();
+         }
+-        let found = self.hide_find(tx);
++        let found = if matches!(layer, Layer::Drawer(Drawer::Outline)) { false } else { self.hide_find(tx) };
+         if found && !self.writing_note() {
+             // Find's field had the keyboard; the reader's page takes it back as the layer closes.
+             tx.blur();
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -2224,8 +2224,9 @@
+         if self.active.is_none() || self.active_locked() {
+             return;
+         }
+-        // Find and a drawer never share the page.
+-        self.close_layers(tx);
++        if self.drawer() != Some(crate::app::Drawer::Outline) {
++            self.close_layers(tx);
++        }
+         self.close_bloom_instant();
+         let was_open = self.reader.find.open;
+         let f = &mut self.reader.find;
+--- a/desktop/src/ui/layer.rs
++++ b/desktop/src/ui/layer.rs
+@@ -59,7 +59,11 @@
+     // closes a clean sheet at once, and arms/confirms discard on a dirty sheet, SHEET-015).
+     // As it closes, focus goes back where it was (`App::give_back`); when that is gone, such as
+     // the row a menu deleted, the note has the keyboard, as for any stop that goes away.
+-    let mut el = card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE);
++    let mut el = if matches!(kind, Kind::Drawer(crate::app::Drawer::Outline)) {
++        card.el
++    } else {
++        card.el.modal_tx(true, |s: &mut App, tx| s.dismiss(tx)).focus_return(crate::focus::NOTE)
++    };
+     if matches!(kind, Kind::Drawer(_)) {
+         // In a drawer the first Esc takes a showing notice and the keyboard stays where it was
+         // (`App::esc_takes_notice`). This hears it from any stop inside before Rune's modal
+@@ -77,7 +81,7 @@
+             out.push(plane.key(key).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).paint_order(paint).fill(v.p.scrim).transition(fade).child(el));
+         }
+         None => {
+-            if matches!(kind, Kind::Drawer(_)) {
++            if matches!(kind, Kind::Drawer(crate::app::Drawer::Sidebar)) {
+                 out.push(page_scrim(v, paint - 1, source));
+             }
+             out.push(el.paint_order(paint));

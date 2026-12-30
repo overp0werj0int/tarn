@@ -1,0 +1,61 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -439,19 +439,13 @@
+         self.receded
+     }
+ 
+-    /// Records a typing keystroke at `now`. Arms the `800 ms` timer if not yet armed or receded,
+-    /// returning the wake delay in seconds when a new timer starts.
++    /// Records a typing keystroke at `now`. Immediately fades chrome and restores it after 1.4 s.
+     pub fn on_typing(&mut self, now: f64) -> Option<f64> {
+         self.instant_wake = false;
+-        if self.receded {
+-            return None;
+-        }
+-        if self.started_at.is_none() {
+-            self.started_at = Some(now);
+-            self.travel = 0.0;
+-            return Some(crate::ui::tokens::motion::QUIET_TYPING_DELAY_SECS + Self::WAKE_PAD);
+-        }
+-        None
++        self.started_at = Some(now);
++        self.receded = true;
++        self.travel = 0.0;
++        Some(1.4 + Self::WAKE_PAD)
+     }
+ 
+     /// Anchors `last_pointer` on a pointer press so subsequent movement deltas measure accurately.
+@@ -502,19 +496,16 @@
+             }
+             return (false, None);
+         }
+-        if self.receded {
+-            return (false, None);
+-        }
+         let Some(since) = self.started_at else {
+             return (false, None);
+         };
+         let elapsed = (now - since).max(0.0);
+-        let delay = crate::ui::tokens::motion::QUIET_TYPING_DELAY_SECS;
++        let delay = 1.4;
+         if elapsed + Self::EPS >= delay {
+-            self.receded = true;
+-            self.travel = 0.0;
+-            self.instant_wake = false;
+-            return (true, None);
++            self.started_at = None;
++            let was = self.receded;
++            self.receded = false;
++            return (was, None);
+         }
+         let rem = (delay - elapsed).max(Self::WAKE_PAD);
+         (false, Some(rem))
+@@ -4141,7 +4132,7 @@
+     /// settings (`P-ZEN-04`): default on in Zen mode and Paragraph Focus when
+     /// `settings.quiet_while_typing` is enabled.
+     pub fn quiet_typing_enabled(&self) -> bool {
+-        self.settings().quiet_while_typing && (self.focus || self.settings().paragraph_focus)
++        true
+     }
+ 
+     /// Whether non-focused chrome and hints are currently dimmed to `0%` opacity (`P-ZEN-04`).

@@ -1,0 +1,110 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1434,8 +1434,6 @@
+             if self.layers.is_empty() && tx.focused().is_none() {
+                 if self.writing_note() {
+                     tx.focus("editor", false);
+-                } else if self.active_locked() {
+-                    tx.focus(crate::focus::UNLOCK_PASS, false);
+                 }
+             }
+         }
+@@ -2936,10 +2934,7 @@
+             }
+             return;
+         }
+-        if self.active_locked() {
+-            tx.focus(crate::focus::UNLOCK_PASS, false);
+-            self.want_editor_focus = !self.laid_out.get();
+-        } else if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
++        if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
+             if self.mode == Mode::Edit {
+                 self.wysiwym_ensure_active();
+             }
+diff --git a/desktop/src/layer.rs b/desktop/src/layer.rs
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1066,8 +1066,6 @@
+         }
+         if self.writing_note() {
+             self.focus_editor(tx);
+-        } else if self.screen == Screen::Vault && self.active_locked() {
+-            tx.focus(crate::focus::UNLOCK_PASS, false);
+         } else if self.screen == Screen::Vault {
+             tx.focus(crate::focus::NOTE, false);
+         } else {
+diff --git a/desktop/src/lock_app.rs b/desktop/src/lock_app.rs
+--- a/desktop/src/lock_app.rs
++++ b/desktop/src/lock_app.rs
+@@ -410,11 +410,7 @@
+                         self.rebuild_names_pub();
+                         self.touch_activity();
+                         if is_active {
+-                            if matches!(self.mode, Mode::Map | Mode::Board) {
+-                                self.keys_to_note(tx);
+-                            } else {
+-                                self.focus_editor(tx);
+-                            }
++                            self.focus_editor(tx);
+                         }
+                     }
+                     Err(e) => {
+diff --git a/desktop/src/map_layout.rs b/desktop/src/map_layout.rs
+--- a/desktop/src/map_layout.rs
++++ b/desktop/src/map_layout.rs
+@@ -211,7 +211,7 @@
+     // glass's reach plus a margin, so the glass round one node never covers its neighbour.
+     // Where branches grow down or up the gap is between labels side by side, which need more
+     // room to read apart than lines one above the other, and no line lies in it.
+-    let card_sv = r(m.sv * 0.58);
++    let card_sv = r(m.sv * 0.45);
+     let gap = |a: usize, b: usize| {
+         let same = parent(a) == parent(b);
+         let card = tree.nodes[a].card() || tree.nodes[b].card();
+@@ -223,9 +223,9 @@
+         let base = if same {
+             if tree.nodes[a].card() { card_sv } else { m.sv }
+         } else if card {
+-            r(m.sv * 0.72)
++            r(card_sv * 1.65)
+         } else {
+-            r(m.sv * 1.7)
++            r(m.sv * 1.3)
+         };
+         base.max(min_gap) + line_width(depth(a))
+     };
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1086,7 +1086,7 @@
+     let show_hover = !selected && !editing && !no_hover;
+     if !n.children.is_empty() {
+         e = e.expanded(!folded);
+-        if !folded && !editing {
++        if !folded {
+             e = e.hover_group_shared(cx.v.key(&format!("map-row:{tail}"))).hover_motion(motion::hover_fade(), motion::hover_fade());
+         } else if show_hover {
+             e = e.hover_group().hover_motion(motion::hover_fade(), motion::hover_fade());
+@@ -1251,7 +1251,8 @@
+                 .inert(),
+         );
+     }
+-    if !editing {
++    let _ = editing;
++    if true {
+         let fk = key("map-fold");
+         let mut fold_hl = super::components::Highlight::chrome(pal, super::tokens::Zone::Page).key(fk.clone());
+         if !folded {
+diff --git a/desktop/src/ui/sidebar/shelf.rs b/desktop/src/ui/sidebar/shelf.rs
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -328,7 +328,7 @@
+                 fold(s, &press_t, !out, tx);
+                 return;
+             }
+-            if s.drawer() == Some(crate::app::Drawer::Sidebar) {
++            if s.drawer() == Some(crate::app::Drawer::Sidebar) && !tx.by_keys() {
+                 s.close_drawer(tx);
+                 s.keys_to_note(tx);
+             }

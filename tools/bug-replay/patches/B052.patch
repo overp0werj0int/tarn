@@ -1,0 +1,38 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -662,7 +662,7 @@
+         }
+         // The keys of what is under the light layers: under a row's menu in the sidebar's
+         // drawer, the page's, so Ctrl+F closes both and opens find.
+-        let under = s.open_layers().rev().skip(1).map(Layer::kind).find(|k| !k.light());
++        let under = s.open_layers().rev().nth(1).map(Layer::kind);
+         if under.is_none() && s.edit_chord_to_note(ev, tx) {
+             return true;
+         }
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -809,12 +809,7 @@
+         if !matches!(layer, Layer::Layouts(_)) && replaced.iter().any(|o| matches!(o.layer, Layer::Layouts(_))) {
+             self.canvas.picker_node = None;
+         }
+-        // One that gives way to this one, now or earlier in this change, leaves at once rather
+-        // than fading out under it.
+-        self.layer_swap = !replaced.is_empty() || self.handed.is_some();
+-        self.layer_swap_shown.set(false);
+-        // A drag in the tree or on the board under it ends: its ghost would outlive the press.
+-        self.dragging = None;
++        let _ = &replaced;
+         if !matches!(layer, Layer::Drawer(Drawer::Sidebar)) {
+             self.search_opened_sidebar = false;
+         }
+@@ -1266,9 +1261,9 @@
+         }
+         let now = self.context();
+         let size = self.window_size();
++        let _ = size;
+         let gone = |o: &Open| match o.layer {
+             Layer::Drawer(d) => !self.drawer_fits(d),
+-            Layer::Menu(_) => o.size != size,
+             Layer::Table(_) | Layer::Mermaid(_) => o.over.note != now.note || o.over.mode != now.mode || now.locked,
+             _ => false,
+         };

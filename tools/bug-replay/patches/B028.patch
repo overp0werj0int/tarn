@@ -1,0 +1,32 @@
+--- a/desktop/src/ui/mod.rs
++++ b/desktop/src/ui/mod.rs
+@@ -540,9 +540,7 @@
+                     .border_sides(shell.borders, rune::Color::TRANSPARENT)
+                     .border_layout();
+             }
+-            if !focus {
+-                main = main.child(titlebar::titlebar(v));
+-            }
++            main = main.child(titlebar::titlebar(v));
+             main = main.child(editor::body(v));
+             // Paint the framed main surface's 0.5 pt rounded border in an inert sibling overlay
+             // above `main` so opaque child surfaces (`sheet`, `tab-page`, canvas/map/board) clipped
+@@ -583,7 +581,6 @@
+             let frame = row().key("frame").w_full().h_full().children(side).child(main_wrap).children(right);
+             if focus {
+                 root.child(frame)
+-                    .child(titlebar::titlebar(v).pin(Some(0.0), Some(0.0), Some(0.0), None))
+                     .children(editor::progress(v))
+             } else {
+                 // Mount the pinned corner (`toggle-left`, `paint_order(37)`) before `frame` so
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -114,7 +114,7 @@
+ /// The title bar, or zen mode's bar. Entering or leaving zen mode, the old bar goes at once and
+ /// the new one fades in where it stays.
+ pub fn titlebar(v: V) -> El {
+-    if v.focus() { focus_bar(v) } else { bar(v) }.transition(super::swap())
++    if v.focus() { focus_bar(v) } else { bar(v) }
+ }
+ 
+ /// Shared left-side pill tab bar + hidden-tabs rail trigger used verbatim by both the normal-mode

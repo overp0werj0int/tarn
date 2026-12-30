@@ -1,0 +1,11 @@
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -536,7 +536,7 @@
+         let open = v.right_visible() || v.right_over();
+         let name = if open { spec.outline_hide_tip } else { spec.outline_show_tip };
+         let outline = tip(name, layout.outline_action());
+-        r = r.child(bar_toggle(p, "toggle-right", &SIDEBAR_RIGHT, &outline, open, |s: &mut App, tx| s.toggle_right(tx)));
++        r = r.child(bar_toggle(p, "toggle-right", &SIDEBAR_RIGHT, &outline, s.mode == Mode::Preview && open, |s: &mut App, tx| s.toggle_right(tx)));
+     }
+     r
+ }

@@ -1,0 +1,89 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -354,8 +354,8 @@
+ /// vertical hit target. None while the root has no place.
+ pub fn badge(props: usize, l: &Laid, font: TextStyle) -> Option<(String, [f32; 4])> {
+     let text = format!("Properties · {props}");
+-    let w = rune::text::measure(&text, &[], font, None).0.ceil() + 2.0 * BADGE_PAD;
+-    let h = font.line_height.max(24.0);
++    let w = rune::text::measure(&text, &[], font, None).0.ceil();
++    let h = font.line_height;
+     let at = l.badge_box([w, h], l.metrics.pad_x)?;
+     Some((text, at))
+ }
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -528,29 +528,18 @@
+         let font = map_app::ui_chip_font(b);
+         let badge = (t.props > 0).then(|| map_app::badge(t.props, &l, font)).flatten();
+         let badge_under = badge.is_some() && l.badge_under();
+-        if let Some((badge, [x, y, _, h])) = badge {
+-            let props_key = v.key("map-props");
++        if let Some((badge, [x, y, ..])) = badge {
+             let sc_pr = sc.clone();
+-            let props_btn = super::components::Highlight::chrome(v.p, super::tokens::Zone::Page)
+-                .key(props_key.clone())
+-                .apply(
+-                    super::focus::stop(
+-                        rune::row()
+-                            .key(props_key)
+-                            .h(h)
+-                            .px(map_app::BADGE_PAD)
+-                            .center_y()
+-                            .radius(4.0)
+-                            .hover_motion(motion::hover_fade(), motion::hover_fade())
+-                            .role("button")
+-                            .label(badge.clone())
+-                            .cursor(rune::Cursor::Pointer)
+-                            .control(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_pr, |s| s.map_props(tx)))
+-                            .pin(Some(x + W), Some(y + W), None, None)
+-                            .child(text(badge).font(font).color(c.dim)),
+-                    ),
+-                );
+-            world = world.child(props_btn);
++            world = world.child(
++                text(badge)
++                    .key(v.key("map-props"))
++                    .font(font)
++                    .color(c.dim)
++                    .role("button")
++                    .cursor(rune::Cursor::Pointer)
++                    .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_pr, |s| s.map_props(tx)))
++                    .pin(Some(x + W), Some(y + W), None, None),
++            );
+         }
+         if t.nodes.len() == 1 {
+             let y = p.bottom() + 6.0 + if badge_under { 28.0 } else { 0.0 };
+diff --git a/desktop/src/ui/map/lightbox.rs b/desktop/src/ui/map/lightbox.rs
+--- a/desktop/src/ui/map/lightbox.rs
++++ b/desktop/src/ui/map/lightbox.rs
+@@ -136,9 +136,6 @@
+             .control(|s: &mut App, tx| s.lightbox_edit(tx));
+         card = card.action(edit_btn);
+     }
+-    let close_btn = mini_button(v.p, "lightbox-close", &icons::CLOSE, "Close", None)
+-        .control(|s: &mut App, tx| s.close_layer(tx));
+-
+-    let card = card.close(close_btn).build(header, body, footer);
++    let card = card.build(header, body, footer);
+     Card { el: card, plane: Some(rune::col().center()) }
+ }
+diff --git a/desktop/src/ui/menu.rs b/desktop/src/ui/menu.rs
+--- a/desktop/src/ui/menu.rs
++++ b/desktop/src/ui/menu.rs
+@@ -1639,12 +1639,7 @@
+                     _ => {}
+                 }
+             }
+-            if root && t.props > 0 {
+-                entries.push(entry(Item {
+-                    key: Some("menu-properties"),
+-                    ..item(&icons::GEAR, "Edit properties", Box::new(|s, tx| s.map_props(tx)))
+-                }));
+-            }
++            // Edit properties omitted from root node menu (B141).
+             if let Some(f) = fold {
+                 entries.push(entry(f));
+             }

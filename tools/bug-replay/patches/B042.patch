@@ -1,0 +1,73 @@
+--- a/desktop/src/ui/palette.rs
++++ b/desktop/src/ui/palette.rs
+@@ -385,11 +385,6 @@
+                 text(it.sub.clone())
+                     .font(styles::literal(styles::scale::SMALL))
+                     .color(sub_ink)
+-                    .truncate_head()
+-                    .shrink()
+-                    .min_w(0.0)
+-                    .max_w(SUB_W)
+-                    .help_when_truncated(it.sub.clone())
+             }
+         });
+ 
+--- a/desktop/src/ui/tabs.rs
++++ b/desktop/src/ui/tabs.rs
+@@ -424,21 +424,7 @@
+     let folder_style = styles::control();
+     let name_style = styles::control_medium();
+ 
+-    // Compute truncated labels only at rest; on hover reveal full untruncated folder & note text.
+-    let (shown_dir, shown_name) = if is_expanded {
+-        (meta.tab_folder.clone(), meta.name.clone())
+-    } else {
+-        let sep_total = if meta.tab_folder.is_empty() { 0.0 } else { SEP_SLOT_W };
+-        let target_pad = if meta.tab_folder.is_empty() { 8.0 } else { 16.0 };
+-        let avail = (width
+-            - size::CONTROL_BAR
+-            - space::PX_2
+-            - sep_total
+-            - target_pad
+-            - space::PX_8)
+-            .max(24.0);
+-        tab_fit(&meta.tab_folder, &meta.name, avail, folder_style, name_style)
+-    };
++    let (shown_dir, shown_name) = (meta.tab_folder.clone(), meta.name.clone());
+ 
+     let mut inner = row()
+         .key(format!("tab-pill:{}", tab.key()))
+@@ -491,7 +477,6 @@
+             let (dir_c, rel_c) = (dir.clone(), rel.clone());
+             Button::ghost(p, "crumb-folder", shown_dir)
+                 .sm()
+-                .truncate()
+                 .compact_px(space::PX_4)
+                 .inner_radius()
+                 .text_color(folder_ink)
+@@ -503,8 +488,6 @@
+                     s.close_layers(tx);
+                     s.reveal_folder_in_sidebar(&dir_c, &rel_c, tx);
+                 })
+-                .shrink()
+-                .min_w(0.0)
+                 .no_window_drag()
+         } else {
+             row()
+@@ -545,7 +528,6 @@
+         Button::ghost(p, "crumb-file", shown_name)
+             .sm()
+             .medium()
+-            .truncate()
+             .compact_px(space::PX_4)
+             .inner_radius()
+             .text_color(p.ink)
+@@ -554,8 +536,6 @@
+             .focus_stop()
+             .keeps_text_selection()
+             .on_press(super::titlebar::act(|s, tx| s.start_rename(tx)))
+-            .shrink()
+-            .min_w(0.0)
+             .cursor(Cursor::Text)
+             .no_window_drag()
+     } else {

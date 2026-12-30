@@ -1,0 +1,11 @@
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -174,7 +174,7 @@
+     super::quiet_chrome(
+         row()
+             .key("titlebar")
+-            .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
++            .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(crate::app::Drawer::Outline))))
+             .h(BAR_H)
+             .w_full()
+             .window_drag()

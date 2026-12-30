@@ -1,0 +1,80 @@
+diff --git a/desktop/src/map_drag.rs b/desktop/src/map_drag.rs
+--- a/desktop/src/map_drag.rs
++++ b/desktop/src/map_drag.rs
+@@ -48,6 +48,8 @@
+     /// The pointer at the press and now, in the canvas's points.
+     start: [f32; 2],
+     pub at: [f32; 2],
++    /// The pointer's offset from the node's corner, in world points.
++    pub grab: [f32; 2],
+     /// Past the threshold: a move, not a click.
+     pub active: bool,
+     /// Where a drop now would put the node(s).
+@@ -182,7 +184,9 @@
+                 } else {
+                     vec![id]
+                 };
+-                self.map.node_drag = Some(NodeDrag { node: id, nodes, start: here, at: here, active: false, drop: None, refused: None, tick: 0.0 });
++                let w = self.map_world(here);
++                let grab = self.map_laid().at[i].map_or([0.0, 0.0], |p| [w[0] - p.x, w[1] - p.y]);
++                self.map.node_drag = Some(NodeDrag { node: id, nodes, start: here, at: here, grab, active: false, drop: None, refused: None, tick: 0.0 });
+                 tx.live_only();
+             }
+             Phase::Move => {
+diff --git a/desktop/src/map_motion.rs b/desktop/src/map_motion.rs
+--- a/desktop/src/map_motion.rs
++++ b/desktop/src/map_motion.rs
+@@ -110,6 +110,7 @@
+             return;
+         }
+         self.map.relayout = Some(Relayout { rel: self.active.clone().unwrap_or_default(), from, start: self.now.get() });
++        tx.instant();
+         tx.wake_after(Duration::from_millis(16));
+     }
+ 
+diff --git a/desktop/src/ui/map.rs b/desktop/src/ui/map.rs
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -217,9 +217,7 @@
+     if let Some(mv) = view {
+         world = world.live_offset(&mv.live_pan).live_scale(&mv.live_zoom);
+     }
+-    if s.map_gliding_of(v.view) {
+-        world = world.instant_changes();
+-    }
++    let _ = s.map_gliding_of(v.view);
+     // The subtree(s) a drag carries dim where they were (MAP-026, decision 0016).
+     let drag = map_st.node_drag.as_ref().filter(|g| g.active);
+     let moved_ranges: Vec<std::ops::Range<usize>> = drag
+@@ -470,7 +468,7 @@
+             Some(crate::map::Add::Child(j)) => l.child_mark_bottom(j).map(|y| cam.0[1] + y * cam.1),
+             _ => None,
+         };
+-        let mut gh = ghost(&cx, &t, m, g.at, s.map_size_of(v.view), child_bottom, g.refused);
++        let mut gh = ghost(&cx, &t, m, [g.at[0] - g.grab[0] * cam.1, g.at[1] - g.grab[1] * cam.1], s.map_size_of(v.view), child_bottom, g.refused);
+         if g.nodes.len() > 1 {
+             gh = gh.child(super::components::drag_stack_badge(
+                 v.p,
+@@ -1356,19 +1354,9 @@
+     let ghost_w = (2.0 * pad_x + task_w + label_w + pill_w).max(2.0 * pad_x + ref_w).ceil().min(GHOST_MAX_W);
+     let ghost_h = (st.line_height + 10.0 + if refused.is_some() { 20.0 } else { 0.0 }).ceil().max(28.0);
+     let [cw, ch] = canvas_size;
+-    let mut x = pointer[0] + GHOST_DX;
+-    if x + ghost_w > cw - GHOST_EDGE {
+-        x = pointer[0] - GHOST_DX - ghost_w;
+-    }
+-    x = x.clamp(GHOST_EDGE, (cw - ghost_w - GHOST_EDGE).max(GHOST_EDGE));
+-    let mut y = pointer[1] + GHOST_DY;
+-    if let Some(cb) = child_bottom {
+-        y = y.max(cb + 8.0);
+-    }
+-    if y + ghost_h > ch - GHOST_EDGE {
+-        y = pointer[1] - GHOST_DY - ghost_h;
+-    }
+-    y = y.clamp(GHOST_EDGE, (ch - ghost_h - GHOST_EDGE).max(GHOST_EDGE));
++    let _ = (cw, ch, child_bottom, ghost_w, ghost_h);
++    let x = pointer[0];
++    let y = pointer[1];
+     let label_ink = Roles::readable_on(c.text, surface, 4.8);
+     let pill_bg = crate::roles::mix(surface, c.chip_fill.alpha(1.0), c.chip_fill.a);
+     let pill_ink = Roles::readable_on(c.dim, pill_bg, 4.8);

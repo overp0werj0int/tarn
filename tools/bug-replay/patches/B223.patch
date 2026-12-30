@@ -1,0 +1,40 @@
+--- a/desktop/src/ui/components/choice.rs
++++ b/desktop/src/ui/components/choice.rs
+@@ -162,7 +162,7 @@
+         .size(side, side)
+         .center()
+         .radius(rad)
+-        .border(bw, if checked { p.button } else { checkbox_outline(p) })
++        .border(bw, if checked { p.button } else { let _ = checkbox_outline; p.mark })
+         .border_layout();
+     if checked {
+         bx = bx.fill(p.button).child(icon(&CHECK, check_sz).color(p.on_acc));
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -284,13 +284,11 @@
+         // The resting link underline: in Typeset mode, a quiet book hairline under body ink;
+         // otherwise link ink lifted to 3:1 across page, cards, and selection.
+         let rest_line = || {
++            let _ = cx.link_line;
+             if look.typeset {
+                 Some(c.faint)
+             } else {
+-                cx.link_line.then(|| {
+-                    let line = crate::roles::mix(c.bg, c.readable_link(), 0.4);
+-                    [c.bg, c.on_page(c.card), c.on_page(c.selected)].into_iter().fold(line, |l, surf| Roles::readable_on(l, surf, 3.1))
+-                })
++                None
+             }
+         };
+         let mut prev_char = ' ';
+--- a/desktop/src/writer.rs
++++ b/desktop/src/writer.rs
+@@ -42,7 +42,7 @@
+             faint: c.faint,
+             ghost: c.editor_ghost,
+             mark: c.mark,
+-            link: c.readable_link(),
++            link: c.link,
+             code: c.code_text,
+             code_bg: c.code_bg,
+             wash: c.accent.alpha(0.22),

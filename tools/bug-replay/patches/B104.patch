@@ -1,0 +1,66 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -559,30 +559,13 @@
+ }
+ 
+ impl HelpScroll {
+-    pub fn on_offset(&mut self, next: [f32; 4], by_hand: bool, t: f64) {
+-        let dy = next[0] - self.pos[0];
++    pub fn on_offset(&mut self, next: [f32; 4], _by_hand: bool, _t: f64) {
+         self.pos = next;
+-        if by_hand && dy.abs() > 0.01 {
+-            self.glide = None;
+-            let dt = (t - self.hand_at) as f32;
+-            self.hand_vel = if dt > 0.001 && dt < 0.12 { dy / dt } else { dy * 60.0 };
+-            self.hand_at = t;
+-        }
+     }
+ 
+     /// Starting offset for a relative keyboard step `delta` at clock time `now`.
+-    pub fn step_from(&self, delta: f32, now: f64) -> f32 {
+-        let offset = self.pos[0];
+-        let from = glide_from(offset, self.glide, now);
+-        if self.glide.is_some() && from != offset {
+-            return from;
+-        }
+-        // Preserve in-flight wheel momentum when stepping in the same direction so a rapid
+-        // wheel + key sequence never truncates the wheel ease and settles deeper.
+-        if now - self.hand_at < 0.08 && self.hand_vel * delta > 0.0 {
+-            return offset + (self.hand_vel * 0.06).clamp(-120.0, 120.0);
+-        }
+-        offset
++    pub fn step_from(&self, _delta: f32, now: f64) -> f32 {
++        glide_from(self.pos[0], self.glide, now)
+     }
+ }
+ 
+@@ -2579,7 +2562,7 @@
+         use rune::Key;
+         let mut st = self.reader.help_scroll.get();
+         let [_, max, vh, _] = st.pos;
+-        let now = tx.clock();
++        let now = self.now.get();
+         let page = if vh > 0.0 { (vh - 48.0).max(80.0) } else { 240.0 };
+         let line = 48.0;
+         let raw = match key {
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -281,7 +281,7 @@
+     let content = COL_W * cols as f32 + COL_GAP * (cols - 1) as f32;
+     let w = (v.vw - 48.0).min(content + 2.0 * MINI_CARD_PAD);
+     let narrow_header = v.vw < 600.0;
+-    let header_h = if narrow_header { 96.0 } else { MINI_CARD_HEADER_H };
++    let header_h = if narrow_header { 96.0 } else { 40.0 };
+     let search_h = 44.0;
+     let footer_h = MINI_CARD_PAD;
+     let help_muted = Roles::readable_on(v.p.mute, c.bg, 5.2);
+@@ -488,7 +488,8 @@
+         .width(w)
+         .action(customize_btn)
+         .close(close_btn)
+-        .build(header, body_wrap, footer);
++        .build(header, body_wrap, footer)
++        .clip_rounded(radius::DIALOG);
+     Card { el: card, plane: Some(col().center()) }
+ }
+ 

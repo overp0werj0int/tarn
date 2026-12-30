@@ -1,0 +1,20 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -1926,7 +1926,6 @@
+     pub(crate) fn land_preview_at_line(&mut self, line: usize, tx: &mut Tx) {
+         let doc = self.doc();
+         let block = doc.blocks.iter().rposition(|b| b.lines.start <= line).unwrap_or(0);
+-        self.keys_to_note(tx);
+         if block == 0 {
+             tx.scroll_to_instant(crate::reader::SCROLL, 0.0, 0.0);
+         } else {
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -121,7 +121,6 @@
+         .aria_label(format!("{vault_name} folder menu"))
+         .help("Switch folder")
+         .focus_stop()
+-        .keeps_text_selection()
+         .trailing(icon(&CHEVRON_DOWN, 10.0).color(c.faint))
+         .on_press(move |s: &mut App, tx| {
+             s.open_menu(crate::layer::MenuOf::Folder, (BAR_PAD, menu_y), tx);

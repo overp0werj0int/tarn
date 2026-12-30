@@ -1,0 +1,66 @@
+diff --git a/desktop/src/ui/map/card.rs b/desktop/src/ui/map/card.rs
+--- a/desktop/src/ui/map/card.rs
++++ b/desktop/src/ui/map/card.rs
+@@ -66,14 +66,8 @@
+     } else {
+         inner.pin(Some(0.0), Some(0.0), None, None).w(w)
+     };
+-    let mut out = el().size(w, shown).child(body);
+-    if overflows {
+-        out = out.child(
+-            overflow_dots_badge(cx.v.key(&format!("map-card-more:{tail}")), c.on_page(c.panel), c.hairline, c.dim)
+-                .pin(None, None, Some(6.0), Some(6.0)),
+-        );
+-    }
+-    (out, [w, shown])
++    let _ = (c, tail, overflows);
++    (el().size(w, shown).child(body), [w, shown])
+ }
+ 
+ /// MAP-052: an alert card capped to `card_max_h` with a triple-dots overflow badge when its body overflows.
+@@ -106,11 +100,8 @@
+         .fill(fill)
+         .border(1.0, border)
+         .child(title.pin(Some(pad), Some(pad), None, None).w(inner_w))
+-        .child(body)
+-        .child(
+-            overflow_dots_badge(cx.v.key(&format!("map-card-more:{tail}")), surf, border, cx.look.c.dim)
+-                .pin(None, None, Some(6.0), Some(6.0)),
+-        );
++        .child(body);
++    let _ = (surf, tail);
+     (out, [w, total_h])
+ }
+ 
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -284,7 +284,7 @@
+     let header_h = if narrow_header { 96.0 } else { MINI_CARD_HEADER_H };
+     let search_h = 44.0;
+     let footer_h = MINI_CARD_PAD;
+-    let help_muted = Roles::readable_on(v.p.mute, c.bg, 5.2);
++    let help_muted = v.p.mute;
+     let layout_item = |l: Layout, key: &'static str, lbl: &'static str| {
+         seg(lbl, help_layout == l, move |s: &mut App, tx: &mut Tx| {
+             if let Some(h) = s.help_search_mut() {
+@@ -605,15 +605,18 @@
+ /// without painting any fog or curtain behind the pill, so only the floating pill and its small
+ /// elevation shadow appear over the page.
+ pub fn toast_band(v: V) -> Option<El> {
+-    if super::mapping(v.s) || super::boarding(v.s) {
++    if super::boarding(v.s) {
+         return None;
+     }
+     let h = band_h(v)?;
+     let (caret, find_at, roof) = (v.caret, v.find_at, super::editor::match_roof(v));
++    let bg = Roles::new(v.p).bg;
++    let stops = [(0.0, bg.alpha(0.0)), (32.0 / h, bg), (1.0, bg)];
+     Some(
+         el().key("toast-band")
+             .pin(Some(0.0), None, Some(0.0), Some(0.0))
+             .h(h)
++            .linear_gradient(std::f32::consts::PI, stops)
+             .inert()
+             .on_layout_tx(move |s: &mut App, r, tx| s.band_laid_out(r, caret, find_at, roof, tx)),
+     )

@@ -1,0 +1,166 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -227,6 +227,8 @@
+     pub hidden_tags: HashMap<String, HashSet<String>>,
+     /// Notes whose untagged cards are toggled off in the Tags dropdown.
+     pub hide_untagged: HashSet<String>,
++    /// True while the top-bar Tags dropdown is open.
++    pub tags_menu_open: bool,
+     /// Active drag-to-reorder state for a row inside the Tags dropdown.
+     pub tag_drag: Option<TagDrag>,
+     /// Live `board-tags-list`-local rect of the active tag drop slot (`board-tag-slot`), smoothed
+@@ -295,6 +297,7 @@
+             tag_order: RefCell::new(HashMap::new()),
+             hidden_tags: HashMap::new(),
+             hide_untagged: HashSet::new(),
++            tags_menu_open: false,
+             tag_drag: None,
+             tag_slot_live: Live::new([0.0; 4]),
+             tag_drag_offset: Live::new([0.0, 0.0]),
+@@ -1031,42 +1034,42 @@
+         self.board.layout.borrow_mut().tag_slot_rel = None;
+     }
+ 
+-    /// The top bar's Tags menu (`MenuOf::BoardTags`) is open.
++    /// The top bar's Tags dropdown is open (outside the layer model).
+     pub fn board_tags_menu_open(&self) -> bool {
+-        self.menu().is_some_and(|m| matches!(m.of, MenuOf::BoardTags))
+-    }
+-
+-    /// Opens the top bar's Tags menu under `board-tags-btn`, or closes it when open. It is a
+-    /// menu layer, so it takes the keyboard as it opens and gives it back as it closes.
++        self.board.tags_menu_open
++    }
++
++    /// Toggles the top-bar Tags dropdown open or closed outside the layer model.
+     pub fn board_toggle_tags_menu(&mut self, tx: &mut Tx) {
+-        if self.board_tags_menu_open() {
+-            self.close_layer(tx);
+-            return;
+-        }
+-        if !self.board_editable() {
+-            return;
+-        }
+-        // The title bar stays live over a drawer: the drawer closes rather than holding the menu.
+-        self.close_layers(tx);
++        if !self.board_editable() {
++            return;
++        }
++        self.board_clear_drafts();
++        self.board.tags_menu_open = !self.board.tags_menu_open;
+         self.board_clear_tag_drag();
+-        let raw_at = {
+-            let mut l = self.board.layout.borrow_mut();
+-            l.tag_rows.clear();
+-            let [x, y, w, h] = l.tags_btn;
+-            (x + w, y + h)
+-        };
+-        let at = self.view_layout_point_to_window(raw_at);
+-        self.open_menu(MenuOf::BoardTags, at, tx);
+-    }
+-
+-    /// Records the window rect of `board-tags-btn` and keeps the open Tags menu anchored under
+-    /// its bottom-right corner.
++        if !self.board.tags_menu_open {
++            self.board.layout.borrow_mut().tag_rows.clear();
++        }
++        self.keys_to_note(tx);
++    }
++
++    /// Closes the top-bar Tags dropdown if open.
++    pub fn board_close_tags_menu(&mut self, tx: &mut Tx) {
++        if self.board.tags_menu_open {
++            self.board.tags_menu_open = false;
++            self.board_clear_tag_drag();
++            self.board.layout.borrow_mut().tag_rows.clear();
++            self.keys_to_note(tx);
++        }
++    }
++
++    /// Records the window rect of `board-tags-btn`.
+     pub fn board_tags_btn_laid_out(&mut self, r: [f32; 4], tx: &mut Tx) {
+-        self.board.layout.borrow_mut().tags_btn = r;
+-        let at = self.view_layout_point_to_window((r[0] + r[2], r[1] + r[3]));
+-        match self.menu_mut().filter(|m| matches!(m.of, MenuOf::BoardTags)) {
+-            Some(m) if (m.at.0 - at.0).abs() > 0.5 || (m.at.1 - at.1).abs() > 0.5 => m.at = at,
+-            _ => tx.live_only(),
++        let mut l = self.board.layout.borrow_mut();
++        let changed = (l.tags_btn[0] - r[0]).abs() > 0.5 || (l.tags_btn[1] - r[1]).abs() > 0.5;
++        l.tags_btn = r;
++        if !(changed && self.board.tags_menu_open) {
++            tx.live_only();
+         }
+     }
+ 
+@@ -3916,6 +3919,10 @@
+         if self.board_cancel_new_column(tx) {
+             return true;
+         }
++        if self.board.tags_menu_open {
++            self.board_close_tags_menu(tx);
++            return true;
++        }
+         if self.board_clear_multi() {
+             return true;
+         }
+--- a/desktop/src/ui/board/mod.rs
++++ b/desktop/src/ui/board/mod.rs
+@@ -500,6 +500,19 @@
+         );
+ 
+     let overlay = hold_overlay(&rc, &model, hold);
++    let tags_popup = (board.tags_menu_open && !ordered_tags.is_empty()).then(|| {
++        let l = board.layout.borrow();
++        let at = (l.tags_btn[0] + l.tags_btn[2], l.tags_btn[1] + l.tags_btn[3]);
++        let view = l.view;
++        drop(l);
++        let scrim = el()
++            .key("board-tags-scrim")
++            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
++            .paint_order(28)
++            .on_press(|s: &mut App, tx: &mut Tx| s.board_close_tags_menu(tx));
++        let menu = tags::tags_menu(v, "board-tags-menu", (at.0 - view[0], at.1 - view[1])).paint_order(30);
++        (scrim, menu)
++    });
+ 
+     let sc_vl = rc.scope();
+     let sc_vd = rc.scope();
+@@ -522,6 +535,9 @@
+         .children(header_el)
+         .child(scroll)
+         .child(sel_layer);
++    if let Some((scrim, menu)) = tags_popup {
++        canvas = canvas.child(scrim).child(menu);
++    }
+     if let Some(bar) = board_multi_bar(&rc, &model) {
+         canvas = canvas.child(bar);
+     }
+--- a/desktop/src/ui/board/tags.rs
++++ b/desktop/src/ui/board/tags.rs
+@@ -223,7 +223,6 @@
+             .key(format!("board-tag-host:{tag}"))
+             .w_full()
+             .radius(radius::CONTROL)
+-            .focusable(true)
+             .role("checkbox")
+             .checked(checked)
+             .label(format!("Toggle {tag} tag"))
+@@ -242,9 +241,7 @@
+                 true
+             })
+             .child(row_el);
+-        if idx == 0 {
+-            host = host.autofocus();
+-        }
++        let _ = idx;
+         if !dragging_any {
+             host = Highlight::menu(p).apply(host);
+         }
+@@ -343,7 +340,6 @@
+             .radius(radius::DIALOG)
+             .role("menu")
+             .label("Board tags")
+-            .focus_group()
+             .child(head_row)
+             .child(el().w_full().h(super::super::tokens::border::HAIRLINE).my(space::PX_4).fill(c.hairline))
+             .child(list_scroll)

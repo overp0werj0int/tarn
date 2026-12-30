@@ -1,0 +1,50 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -55,6 +55,8 @@
+     let has_find_slot = spec.is_some_and(|sp| sp.surface == crate::layout::SurfaceKind::Page && sp.supports_find)
+         && !(layout.is_some_and(crate::layout::Layout::is_file) && v.s.active_locked())
+         && v.s.reader.find.open
++        && narrow_find(v)
++        && !find_row(v)
+         && !shows_toolbar(v);
+     let c = Roles::new(v.p);
+     let scroll_thumb = || {
+@@ -673,7 +675,13 @@
+ /// toolbar shows, and 0 otherwise (when Find is open without a toolbar, `find_backing` holds an
+ /// in-flow top slot so `doc-scroll` itself starts strictly below `find-bar`).
+ pub(super) fn match_roof(v: V) -> f32 {
+-    if shows_toolbar(v) { top_band(v) } else { 0.0 }
++    if shows_toolbar(v) {
++        top_band(v)
++    } else if v.s.reader.find.open {
++        find_top(v) + find_h(v)
++    } else {
++        0.0
++    }
+ }
+ 
+ /// Width of the note area (excluding docked side panels).
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -45,7 +45,7 @@
+ /// reading progress line (`paint_order(38)`) (`FINDMODEL`).
+ pub fn find_backing(v: V) -> El {
+     let bg = Roles::new(v.p).bg;
+-    let key = if super::editor::narrow_find(v) { "find-narrow-band" } else { "find-band" };
++    let key = "find-narrow-band";
+     el().key(key)
+         .w_full()
+         .h(find_backing_h(v))
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -148,9 +148,7 @@
+         .pr(8.0)
+         .gap(4.0)
+         .center_y();
+-    // Hide the tab strip while the narrow overlay sidebar drawer covers the left half of the bar
+-    // (`FINDMODEL`), so the drawer edge never slices a tab mid-character.
+-    if !v.left_over() && v.layout().is_some() {
++    if v.layout().is_some() {
+         title = title_crumb_and_tabs(v, title).child(el().grow(1.0));
+     }
+ 

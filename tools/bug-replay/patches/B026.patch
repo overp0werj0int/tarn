@@ -1,0 +1,25 @@
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -61,7 +61,7 @@
+         // The thumb fades over 300 ms (WR-93), and snaps immediately on/off while keeping its
+         // 700 ms hold under reduced motion (`Spring::NONE`, PAGE-84, `THUMBFIX`). Shared by
+         // Preview and Source (`PREVFADE`).
+-        let spring = if crate::motion::reduced() { rune::Spring::NONE } else { rune::Spring::new(0.3, 0.0) };
++        let spring = rune::Spring::new(0.3, 0.0);
+         let shown = v.s.reader.thumb_shown.smooth(spring);
+         el().key("thumb")
+             .pin(Some(0.0), Some(0.0), None, None)
+--- a/desktop/src/ui/mod.rs
++++ b/desktop/src/ui/mod.rs
+@@ -609,9 +609,8 @@
+         // Replacing a layer or dismissing via keyboard (`Esc`) unmounts immediately (`P-MOT-01`).
+         root = root.child_exit(tokens::motion::modal_fade(tokens::motion::InputSource::Keyboard));
+     }
+-    // Under reduced motion Rune still fades what opens, closes and changes opacity, for 180 ms
+-    // (Apple's reduced motion). PAGE-84 wants none: everything in the window lands at once.
+-    if reduced { root.instant_changes() } else { root }
++    let _ = reduced;
++    root
+ }
+ 
+ /// Idle text pre-warm view passed to `Tx::prepare_text` (`COLDPACE`): measures the active note's

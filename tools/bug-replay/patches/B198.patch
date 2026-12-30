@@ -1,0 +1,128 @@
+--- a/desktop/src/board_app.rs
++++ b/desktop/src/board_app.rs
+@@ -803,11 +803,11 @@
+         if ev.mods == rune::Mods::default() {
+             match ev.key {
+                 rune::Key::Up => {
+-                    self.board_move_sel_v_open(-1, tx);
++                    self.board_move_sel_v(-1, tx);
+                     return true;
+                 }
+                 rune::Key::Down => {
+-                    self.board_move_sel_v_open(1, tx);
++                    self.board_move_sel_v(1, tx);
+                     return true;
+                 }
+                 rune::Key::Left => {
+@@ -3073,10 +3073,77 @@
+         self.board_scroll_to_item(i, t, tx);
+     }
+ 
+-    /// `Up` (`dir = -1`) and `Down` (`dir = 1`) in Board mode (BRD-025): walks the selected
+-    /// column's header, top-level cards and unfolded subtask rows; a rail has nothing to walk.
++    /// `Up` (`dir = -1`) and `Down` (`dir = 1`) in Board mode (BRD-025): leaks across open and
++    /// folded columns on vertical navigation.
+     pub fn board_move_sel_v(&mut self, dir: isize, tx: &mut Tx) {
+-        self.board_move_sel_v_open(dir, tx);
++        if !self.board_editable() {
++            return;
++        }
++        let t = self.map_tree();
++        let model = board::build(&t);
++        let expanded = self.board_expanded();
++        let folded = self.board_folded_cols();
++        let filters = self.board_filters();
++        let tag_order = self.board_ordered_tags(&t, &model);
++        let lanes = self.board_open_lanes(&t, &model, filters, &tag_order);
++        let col_vis = |ci: usize| -> Vec<(usize, usize)> {
++            match &lanes {
++                Some(ls) => model.columns[ci].visible_cards_in_lanes(&t, &expanded, None, filters, ls),
++                None => model.columns[ci].visible_cards_filtered(&t, &expanded, None, filters),
++            }
++        };
++        let Some(cur) = self.board_selected_index(&t) else { return };
++        let open_cols: Vec<usize> = model
++            .columns
++            .iter()
++            .enumerate()
++            .filter_map(|(ci, c)| (!folded.contains(&c.key_id(&t))).then_some(ci))
++            .collect();
++        let folded_cols: Vec<usize> = model
++            .columns
++            .iter()
++            .enumerate()
++            .filter_map(|(ci, c)| folded.contains(&c.key_id(&t)).then_some(ci))
++            .collect();
++        if let Some(ci) = model.find_column(cur) {
++            if folded.contains(&model.columns[ci].key_id(&t)) {
++                if dir < 0 && !open_cols.is_empty() {
++                    let fi = folded_cols.iter().position(|&c| c == ci).unwrap_or(0);
++                    let target_ci = open_cols[fi.min(open_cols.len() - 1)];
++                    let vis = col_vis(target_ci);
++                    let target = vis.last().map_or(model.columns[target_ci].heading, |&(n, _)| n);
++                    self.board_select_and_show(target, &t, tx);
++                }
++                return;
++            }
++            if dir > 0 {
++                let vis = col_vis(ci);
++                if let Some(&(first, _)) = vis.first() {
++                    self.board_select_and_show(first, &t, tx);
++                } else if !folded_cols.is_empty() {
++                    let oi = open_cols.iter().position(|&c| c == ci).unwrap_or(0);
++                    let target_ci = folded_cols[oi.min(folded_cols.len() - 1)];
++                    self.board_select_and_show(model.columns[target_ci].heading, &t, tx);
++                }
++            }
++            return;
++        }
++        let Some(ci) = model.find_card_column(cur) else { return };
++        let vis = col_vis(ci);
++        let Some(pos) = vis.iter().position(|&(n, _)| n == cur) else { return };
++        if dir < 0 {
++            if pos > 0 {
++                self.board_select_and_show(vis[pos - 1].0, &t, tx);
++            } else {
++                self.board_select_and_show(model.columns[ci].heading, &t, tx);
++            }
++        } else if pos + 1 < vis.len() {
++            self.board_select_and_show(vis[pos + 1].0, &t, tx);
++        } else if !folded_cols.is_empty() {
++            let oi = open_cols.iter().position(|&c| c == ci).unwrap_or(0);
++            let target_ci = folded_cols[oi.min(folded_cols.len() - 1)];
++            self.board_select_and_show(model.columns[target_ci].heading, &t, tx);
++        }
+     }
+ 
+     /// Picks the height-matched visible card in `next_ci` corresponding to card `cur` in `ci`,
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -1662,24 +1662,10 @@
+         let l = self.map_laid();
+         let Some(v) = self.map_view_mut() else { return };
+         let ring = l.rings(&t, i, &v.folds).into_iter().find(|r| Some(r.side.dir) == d);
+-        let (self_folded, below) = ring.map_or((v.folds.whole(t.nodes[i].id), i + 1..t.nodes[i].end), |r| (r.folded, r.side.nodes));
+-        if all {
+-            let sub_branches: Vec<usize> = below.filter(|&j| !t.nodes[j].children.is_empty()).collect();
+-            let any_sub_folded = sub_branches.iter().any(|&j| v.folds.whole(t.nodes[j].id));
+-            if self_folded || any_sub_folded {
+-                v.folds.set(&t, &l.sides, i, d, false);
+-                for j in sub_branches {
+-                    v.folds.set(&t, &l.sides, j, None, false);
+-                }
+-            } else if !sub_branches.is_empty() {
+-                for j in sub_branches {
+-                    v.folds.set(&t, &l.sides, j, None, true);
+-                }
+-            } else {
+-                v.folds.set(&t, &l.sides, i, d, true);
+-            }
+-        } else {
+-            v.folds.set(&t, &l.sides, i, d, !self_folded);
++        let (fold, below) = ring.map_or((!v.folds.whole(t.nodes[i].id), i + 1..t.nodes[i].end), |r| (!r.folded, r.side.nodes));
++        v.folds.set(&t, &l.sides, i, d, fold);
++        for j in below.filter(|&j| all && !t.nodes[j].children.is_empty()) {
++            v.folds.set(&t, &l.sides, j, None, fold);
+         }
+         v.fold_ver += 1;
+         self.keep_selection_shown();

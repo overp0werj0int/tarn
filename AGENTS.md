@@ -6,7 +6,7 @@ the desktop app and how a keystroke becomes a saved and synced file.
 - [`SYNC.md`](SYNC.md) is the wire contract: the sync format, the locked-note format and the
   test values.
 - [`desktop/README.md`](desktop/README.md) has the build, test and run commands.
-- Desktop: work with `cd desktop && ./dev check` after each edit, build once with `./dev build`, and run `./dev test <filter>` while iterating (`./dev test` automatically rebuilds `target/fast/tarn` when sources are newer; `TARN_NO_REBUILD=1` skips). Run the full `./dev test` and `./dev app` **only once at the very end** (never chain `./dev app` onto every intermediate commit). Linked git worktrees automatically share the main repo's `desktop/target` via `CARGO_TARGET_DIR`. Memory caps: 3.6 GB max / 2 GB swap / `-j 2` for Cranelift `./dev` (`TARN_DEV_MEM`), 5.5 GB max / 4 GB swap / `-j 1` for stable LLVM `./dev app` (`TARN_APP_MEM`). All tests live outside Rust and drive the single compiled `tarn` binary in parallel (no Rust unit tests / `cargo test`). See "Develop" in `desktop/README.md`.
+- Desktop: work with `cd desktop && ./dev check` after each edit, build once with `./dev build`, and run `./dev test <filter>` while iterating (`./dev test` automatically rebuilds `target/fast/tarn` when sources are newer; `TARN_NO_REBUILD=1` skips). Run the full `./dev test` and `./dev app` **only once at the very end** (never chain `./dev app` onto every intermediate commit). Linked git worktrees automatically share the main repo's `desktop/target` via `CARGO_TARGET_DIR`. Memory caps: 3.6 GB max / 2 GB swap / `-j 2` for Cranelift `./dev` (`TARN_DEV_MEM`), 5.5 GB max / 4 GB swap / `-j 1` for stable LLVM `./dev app` (`TARN_APP_MEM`). All tests live outside Rust and drive the single compiled `tarn` binary in parallel. See "Develop" in `desktop/README.md`.
 - Check file existence with `rg` or directory listing before reading guessed paths.
 - Prefer tolerant rect/presence expectations in new `.case` tests over exact pixel floats unless pixel coordinates are the spec.
 - Rune fork: always check and test `/home/p0werj0int/Projects/rune-quire` through `tools/rune-test.py` (never raw parallel `cargo test -p rune --tests`). It enforces `-j 1`, `--test-threads=1`, low priority, and a memory cap, and runs tests sequentially one file/module per process with peak RSS reporting (`tools/rune-test.py check`, `file`, `integration`, `unit`). To test local `rune-quire` changes in Tarn without editing `Cargo.toml` or hitting `Cargo.lock` mismatches, use `cd desktop && ./dev rune-local on [PATH]` (`off` / `status`), which manages gitignored `desktop/.cargo/rune-local.toml`.
@@ -29,8 +29,8 @@ the desktop app and how a keystroke becomes a saved and synced file.
   can execute in parallel. It needs a built binary and nothing else, and never touches your own notes or settings.
 - External test suite: `desktop/tests/run.py` (invoked by `cd desktop && ./dev test`) runs
   `tests/lint.py`, `docs/reader-writer/tools/check-specs.py`, `tools/agent-eval/check.py`,
-  `tests/component_fsm.py`, and `tests/cases.py` (`tests/cases/**/*.case`) in parallel against one
-  compiled binary. Do not add Rust `#[test]` or `#[cfg(test)]` blocks (`tests/lint.py` enforces this).
+  `tests/component_fsm.py`, `tests/invariants.py`, and `tests/cases.py` (`tests/cases/**/*.case`)
+  in parallel against one compiled binary.
 - [`docs/reader-writer/`](docs/reader-writer/README.md) is the plan for bringing omarky's
   reader and writer to the desktop app. Its `behavior/` files say what the preview and the
   editor must do. Read the matching file before you change either, and run
@@ -58,15 +58,9 @@ the desktop app and how a keystroke becomes a saved and synced file.
     1. Place it in its own module under `desktop/src/ui/components/`, composed from
        `ui/tokens.rs`, `ui/styles.rs`, and existing primitives, and export it from
        `desktop/src/ui/components/mod.rs`.
-    2. Lock it to **at most 2 sizes** (`Sm` / `Md` or `Panel` / `Dialog`), enforced by
-       `components_lock_to_at_most_two_sizes`.
-    3. Declare its module (`components/<name>.rs`), tokens, states, and live specimen in BOTH
-       `design/system/DESIGN.md` and `design/system/build.py`, and run
-       `python3 design/system/build.py`.
-    4. Add external finite-state-machine verification in `desktop/tests/component_fsm.py` and run
-       it against a built Tarn binary.
-  - Keep ALL structural guardrails in `desktop/tests/lint.py` (`no_rust_unit_tests`,
-    `tarn_core_ui_free`, `layer_boundaries`, `ui_guardrails`, `component_contracts`,
-    `hygiene_guardrails`) passing.
+    2. Document its tokens, states, and live specimen in `design/system/DESIGN.md` and
+       `design/system/build.py`, and run `python3 design/system/build.py`.
+    3. Add external finite-state-machine behavior checks in `desktop/tests/component_fsm.py` and
+       run them against a built Tarn binary.
 - The "Rules for changes" section at the end of `ARCHITECTURE.md` applies to every change.
 - When a change makes `ARCHITECTURE.md` wrong, update it in the same change.

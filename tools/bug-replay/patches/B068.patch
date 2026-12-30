@@ -1,0 +1,51 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -3865,7 +3865,6 @@
+         e.focused = true;
+         self.renaming = Some(e);
+         self.wake_quiet_typing(true);
+-        self.field_opened(crate::layer::Field::NoteName);
+         tx.focus("rename", false);
+     }
+ 
+--- a/desktop/src/folders.rs
++++ b/desktop/src/folders.rs
+@@ -534,14 +534,7 @@
+         let parent = self.new_folder.as_ref().map(|nf| nf.parent.clone()).unwrap_or_default();
+         let made = if keep { self.commit_new_folder() } else { None };
+         self.new_folder = None;
+-        if self.drawer() == Some(crate::app::Drawer::Sidebar) {
+-            let row = match made {
+-                Some(path) => row_key("dir", &path),
+-                None if !parent.is_empty() => row_key("dir", &parent),
+-                None => self.tree_stop().unwrap_or_else(|| self.sidebar_stop()),
+-            };
+-            tx.focus(row, true);
+-        }
++        let _ = (parent, made, tx);
+     }
+ 
+     /// Makes the folder the name field asks for, and returns its path when it was made.
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -1130,6 +1130,9 @@
+             .unwrap_or(crate::note_view::ViewScope::Primary);
+         self.close_layer(tx);
+         self.in_view(&scope, |s| run(s, tx));
++        if self.renaming.as_ref().is_some_and(|e| e.focused) {
++            self.field_opened(Field::NoteName);
++        }
+     }
+ 
+     /// A name field opens and asks for the keyboard, from a menu's item, a button or a key.
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -290,7 +290,7 @@
+             }
+             match (&ev.key, &first, &last) {
+                 (rune::Key::Escape, _, _) if s.search_escape(tx) => {}
+-                (rune::Key::Escape, _, _) if s.layer().is_none() => s.leave_search(tx),
++                (rune::Key::Escape, _, _) => s.leave_search(tx),
+                 (rune::Key::Down, Some(k), _) => {
+                     s.res_focus = Some(k.clone());
+                     s.query.focused = false;

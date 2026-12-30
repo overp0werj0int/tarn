@@ -1,0 +1,16 @@
+--- a/desktop/src/board_drag.rs
++++ b/desktop/src/board_drag.rs
+@@ -1394,9 +1394,10 @@
+                         }
+                     }
+                 }
+-                return changed;
+-            }
+-            Hold::Pressed { .. } => return changed,
++                let _ = changed;
++                return false;
++            }
++            Hold::Pressed { .. } => return false,
+         }
+ 
+         if let Some(what) = do_reaim {

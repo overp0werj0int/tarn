@@ -1,0 +1,38 @@
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -4253,22 +4253,19 @@
+         if !layout.spec().supports_outline {
+             return;
+         }
+-        if self.view_w.get() >= OUTLINE_DOCK_W {
+-            match layout {
+-                crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments) => {
+-                    self.attachments.inspector_open = !self.attachments.inspector_open;
+-                }
+-                crate::layout::Layout::Canvas => {
+-                    self.canvas.panel_open = !self.canvas.panel_open;
+-                }
+-                crate::layout::Layout::File(_) => {
+-                    self.persist.right_open = !self.persist.right_open;
+-                    self.persist_later();
+-                }
+-                crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash) => {}
+-            }
+-        } else {
+-            self.toggle_drawer(Drawer::Outline, tx);
++        let _ = tx;
++        match layout {
++            crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments) => {
++                self.attachments.inspector_open = !self.attachments.inspector_open;
++            }
++            crate::layout::Layout::Canvas => {
++                self.canvas.panel_open = !self.canvas.panel_open;
++            }
++            crate::layout::Layout::File(_) => {
++                self.persist.right_open = !self.persist.right_open;
++                self.persist_later();
++            }
++            crate::layout::Layout::Folder(crate::layout::FolderLayout::Trash) => {}
+         }
+     }
+ 

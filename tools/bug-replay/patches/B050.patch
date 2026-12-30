@@ -1,0 +1,15 @@
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -792,11 +792,7 @@
+         {
+             sh.view_scope = view_scope.clone();
+         }
+-        let found = self.hide_find(tx);
+-        if found && !self.writing_note() {
+-            // Find's field had the keyboard; the reader's page takes it back as the layer closes.
+-            tx.blur();
+-        }
++        let found = false;
+         let replaced = match &layer {
+             Layer::Menu(_) => self.layers.pop_if(|o| matches!(o.layer, Layer::Menu(_))).into_iter().collect(),
+             // The Tag Picker opens over a card's mini window, which then shows the tags it set.

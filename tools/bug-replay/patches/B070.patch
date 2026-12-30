@@ -1,0 +1,19 @@
+--- a/desktop/src/focus.rs
++++ b/desktop/src/focus.rs
+@@ -340,14 +340,8 @@
+     /// The editor's own chord (`edit_chord`) from a stop that is not a text field, in the
+     /// writer: the light layers close, the editor takes the keyboard and the chord acts there,
+     /// as Ctrl+B does from a row. A text field keeps the chord for itself.
+-    pub(crate) fn edit_chord_to_note(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+-        if !self.writing_note() || !edit_chord(ev) || tx.focused().is_some_and(field) {
+-            return false;
+-        }
+-        self.close_layers(tx);
+-        self.focus_editor(tx);
+-        tx.send_key(ev.clone());
+-        true
++    pub(crate) fn edit_chord_to_note(&mut self, _ev: &KeyEvent, _tx: &mut Tx) -> bool {
++        false
+     }
+ 
+     /// Tab from the formatting toolbar, or Shift+Tab from the docked outline's first list, into

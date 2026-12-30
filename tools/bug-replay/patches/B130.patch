@@ -1,0 +1,34 @@
+diff --git a/desktop/src/ui/map/card.rs b/desktop/src/ui/map/card.rs
+--- a/desktop/src/ui/map/card.rs
++++ b/desktop/src/ui/map/card.rs
+@@ -454,25 +454,19 @@
+         out = out.clip_rounded(4.0);
+     }
+     for (n, line) in rows.into_iter().enumerate() {
+-        let lh = size(&line)[1];
+-        let mut rw = row().key(format!("row-{n}")).gap(gap);
+-        for (k, t, [tw, _]) in line {
++        let mut rw = row().key(format!("row-{n}")).gap(gap).items_end();
++        for (k, t, _) in line {
+             let it = &items[k];
+             let tip = if it.title.is_empty() { &it.img.alt } else { &it.title };
+             let sc = cx.v.scope();
+-            let mut tile = el()
++            let mut t = t
+                 .key(cx.v.key(&format!("map-thumb:{tail}:{k}")))
+-                .size(tw, lh)
+-                .radius(4.0)
+-                .fill(c.raised)
+-                .center()
+-                .child(t)
+                 .cursor(rune::Cursor::Pointer)
+                 .on_press(move |s: &mut App, tx: &mut rune::Tx| s.in_view(&sc, |s| s.map_lightbox(i, k, tx)));
+             if !tip.is_empty() {
+-                tile = tile.help(tip.clone());
++                t = t.help(tip.clone());
+             }
+-            rw = rw.child(tile);
++            rw = rw.child(t);
+         }
+         out = out.child(rw);
+     }

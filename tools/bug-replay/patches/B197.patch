@@ -1,0 +1,115 @@
+--- a/crates/tarn-core/src/map_geom.rs
++++ b/crates/tarn-core/src/map_geom.rs
+@@ -280,22 +280,20 @@
+         Place { x: pt[0] - (ex - self.x), y: pt[1] - (ey - self.y), ..self }
+     }
+ 
+-    /// Where a task's box `bx` wide sits in a node `room` wider for it, from the node's corner:
+-    /// always left of the label (`MAP-053`), with its hit target's `[lo, hi]` bounds staying off
+-    /// the label (and clear of the left fold ring's `FOLD_HIT_BACK` reach on `Dir::Left` nodes).
+-    pub fn task_slot(&self, pad_x: f32, room: f32, _bx: f32) -> (f32, [f32; 2]) {
+-        let lo = if self.dir == Dir::Left { FOLD_HIT_BACK.min(pad_x) } else { f32::NEG_INFINITY };
+-        (pad_x, [lo, pad_x + room])
+-    }
+-
+-    /// The world x span of the `room` a task's box takes left of the label.
++    fn task_far(&self) -> bool {
++        self.dir == Dir::Left
++    }
++
++    pub fn task_slot(&self, pad_x: f32, room: f32, bx: f32) -> (f32, [f32; 2]) {
++        if self.task_far() { (self.w - pad_x - bx, [self.w - pad_x - room, f32::INFINITY]) } else { (pad_x, [f32::NEG_INFINITY, pad_x + room]) }
++    }
++
+     pub fn task_span(&self, pad_x: f32, room: f32) -> [f32; 2] {
+-        [self.x + pad_x, self.x + pad_x + room]
+-    }
+-
+-    /// The room left and right of the label in a node `room` wider for a task's box.
++        if self.task_far() { [self.right() - pad_x - room, self.right() - pad_x] } else { [self.x + pad_x, self.x + pad_x + room] }
++    }
++
+     pub fn label_pads(&self, pad_x: f32, room: f32) -> [f32; 2] {
+-        [pad_x + room, pad_x]
++        if self.task_far() { [pad_x, pad_x + room] } else { [pad_x + room, pad_x] }
+     }
+ 
+     /// Where a menu opened on the node from the keyboard hangs: under it, and under its fold
+--- a/desktop/src/keymap.rs
++++ b/desktop/src/keymap.rs
+@@ -255,11 +255,11 @@
+     a(107, "map.root", "Root node", M, Adapted, &["Home", "g g"]),
+     a(233, "map.page-down", "Page down", M, Adapted, &["PageDown"]),
+     a(234, "map.page-up", "Page up", M, Adapted, &["PageUp"]),
+-    a(108, "map.edit", "Edit the node", M, Adapted, &["F2", "e"]),
++    a(108, "map.edit", "Edit the node", M, Adapted, &["Enter", "F2", "e"]),
+     a(238, "map.preview", "Preview the node", M, Adapted, &["Space"]),
+     a(109, "map.edit-subtree", "Edit the branch", M, Adapted, &["E"]),
+     a(110, "map.add-child", "Add a child", M, Adapted, &["Tab"]),
+-    a(111, "map.add-sibling", "Add a sibling", M, Adapted, &["Enter"]),
++    a(111, "map.add-sibling", "Add a sibling", M, Adapted, &["Alt+Enter"]),
+     a(112, "map.add-sibling-before", "Add a sibling before", M, Adapted, &["Shift+Enter"]),
+     a(113, "map.delete", "Delete the branch", M, Adapted, &["Delete", "Backspace"]),
+     a(239, "map.fold", "Fold", M, Adapted, &["["]),
+--- a/desktop/src/ui/map.rs
++++ b/desktop/src/ui/map.rs
+@@ -1104,21 +1104,7 @@
+         .on_secondary_press(move |s: &mut App, at, tx| s.in_view(&sc3, |s| s.map_node_menu(i, Some((at.x, at.y)), tx)))
+         .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| s.in_view(&sc4, |s| s.map_node_drag(i, d, tx)));
+     if show_hover {
+-        // Match the selection outline's exact symmetrical footprint (`glass_rect`) and radius
+-        // (`GLASS_R`) so hovering previews the exact card footprint that selecting outlines.
+-        let gr = crate::map_layout::glass_rect(p, p.w, p.h, pad_b);
+-        let [px, py] = [p.x - gr[0], p.y - gr[1]];
+-        let [hw, hh] = [gr[2], gr[3]];
+-        let hrad = super::components::GLASS_R.min(hh / 2.0);
+-        e = e.child(
+-            el().key(cx.v.key(&format!("map-hover:{tail}")))
+-                .pin(Some(-px), Some(-py), None, None)
+-                .size(hw, hh)
+-                .radius(hrad)
+-                .fill(c.hover)
+-                .group_opacity(0.0, 1.0)
+-                .inert(),
+-        );
++        e = e.radius(4.0).hover(c.hover).hover_motion(motion::hover_fade(), motion::hover_fade());
+     }
+     e = e.child(body);
+     e
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -753,8 +753,8 @@
+         self.text.push('\u{a0}');
+         let d = self.text.len();
+         self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(a, b) });
++        self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(c_idx, d) });
+         self.spans.push(Span { mono: true, weight: Some(super::styles::weight::MEDIUM), size: Some(size), color: Some(ink), bg: Some(bg), bg_pad: pad_y, ..Span::new(b, c_idx) });
+-        self.spans.push(Span { mono: true, size: Some(side), bg: Some(bg), bg_pad: pad_y, ..Span::new(c_idx, d) });
+         self.chips.push((a, d, edge, 1.0));
+         self.uncopied.push(a..b);
+         self.uncopied.push(c_idx..d);
+--- a/desktop/src/ui/sheet.rs
++++ b/desktop/src/ui/sheet.rs
+@@ -489,15 +489,14 @@
+                 &[]
+             }
+         } else if is_block_node {
++            let _ = &mut owned_blocks;
+             if let Some(i) = node_idx {
+-                if let crate::map::Body::Card(bl) = &tree.nodes[i].body {
+-                    std::slice::from_ref(bl)
+-                } else {
+-                    let found = crate::blocks::find_blocks_in_span(&doc.blocks, &tree.nodes[i].span);
+-                    if !found.is_empty() {
+-                        owned_blocks = Some(found);
+-                    }
+-                    owned_blocks.as_deref().unwrap_or(&[])
++                let span = &tree.nodes[i].span;
++                let first = doc.blocks.iter().position(|b| b.lines.start >= span.start && b.lines.start < span.end);
++                let last = doc.blocks.iter().rposition(|b| b.lines.start >= span.start && b.lines.start < span.end);
++                match (first, last) {
++                    (Some(a), Some(b)) if a <= b => &doc.blocks[a..=b],
++                    _ => &[],
+                 }
+             } else {
+                 &[]

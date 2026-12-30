@@ -1,0 +1,43 @@
+--- a/desktop/src/ui/mod.rs
++++ b/desktop/src/ui/mod.rs
+@@ -589,7 +589,7 @@
+                 // Mount the pinned corner (`toggle-left`, `paint_order(37)`) before `frame` so
+                 // the sidebar header's one Tab stop (`toggle-left`, `vault-switcher`,
+                 // `new-note`, SB-80) keeps its place ahead of the sidebar's lists.
+-                root.child(titlebar::corner(v)).child(frame)
++                root.child(frame)
+             }
+         }
+     };
+--- a/desktop/src/ui/sidebar/mod.rs
++++ b/desktop/src/ui/sidebar/mod.rs
+@@ -98,7 +98,7 @@
+         .gap(4.0)
+         .center_y()
+         .window_drag()
+-        .child(super::titlebar::corner_room().w(super::titlebar::CORNER_W_OPEN));
++        .child(super::titlebar::corner(v));
+     if s.note_mode() {
+         return head.child(
+             text("Notes")
+--- a/desktop/src/ui/titlebar.rs
++++ b/desktop/src/ui/titlebar.rs
+@@ -90,9 +90,7 @@
+         row()
+             .key("left-zone")
+             .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
+-            .pin(Some(v.shell_frame().corner_left()), Some(v.shell_frame().bar_top()), None, None)
+             .w(corner_w)
+-            .paint_order(37)
+             .h(BAR_H)
+             .pl(corner_pl)
+             .pr(corner_pr)
+@@ -180,7 +178,7 @@
+             .window_drag()
+             .preserve_focus_on_press(true)
+             .paint_order(3)
+-            .child(corner_room().w(if left_visible { 0.0 } else { CORNER_W }).motion(slide))
++            .children((!left_visible).then(|| corner(v)))
+             .child(title)
+             .child(right)
+             .child(el().w(v.trailing)),

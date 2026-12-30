@@ -1,0 +1,70 @@
+diff --git a/desktop/src/map_app.rs b/desktop/src/map_app.rs
+--- a/desktop/src/map_app.rs
++++ b/desktop/src/map_app.rs
+@@ -580,7 +580,7 @@
+         };
+         // The node being edited takes its field's live size, so its neighbours make room as
+         // the text grows (MAP-016). A node already named keeps at least its own size.
+-        let field = map.inline.as_ref().filter(|e| e.rel == active).and_then(|e| {
++        let field = map.inline.as_ref().filter(|e| e.rel == active && !matches!(e.what, Editing::New(_))).and_then(|e| {
+             let i = self.map_editing_of(view).filter(|&i| i < t.nodes.len())?;
+             let nw = m.wrap_w(&t.nodes[i].kind);
+             let room = task_room(&t.nodes[i], b);
+@@ -649,8 +649,7 @@
+ 
+     /// The zoom the canvas HUD displays for `view`.
+     pub fn map_target_zoom_of(&self, view: Option<&crate::note_view::NoteViewSpec>) -> f32 {
+-        let (pan, zoom) = self.map_camera_of(view);
+-        self.map_of(view).viewport.target(crate::viewport::Camera2D::new(pan, zoom)).zoom
++        self.map_camera_of(view).1
+     }
+ 
+     /// The zoom the canvas HUD displays: the glide target while a zoom glide is in flight so
+@@ -891,8 +890,18 @@
+     /// that keeps it inside the free canvas. A selected node off screen is centred instead. Glides
+     /// smoothly (snapping under reduced motion) and chains from any in-flight glide target.
+     pub fn map_zoom_step(&mut self, f: f32, tx: &mut Tx) {
+-        let (_, z) = self.map_target_cam();
+-        self.map_zoom_to(z * f, tx);
++        let [w, h] = self.map_size();
++        let ([px, py], z) = self.map_camera();
++        let nz = (z * f).clamp(ZOOM_MIN, ZOOM_MAX);
++        let (cx, cy) = (w / 2.0, h / 2.0);
++        let (wx, wy) = ((cx - px) / z, (cy - py) / z);
++        self.map.viewport.stop();
++        self.map.drawer_return_pan = None;
++        if let Some(e) = &mut self.map.inline {
++            e.edit_return_cam = None;
++        }
++        self.set_camera([cx - wx * nz, cy - wy * nz], nz);
++        let _ = tx;
+     }
+ 
+     /// Glides to an absolute zoom level (clamped to `ZOOM_MIN..=ZOOM_MAX`) keeping the selected
+diff --git a/desktop/src/map_layout.rs b/desktop/src/map_layout.rs
+--- a/desktop/src/map_layout.rs
++++ b/desktop/src/map_layout.rs
+@@ -505,20 +505,11 @@
+                 let [x0, y0, x1, y1] = self.cell[j];
+                 let [lo, hi] = if p.dir.vertical() { [x0, x1] } else { [y0, y1] };
+                 let fit = |half_gap: f32| desired.min((2.0 * half_gap - 2.0).max(2.5));
++                let _ = (lo, hi, fit);
+                 let (thick, c) = if matches!(at, Add::Before(_)) {
+-                    if lo.is_finite() {
+-                        let half_gap = (a - lo).max(0.0);
+-                        let thick = fit(half_gap);
+-                        (thick, a - half_gap.min(thick / 2.0 + 3.0) - thick / 2.0)
+-                    } else {
+-                        (desired, a - desired - 2.0)
+-                    }
+-                } else if hi.is_finite() {
+-                    let half_gap = (hi - b).max(0.0);
+-                    let thick = fit(half_gap);
+-                    (thick, b + half_gap.min(thick / 2.0 + 3.0) - thick / 2.0)
++                    (desired, a - desired - 1.0)
+                 } else {
+-                    (desired, b + 2.0)
++                    (desired, b + 1.0)
+                 };
+                 DropMark::Bar(p.bar(c, thick))
+             }

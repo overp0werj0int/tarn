@@ -1,0 +1,51 @@
+--- a/desktop/src/ui/settings.rs
++++ b/desktop/src/ui/settings.rs
+@@ -144,8 +144,8 @@
+ }
+ 
+ /// Whether the window is small: the section list and the page's margins narrow in it.
+-fn small(v: V) -> bool {
+-    v.vw < size::NARROW_NOTE_W
++fn small(_v: V) -> bool {
++    false
+ }
+ 
+ /// The section list's width (`152 / 192 pt` on 4 pt grid).
+@@ -165,8 +165,8 @@
+ 
+ /// Whether a row stacks its control under its title and description: when the body is too
+ /// narrow for both side by side with a readable description.
+-pub fn stacked(v: V) -> bool {
+-    body_width(v) < 460.0
++pub fn stacked(_v: V) -> bool {
++    false
+ }
+ 
+ /// A settings row: a title and description on the left, a control on the right.
+@@ -457,7 +457,7 @@
+         items.push(("omarchy", "Omarchy"));
+     }
+     const THEME_CARD_H: f32 = 96.0;
+-    let cols = if body_width(v) >= 380.0 { 3 } else { 2 };
++    let cols = if body_width(v) >= 640.0 { 4 } else { 3 };
+     let cw = ((body_width(v) - space::PX_12 * (cols as f32 - 1.0)) / cols as f32).floor();
+     let slot = if dark { "dark" } else { "light" };
+     let mut grid = col().key(format!("{slot}-themes")).w_full().gap(space::PX_12).mt(space::PX_16).role("radiogroup").focus_group();
+@@ -531,7 +531,7 @@
+             e.set_selection(n, n);
+         }
+     };
+-    let mut swatches = row().key("swatches").w_full().gap(8.0).center_y().flex_wrap().role("radiogroup").focus_group();
++    let mut swatches = row().key("swatches").gap(8.0).center_y().role("radiogroup").focus_group();
+     for &(hex, name) in theme::ACCENTS {
+         let on = current == hex;
+         if hex.is_empty() {
+@@ -578,7 +578,7 @@
+     const FONT_CARD_H: f32 = 96.0;
+     let mut cards = col().key("font-cards").w_full().gap(space::PX_12).mt(space::PX_16).role("radiogroup").focus_group();
+     // As many columns as fit cards wide enough for their sample line, up to three.
+-    let cols = ((body_width(v) + space::PX_12) / 178.0).floor().clamp(1.0, 3.0) as usize;
++    let cols = 3usize;
+     let card_w = (body_width(v) - space::PX_12 * (cols as f32 - 1.0)) / cols as f32;
+     let mut card_row = row().w_full().gap(space::PX_12);
+     for (i, f) in EDITOR_FONTS.iter().enumerate() {

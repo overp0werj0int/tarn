@@ -1,0 +1,20 @@
+--- a/crates/tarn-core/src/writer.rs
++++ b/crates/tarn-core/src/writer.rs
+@@ -767,7 +767,7 @@
+     let under = m == "_";
+     // Bytes, not `&str`: the scan steps a byte at a time, and a slice of the line would panic
+     // inside a character such as `…`. The marks are ASCII, so a byte match is a char match.
+-    let is_mark = |taken: &[bool], i: usize| i + n <= to && &b[i..i + n] == m.as_bytes() && !taken[i..i + n].iter().any(|&t| t);
++    let is_mark = |taken: &[bool], i: usize| i + n <= to && &ln[i..i + n] == m && !taken[i..i + n].iter().any(|&t| t);
+     // A single `*` touching another `*`, or after a backslash, is no mark.
+     let lone = |i: usize| !star || ((i == 0 || b[i - 1] != b'*') && b.get(i + 1) != Some(&b'*') && (i == 0 || b[i - 1] != b'\\'));
+     let word = |i: Option<usize>| i.and_then(|i| ln[i..].chars().next()).is_some_and(|c| c.is_alphanumeric());
+@@ -1034,7 +1034,7 @@
+         let mb = m.as_bytes();
+         let star = m == "*";
+         let under = m == "_";
+-        let is_mark = |taken: &[bool], at: usize| at + n <= to && &b[at..at + n] == mb && !taken[at..at + n].iter().any(|&t| t);
++        let is_mark = |taken: &[bool], at: usize| at + n <= to && &ln[at..at + n] == m && !taken[at..at + n].iter().any(|&t| t);
+         let lone = |at: usize| !star || ((at == 0 || b[at - 1] != b'*') && b.get(at + 1) != Some(&b'*') && (at == 0 || b[at - 1] != b'\\'));
+         let word = |at: Option<usize>| at.and_then(|k| ln[k..].chars().next()).is_some_and(|c| c.is_alphanumeric());
+         let prev = |at: usize| ln[..at].char_indices().next_back().map(|(k, _)| k);

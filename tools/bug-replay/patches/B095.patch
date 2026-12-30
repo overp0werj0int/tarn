@@ -1,0 +1,16 @@
+--- a/desktop/src/ui/sidebar/shelf.rs
++++ b/desktop/src/ui/sidebar/shelf.rs
+@@ -33,9 +33,10 @@
+ /// The outline's guide line, in from the card's inner edge: on the icon axis, under the tree's
+ /// first guide line.
+ const GUIDE_X: f32 = super::sections::CARD_PX + ICON / 2.0 - ICON_IN - 0.5;
+-/// An entry's edge in from the guide line and its text padding: its text starts in the name column.
+-const ENTRY_IN: f32 = COL - (ICON / 2.0 - ICON_IN + 0.5) - ENTRY_PAD;
+-const ENTRY_PAD: f32 = 5.0;
++/// An entry's edge, where its focus ring sits, in from the guide line, and its text in from
++/// its edge: 4 pt margin (colliding with the 5 pt focus ring) while keeping the text x unchanged.
++const ENTRY_IN: f32 = 4.0;
++const ENTRY_PAD: f32 = COL - (ICON / 2.0 - ICON_IN + 0.5) - ENTRY_IN;
+ /// Vertical padding around the inline outline block inside the elevated card.
+ const OUTLINE_PY: f32 = 4.0;
+ 

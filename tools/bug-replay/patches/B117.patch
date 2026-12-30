@@ -1,0 +1,115 @@
+diff --git a/desktop/src/reader.rs b/desktop/src/reader.rs
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1544,7 +1544,7 @@
+         // `doc-scroll` starts strictly below `find_backing` whenever Find is open, so the match
+         // roof inside `doc-scroll` is 0 (`FINDSTATE`, RD-104).
+         drop(map);
+-        let roof = 0.0;
++        let roof = if self.reader.find.open { crate::page::TOOLBAR_TOP + crate::page::FIND_H } else { 0.0 };
+         let line_h = crate::page::match_line_with_lead(self.b(), b, hit.pid, self.settings().line_height.preview_lead());
+         let to = crate::reveal::match_to(vh, line_h, roof, band);
+         let n = self.reader.reveal.begin_match(self.now.get(), false, true, line_h);
+@@ -2215,9 +2215,7 @@
+     /// Compensates `doc-scroll` by the in-flow `find_backing` height when Find opens or closes
+     /// while scrolled, keeping the visible reading line stationary (`FINDSTATE`). Leaves
+     /// unscrolled `offset == 0` untouched so the top heading stays cleanly below Find.
+-    fn compensate_find_slot(&mut self, opening: bool, h: f32, tx: &mut Tx) {
+-        self.adjust_find_slot(if opening { h } else { -h }, tx);
+-    }
++    fn compensate_find_slot(&mut self, _opening: bool, _h: f32, _tx: &mut Tx) {}
+ 
+     /// Ctrl+F or `/` (RD-52): open the bar, or select its text when it is open.
+     pub fn open_find(&mut self, tx: &mut Tx) {
+@@ -2234,15 +2232,8 @@
+         f.q.set_selection(0, n);
+         f.q.focused = true;
+         f.replace.focused = false;
+-        let needs_search = !f.q.text.is_empty() && f.q.text != f.searched;
++        let _ = was_open;
+         tx.focus("find-input", false);
+-        if !was_open {
+-            let h = self.find_slot_h();
+-            self.compensate_find_slot(true, h, tx);
+-        }
+-        if needs_search {
+-            self.find_changed(tx);
+-        }
+     }
+ 
+     /// The title bar's Find button (RD-34): omarky's header chip toggles the bar.
+@@ -2488,13 +2479,8 @@
+             self.sync_find_err_slot(had_err, tx);
+             return self.source_found();
+         }
+-        if self.reader.find.q.text.is_empty() {
++        if self.reader.find.q.text.is_empty() && false {
+             self.reader.find.searched.clear();
+-            self.reader.find.due = None;
+-            self.reader.find.cur = 0;
+-            self.reader.reveal.clear_find();
+-            self.sync_find_err_slot(had_err, tx);
+-            return;
+         }
+         if matches!(
+             layout,
+@@ -2541,20 +2527,7 @@
+         if matches!(self.active_layout(), Some(crate::layout::Layout::File(Mode::Source | Mode::Edit))) {
+             return self.source_step(forward, tx);
+         }
+-        if self.reader.find.q.text.is_empty() {
+-            return;
+-        }
+-        if self.find_pending() {
+-            let had_err = self.find_error().is_some();
+-            let f = &mut self.reader.find;
+-            f.searched = f.q.text.clone();
+-            f.due = None;
+-            self.sync_find_err_slot(had_err, tx);
+-            let (n, first) = self.find_start();
+-            self.reader.find.cur = if forward { first } else { step(first, n, false) };
+-            self.show_match(true, tx);
+-            return;
+-        }
++        let _ = self.find_pending();
+         let n = self.find_count();
+         let f = &mut self.reader.find;
+         f.cur = step(f.cur, n, forward);
+diff --git a/desktop/src/ui/reader.rs b/desktop/src/ui/reader.rs
+--- a/desktop/src/ui/reader.rs
++++ b/desktop/src/ui/reader.rs
+@@ -68,12 +68,13 @@
+     }
+     let state = s.find_state();
+     let find_err = s.find_error();
+-    let (count, tone, steppers_enabled) = match state {
+-        crate::reader::FindState::Empty | crate::reader::FindState::Invalid => (String::new(), quiet.faint, false),
+-        crate::reader::FindState::Pending => (String::new(), quiet.faint, true),
+-        crate::reader::FindState::NoMatches => ("No matches".to_string(), c.readable_err(), false),
+-        crate::reader::FindState::Matches(n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), quiet.faint, true),
+-    };
++    let n = s.find_count();
++    let (count, tone) = match (f.q.text.is_empty(), find_err.is_some(), n) {
++        (true, _, _) | (_, true, _) => (String::new(), quiet.faint),
++        (false, false, 0) => ("No matches".to_string(), c.readable_err()),
++        (false, false, n) => (format!("{} / {n}", f.cur.min(n - 1) + 1), quiet.faint),
++    };
++    let steppers_enabled = !(!f.q.text.is_empty() && (n == 0 || find_err.is_some()));
+     let tip = |name: &str, id: &str| s.keymap.tip(name, id);
+     let button = |key: &'static str, glyph: &'static rune::Icon, help: String, enabled: bool, run: fn(&mut App, &mut Tx)| {
+         IconButton::new(v.p, key, glyph, help)
+diff --git a/desktop/src/writer_app.rs b/desktop/src/writer_app.rs
+--- a/desktop/src/writer_app.rs
++++ b/desktop/src/writer_app.rs
+@@ -1687,10 +1687,7 @@
+     /// the line at the preview's top goes to the editor's top (WR-112).
+     pub fn switch_mode(&mut self, tx: &mut Tx) {
+         tx.clear_text_selection();
+-        if self.reader.find.open && self.find_pending() {
+-            self.reader.find.searched = self.reader.find.q.text.clone();
+-            self.reader.find.due = None;
+-        }
++        let _ = self.find_pending();
+         if self.mode == Mode::Source {
+             let line = self.current_source_line();
+             let doc = self.doc();

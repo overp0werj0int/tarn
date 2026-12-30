@@ -1,0 +1,58 @@
+--- a/desktop/src/roles.rs
++++ b/desktop/src/roles.rs
+@@ -398,7 +398,7 @@
+         let extreme = if p.dark { Color::WHITE } else { Color::BLACK };
+         r.faint = lift(r.faint, r.text, &|_| PANEL_FAINT);
+         r.faint = lift(r.faint, extreme, &|_| PANEL_FAINT);
+-        r.ghost = r.faint;
++        r.ghost = lift(r.ghost, r.text, &|_| 3.05);
+         let faint = r.faint;
+         r.text = lift(r.text, extreme, &|f| contrast(faint, f) * PANEL_STEP * PANEL_TEXT);
+         r.dim = lift(r.dim, r.text, &|f| contrast(faint, f) * PANEL_STEP);
+--- a/desktop/src/ui/components/chrome.rs
++++ b/desktop/src/ui/components/chrome.rs
+@@ -70,7 +70,7 @@
+ pub const TIP_WRAP: f32 = 360.0;
+ 
+ /// The widest line of a cut name's tooltip, a little inside `TIP_WRAP`.
+-const TIP_W: f32 = TIP_WRAP - 20.0;
++const TIP_W: f32 = 280.0;
+ 
+ /// The tooltip of a cut note or folder name (C7), in three lines at most.
+ pub fn name_tip(path: &str) -> String {
+@@ -95,11 +95,10 @@
+     };
+     let one = |t: &str| size(t).1 <= line + 0.5;
+     let two = |t: &str| size(t).1 <= 2.0 * line + 0.5;
+-    let three = |t: &str| size(t).1 <= 3.0 * line + 0.5;
+     let name = crate::md::base(path);
+     match crate::md::dir(path) {
+-        dir if !dir.is_empty() && two(name) => format!("{name}\n{}", cut(&format!("in {dir}"), true, &one)),
+-        _ => cut(name, false, &three),
++        dir if !dir.is_empty() && one(name) => format!("{name}\n{}", cut(&format!("in {dir}"), true, &one)),
++        _ => cut(name, false, &two),
+     }
+ }
+ 
+--- a/desktop/src/ui/components/tooltip.rs
++++ b/desktop/src/ui/components/tooltip.rs
+@@ -18,6 +18,5 @@
+         .radius(radius::CONTROL)
+         .padding(space::PX_8, space::PX_4)
+         .font(styles::tooltip())
+-        .max_width(Some(super::chrome::TIP_WRAP))
+         .shadows(Elevation::Toolbar.shadows(p, 1.0))
+ }
+--- a/desktop/src/ui/editor.rs
++++ b/desktop/src/ui/editor.rs
+@@ -949,9 +949,7 @@
+     let edit = s.source_edit_of(v.view);
+     let caret = edit.map_or(0, |ed| ed.focus.min(doc.len()));
+     let focus = (is_primary && set.paragraph_focus).then(|| md::para_range(doc, caret));
+-    let gutter = if doc.is_empty() {
+-        0.0
+-    } else if is_primary {
++    let gutter = if is_primary {
+         hang_gutter(e).min(room)
+     } else {
+         // m4: keep at least 12 pt breathing space to the left of hanging `#` marks in Source cards.

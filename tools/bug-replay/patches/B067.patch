@@ -1,0 +1,49 @@
+--- a/desktop/src/folders.rs
++++ b/desktop/src/folders.rs
+@@ -973,7 +973,6 @@
+         }
+         if self.notes_in(folder).is_empty() {
+             self.delete_folder(folder);
+-            self.row_deleted(tx);
+         } else {
+             self.open_menu(crate::layer::MenuOf::DeleteFolder(folder.to_string()), at, tx);
+             tx.focus("tm-cancel", true);
+--- a/desktop/src/layer.rs
++++ b/desktop/src/layer.rs
+@@ -832,14 +832,6 @@
+         // Opened by keys, a drawer's first stop takes the keyboard with its ring, so the next
+         // key visibly acts on it. Rune's modal would focus it without one.
+         if let Layer::Drawer(d) = &layer {
+-            if tx.by_keys() {
+-                let target = if *d == Drawer::Sidebar {
+-                    if self.note_mode() { self.sidebar_stop() } else { "search".into() }
+-                } else {
+-                    "outline-over".into()
+-                };
+-                tx.focus(target, true);
+-            }
+             // When the sidebar drawer opens, scroll an expanded active note into view so deep
+             // notes are visible even inside short drawers (520×400, 640×480).
+             if *d == Drawer::Sidebar
+--- a/desktop/src/ui/menu.rs
++++ b/desktop/src/ui/menu.rs
+@@ -989,8 +989,11 @@
+                 key: Some("menu-delete-note"),
+                 destructive: true,
+                 ..item(&icons::TRASH, "Delete note", Box::new(move |s, tx| {
++                    let was_active = s.active.as_deref() == Some(n.as_str());
+                     s.delete_path(&n);
+-                    s.row_deleted(tx);
++                    if was_active {
++                        s.row_deleted(tx);
++                    }
+                 }))
+             }));
+             entries
+@@ -2069,6 +2072,5 @@
+     super::components::confirm_popover(v, key, at, msg, "tm-cancel", "tm-delete", "Delete", move |s: &mut App, tx| {
+         s.close_layer(tx);
+         s.delete_folder(&f);
+-        s.row_deleted(tx);
+     })
+ }

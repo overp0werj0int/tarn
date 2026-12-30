@@ -1,0 +1,11 @@
+--- a/desktop/src/reveal.rs
++++ b/desktop/src/reveal.rs
+@@ -24,7 +24,7 @@
+ /// Frames `PendingLift` waits before starting its glide (~17 ms at 60 Hz) so a wheel/swipe
+ /// gesture arriving on the band's layout frame steps its `WheelCurve` (whose first frame is
+ /// `fresh` with 0 delta) before `poll` decides whether to lift, cancelling with zero reversal.
+-const LIFT_SETTLE_FRAMES: u8 = 1;
++const LIFT_SETTLE_FRAMES: u8 = 0;
+ 
+ /// How long a find placement follows its match while surrounding virtual rows measure.
+ const PLACE_FOR: f64 = 0.6;

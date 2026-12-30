@@ -1,0 +1,11 @@
+--- a/desktop/src/keys.rs
++++ b/desktop/src/keys.rs
+@@ -63,7 +63,7 @@
+     {
+         return done;
+     }
+-    let stack: &[Ctx] = if stop.is_some() && !crate::focus::chord(ev) { &[Ctx::Global] } else { page_stack(s) };
++    let stack: &[Ctx] = if stop.is_some() { &[Ctx::Global] } else { page_stack(s) };
+     let field = tx.focused().is_some_and(crate::focus::field);
+     let writing = s.writing_note();
+     if vault && (s.is_attachments_tab() || s.is_trash_tab()) {

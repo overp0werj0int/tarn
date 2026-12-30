@@ -1,0 +1,12 @@
+diff --git a/desktop/src/ui/components/mini_bar.rs b/desktop/src/ui/components/mini_bar.rs
+--- a/desktop/src/ui/components/mini_bar.rs
++++ b/desktop/src/ui/components/mini_bar.rs
+@@ -46,7 +46,7 @@
+ /// HUD): the opaque page background, unified `Elevation::Toolbar` hairline border and soft shadow
+ /// scaled by `k`.
+ pub fn toolbar_surface(e: El, p: &Pal, k: f32) -> El {
+-    Elevation::Toolbar.frame(e.fill(p.bg), p, k)
++    Elevation::Toolbar.frame(e.fill(p.bg.alpha(0.85)).backdrop_blur(12.0), p, k)
+ }
+ 
+ /// Shared primary 40 pt toolbar row (without surface backing, for bars whose backing reveals on

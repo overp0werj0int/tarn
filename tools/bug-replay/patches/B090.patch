@@ -1,0 +1,42 @@
+--- a/desktop/src/reader.rs
++++ b/desktop/src/reader.rs
+@@ -1574,14 +1574,32 @@
+ 
+     /// The toast band laid out at window rect `[x, y, w, h]` (RD-104), routed into the unified
+     /// reveal controller (`crate::reveal::Reveal`).
+-    pub(crate) fn band_laid_out(&mut self, rect: [f32; 4], caret: Option<[f32; 4]>, find_at: Option<[f32; 4]>, roof: f32, tx: &mut Tx) {
+-        let scroll = self.reader.scroll.get();
+-        let now = self.now.get();
+-        let typewriter = self.settings().typewriter_scroll;
+-        let has_find = self.find_query().is_some();
++    pub(crate) fn band_laid_out(&mut self, [_, y, _, h]: [f32; 4], caret: Option<[f32; 4]>, find_at: Option<[f32; 4]>, roof: f32, tx: &mut Tx) {
++        let grew = h > self.reader.reveal.band + 0.5;
++        self.reader.reveal.band = h;
++        self.reader.reveal.room = self.reader.reveal.room.max(h);
+         tx.live_only();
+-        if self.reader.reveal.on_band_layout(rect, scroll, caret, find_at, roof, now, typewriter, has_find) {
+-            tx.wake_after(std::time::Duration::ZERO);
++        if !grew {
++            return;
++        }
++        let [offset, _, vh, _] = self.reader.scroll.get();
++        let view = y + h - vh;
++        let under = |top: f32, height: f32| top < y + h && top + height > view && top + height > y;
++        if let Some([_, top, _, height]) = caret {
++            if !self.settings().typewriter_scroll && under(top, height) {
++                tx.scroll_to(SCROLL, 0.0, offset + top + height - y);
++            }
++            return;
++        }
++        let Some([_, top, _, height]) = find_at.filter(|_| self.find_query().is_some()) else { return };
++        let top = top - offset;
++        if !under(top, height) {
++            return;
++        }
++        if y - (view + roof) >= height {
++            tx.scroll_to(SCROLL, 0.0, offset + top + height - y);
++        } else {
++            tx.scroll_to(SCROLL, 0.0, offset + top - view - ((vh - height) / 2.0).max(0.0));
+         }
+     }
+ 

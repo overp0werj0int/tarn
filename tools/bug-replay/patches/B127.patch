@@ -1,0 +1,43 @@
+diff --git a/desktop/src/app.rs b/desktop/src/app.rs
+--- a/desktop/src/app.rs
++++ b/desktop/src/app.rs
+@@ -2252,10 +2252,7 @@
+                 };
+                 self.bump_tab(dir);
+                 let rel = self.active.clone().unwrap_or_default();
+-                // The map's camera and folds hold even when the text changed meanwhile.
+-                if let Some(m) = parked.as_mut().and_then(|p| p.map.take()) {
+-                    self.map.views.insert(rel.clone(), m);
+-                }
++                // Parked MapView not restored in Note mode.
+                 if let Some(c) = parked.as_mut().and_then(|p| p.outline_collapsed.take()) {
+                     self.outline_collapsed.insert(rel.clone(), c);
+                     self.outline_collapse_gen = self.outline_collapse_gen.wrapping_add(1);
+@@ -2305,17 +2302,15 @@
+     /// Keeps the shown note's editor, unlocked text and map while another note shows in Note
+     /// mode.
+     fn park(&mut self) {
+-        self.map_settle();
+         let Some(file) = self.note_path() else { return };
+         let Some(rel) = self.active.clone() else { return };
+         let Some(text) = self.files().get(&rel).cloned() else { return };
+-        let (edit, unlocked, map, outline_collapsed) = (
++        let (edit, unlocked, outline_collapsed) = (
+             self.edits.remove(&rel),
+             self.unlocked.remove(&rel),
+-            self.map.views.remove(&rel),
+             self.outline_collapsed.remove(&rel),
+         );
+-        self.parked.insert(file, Parked { text, edit, unlocked, map, outline_collapsed });
++        self.parked.insert(file, Parked { text, edit, unlocked, map: None, outline_collapsed });
+     }
+ 
+     /// Starts the app in Note mode on `file`, in zen; leaving zen shows the page with the
+@@ -2572,7 +2567,6 @@
+     /// Makes `v` the open vault. A folder takes the session it was left with and joins the list;
+     /// a note in Note mode is its only tab, with the sidebar collapsed.
+     fn enter(&mut self, v: Vault) {
+-        self.map_new_notes();
+         self.flush_notes();
+         self.store_session();
+         self.closed_tabs.clear();

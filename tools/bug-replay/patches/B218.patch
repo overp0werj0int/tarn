@@ -1,0 +1,31 @@
+--- a/desktop/src/ui/preview.rs
++++ b/desktop/src/ui/preview.rs
+@@ -1084,7 +1084,7 @@
+             s.names_gen,
+             s.images.epoch.get(),
+             reader.copied.map(|(l, _)| l),
+-            (folds.sig, s.note_mode(), crate::motion::reduced()),
++            (folds.sig, s.note_mode()),
+             spec_owned.as_ref().map(|sp| (
+                 sp.interactive,
+                 sp.max_level,
+@@ -1328,7 +1328,7 @@
+                     let tone = Tone { color: look_row.c.text, size: look_row.b, lead: look_row.lead, contained: false, quote_depth: 0 };
+                     // A right-click on the row, its gap above included, opens its block's menu (RD-68).
+                     let line = bl.lines.start;
+-                    let hover = crate::ui::tokens::motion::hover_reveal();
++                    let hover = rune::Curve::linear(0.12);
+                     // The hover_group encloses the reading column plus the left margin (`#`, `+N`)
+                     // and right margin (`block-actions`), so moving the pointer from text onto a
+                     // margin control never leaves the hover area.
+--- a/desktop/src/ui/tokens.rs
++++ b/desktop/src/ui/tokens.rs
+@@ -257,7 +257,7 @@
+     /// reduced motion, so hover controls appear and leave at once. Rune shortens only long
+     /// curves under reduced motion, so a short hover fade must be gated here.
+     pub fn hover(anim: impl Into<Anim>) -> Anim {
+-        if crate::motion::reduced() { Anim::INSTANT } else { anim.into() }
++        anim.into()
+     }
+ 
+     pub fn modal_spring() -> Spring {
