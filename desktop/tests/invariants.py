@@ -247,6 +247,13 @@ def inv_narrow_drawers_modal_and_find_exclusion(binary: str) -> None:
         "Find stayed open behind Palette"
     )
 
+    # Pressing Ctrl+F while a row context menu is open inside the narrow sidebar drawer closes BOTH
+    # light layers (menu + drawer) and opens Find on the page behind them.
+    els_mf, _, _ = run_probe(binary, "key:b+cmd+shift@0.1 rtap:file:Note.md@0.35 key:f+cmd@0.6", size="640x700")
+    assert rect_of(els_mf, "find-bar") is not None and rect_of(els_mf, "tree-menu") is None and rect_of(els_mf, "tree") is None, (
+        "Ctrl+F over stacked narrow drawer + row menu failed to dismiss both light layers and open Find"
+    )
+
 
 def inv_narrow_drawer_delete_and_rename_dismissal(binary: str) -> None:
     extra = {"Beta.md": "# Beta\n\nSecond note.\n"}
@@ -366,6 +373,15 @@ def inv_sidebar_search_folder_esc_menus_and_tabs(binary: str) -> None:
         extra={"Sub/Child.md": "# Child\n"},
     )
     assert focus_key(els_nf) == "dir:Sub", f"New folder here Esc lost parent folder focus: {focus_key(els_nf)}"
+
+    # Deleting a non-empty folder opens the confirmation popover with keyboard focus on Cancel (tm-cancel).
+    els_df, _, _ = run_probe(
+        binary,
+        "rtap:dir:Sub@0.15 tap:tm-3@0.35",
+        size="1000x700",
+        extra={"Sub/Child.md": "# Child\n"},
+    )
+    assert focus_key(els_df) == "tm-cancel", f"Delete non-empty folder confirm popover did not focus tm-cancel: {focus_key(els_df)}"
 
     # Pointer-opened menu without hover does NOT activate item 0 on Enter; keyboard-opened menu DOES.
     # Also verify popup frame renders a visible hairline border (opaque fill + non-transparent border).
@@ -1430,24 +1446,24 @@ def inv_preview_find_and_scroll_physics(binary: str) -> None:
         f"scroll thumb misaligned with doc-scroll under Find (B116): thumb={th1} expected_y={expected_th_y:.1f} ds={ds1}"
     )
 
-    # 2. Preview Find while a toast band is active centers the match in the visible area ABOVE the toast band (B084, B087).
+    # 2. Preview Find while a toast band is active centers the match in the visible area ABOVE the toast band.
     els_pt, _, _ = run_probe(
         binary,
         "key:s+cmd@0.08 key:f+cmd@0.3 type:secondtarget@0.4",
         note=long_note,
-        size="900x500",
+        size="900x380",
         state={"mode": "preview"},
-        at=0.85,
+        at=0.95,
     )
     r_fc = rect_of(els_pt, "find-cur")
     r_tb = rect_of(els_pt, "toast-band")
     r_ds = rect_of(els_pt, "doc-scroll")
     assert r_fc and r_tb and r_ds, f"Preview Find+toast missing elements: fc={r_fc} tb={r_tb} ds={r_ds}"
-    assert r_fc[1] + r_fc[3] <= r_tb[1] + 2.0, f"Preview Find match hidden behind toast-band (B084): fc={r_fc} tb={r_tb}"
+    assert r_fc[1] + r_fc[3] <= r_tb[1] + 2.0, f"Preview Find match hidden behind toast-band: fc={r_fc} tb={r_tb}"
     vis_mid = 0.5 * (r_ds[1] + r_tb[1])
     fc_mid = r_fc[1] + 0.5 * r_fc[3]
-    assert abs(fc_mid - vis_mid) <= 36.0, (
-        f"Preview Find did not center above active toast band (B084): fc_mid={fc_mid:.1f} vis_mid={vis_mid:.1f}"
+    assert abs(fc_mid - vis_mid) <= 24.0, (
+        f"Preview Find did not center above active toast band: fc_mid={fc_mid:.1f} vis_mid={vis_mid:.1f}"
     )
 
     # 3. Preview toast appearing when a tall paragraph's first-line Find match is already clear must NOT scroll unnecessarily (B086).
@@ -1542,9 +1558,404 @@ def inv_preview_find_and_scroll_physics(binary: str) -> None:
         )
 
 
+# ---------------------------------------------------------------------------
+# Group 5: Cross-Mode Toggle Completeness & Newest Subsystems (Canvas, Edit,
+# Board Sheet, Attachments, Rich Preview & Modal Contrast)
+# ---------------------------------------------------------------------------
+
+def inv_mode_toggle_and_layer_matrix(binary: str) -> None:
+    kanban = "---\nkanban-plugin: board\n---\n# Sprint\n\n## Todo\n\n- [ ] Task one\n\n## Doing\n\n- [ ] Active\n"
+    canvas_json = json.dumps({
+        "version": 1,
+        "nodes": [
+            {"id": "t1", "type": "text", "text": "Hello canvas.", "x": 0, "y": 0, "width": 240, "height": 120},
+            {"id": "f1", "type": "file", "file": "Note.md", "x": 300, "y": 0, "width": 360, "height": 240, "props": {"view": "preview"}},
+        ],
+        "edges": [],
+    })
+
+    # 1. Mode-scoped sidebar ('b'), outline ('o'), layout ('Shift+L'), Settings ('Cmd+,'), Help ('?'),
+    # and Shift+Esc dismissal work symmetrically across Preview, Board, and Map.
+    for mode, note in (("preview", "# H\n\nBody\n"), ("board", kanban), ("map", "# Root\n\n## Branch\n")):
+        e_bo, _, _ = run_probe(
+            binary,
+            "key:b@0.10 key:o@0.25",
+            note=note,
+            state={"mode": mode, "left_open": True, "right_open": False},
+            size="1280x800",
+            at=0.6,
+        )
+        assert rect_of(e_bo, "sidebar") is None, f"{mode}: 'b' failed to close open sidebar"
+        assert rect_of(e_bo, "outline") is not None, f"{mode}: 'o' failed to open closed outline"
+        e_ob, _, _ = run_probe(
+            binary,
+            "key:b@0.10 key:o@0.25",
+            note=note,
+            state={"mode": mode, "left_open": False, "right_open": True},
+            size="1280x800",
+            at=0.65,
+        )
+        assert rect_of(e_ob, "sidebar") is not None, f"{mode}: 'b' failed to open closed sidebar"
+        assert rect_of(e_ob, "outline") is None, f"{mode}: 'o' failed to close open outline"
+        e_l, _, _ = run_probe(binary, "key:l+shift@0.12", note=note, state={"mode": mode}, size="1000x700", at=0.4)
+        assert any("layout" in (e.get("key") or "") for e in e_l), f"{mode}: 'L' failed to open layout picker"
+        e_sh, _, _ = run_probe(
+            binary,
+            "key:,+cmd@0.10 key:Escape+shift@0.28 key:?@0.42 key:Escape+shift@0.58",
+            note=note,
+            state={"mode": mode},
+            size="1000x700",
+            at=0.8,
+        )
+        assert rect_of(e_sh, "set-layer") is None and rect_of(e_sh, "help-card") is None, (
+            f"{mode}: Shift+Esc failed to close Settings or Help"
+        )
+        # Narrow-viewport Ctrl+B opens AND closes the sidebar drawer via layer::toggles.
+        e_nb, _, _ = run_probe(binary, "key:b+cmd@0.15 key:b+cmd@0.45", note=note, state={"mode": mode}, size="640x700", at=0.8)
+        assert rect_of(e_nb, "tree") is None, f"{mode}: second Ctrl+B failed to toggle closed narrow sidebar drawer"
+
+    # 2. Global toggles + Find + Shift+Esc in WYSIWYM Edit and Canvas modes.
+    e_ed_sb, _, _ = run_probe(binary, "key:b+cmd+shift@0.15", note="# H\n\nBody\n", state={"mode": "edit", "left_open": True}, size="1000x700")
+    assert rect_of(e_ed_sb, "sidebar") is None, "edit: Cmd+Shift+B failed to close sidebar"
+    e_ed_f, _, _ = run_probe(binary, "key:f+cmd@0.15 key:Escape+shift@0.35", note="# H\n\nBody\n", state={"mode": "edit"}, size="1000x700")
+    assert rect_of(e_ed_f, "find-bar") is None, "edit: Shift+Esc failed to close Find"
+
+    e_cv_sb, _, _ = run_probe(
+        binary,
+        "tap:canvas:Canvases|Test.canvas@0.15 key:b+cmd+shift@0.4",
+        note="# H\n\nBody\n",
+        extra={"Canvases/Test.canvas": canvas_json},
+        folder=True,
+        state={"left_open": True},
+        size="1000x700",
+        at=0.75,
+    )
+    assert rect_of(e_cv_sb, "sidebar") is None, "canvas: Cmd+Shift+B failed to close sidebar"
+    e_cv_f, _, _ = run_probe(
+        binary,
+        "tap:canvas:Canvases|Test.canvas@0.15 key:f+cmd@0.4 key:Escape+shift@0.65",
+        note="# H\n\nBody\n",
+        extra={"Canvases/Test.canvas": canvas_json},
+        folder=True,
+        state={"left_open": True},
+        size="1000x700",
+        at=0.95,
+    )
+    assert rect_of(e_cv_f, "canvas-find-bar") is None, "canvas: Shift+Esc failed to close canvas-find-bar"
+
+
+def inv_canvas_universal_invariants(binary: str) -> None:
+    canvas_json = json.dumps({
+        "version": 1,
+        "nodes": [
+            {"id": "t1", "type": "text", "text": "Hello canvas body.", "x": 0, "y": 0, "width": 260, "height": 140},
+            {"id": "f1", "type": "file", "file": "Note.md", "x": 320, "y": 0, "width": 380, "height": 260, "props": {"view": "preview"}},
+        ],
+        "edges": [],
+    })
+    extra = {"Canvases/Test.canvas": canvas_json}
+
+    # 1. Light & Dark WCAG AA contrast on Canvas chrome & card filename pills (Paper, Rose Pine Dawn, Ink).
+    for label, mode_th, th_st in (
+        ("paper", "light", {"theme": "light", "light_theme": "paper"}),
+        ("rose-pine-dawn", "light", {"theme": "light", "light_theme": "rose-pine-dawn"}),
+        ("ink", "dark", {"theme": "dark", "dark_theme": "ink"}),
+    ):
+        els_c, _, _ = run_probe(
+            binary,
+            "tap:canvas:Canvases|Test.canvas@0.15",
+            note="# Note\n\nCanvas embedded note.\n",
+            extra=extra,
+            folder=True,
+            state={"left_open": True, "settings": th_st},
+            theme=mode_th,
+            size="1000x700",
+            at=0.55,
+        )
+        assert rect_of(els_c, "canvas-viewport") is not None, f"canvas-viewport missing on {label}"
+        res_c = probe.contrast(els_c, "main")
+        bad_c = [
+            s for s in (res_c[0] if res_c else ["missing main"])
+            if s.startswith("text ") and "Double-click to write" not in s
+        ]
+        assert not bad_c, f"Canvas text contrast shortfalls on {label}: {bad_c[:4]}"
+
+    # 2. Narrow-viewport (640x480) HUD/toolbar/find non-overlap, clean chrome, and opaque floating pills.
+    els_n, _, _ = run_probe(
+        binary,
+        "key:b+cmd+shift@0.05 tap:canvas:Canvases|Test.canvas@0.25 key:f+cmd@0.5",
+        note="# Note\n\nBody\n",
+        extra=extra,
+        folder=True,
+        state={"left_open": False},
+        size="640x480",
+        at=0.85,
+    )
+    r_tb = rect_of(els_n, "canvas-toolbar-wrap")
+    r_zh = rect_of(els_n, "canvas-zoom-hud-wrap")
+    r_fb = rect_of(els_n, "canvas-find-bar")
+    assert_in_viewport(r_tb, 640, 480, "canvas-toolbar-wrap@640x480")
+    assert_in_viewport(r_zh, 640, 480, "canvas-zoom-hud-wrap@640x480")
+    assert_in_viewport(r_fb, 640, 480, "canvas-find-bar@640x480")
+    assert not rects_overlap(r_tb, r_zh), f"Canvas toolbar overlapped zoom HUD at 640x480: {r_tb} vs {r_zh}"
+    assert not rects_overlap(r_fb, r_tb) and not rects_overlap(r_fb, r_zh), (
+        f"Canvas find bar overlapped toolbar/HUD at 640x480: fb={r_fb} tb={r_tb} zh={r_zh}"
+    )
+    assert rect_of(els_n, "canvas-undo") is None and rect_of(els_n, "canvas-dots") is None, "retired Canvas chrome returned"
+
+    # 3. Step-in (Enter) -> Shift+Esc returns cleanly to canvas-stage; delete + Cmd+Z undo preserves valid node.
+    els_st, _, _ = run_probe(
+        binary,
+        "tap:canvas:Canvases|Test.canvas@0.15 tap:canvas-card:f1@0.4 key:Enter@0.6 key:Escape+shift@0.85",
+        note="# Note\n\nBody\n",
+        extra=extra,
+        folder=True,
+        state={"left_open": True},
+        size="1000x700",
+        at=1.1,
+    )
+    assert focus_key(els_st) == "canvas-stage", f"Canvas step-in + Shift+Esc lost canvas focus: {focus_key(els_st)}"
+
+    els_ud, _, _ = run_probe(
+        binary,
+        "tap:canvas:Canvases|Test.canvas@0.15 tap:canvas-card:t1@0.4 key:Backspace@0.6 key:z+cmd@0.85",
+        note="# Note\n\nBody\n",
+        extra=extra,
+        folder=True,
+        state={"left_open": True},
+        size="1000x700",
+        at=1.1,
+    )
+    assert rect_of(els_ud, "canvas-card:t1") is not None, "Canvas delete + Cmd+Z failed to restore canvas-card:t1"
+
+    # 4. Zen mode hides sidebar cleanly and keeps canvas-viewport full width under reduced motion.
+    els_cz, _, _ = run_probe(
+        binary,
+        "tap:canvas:Canvases|Test.canvas@0.15 key:.+cmd@0.45",
+        note="# Note\n\nBody\n",
+        extra=extra,
+        folder=True,
+        state={"left_open": True},
+        env_add={"TARN_REDUCED_MOTION": "1"},
+        size="1000x700",
+        at=0.65,
+    )
+    assert rect_of(els_cz, "sidebar") is None, "Canvas Zen mode did not hide sidebar"
+    r_cz_vp = rect_of(els_cz, "canvas-viewport")
+    assert r_cz_vp is not None and r_cz_vp[2] >= 980.0, f"Canvas Zen viewport did not expand full width: {r_cz_vp}"
+
+
+def inv_wysiwym_edit_universal_invariants(binary: str) -> None:
+    rich = "# Heading\n\nMeet **bold** and `code` and [link](https://example.com).\n\n- [ ] Open task\n- First item\n"
+
+    # 1. Theme contrast matrix in WYSIWYM Edit mode on Light (Paper) & Dark (Ink).
+    for label, mode_th, th_st in (
+        ("paper", "light", {"theme": "light", "light_theme": "paper"}),
+        ("ink", "dark", {"theme": "dark", "dark_theme": "ink"}),
+    ):
+        els_e, _, _ = run_probe(
+            binary,
+            "tap:wysiwym-block:2@0.15",
+            note=rich,
+            state={"mode": "edit", "settings": th_st},
+            theme=mode_th,
+            size="1000x700",
+            at=0.45,
+        )
+        assert rect_of(els_e, "wysiwym-active") is not None, f"wysiwym-active missing on {label}"
+        bad_e = _text_contrast_shortfalls(els_e, "main")
+        assert not bad_e, f"WYSIWYM Edit contrast shortfalls on {label}: {bad_e[:4]}"
+
+    # 2. Small-viewport (520x600 & 640x700) Find + toolbar non-overlap and drawer mutual exclusion.
+    els_ef, _, _ = run_probe(
+        binary,
+        "tap:wysiwym-block:2@0.1 key:f+cmd@0.3",
+        note=rich,
+        state={"mode": "edit"},
+        size="520x600",
+        at=0.6,
+    )
+    r_fb, r_tb = rect_of(els_ef, "find-bar"), rect_of(els_ef, "toolbar")
+    assert_in_viewport(r_fb, 520, 600, "edit find-bar@520x600")
+    if r_tb:
+        assert not rects_overlap(r_fb, r_tb), f"Edit find-bar overlapped toolbar at 520x600: {r_fb} vs {r_tb}"
+
+    els_ex, _, _ = run_probe(
+        binary,
+        "key:o+cmd@0.15 tap:find@0.4",
+        note=rich,
+        state={"mode": "edit"},
+        size="640x700",
+    )
+    assert rect_of(els_ex, "find-bar") is not None and rect_of(els_ex, "outline-over") is None, (
+        "Edit mode outline drawer stayed open alongside Find"
+    )
+
+    # 3. UTF-8 editing + mode-switch round-trip (Edit -> Source -> Preview -> Edit) preserves exact Markdown.
+    _, _, saved_rt = run_probe(
+        binary,
+        "tap:wysiwym-block:2@0.1 key:End@0.25 type:_ok@0.35 key:p+cmd@0.65 key:s+cmd@0.9",
+        note="# Title\n\nCafé 日本語 body\n",
+        state={"mode": "edit"},
+        size="960x700",
+        at=1.15,
+    )
+    got_rt = saved_rt.get("Note.md", "")
+    assert "Café 日本語 body ok" in got_rt and "# Title" in got_rt, f"WYSIWYM UTF-8 edit/mode-switch lost text: {got_rt!r}"
+
+    # 4. Locked-note guard in Edit mode + reduced-motion mode switch.
+    els_lk, _, _ = run_probe(
+        binary,
+        "key:f+cmd@0.2 key:a+cmd+shift@0.4",
+        note=LOCKED_BODY,
+        state={"mode": "edit"},
+        size="1000x700",
+    )
+    assert focus_key(els_lk) == "unlock-pass", f"locked note in Edit mode did not autofocus unlock-pass: {focus_key(els_lk)}"
+    assert rect_of(els_lk, "find-bar") is None and rect_of(els_lk, "toast") is None, "Find/Copy-all leaked on locked note in Edit mode"
+
+
+def inv_board_deep_universal_invariants(binary: str) -> None:
+    kanban = (
+        "---\nkanban-plugin: board\n---\n# Sprint\n\n## Todo\n\n"
+        "- [ ] First task #urgent\n  Body detail line\n- [ ] NeedleCard\n\n"
+        "## Doing\n\n- [ ] Active card\n"
+    )
+
+    # 1. Theme contrast matrix on Board (main) & opened Card Sheet preview across Light (Paper, Rose Pine Dawn) & Dark (Ink).
+    for label, mode_th, th_st in (
+        ("paper", "light", {"theme": "light", "light_theme": "paper"}),
+        ("rose-pine-dawn", "light", {"theme": "light", "light_theme": "rose-pine-dawn"}),
+        ("ink", "dark", {"theme": "dark", "dark_theme": "ink"}),
+    ):
+        e0, _, _ = run_probe(binary, "hover:board-scroll@0.1", note=kanban, state={"mode": "board", "settings": th_st}, theme=mode_th, size="1000x700")
+        bad_b = _text_contrast_shortfalls(e0, "main")
+        assert not bad_b, f"Board main text contrast shortfalls on {label}: {bad_b[:4]}"
+        ck = next((e["key"] for e in e0 if (e.get("key") or "").startswith("board-card:")), None)
+        assert ck is not None, f"board-card missing on {label}"
+        e1, _, _ = run_probe(binary, f"tap:{ck}@0.2", note=kanban, state={"mode": "board", "settings": th_st}, theme=mode_th, size="1000x700", at=0.5)
+        assert rect_of(e1, "card-sheet") is not None, f"card-sheet did not open on {label}"
+        rb = probe.contrast(e1, "root")
+        bad_s = [
+            s for s in (rb[0] if rb else ["missing root"])
+            if s.startswith("text ") and "card-sheet" in s and "sheet-keys" not in s
+        ]
+        assert not bad_s, f"Board card-sheet preview contrast shortfalls on {label}: {bad_s[:4]}"
+
+    # 2. Card sheet clamps inside narrow 640x480 viewport and Shift+Esc closes & returns focus cleanly.
+    els_bs, _, _ = run_probe(binary, "key:Enter@0.2", note=kanban, state={"mode": "board"}, size="640x480", at=0.5)
+    assert_in_viewport(rect_of(els_bs, "card-sheet"), 640, 480, "card-sheet@640x480")
+    els_bse, _, _ = run_probe(binary, "key:Enter@0.2 key:Escape+shift@0.45", note=kanban, state={"mode": "board"}, size="640x480", at=0.75)
+    assert rect_of(els_bse, "card-sheet") is None and focus_key(els_bse) == "note-keys", (
+        f"Board card-sheet Shift+Esc failed to close or restore focus: sheet={rect_of(els_bse,'card-sheet')} focus={focus_key(els_bse)}"
+    )
+
+    # 3. Narrow 520x500 Board header/progress/find-bar non-overlap + reduced-motion column fold + Find locates card in folded column.
+    els_bn, _, _ = run_probe(
+        binary,
+        "key:Up@0.1 key:[@0.22 key:f+cmd@0.35 type:NeedleCard@0.45",
+        note=kanban,
+        state={"mode": "board"},
+        env_add={"TARN_REDUCED_MOTION": "1"},
+        size="520x500",
+        at=1.15,
+    )
+    assert_in_viewport(rect_of(els_bn, "board-header"), 520, 500, "board-header@520x500")
+    assert_in_viewport(rect_of(els_bn, "find-bar"), 520, 500, "board find-bar@520x500")
+    assert "1 / 1" in probe.answer("text:find-count", els_bn, ""), "Board Find failed to match card in folded column"
+
+    # 4. Entering Board from Preview persists back="preview" in state.json so returning restores the origin mode.
+    _, _, saved_bb = run_probe(binary, "key:k@0.2", note=kanban, state={"mode": "preview"}, size="1000x700")
+    assert "__state.json__" in saved_bb, "state.json not written on Board switch"
+    assert json.loads(saved_bb["__state.json__"]).get("back") == "preview", (
+        f"entering Board from Preview did not persist back='preview': {json.loads(saved_bb['__state.json__']).get('back')!r}"
+    )
+
+
+def inv_attachments_and_rich_preview_universal_invariants(binary: str) -> None:
+    png = _make_png(160, 100)
+
+    # 1. Attachments gallery opens cleanly, passes Light/Dark contrast, fits narrow 640x480, and
+    # Space opens Lightbox while Shift+Esc closes it and restores focus cleanly.
+    for label, mode_th, th_st in (
+        ("paper", "light", {"theme": "light", "light_theme": "paper"}),
+        ("ink", "dark", {"theme": "dark", "dark_theme": "ink"}),
+    ):
+        els_a, _, _ = run_probe(
+            binary,
+            "tap:dir:Attachments@0.2",
+            note="# Pic\n\n![a](Attachments/a.png)\n",
+            extra={"Attachments/a.png": png},
+            folder=True,
+            state={"left_open": True, "settings": th_st},
+            theme=mode_th,
+            size="1000x700",
+            at=0.55,
+        )
+        assert rect_of(els_a, "att-gallery") is not None, f"att-gallery missing on {label}"
+        bad_a = _text_contrast_shortfalls(els_a, "main")
+        assert not bad_a, f"Attachments gallery text contrast shortfalls on {label}: {bad_a[:4]}"
+
+        # Modal contrast matrix: Palette, Lock dialog, and Welcome screen on Light & Dark.
+        els_pal, _, _ = run_probe(binary, "key:k+cmd@0.15", state={"settings": th_st}, theme=mode_th, size="1000x700")
+        bad_p = _text_contrast_shortfalls(els_pal, "palette-frame")
+        assert not bad_p, f"Command Palette contrast shortfalls on {label}: {bad_p[:4]}"
+        els_lk, _, _ = run_probe(binary, "tap:fmt-lock@0.15", state={"mode": "source", "settings": th_st}, theme=mode_th, size="1000x700")
+        bad_l = _text_contrast_shortfalls(els_lk, "lock-dialog")
+        assert not bad_l, f"Lock dialog contrast shortfalls on {label}: {bad_l[:4]}"
+        els_w, _, _ = run_probe(binary, "", scene="welcome", state={"settings": th_st}, theme=mode_th, size="1000x700")
+        bad_w = _text_contrast_shortfalls(els_w, "root")
+        assert not bad_w, f"Welcome screen contrast shortfalls on {label}: {bad_w[:4]}"
+
+    els_lb, _, _ = run_probe(
+        binary,
+        "key:b+cmd+shift@0.05 tap:dir:Attachments@0.25 tap:att-tile:Attachments|a.png@0.5 type:_@0.7 key:Escape+shift@0.9",
+        note="# Pic\n\n![a](Attachments/a.png)\n",
+        extra={"Attachments/a.png": png},
+        folder=True,
+        state={"left_open": False},
+        size="640x480",
+        at=1.15,
+    )
+    assert rect_of(els_lb, "lightbox-caption") is None and focus_key(els_lb) == "note-keys", (
+        f"Attachments Lightbox Shift+Esc failed to close or restore focus: focus={focus_key(els_lb)}"
+    )
+
+    # 2. Rich Preview blocks (wide GFM table, callout, fenced code, footnote, image) fit cleanly inside 520x600 without overflow.
+    rich_doc = (
+        "# Rich Preview\n\n"
+        "| Column One | Column Two | Column Three | Column Four |\n"
+        "| --- | --- | --- | --- |\n"
+        "| Value A | Value B | Value C | Value D |\n\n"
+        "> [!NOTE]\n> Callout body text inside narrow viewport.\n\n"
+        "```rust\nlet x = 42;\n```\n\n"
+        "Footnote ref[^1]\n\n"
+        "![img](pic.png)\n\n"
+        "[^1]: Footnote explanation text.\n"
+    )
+    els_rp, _, _ = run_probe(
+        binary,
+        "hover:doc-col@0.1",
+        note=rich_doc,
+        extra={"pic.png": png},
+        state={"mode": "preview"},
+        size="520x600",
+        at=0.45,
+    )
+    r_ds = rect_of(els_rp, "doc-scroll")
+    r_dc = rect_of(els_rp, "doc-col")
+    assert_in_viewport(r_ds, 520, 600, "rich preview doc-scroll@520x600")
+    assert r_dc is not None and r_dc[2] <= r_ds[2] + 2.0, f"rich preview doc-col overflowed doc-scroll horizontally: {r_dc} > {r_ds}"
+
+
 # Schedule longest suites first so parallel workers stay balanced.
 INVARIANTS = [
     ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
+    ("inv_canvas_universal_invariants", inv_canvas_universal_invariants),
+    ("inv_mode_toggle_and_layer_matrix", inv_mode_toggle_and_layer_matrix),
+    ("inv_board_deep_universal_invariants", inv_board_deep_universal_invariants),
+    ("inv_attachments_and_rich_preview_universal_invariants", inv_attachments_and_rich_preview_universal_invariants),
+    ("inv_wysiwym_edit_universal_invariants", inv_wysiwym_edit_universal_invariants),
     ("inv_lock_dialog_containment_and_locked_guards", inv_lock_dialog_containment_and_locked_guards),
     ("inv_conflict_diff_height_bound", inv_conflict_diff_height_bound),
     ("inv_trash_restore_and_self_write_echo", inv_trash_restore_and_self_write_echo),

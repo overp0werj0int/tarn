@@ -389,41 +389,26 @@ def check_hygiene_guardrails() -> list[str]:
 
 
 def check_escape_discipline() -> list[str]:
-    """Repo-wide Escape discipline: no Key::Escape handler may exclude Shift+Esc."""
+    """Repo-wide Escape discipline: no Key::Escape handler may exclude Shift+Esc, and
+    every .on_input_key() handler guarding Key::Escape with Mods::default() must normalize
+    modified Escape via esc_again() first."""
     errors: list[str] = []
     for path in walk_rs(SRC):
         rel = path.relative_to(SRC).as_posix()
-        for idx, line in enumerate(prod_lines(path), 1):
+        lines = prod_lines(path)
+        for idx, line in enumerate(lines, 1):
             code = strip_comment(line)
             if "Key::Escape" in code and ("!ev.mods.shift" in code or "!mods.shift" in code or "!m.shift" in code):
                 errors.append(f"src/{rel}:{idx}: Escape handler excludes Shift (allow Shift+Esc): {code}")
-    return errors
-
-
-def check_keymap_toggle_completeness() -> list[str]:
-    """Every mode-scoped toggle action in keymap.rs must be wired in keys.rs, layer.rs, and focus.rs."""
-    errors: list[str] = []
-    keymap_body = "\n".join(prod_lines(SRC / "keymap.rs"))
-    declared = sorted(set(re.findall(r'"([a-z]+\.(?:toggle-sidebar|toggle-outline|settings|help|layout))"', keymap_body)))
-    if not declared:
-        errors.append("src/keymap.rs: failed to extract toggle action IDs")
-        return errors
-
-    keys_body = "\n".join(prod_lines(SRC / "keys.rs"))
-    layer_body = "\n".join(prod_lines(SRC / "layer.rs"))
-    focus_body = "\n".join(prod_lines(SRC / "focus.rs"))
-
-    toggles_layer = layer_body.split("pub fn toggles(", 1)[1] if "pub fn toggles(" in layer_body else ""
-    toggles_focus = focus_body.split("fn toggles(", 1)[1].split("impl App", 1)[0] if "fn toggles(" in focus_body else ""
-
-    for aid in declared:
-        quoted = f'"{aid}"'
-        if quoted not in keys_body:
-            errors.append(f"src/keys.rs: missing handler dispatch for keymap action {quoted}")
-        if quoted not in toggles_layer:
-            errors.append(f"src/layer.rs::toggles: missing toggle mapping for keymap action {quoted}")
-        if aid.endswith((".toggle-sidebar", ".toggle-outline")) and quoted not in toggles_focus:
-            errors.append(f"src/focus.rs::toggles: missing pane toggle mapping for keymap action {quoted}")
+        for idx, line in enumerate(lines):
+            if ".on_input_key(" in strip_comment(line):
+                window = [strip_comment(l) for l in lines[idx : min(len(lines), idx + 18)]]
+                has_esc_default = any("Key::Escape" in l and "Mods::default()" in l for l in window)
+                has_again = any("esc_again(" in l for l in window)
+                if has_esc_default and not has_again:
+                    errors.append(
+                        f"src/{rel}:{idx + 1}: .on_input_key() guards Key::Escape with Mods::default() without esc_again()"
+                    )
     return errors
 
 
@@ -472,7 +457,6 @@ def main() -> int:
         ("component_contracts", check_component_contracts),
         ("hygiene_guardrails", check_hygiene_guardrails),
         ("escape_key_discipline", check_escape_discipline),
-        ("keymap_toggle_completeness", check_keymap_toggle_completeness),
         ("modal_and_chrome_contracts", check_modal_and_chrome_contracts),
         ("surface_and_color_contracts", check_surface_and_color_contracts),
     ]
