@@ -1007,6 +1007,9 @@ pub(super) fn view(v: V) -> El {
                                 s.canvas_find_refresh(true, Some(tx));
                             })
                             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                                if crate::keys::esc_again(ev, tx) {
+                                    return true;
+                                }
                                 if matches!(ev.key, Key::Escape) && ev.mods == Mods::default() {
                                     s.canvas_close_find(tx);
                                     return true;
@@ -1361,6 +1364,9 @@ fn group_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc) -> El {
             .on_edit(|s: &mut App| s.canvas_group_edit_mut())
             .on_input_change(|s: &mut App, _| s.canvas_sync_group_edit())
             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                if crate::keys::esc_again(ev, tx) {
+                    return true;
+                }
                 if matches!(ev.key, Key::Enter | Key::Escape) && ev.mods == Mods::default() {
                     s.canvas_commit_group_edit();
                     s.keys_to_note(tx);
@@ -2447,6 +2453,9 @@ fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
                     .on_edit(|s: &mut App| s.canvas_edge_edit_mut())
                     .on_input_change(|s: &mut App, _| s.canvas_sync_edge_edit())
                     .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                        if crate::keys::esc_again(ev, tx) {
+                            return true;
+                        }
                         if matches!(ev.key, Key::Enter | Key::Escape) && ev.mods == Mods::default() {
                             s.canvas_commit_edge_edit();
                             s.keys_to_note(tx);
@@ -3335,6 +3344,9 @@ fn text_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32, style: 
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
             .on_input_change(|s: &mut App, _| s.canvas_sync_text_edit())
             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                if crate::keys::esc_again(ev, tx) {
+                    return true;
+                }
                 if (ev.key == Key::Escape && ev.mods == Mods::default())
                     || (ev.key == Key::Enter && (ev.mods.cmd || ev.mods.ctrl) && !ev.mods.alt)
                 {
@@ -3680,6 +3692,9 @@ fn shape_card_body_inner(v: V, node: &CanvasNode, nw: f32, nh: f32, style: Canva
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
             .on_input_change(|s: &mut App, _| s.canvas_sync_text_edit())
             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                if crate::keys::esc_again(ev, tx) {
+                    return true;
+                }
                 if matches!(ev.key, Key::Escape | Key::Enter) && ev.mods == Mods::default() {
                     s.canvas_commit_text_edit();
                     s.canvas_restore_step_in_camera(tx);
@@ -4604,6 +4619,9 @@ fn scene_card_body(v: V, node: &CanvasNode, nw: f32, nh: f32, _zoom: f32) -> El 
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
             .on_input_change(|s: &mut App, _| s.canvas_sync_text_edit())
             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                if crate::keys::esc_again(ev, tx) {
+                    return true;
+                }
                 if matches!(ev.key, Key::Escape | Key::Enter) && ev.mods == Mods::default() {
                     s.canvas_commit_text_edit();
                     s.canvas_restore_step_in_camera(tx);
@@ -4669,6 +4687,9 @@ fn link_card_body(v: V, node: &CanvasNode, _nw: f32, _nh: f32, _zoom: f32) -> El
             .on_edit(|s: &mut App| s.canvas_text_edit_mut())
             .on_input_change(|s: &mut App, _| s.canvas_sync_text_edit())
             .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+                if crate::keys::esc_again(ev, tx) {
+                    return true;
+                }
                 if matches!(ev.key, Key::Escape | Key::Enter) && ev.mods == Mods::default() {
                     s.canvas_commit_text_edit();
                     s.canvas_restore_step_in_camera(tx);
