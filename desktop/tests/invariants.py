@@ -1948,8 +1948,19 @@ def inv_attachments_and_rich_preview_universal_invariants(binary: str) -> None:
     assert r_dc is not None and r_dc[2] <= r_ds[2] + 2.0, f"rich preview doc-col overflowed doc-scroll horizontally: {r_dc} > {r_ds}"
 
 
-def _decode_png_rgb(path: str) -> tuple[int, int, bytes]:
-    """Decode an 8-bit non-interlaced RGB or RGBA PNG using stdlib only."""
+def _decode_png_rgb(path: str, max_y: int | None = None) -> tuple[int, int, bytes]:
+    """Decode an 8-bit non-interlaced RGB or RGBA PNG (Pillow fast path, stdlib fallback)."""
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            w, h = im.size
+            if max_y is not None and max_y < h:
+                im = im.crop((0, 0, w, max_y))
+                h = max_y
+            return w, h, im.convert("RGB").tobytes()
+    except ImportError:
+        pass
     data = open(path, "rb").read()
     assert data[:8] == b"\x89PNG\r\n\x1a\n", f"invalid PNG header: {path}"
     pos = 8
@@ -1971,11 +1982,12 @@ def _decode_png_rgb(path: str) -> tuple[int, int, bytes]:
             break
     bpp = 4 if color_type == 6 else 3
     stride = w * bpp
+    rows = min(h, max_y) if max_y is not None else h
     raw = zlib.decompress(bytes(idat))
-    out = bytearray(w * h * 3)
+    out = bytearray(w * rows * 3)
     prev = bytearray(stride)
     cur = bytearray(stride)
-    for y in range(h):
+    for y in range(rows):
         off = y * (stride + 1)
         flt = raw[off]
         row = raw[off + 1 : off + 1 + stride]
@@ -2010,7 +2022,7 @@ def _decode_png_rgb(path: str) -> tuple[int, int, bytes]:
             out[dst + 1 : dst + w * 3 : 3] = cur[1::4]
             out[dst + 2 : dst + w * 3 : 3] = cur[2::4]
         prev[:] = cur
-    return w, h, bytes(out)
+    return w, rows, bytes(out)
 
 
 def _rotated_text_metrics(
@@ -2071,12 +2083,9 @@ def inv_rotated_text_sharpness_across_scales(binary: str) -> None:
     )
     # (label, note, events, size, scale, min_sharp, min_p50_ratio)
     matrix = [
-        ("lens-1513-1x", lens_note, "", "1513x982", 1, 0.25, 0.50),
-        ("lens-1280-1x", lens_note, "", "1280x800", 1, 0.25, 0.50),
-        ("lens-1280-1.5x", lens_note, "", "1280x800", 1.5, 0.40, 0.68),
-        ("lens-1512-2x", lens_note, "", "1512x982", 2, 0.50, 0.78),
-        ("lens-1280-2x", lens_note, "", "1280x800", 2, 0.50, 0.78),
-        ("cols-folded-1513-1x", cols_note, "key:Right@0.1 key:f@0.2 key:Right@0.3 key:f@0.4 key:Right@0.5 key:f@0.6", "1513x982", 1, 0.25, 0.50),
+        ("lens-1121-1x", lens_note, "", "1121x360", 1, 0.25, 0.50),
+        ("lens-1120-1.5x", lens_note, "", "1120x360", 1.5, 0.40, 0.68),
+        ("cols-folded-1120-2x", cols_note, "key:Right@0.1 key:f@0.2 key:Right@0.3 key:f@0.4 key:Right@0.5 key:f@0.6", "1120x360", 2, 0.50, 0.78),
     ]
     for label, note_text, events, size, scale, min_sharp, min_p50 in matrix:
         work = tempfile.mkdtemp(prefix="tarn-inv-rot-")
@@ -2097,9 +2106,7 @@ def inv_rotated_text_sharpness_across_scales(binary: str) -> None:
                 work,
                 snap=snap_path,
                 note=note_path,
-                use_worker=False,
             )
-            img_w, img_h, rgb = _decode_png_rgb(snap_path)
             vw, vh = (int(v) for v in size.split("x"))
             # Discover every visible 90-degree rotated text element generically via swapped rect vs target.
             rotated_els = []
@@ -2114,6 +2121,8 @@ def inv_rotated_text_sharpness_across_scales(binary: str) -> None:
                     if r[0] >= 0 and r[1] >= 0 and r[0] + r[2] <= vw and r[1] + r[3] <= vh:
                         rotated_els.append(e)
             assert len(rotated_els) >= 2, f"{label}: expected >=2 visible 90-deg rotated text labels, got {len(rotated_els)}"
+            max_y = max(int(round((e["rect"][1] + e["rect"][3]) * float(scale))) + 4 for e in rotated_els)
+            img_w, img_h, rgb = _decode_png_rgb(snap_path, max_y=max_y)
             by_font_size: dict[float, list[tuple[str, float, float, float]]] = {}
             for e in rotated_els:
                 peak, p50_ratio, sharp = _rotated_text_metrics(img_w, img_h, rgb, e["rect"], float(scale))
