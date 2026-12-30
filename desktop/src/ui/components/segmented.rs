@@ -190,13 +190,14 @@ fn build_segmented(
     }
 
     let item_rad = radius::INNER;
+    let text_rest_ink = crate::roles::Roles::readable_on(p.mute, track, 4.7);
     let mut sweep_items = Vec::with_capacity(segs.len());
     for (i, sg) in segs.into_iter().enumerate() {
         let on = sg.on && sg.disabled_reason.is_none();
         let w = widths[i];
         let seg_key = sg.key.map(String::from).unwrap_or_else(|| format!("{key}-{i}"));
         let is_icon_only = sg.icon.is_some() && sg.label.is_empty();
-        let rest_ink = if is_icon_only { Zone::Chrome.icon_rest(p) } else { p.mute };
+        let rest_ink = if is_icon_only { Zone::Chrome.icon_rest(p) } else { text_rest_ink };
 
         sweep_items.push(SweepItem {
             label: sg.label.clone(),
