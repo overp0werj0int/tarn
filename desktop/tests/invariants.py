@@ -1948,9 +1948,200 @@ def inv_attachments_and_rich_preview_universal_invariants(binary: str) -> None:
     assert r_dc is not None and r_dc[2] <= r_ds[2] + 2.0, f"rich preview doc-col overflowed doc-scroll horizontally: {r_dc} > {r_ds}"
 
 
+def _decode_png_rgb(path: str) -> tuple[int, int, bytes]:
+    """Decode an 8-bit non-interlaced RGB or RGBA PNG using stdlib only."""
+    data = open(path, "rb").read()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", f"invalid PNG header: {path}"
+    pos = 8
+    w = h = color_type = 0
+    idat = bytearray()
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        ctype = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            w, h, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", chunk)
+            assert bit_depth == 8 and interlace == 0 and color_type in (2, 6), (
+                f"unsupported PNG format: depth={bit_depth} color={color_type} interlace={interlace}"
+            )
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+    bpp = 4 if color_type == 6 else 3
+    stride = w * bpp
+    raw = zlib.decompress(bytes(idat))
+    out = bytearray(w * h * 3)
+    prev = bytearray(stride)
+    cur = bytearray(stride)
+    for y in range(h):
+        off = y * (stride + 1)
+        flt = raw[off]
+        row = raw[off + 1 : off + 1 + stride]
+        if flt == 0:
+            cur[:] = row
+        elif flt == 1:
+            for i in range(stride):
+                cur[i] = (row[i] + (cur[i - bpp] if i >= bpp else 0)) & 0xFF
+        elif flt == 2:
+            for i in range(stride):
+                cur[i] = (row[i] + prev[i]) & 0xFF
+        elif flt == 3:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif flt == 4:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                cur[i] = (row[i] + pr) & 0xFF
+        else:
+            raise AssertionError(f"unsupported PNG filter {flt}")
+        dst = y * w * 3
+        if bpp == 3:
+            out[dst : dst + w * 3] = cur
+        else:
+            out[dst : dst + w * 3 : 3] = cur[0::4]
+            out[dst + 1 : dst + w * 3 : 3] = cur[1::4]
+            out[dst + 2 : dst + w * 3 : 3] = cur[2::4]
+        prev[:] = cur
+    return w, h, bytes(out)
+
+
+def _rotated_text_metrics(
+    img_w: int,
+    img_h: int,
+    rgb: bytes,
+    rect: list[float],
+    scale: float,
+) -> tuple[float, float, float]:
+    """Return `(peak, p50_ratio, sharp_frac)` for a rendered rotated text rect."""
+    x0 = max(0, int(round(rect[0] * scale)))
+    y0 = max(0, int(round(rect[1] * scale)))
+    x1 = min(img_w, int(round((rect[0] + rect[2]) * scale)))
+    y1 = min(img_h, int(round((rect[1] + rect[3]) * scale)))
+    assert x1 > x0 and y1 > y0, f"empty pixel box for rect={rect} scale={scale}"
+    bg_x = max(0, x0 - max(4, int(round(6 * scale))))
+    bg_y = max(0, y0 - max(4, int(round(6 * scale))))
+    bg_off = (bg_y * img_w + bg_x) * 3
+    br, bg_g, bb = rgb[bg_off], rgb[bg_off + 1], rgb[bg_off + 2]
+    fg: list[float] = []
+    peak = 0.0
+    for py in range(y0, y1):
+        row_base = py * img_w * 3
+        for px in range(x0, x1):
+            o = row_base + px * 3
+            dr = rgb[o] - br
+            dg = rgb[o + 1] - bg_g
+            db = rgb[o + 2] - bb
+            dist = (dr * dr + dg * dg + db * db) ** 0.5
+            if dist > peak:
+                peak = dist
+            if dist > 5.0:
+                fg.append(dist)
+    assert fg and peak > 40.0, f"no legible foreground strokes in rotated text box {rect}@{scale}x (peak={peak:.1f})"
+    fg.sort()
+    p50 = fg[len(fg) // 2]
+    sharp_frac = sum(1 for v in fg if v >= 0.80 * peak) / len(fg)
+    return peak, p50 / peak, sharp_frac
+
+
+def inv_rotated_text_sharpness_across_scales(binary: str) -> None:
+    """Any 90-degree rotated text layer must render crisply without 4-tap bilinear blur
+    across display scales (1x, 1.5x, 2x) and both even and odd viewport widths."""
+    lens_note = (
+        "---\nkanban-plugin: basic\nkanban-layout: lens\n---\n\n"
+        "## Backlog\n\n- [ ] Alpha\n- [ ] Beta\n- [ ] Gamma\n\n"
+        "## In Progress\n\n- [x] Shipped\n\n"
+        "## Done\n\n- [x] Finished\n\n"
+        "## Still thinking\n\n"
+        "## Almost Done\n"
+    )
+    cols_note = (
+        "---\nkanban-plugin: basic\nkanban-layout: columns\n---\n\n"
+        "## Backlog\n\n- [ ] Alpha\n\n"
+        "## Done\n\n- [x] Finished\n\n"
+        "## Still thinking\n\n"
+        "## Almost Done\n"
+    )
+    # (label, note, events, size, scale, min_sharp, min_p50_ratio)
+    matrix = [
+        ("lens-1513-1x", lens_note, "", "1513x982", 1, 0.25, 0.50),
+        ("lens-1280-1x", lens_note, "", "1280x800", 1, 0.25, 0.50),
+        ("lens-1280-1.5x", lens_note, "", "1280x800", 1.5, 0.40, 0.68),
+        ("lens-1512-2x", lens_note, "", "1512x982", 2, 0.50, 0.78),
+        ("lens-1280-2x", lens_note, "", "1280x800", 2, 0.50, 0.78),
+        ("cols-folded-1513-1x", cols_note, "key:Right@0.1 key:f@0.2 key:Right@0.3 key:f@0.4 key:Right@0.5 key:f@0.6", "1513x982", 1, 0.25, 0.50),
+    ]
+    for label, note_text, events, size, scale, min_sharp, min_p50 in matrix:
+        work = tempfile.mkdtemp(prefix="tarn-inv-rot-")
+        src = tempfile.mkdtemp(prefix="tarn-inv-rot-src-")
+        try:
+            note_path = os.path.join(src, "Board.md")
+            with open(note_path, "w", encoding="utf-8") as f:
+                f.write(note_text)
+            snap_path = os.path.join(work, "frame.png")
+            evs = probe.parse_events(events) if events else []
+            els, _ = probe.replay(
+                binary,
+                evs,
+                None,
+                size,
+                scale,
+                "dark",
+                work,
+                snap=snap_path,
+                note=note_path,
+                use_worker=False,
+            )
+            img_w, img_h, rgb = _decode_png_rgb(snap_path)
+            vw, vh = (int(v) for v in size.split("x"))
+            # Discover every visible 90-degree rotated text element generically via swapped rect vs target.
+            rotated_els = []
+            for e in els:
+                if e.get("role") != "text" or e.get("opacity", 1.0) < 0.99 or e.get("layerOpacity", 1.0) < 0.99:
+                    continue
+                r = e.get("rect")
+                t = e.get("target")
+                if not r or not t or abs(t[2] - t[3]) <= 2.0:
+                    continue
+                if abs(r[2] - t[3]) <= 1.5 and abs(r[3] - t[2]) <= 1.5:
+                    if r[0] >= 0 and r[1] >= 0 and r[0] + r[2] <= vw and r[1] + r[3] <= vh:
+                        rotated_els.append(e)
+            assert len(rotated_els) >= 2, f"{label}: expected >=2 visible 90-deg rotated text labels, got {len(rotated_els)}"
+            by_font_size: dict[float, list[tuple[str, float, float, float]]] = {}
+            for e in rotated_els:
+                peak, p50_ratio, sharp = _rotated_text_metrics(img_w, img_h, rgb, e["rect"], float(scale))
+                txt = e.get("text", "")
+                assert sharp >= min_sharp and p50_ratio >= min_p50, (
+                    f"{label} rotated text {txt!r} blurred (rect={e['rect']}): "
+                    f"sharp={sharp:.3f} (<{min_sharp}), p50/peak={p50_ratio:.3f} (<{min_p50}), peak={peak:.1f}"
+                )
+                fsz = round(float((e.get("textStyle") or {}).get("size", 0.0)), 1)
+                by_font_size.setdefault(fsz, []).append((txt, sharp, p50_ratio, peak))
+            for fsz, items in by_font_size.items():
+                if len(items) < 2:
+                    continue
+                best = max(it[1] for it in items)
+                for txt, sharp, p50_ratio, peak in items:
+                    assert sharp >= 0.65 * best, (
+                        f"{label} sibling rotated text sharpness mismatch at {fsz}pt: "
+                        f"{txt!r} sharp={sharp:.3f} vs best={best:.3f} (p50/peak={p50_ratio:.3f})"
+                    )
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            shutil.rmtree(src, ignore_errors=True)
+
+
 # Schedule longest suites first so parallel workers stay balanced.
 INVARIANTS = [
     ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
+    ("inv_rotated_text_sharpness_across_scales", inv_rotated_text_sharpness_across_scales),
     ("inv_canvas_universal_invariants", inv_canvas_universal_invariants),
     ("inv_mode_toggle_and_layer_matrix", inv_mode_toggle_and_layer_matrix),
     ("inv_board_deep_universal_invariants", inv_board_deep_universal_invariants),
