@@ -164,14 +164,15 @@ def assert_in_viewport(r: list[float] | None, vw: float, vh: float, label: str, 
     assert r[1] + r[3] <= vh + tol, f"{label}: overflows bottom edge {r[1]+r[3]:.1f} > {vh}"
 
 
-def _make_png(w: int, h: int, *, corrupt_idat: bool = False) -> bytes:
+def _make_png(w: int, h: int, *, corrupt_idat: bool = False, rgb: tuple[int, int, int] = (0x80, 0x80, 0x80)) -> bytes:
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
     if corrupt_idat:
         idat = b"invalid-zlib-for-header-only-check"
     else:
-        raw = b"".join(b"\x00" + b"\x80\x80\x80" * w for _ in range(h))
-        idat = zlib.compress(raw)
+        row = b"\x00" + bytes(rgb) * w
+        raw = row * h
+        idat = zlib.compress(raw, level=1)
     return (
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
@@ -2147,10 +2148,177 @@ def inv_rotated_text_sharpness_across_scales(binary: str) -> None:
             shutil.rmtree(src, ignore_errors=True)
 
 
+def inv_attachment_tiles_render_card_sized_preview_or_fallback(binary: str) -> None:
+    """Every attachment tile in the gallery must sit inside the viewport with a visible title,
+    aligned selection frame, and a preview or fallback body sized to its card (never collapsed
+    into a narrow letterbox strip or left as a blank card)."""
+    wide_png = _make_png(1200, 300, rgb=(238, 236, 228))
+    tall_png = _make_png(240, 800, rgb=(84, 156, 126))
+    oversized_png = _make_png(8400, 200, rgb=(210, 140, 62))
+    svg_doc = (
+        b'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200">'
+        b'<rect width="320" height="200" fill="#3a7cc4"/>'
+        b'<circle cx="160" cy="100" r="64" fill="#f0b44c"/></svg>'
+    )
+    extra = {
+        "Attachments/01-wide.png": wide_png,
+        "Attachments/02-tall.png": tall_png,
+        "Attachments/03-oversized.png": oversized_png,
+        "Attachments/04-vector.svg": svg_doc,
+        "Attachments/05-undecodable.avif": b"\x00\x00\x00\x1cftypavif",
+        "Attachments/06-doc.pdf": b"%PDF-1.4\n% spec\n",
+    }
+    work = tempfile.mkdtemp(prefix="tarn-inv-att-")
+    src = tempfile.mkdtemp(prefix="tarn-inv-att-src-")
+    try:
+        note_path = os.path.join(src, "Overview.md")
+        with open(note_path, "w", encoding="utf-8") as f:
+            f.write(
+                "# Overview\n\n"
+                "![w](Attachments/01-wide.png)\n"
+                "![t](Attachments/02-tall.png)\n"
+                "![o](Attachments/03-oversized.png)\n"
+                "![v](Attachments/04-vector.svg)\n"
+            )
+        for rel, data in extra.items():
+            full = os.path.join(src, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(data)
+        snap_path = os.path.join(work, "att-2x.png")
+        els, _ = probe.replay(
+            binary,
+            probe.parse_events("tap:dir:Attachments@0.2"),
+            1.4,
+            "1280x800",
+            2,
+            "dark",
+            work,
+            snap=snap_path,
+            folder=src,
+            open_note="Overview.md",
+            state=json.dumps({"mode": "preview", "left_open": True, "right_open": False}),
+        )
+        scroll_r = rect_of(els, "attachments-scroll")
+        assert scroll_r is not None and scroll_r[2] > 200 and scroll_r[3] > 200, (
+            f"attachments-scroll missing or collapsed: {scroll_r}"
+        )
+        tiles = [e for e in els if (e.get("key") or "").startswith("att-tile:")]
+        assert len(tiles) == len(extra), f"expected {len(extra)} attachment tiles, got {len(tiles)}"
+
+        # Selection outline must frame the selected tile's filename pill (not float empty).
+        sel_r = rect_of(els, "att-selection")
+        name0_wrap = rect_of(els, "att-name-wrap:0")
+        assert sel_r is not None and name0_wrap is not None, (
+            f"att-selection ({sel_r}) or att-name-wrap:0 ({name0_wrap}) missing"
+        )
+        for i in range(4):
+            assert abs(sel_r[i] - name0_wrap[i]) <= 3.0, (
+                f"att-selection {sel_r} drifted from selected filename pill {name0_wrap}"
+            )
+
+        # Decode only up to the bottom of the lowest tile at 2x scale.
+        max_tile_bottom = max(t["rect"][1] + t["rect"][3] for t in tiles)
+        img_w, img_h, rgb = _decode_png_rgb(snap_path, max_y=int(round(max_tile_bottom * 2.0)) + 8)
+
+        def px_at(lx: float, ly: float) -> tuple[int, int, int]:
+            px = max(0, min(img_w - 1, int(round(lx * 2.0))))
+            py = max(0, min(img_h - 1, int(round(ly * 2.0))))
+            off = (py * img_w + px) * 3
+            return (rgb[off], rgb[off + 1], rgb[off + 2])
+
+        # Sample the page canvas background well below the grid for comparison.
+        bg_px = px_at(scroll_r[0] + 12.0, scroll_r[1] + 12.0)
+
+        imgs = [e for e in els if e.get("role") == "img" and e.get("rect")]
+        texts = [e for e in els if e.get("role") == "text" and e.get("rect") and (e.get("text") or "").strip()]
+        decoded_names = {"01-wide.png", "02-tall.png", "03-oversized.png", "04-vector.svg"}
+
+        for idx, tile in enumerate(tiles):
+            tr = tile["rect"]
+            label = tile.get("label") or ""
+            rel_key = (tile.get("key") or "").removeprefix("att-tile:")
+            thumb_r = rect_of(els, f"att-thumb:{rel_key}")
+            name_r = rect_of(els, f"att-name:{idx}")
+            assert thumb_r is not None, f"tile {label!r}: missing thumb card frame"
+            assert name_r is not None and name_r[2] > 8.0 and name_r[3] > 6.0, (
+                f"tile {label!r}: missing or empty filename label: {name_r}"
+            )
+            # Tile and title must sit inside the visible scroll viewport (not pushed off-screen).
+            assert tr[1] >= scroll_r[1] - 1.0 and tr[1] + tr[3] <= scroll_r[1] + scroll_r[3] + 1.0, (
+                f"tile {label!r} {tr} sits outside visible attachments viewport {scroll_r}"
+            )
+            assert name_r[1] >= thumb_r[1] + thumb_r[3] - 1.0, (
+                f"tile {label!r}: filename {name_r} overlaps card frame {thumb_r}"
+            )
+
+            # Card must contain an explicit preview/fallback role="img" body sized to its card.
+            bodies = [
+                im for im in imgs
+                if im["rect"][0] >= thumb_r[0] - 1.0
+                and im["rect"][1] >= thumb_r[1] - 1.0
+                and im["rect"][0] + im["rect"][2] <= thumb_r[0] + thumb_r[2] + 1.0
+                and im["rect"][1] + im["rect"][3] <= thumb_r[1] + thumb_r[3] + 1.0
+            ]
+            assert bodies, f"tile {label!r}: no preview/fallback body inside card {thumb_r}"
+            br = bodies[0]["rect"]
+            assert br[2] >= thumb_r[2] - 4.0 and br[3] >= thumb_r[3] - 4.0, (
+                f"tile {label!r}: preview/fallback body {br} is not sized to fill card {thumb_r}"
+            )
+
+            # Inspect rendered pixels inside the card (inset past rounded border/hairline).
+            x0 = int(round((thumb_r[0] + 10.0) * 2.0))
+            y0 = int(round((thumb_r[1] + 10.0) * 2.0))
+            x1 = int(round((thumb_r[0] + thumb_r[2] - 10.0) * 2.0))
+            y1 = int(round((thumb_r[1] + thumb_r[3] - 10.0) * 2.0))
+            if label in decoded_names:
+                # Decoded images must fill all four quadrants (no letterbox strip across the middle).
+                probes = [
+                    (thumb_r[0] + thumb_r[2] * 0.5, thumb_r[1] + 14.0),
+                    (thumb_r[0] + thumb_r[2] * 0.5, thumb_r[1] + thumb_r[3] - 14.0),
+                    (thumb_r[0] + 14.0, thumb_r[1] + thumb_r[3] * 0.5),
+                    (thumb_r[0] + thumb_r[2] - 14.0, thumb_r[1] + thumb_r[3] * 0.5),
+                ]
+                for px_x, px_y in probes:
+                    col = px_at(px_x, px_y)
+                    delta = sum(abs(col[c] - bg_px[c]) for c in range(3))
+                    assert delta >= 45, (
+                        f"tile {label!r}: image did not cover card edge at ({px_x:.1f},{px_y:.1f}); "
+                        f"got rgb={col} near background {bg_px}"
+                    )
+            else:
+                # Fallback tiles must render a readable badge label inside the card and non-uniform pixels.
+                card_texts = [
+                    t for t in texts
+                    if t["rect"][0] >= thumb_r[0]
+                    and t["rect"][1] >= thumb_r[1] + 24.0
+                    and t["rect"][0] + t["rect"][2] <= thumb_r[0] + thumb_r[2]
+                    and t["rect"][1] + t["rect"][3] <= thumb_r[1] + thumb_r[3]
+                ]
+                assert card_texts, f"fallback tile {label!r}: missing readable format badge inside card {thumb_r}"
+                lum_min, lum_max = 255, 0
+                for py in range(y0, y1, 4):
+                    base = py * img_w * 3
+                    for px in range(x0, x1, 4):
+                        off = base + px * 3
+                        lum = (rgb[off] * 54 + rgb[off + 1] * 183 + rgb[off + 2] * 19) >> 8
+                        if lum < lum_min:
+                            lum_min = lum
+                        if lum > lum_max:
+                            lum_max = lum
+                assert lum_max - lum_min >= 40, (
+                    f"fallback tile {label!r}: card rendered blank/uniform (luma span={lum_max - lum_min})"
+                )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(src, ignore_errors=True)
+
+
 # Schedule longest suites first so parallel workers stay balanced.
 INVARIANTS = [
     ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
     ("inv_rotated_text_sharpness_across_scales", inv_rotated_text_sharpness_across_scales),
+    ("inv_attachment_tiles_render_card_sized_preview_or_fallback", inv_attachment_tiles_render_card_sized_preview_or_fallback),
     ("inv_canvas_universal_invariants", inv_canvas_universal_invariants),
     ("inv_mode_toggle_and_layer_matrix", inv_mode_toggle_and_layer_matrix),
     ("inv_board_deep_universal_invariants", inv_board_deep_universal_invariants),
