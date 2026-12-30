@@ -570,6 +570,7 @@ fn focus_bar(v: V) -> El {
     // Top-left floating bar: normal-mode pill tab strip + hidden-tabs rail button.
     let left_pinned = s.renaming.is_some()
         || s.tab_bar.tab_hovered
+        || s.tab_bar.rail_hovered
         || s.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
     let mut left_pill = row()
         .key("zen-left-bar")

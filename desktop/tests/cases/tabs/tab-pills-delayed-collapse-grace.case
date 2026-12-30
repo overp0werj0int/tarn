@@ -1,0 +1,19 @@
+Tab and rail pills expand immediately on hover, stay expanded briefly after pointer exit so small mouse drift never pulls close buttons away, and fold back cleanly once the grace delay expires.
+note: Root.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: 'tap:dir:A long parent folder name@0.08' 'tap:file:A long parent folder name|Other.md@0.22' 'tap:file:A long parent folder name|Deep note title.md@0.34' 'hover:tab-pill:tab:A long parent folder name|Deep note title.md@0.50' 'hover:tabs-rail@0.65' 'hover:640,400@0.80'
+at: 1.00
+expect: rect:tab-close:tab:A long parent folder name|Deep note title.md: [{any}, {any}, 24.0, 24.0]
+expect: rect:tabs-rail-close-all: [{any}, {any}, 24.0, 24.0]
+--- before
+# Root
+
+Root note.
+--- file A long parent folder name/Other.md
+# Other
+
+Sibling note.
+--- file A long parent folder name/Deep note title.md
+# Deep note title
+
+Body text.

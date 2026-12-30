@@ -1,0 +1,20 @@
+Tab and rail pills fold back cleanly once the post-hover collapse delay expires.
+note: Root.md
+state: {"mode": "preview", "left_open": true, "right_open": false}
+events: 'tap:dir:A long parent folder name@0.08' 'tap:file:A long parent folder name|Other.md@0.22' 'tap:file:A long parent folder name|Deep note title.md@0.34' 'hover:tab-pill:tab:A long parent folder name|Deep note title.md@0.50' 'hover:tabs-rail@0.65' 'hover:640,400@0.80'
+at: 1.60
+expect: rect:tab-close:tab:A long parent folder name|Deep note title.md: None
+expect: rect:tabs-rail-close-all: None
+expect: rect:tab-pill:tab:A long parent folder name|Deep note title.md: [{any}, {any}, 176.0, 24.0]
+--- before
+# Root
+
+Root note.
+--- file A long parent folder name/Other.md
+# Other
+
+Sibling note.
+--- file A long parent folder name/Deep note title.md
+# Deep note title
+
+Body text.

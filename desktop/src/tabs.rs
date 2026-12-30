@@ -14,6 +14,10 @@ pub const MAX_BAR_TABS: usize = 1;
 /// Hover delay before the dropdown preview card appears on initial row hover.
 pub const PREVIEW_SHOW_DELAY_SECS: f64 = 0.15;
 
+/// Grace delay before the active tab pill or hidden-tabs rail pill folds back after pointer exit,
+/// preventing small vertical drift in the title bar from pulling `×` buttons away from the cursor.
+pub const TAB_COLLAPSE_DELAY_SECS: f64 = 0.42;
+
 /// Deterministic folder key for non-note views (`Canvas`, `Attachments`).
 pub const VIEWS_GROUP_KEY: &str = "__views__";
 
@@ -235,14 +239,20 @@ pub enum DropdownPreviewState {
 /// Persistent in-memory UI state owned by [`crate::app::App`] for the redesigned tab bar.
 #[derive(Clone, Debug, Default)]
 pub struct TabBarState {
-    /// True while the active pill tab is expanded by pointer hover (zero hover delay).
-    /// Stays true across the 4 pt gap and rail until the pointer leaves the `tab-bar` strip.
+    /// True while the active pill tab is expanded by pointer hover (zero hover-in delay;
+    /// waits [`TAB_COLLAPSE_DELAY_SECS`] after pointer exit before folding back).
     pub tab_hovered: bool,
     /// True while the pointer is inside the whole `tab-bar` strip (pill, gap, and rail).
     pub strip_hovered: bool,
+    /// Pending timestamp (`App::now`) when `tab_hovered` should fold back if pointer stays away.
+    pub tab_collapse_at: Option<f64>,
     pub dropdown_hover: DropdownPreviewState,
     pub dropdown_rect: [f32; 4],
+    /// True while the hidden-tabs rail pill shows its `×` close-all button (zero hover-in delay;
+    /// waits [`TAB_COLLAPSE_DELAY_SECS`] after pointer exit before folding back).
     pub rail_hovered: bool,
+    /// Pending timestamp (`App::now`) when `rail_hovered` should fold back if pointer stays away.
+    pub rail_collapse_at: Option<f64>,
 }
 
 impl TabBarState {
@@ -251,29 +261,59 @@ impl TabBarState {
         if active.is_none() || shelf.is_empty() {
             self.tab_hovered = false;
             self.strip_hovered = false;
+            self.tab_collapse_at = None;
         }
         if shelf.len() <= MAX_BAR_TABS {
             self.rail_hovered = false;
+            self.rail_collapse_at = None;
         }
     }
 
-    /// Immediately expands the active pill tab when entering it (no delay); collapses only once
-    /// the pointer has also left the enclosing `tab-bar` strip.
-    pub fn on_tab_hover(&mut self, inside: bool) {
+    /// Immediately expands the active pill tab when entering it (no delay); schedules a delayed
+    /// fold-back once the pointer has also left the enclosing `tab-bar` strip.
+    pub fn on_tab_hover(&mut self, inside: bool, menu_open: bool, now: f64) -> Option<f64> {
         if inside {
             self.tab_hovered = true;
-        } else if !self.strip_hovered {
-            self.tab_hovered = false;
+            self.tab_collapse_at = None;
+            None
+        } else if !self.strip_hovered && !menu_open && self.tab_hovered {
+            self.tab_collapse_at = Some(now + TAB_COLLAPSE_DELAY_SECS);
+            Some(TAB_COLLAPSE_DELAY_SECS)
+        } else {
+            None
         }
     }
 
     /// Tracks pointer presence across the whole `tab-bar` strip. Entering the strip directly
-    /// (e.g. onto the rail) never expands the pill; leaving the strip collapses it unless the
-    /// hidden-tabs dropdown is anchored to the expanded rail.
-    pub fn on_strip_hover(&mut self, inside: bool, menu_open: bool) {
+    /// (e.g. onto the rail) never expands the pill, but re-entering while expanded cancels any
+    /// pending fold-back; leaving the strip schedules a delayed collapse unless the dropdown is open.
+    pub fn on_strip_hover(&mut self, inside: bool, menu_open: bool, now: f64) -> Option<f64> {
         self.strip_hovered = inside;
-        if !inside && !menu_open {
-            self.tab_hovered = false;
+        if inside {
+            if self.tab_hovered {
+                self.tab_collapse_at = None;
+            }
+            None
+        } else if !menu_open && self.tab_hovered {
+            self.tab_collapse_at = Some(now + TAB_COLLAPSE_DELAY_SECS);
+            Some(TAB_COLLAPSE_DELAY_SECS)
+        } else {
+            None
+        }
+    }
+
+    /// Immediately expands the hidden-tabs rail pill on hover-in; schedules a delayed fold-back
+    /// on hover-out unless the hidden-tabs dropdown is open.
+    pub fn on_rail_hover(&mut self, inside: bool, menu_open: bool, now: f64) -> Option<f64> {
+        if inside {
+            self.rail_hovered = true;
+            self.rail_collapse_at = None;
+            None
+        } else if !menu_open && self.rail_hovered {
+            self.rail_collapse_at = Some(now + TAB_COLLAPSE_DELAY_SECS);
+            Some(TAB_COLLAPSE_DELAY_SECS)
+        } else {
+            None
         }
     }
 
@@ -363,15 +403,39 @@ impl TabBarState {
         self.reconcile(shelf, active);
 
         if !menu_open {
-            if !self.strip_hovered && !self.rail_hovered && self.tab_hovered {
+            let rail_active = self.rail_hovered && self.rail_collapse_at.is_none();
+            if let Some(due) = self.tab_collapse_at {
+                if self.strip_hovered || rail_active {
+                    self.tab_collapse_at = None;
+                } else if now >= due {
+                    self.tab_hovered = false;
+                    self.tab_collapse_at = None;
+                    changed = true;
+                } else {
+                    let rem = (due - now).max(0.01);
+                    wake = Some(wake.map_or(rem, |w| w.min(rem)));
+                }
+            } else if !self.strip_hovered && !rail_active && self.tab_hovered {
                 self.tab_hovered = false;
                 changed = true;
+            }
+            if let Some(due) = self.rail_collapse_at {
+                if now >= due {
+                    self.rail_hovered = false;
+                    self.rail_collapse_at = None;
+                    changed = true;
+                } else {
+                    let rem = (due - now).max(0.01);
+                    wake = Some(wake.map_or(rem, |w| w.min(rem)));
+                }
             }
             if self.dropdown_hover != DropdownPreviewState::Idle || self.dropdown_rect != [0.0; 4] {
                 self.clear_dropdown();
                 changed = true;
             }
         } else {
+            self.tab_collapse_at = None;
+            self.rail_collapse_at = None;
             let stale = match &self.dropdown_hover {
                 DropdownPreviewState::Idle => false,
                 DropdownPreviewState::Pending { tab, .. }

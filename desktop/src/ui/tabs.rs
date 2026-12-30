@@ -305,7 +305,7 @@ pub(super) fn tab_bar(v: V) -> El {
         .min_w(0.0)
         .role("tablist")
         .label("Open tabs")
-        .on_hover_change(|s: &mut App, inside, _| s.tab_bar_strip_hover(inside));
+        .on_hover_change(|s: &mut App, inside, tx| s.tab_bar_strip_hover(inside, tx));
 
     let pill = active_tab_pill(v, active_tab, &meta, is_expanded, width);
     if s.note_mode() {
@@ -460,7 +460,7 @@ fn active_tab_pill(
         .frame_motion(motion::tab_expand_anim())
         .no_window_drag()
         .keeps_text_selection()
-        .on_hover_change(|s: &mut App, inside, _| s.tab_bar_hover(inside));
+        .on_hover_change(|s: &mut App, inside, tx| s.tab_bar_hover(inside, tx));
 
     if is_expanded {
         inner = Elevation::Popup.apply(inner.paint_order(12), p, 1.0);
@@ -791,7 +791,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
         .no_window_drag()
         .keeps_text_selection()
         .transition(motion::modal_fade(motion::InputSource::Pointer))
-        .on_hover_change(|s: &mut App, inside, _| s.tab_bar_rail_hover(inside))
+        .on_hover_change(|s: &mut App, inside, tx| s.tab_bar_rail_hover(inside, tx))
         .drawn_rect_into(&rail_rect)
         .child(trigger);
 
@@ -808,6 +808,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
             .no_window_drag()
             .on_press(|s: &mut App, tx| {
                 s.tab_bar.rail_hovered = false;
+                s.tab_bar.rail_collapse_at = None;
                 s.tab_bar.clear_dropdown();
                 s.close_layers(tx);
                 if let Some(keep) = s.shelved() {

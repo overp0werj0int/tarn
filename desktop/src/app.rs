@@ -3301,17 +3301,25 @@ impl App {
         changed
     }
 
-    pub fn tab_bar_hover(&mut self, inside: bool) {
-        self.tab_bar.on_tab_hover(inside);
-    }
-
-    pub fn tab_bar_strip_hover(&mut self, inside: bool) {
+    pub fn tab_bar_hover(&mut self, inside: bool, tx: &mut Tx) {
         let menu_open = self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
-        self.tab_bar.on_strip_hover(inside, menu_open);
+        if let Some(secs) = self.tab_bar.on_tab_hover(inside, menu_open, self.now.get()) {
+            tx.wake_after(Duration::from_secs_f64(secs));
+        }
     }
 
-    pub fn tab_bar_rail_hover(&mut self, inside: bool) {
-        self.tab_bar.rail_hovered = inside;
+    pub fn tab_bar_strip_hover(&mut self, inside: bool, tx: &mut Tx) {
+        let menu_open = self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
+        if let Some(secs) = self.tab_bar.on_strip_hover(inside, menu_open, self.now.get()) {
+            tx.wake_after(Duration::from_secs_f64(secs));
+        }
+    }
+
+    pub fn tab_bar_rail_hover(&mut self, inside: bool, tx: &mut Tx) {
+        let menu_open = self.menu().is_some_and(|m| matches!(m.of, crate::layer::MenuOf::OpenTabs));
+        if let Some(secs) = self.tab_bar.on_rail_hover(inside, menu_open, self.now.get()) {
+            tx.wake_after(Duration::from_secs_f64(secs));
+        }
     }
 
     pub fn tabs_dropdown_row_hover(&mut self, tab: Shelved, rect: [f32; 4], inside: bool, tx: &mut Tx) {
