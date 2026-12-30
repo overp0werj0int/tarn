@@ -671,6 +671,15 @@ fn focus_bar(v: V) -> El {
     let hint = (!words.is_empty()).then(|| {
         let text_w = rune::text::measure(&words, &[], sans(12.0, 400.0), None).0;
         let pill_w = text_w + 2.0 * super::tokens::space::PX_12 + 2.0;
+        // Omit the centered hint when even the fallback pill would collide with the corner pills.
+        let right_min = if matches!(s.mode, Mode::Preview | Mode::Map | Mode::Board) && !s.active_locked() { PILL_ROOM } else { 256.0 };
+        let left_min = edge + 176.0 + 12.0;
+        let right_edge = v.vw - (edge + v.trailing + right_min + 8.0);
+        let pill_left = (v.vw - pill_w) * 0.5;
+        let pill_right = (v.vw + pill_w) * 0.5;
+        if pill_left < left_min || pill_right > right_edge {
+            return None;
+        }
         let zone_px = 16.0;
         let zone_w = pill_w + 2.0 * zone_px;
         let zone_x = ((v.vw - zone_w) * 0.5).max(0.0);
@@ -687,17 +696,19 @@ fn focus_bar(v: V) -> El {
         .inert()
         .child(label(words, sans(12.0, 400.0), p.mute))
         .group_opacity(0.0, pill_shown);
-        row()
-            .key("focus-hint")
-            .pin(Some(zone_x), Some(0.0), None, None)
-            .w(zone_w)
-            .pt(edge + (bar_h - super::tokens::size::CONTROL_BAR) * 0.5)
-            .pb(12.0)
-            .justify_center()
-            .hover_group_shared("zen-top-right")
-            .hover_motion(hover, hover)
-            .child(pill)
-    });
+        Some(
+            row()
+                .key("focus-hint")
+                .pin(Some(zone_x), Some(0.0), None, None)
+                .w(zone_w)
+                .pt(edge + (bar_h - super::tokens::size::CONTROL_BAR) * 0.5)
+                .pb(12.0)
+                .justify_center()
+                .hover_group_shared("zen-top-right")
+                .hover_motion(hover, hover)
+                .child(pill),
+        )
+    }).flatten();
 
     el().key("titlebar")
         .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
