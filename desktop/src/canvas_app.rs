@@ -1077,7 +1077,7 @@ impl CanvasNodeStyle {
 
     /// True when `node` supports formatting controls in the Excalidraw-style right sidebar.
     pub fn is_formattable(node: &CanvasNode) -> bool {
-        matches!(node.kind.as_str(), "text" | "file" | "shape" | "ink" | "scene" | "link" | "group")
+        matches!(node.kind.as_str(), "text" | "file" | "shape" | "ink" | "scene" | "link")
     }
 }
 
@@ -1378,8 +1378,6 @@ pub struct CanvasState {
     pub editing_text: Option<(String, TextEdit, CanvasDoc)>,
     /// Active inline edge label editor `(edge_id, edit, before_doc)`.
     pub editing_edge: Option<(String, TextEdit, CanvasDoc)>,
-    /// Active inline group title editor `(group_id, edit, before_doc)`.
-    pub editing_group: Option<(String, TextEdit, CanvasDoc)>,
     /// Active multi-point line / polygon being placed with `CanvasTool::Line`.
     pub line_draft: Option<CanvasLineDraft>,
     /// Active Excalidraw-style Line Editor (`Ctrl+Enter` or double-click on a line/polygon).
@@ -1496,7 +1494,6 @@ impl Default for CanvasState {
             canvas_stack: Vec::new(),
             editing_text: None,
             editing_edge: None,
-            editing_group: None,
             line_draft: None,
             editing_line: None,
             lifted_edit_session: None,
@@ -1556,7 +1553,6 @@ impl CanvasState {
         self.play = None;
         self.editing_text = None;
         self.editing_edge = None;
-        self.editing_group = None;
         self.line_draft = None;
         self.editing_line = None;
         self.lifted_edit_session = None;
@@ -1771,13 +1767,9 @@ pub fn next_edge_id(doc: &CanvasDoc) -> String {
     }
 }
 
-/// Visual height of `n` (a folded group shrinks to a 36 pt pill, `N12`).
+/// Visual height of `n`.
 pub fn effective_node_height(n: &CanvasNode) -> f32 {
-    if n.kind == "group" && n.prop_bool("folded") == Some(true) {
-        36.0
-    } else {
-        n.height as f32
-    }
+    n.height as f32
 }
 
 /// Computes nearest port anchors `(from_pt, to_pt, ctrl1, ctrl2)` between two boxes in world space,
@@ -1852,6 +1844,15 @@ pub fn group_descendants(doc: &CanvasDoc, group_id: &str) -> HashSet<String> {
     out
 }
 
+/// Returns all recursive descendant node IDs of any group currently in `selected`.
+pub fn selected_member_ids(doc: &CanvasDoc, selected: &[String]) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for sid in selected {
+        out.extend(group_descendants(doc, sid));
+    }
+    out
+}
+
 /// If `node_id` belongs to any group NOT currently entered in `scope`, returns the outermost
 /// un-entered enclosing group ID so clicking/dragging selects & moves the group as one unit.
 pub fn enclosing_group_outside_scope(doc: &CanvasDoc, node_id: &str, scope: &[String]) -> Option<String> {
@@ -1880,11 +1881,8 @@ pub fn in_group_scope(doc: &CanvasDoc, node_id: &str, scope: &[String]) -> bool 
     group_descendants(doc, active_g).contains(node_id)
 }
 
-/// Recomputes every `type: "group"` frame bottom-up so its bounds always hug its members.
+/// Recomputes every `type: "group"` bounding box bottom-up as the tight union of its members.
 pub fn refit_groups(doc: &mut CanvasDoc) {
-    let pad_x = 22.0f64;
-    let pad_top = 36.0f64;
-    let pad_bot = 22.0f64;
     for _ in 0..8 {
         let snap = doc.nodes.clone();
         let mut changed = false;
@@ -1905,10 +1903,10 @@ pub fn refit_groups(doc: &mut CanvasDoc) {
                 }
             }
             if found > 0 {
-                let nx = (x0 - pad_x).round();
-                let ny = (y0 - pad_top).round();
-                let nw = ((x1 - x0) + 2.0 * pad_x).round().max(120.0);
-                let nh = ((y1 - y0) + pad_top + pad_bot).round().max(80.0);
+                let nx = x0.round();
+                let ny = y0.round();
+                let nw = (x1 - x0).round().max(1.0);
+                let nh = (y1 - y0).round().max(1.0);
                 if (g.x - nx).abs() > 0.5 || (g.y - ny).abs() > 0.5 || (g.width - nw).abs() > 0.5 || (g.height - nh).abs() > 0.5 {
                     g.x = nx;
                     g.y = ny;
@@ -1924,16 +1922,12 @@ pub fn refit_groups(doc: &mut CanvasDoc) {
     }
 }
 
-/// World-space coordinates of port `side` on `node` (respects folded group height, `N12`).
+/// World-space coordinates of port `side` on `node`.
 pub fn node_port_world(node: &CanvasNode, side: PortSide) -> [f32; 2] {
     let x = node.x as f32;
     let y = node.y as f32;
     let w = node.width as f32;
-    let h = if node.kind == "group" && node.prop_bool("folded") == Some(true) {
-        36.0
-    } else {
-        node.height as f32
-    };
+    let h = node.height as f32;
     match side {
         PortSide::N => [x + w * 0.5, y],
         PortSide::E => [x + w, y + h * 0.5],
@@ -2201,7 +2195,6 @@ impl App {
             self.canvas.stepped_in = None;
             self.canvas.editing_text = None;
             self.canvas.editing_edge = None;
-            self.canvas.editing_group = None;
             self.canvas.drag = None;
             self.canvas.snap_guides.clear();
             self.canvas.picker_node = None;
@@ -2487,7 +2480,6 @@ impl App {
     pub fn canvas_undo(&mut self, tx: &mut Tx) -> bool {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
-        self.canvas_commit_group_edit();
         self.canvas_commit_line_edit();
         self.canvas_commit_lifted_edit();
         let Some(rel) = self.active_canvas().map(str::to_string) else { return false };
@@ -2507,7 +2499,6 @@ impl App {
     pub fn canvas_redo(&mut self, tx: &mut Tx) -> bool {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
-        self.canvas_commit_group_edit();
         self.canvas_commit_line_edit();
         self.canvas_commit_lifted_edit();
         let Some(rel) = self.active_canvas().map(str::to_string) else { return false };
@@ -2928,9 +2919,13 @@ impl App {
         let vw = sr[2].max(320.0);
         let vh = sr[3].max(240.0);
         let targets: Vec<&CanvasNode> = if prefer_selection && !self.canvas.selected.is_empty() {
-            doc.nodes.iter().filter(|n| self.canvas.is_selected(&n.id)).collect()
+            let group_members = selected_member_ids(doc, &self.canvas.selected);
+            doc.nodes
+                .iter()
+                .filter(|n| n.kind != "group" && (self.canvas.is_selected(&n.id) || group_members.contains(&n.id)))
+                .collect()
         } else {
-            doc.nodes.iter().collect()
+            doc.nodes.iter().filter(|n| n.kind != "group").collect()
         };
         if targets.is_empty() {
             let cam = CanvasCamera { pan: [vw * 0.12, vh * 0.12], zoom: 1.0, fitted: true };
@@ -3027,7 +3022,6 @@ impl App {
                     || self.canvas.lifted_edit_session.is_some();
                 self.canvas_commit_text_edit();
                 self.canvas_commit_edge_edit();
-                self.canvas_commit_group_edit();
                 self.canvas_commit_line_edit();
                 self.canvas_commit_lifted_edit();
                 self.canvas.format_sub = None;
@@ -3136,12 +3130,19 @@ impl App {
                     let mut sel = base.clone();
                     if let Some(doc) = &self.canvas.doc {
                         for n in &doc.nodes {
+                            if n.kind == "group" || !in_group_scope(doc, &n.id, &self.canvas.group_scope) {
+                                continue;
+                            }
                             let nx0 = n.x as f32;
                             let ny0 = n.y as f32;
                             let nx1 = (n.x + n.width) as f32;
                             let ny1 = (n.y + n.height) as f32;
-                            if nx0 <= rx1 && nx1 >= rx0 && ny0 <= ry1 && ny1 >= ry0 && !sel.contains(&n.id) {
-                                sel.push(n.id.clone());
+                            if nx0 <= rx1 && nx1 >= rx0 && ny0 <= ry1 && ny1 >= ry0 {
+                                let eff = enclosing_group_outside_scope(doc, &n.id, &self.canvas.group_scope)
+                                    .unwrap_or_else(|| n.id.clone());
+                                if !sel.contains(&eff) {
+                                    sel.push(eff);
+                                }
                             }
                         }
                     }
@@ -3247,7 +3248,6 @@ impl App {
     pub fn canvas_card_press(&mut self, id: &str, shift: bool, tx: &mut Tx) {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
-        self.canvas_commit_group_edit();
         if self.canvas.editing_line.as_ref().is_some_and(|e| e.node_id != id) {
             self.canvas_commit_line_edit();
         }
@@ -3306,8 +3306,18 @@ impl App {
             .as_ref()
             .and_then(|d| enclosing_group_outside_scope(d, id, &self.canvas.group_scope))
             .unwrap_or_else(|| id.to_string());
+        let entered_group = effective != id;
         self.canvas.selected = vec![effective];
         self.canvas_step_in(tx);
+        if entered_group {
+            let next_sel = self
+                .canvas
+                .doc
+                .as_ref()
+                .and_then(|d| enclosing_group_outside_scope(d, id, &self.canvas.group_scope))
+                .unwrap_or_else(|| id.to_string());
+            self.canvas.selected = vec![next_sel];
+        }
     }
 
     pub fn canvas_card_drag(&mut self, id: &str, d: &Drag, tx: &mut Tx) {
@@ -3341,7 +3351,6 @@ impl App {
             Phase::Down => {
                 self.canvas_commit_text_edit();
                 self.canvas_commit_edge_edit();
-                self.canvas_commit_group_edit();
                 self.canvas.selected_edge = None;
                 if self.canvas.stepped_in.as_deref() != Some(id) {
                     self.canvas.stepped_in = None;
@@ -3405,7 +3414,7 @@ impl App {
                     let mut best_x: Option<(f32, f32, f32, f32)> = None;
                     let mut best_y: Option<(f32, f32, f32, f32)> = None;
                     for other in &doc.nodes {
-                        if moving_ids.contains(other.id.as_str()) {
+                        if other.kind == "group" || moving_ids.contains(other.id.as_str()) {
                             continue;
                         }
                         let ox0 = other.x as f32;
@@ -4399,31 +4408,48 @@ impl App {
         false
     }
 
-    /// Removes the selected cards from the canvas (`Delete`/`Backspace`). Notes stay in their folder.
+    /// Removes the selected cards (and any recursive members of selected groups) from the canvas
+    /// (`Delete`/`Backspace`). Notes stay in their folder.
     pub fn canvas_delete_selected(&mut self, tx: &mut Tx) {
         if self.canvas.selected.is_empty() || self.canvas.parse_error.is_some() {
             return;
         }
         self.canvas_commit_text_edit();
         let Some(before) = self.canvas.doc.clone() else { return };
-        let doomed: HashSet<String> = self.canvas.selected.iter().cloned().collect();
+        let mut doomed: HashSet<String> = self.canvas.selected.iter().cloned().collect();
+        for sid in &self.canvas.selected {
+            doomed.extend(group_descendants(&before, sid));
+        }
         self.push_canvas_undo(before);
         if let Some(doc) = &mut self.canvas.doc {
             doc.nodes.retain(|n| !doomed.contains(&n.id));
-            doc.edges.retain(|e| !doomed.contains(&e.from) && !doomed.contains(&e.to));
-            for n in &mut doc.nodes {
-                if n.kind == "group" {
-                    let rem: Vec<serde_json::Value> = n
-                        .members()
-                        .into_iter()
-                        .filter(|m| !doomed.contains(m))
-                        .map(serde_json::Value::String)
-                        .collect();
-                    n.props.insert("members".into(), serde_json::Value::Array(rem));
+            loop {
+                let mut emptied = HashSet::new();
+                for n in &mut doc.nodes {
+                    if n.kind == "group" {
+                        let rem: Vec<serde_json::Value> = n
+                            .members()
+                            .into_iter()
+                            .filter(|m| !doomed.contains(m))
+                            .map(serde_json::Value::String)
+                            .collect();
+                        if rem.is_empty() {
+                            emptied.insert(n.id.clone());
+                        } else {
+                            n.props.insert("members".into(), serde_json::Value::Array(rem));
+                        }
+                    }
                 }
+                if emptied.is_empty() {
+                    break;
+                }
+                doomed.extend(emptied);
+                doc.nodes.retain(|n| !doomed.contains(&n.id));
             }
+            doc.edges.retain(|e| !doomed.contains(&e.from) && !doomed.contains(&e.to));
             refit_groups(doc);
         }
+        self.canvas.group_scope.retain(|gid| !doomed.contains(gid));
         for id in &doomed {
             self.view_slots.remove(&ViewId::Card(id.clone()));
         }
@@ -5170,7 +5196,6 @@ impl App {
             Phase::Down => {
                 self.canvas_commit_text_edit();
                 self.canvas_commit_edge_edit();
-                self.canvas_commit_group_edit();
                 let Some(doc) = &self.canvas.doc else { return };
                 let Some(node) = doc.nodes.iter().find(|n| n.id == from_id) else { return };
                 let from_world = node_port_world(node, side);
@@ -5236,18 +5261,6 @@ impl App {
         let zoom = self.canvas_camera().zoom.max(0.25);
         let tol = (10.0 / zoom).clamp(8.0, 28.0);
         let sketchy = self.settings().canvas_sketchy;
-        let has_folded = doc.nodes.iter().any(|n| n.kind == "group" && n.prop_bool("folded") == Some(true));
-        let folded_hidden: HashSet<String> = if has_folded {
-            let mut h = HashSet::new();
-            for n in &doc.nodes {
-                if n.kind == "group" && n.prop_bool("folded") == Some(true) {
-                    h.extend(group_descendants(doc, &n.id));
-                }
-            }
-            h
-        } else {
-            HashSet::new()
-        };
         let node_map: Option<HashMap<&str, &CanvasNode>> = (doc.nodes.len() > 16).then(|| {
             doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect()
         });
@@ -5259,9 +5272,6 @@ impl App {
         };
         let mut best: Option<(usize, f32)> = None;
         for (idx, edge) in doc.edges.iter().enumerate() {
-            if has_folded && (folded_hidden.contains(&edge.from) || folded_hidden.contains(&edge.to)) {
-                continue;
-            }
             let (Some(a), Some(b)) = (find_node(&edge.from), find_node(&edge.to)) else {
                 continue;
             };
@@ -5334,7 +5344,6 @@ impl App {
             Phase::Down => {
                 self.canvas_commit_text_edit();
                 self.canvas_commit_edge_edit();
-                self.canvas_commit_group_edit();
                 let Some(before) = self.canvas.doc.clone() else { return };
                 let Some(edge) = before.edges.iter().find(|e| e.id == edge_id) else { return };
                 let (Some(a), Some(b)) = (
@@ -5437,7 +5446,6 @@ impl App {
     pub fn canvas_select_edge(&mut self, id: &str, tx: &mut Tx) {
         self.canvas_commit_text_edit();
         self.canvas_commit_edge_edit();
-        self.canvas_commit_group_edit();
         self.canvas.selected.clear();
         self.canvas.selected_edge = Some(id.to_string());
         self.keys_to_note(tx);
@@ -5533,7 +5541,6 @@ impl App {
         }
         let gid = next_node_id(&before, "g");
         let mut props = BTreeMap::new();
-        props.insert("name".into(), serde_json::Value::String("Group".into()));
         props.insert(
             "members".into(),
             serde_json::Value::Array(members.iter().cloned().map(serde_json::Value::String).collect()),
@@ -5571,97 +5578,74 @@ impl App {
         let _ = tx;
     }
 
-    /// `Ctrl+Shift+G`: ungroups selected group node(s) while keeping all member nodes in place.
+    /// `Ctrl+Shift+G`: ungroups selected group node(s) while keeping all member nodes in place
+    /// and leaving them selected (one level per invocation for nested groups, with full undo).
     pub fn canvas_ungroup_selected(&mut self, tx: &mut Tx) {
         if self.canvas.selected.is_empty() || self.canvas.parse_error.is_some() {
             return;
         }
         let Some(before) = self.canvas.doc.clone() else { return };
-        let group_ids: HashSet<String> = self
+        let group_members_by_id: HashMap<String, Vec<String>> = self
             .canvas
             .selected
             .iter()
-            .filter(|id| before.nodes.iter().any(|n| &n.id == *id && n.kind == "group"))
-            .cloned()
+            .filter_map(|id| {
+                before
+                    .nodes
+                    .iter()
+                    .find(|n| &n.id == id && n.kind == "group")
+                    .map(|g| (g.id.clone(), g.members()))
+            })
             .collect();
-        if group_ids.is_empty() {
+        if group_members_by_id.is_empty() {
             return;
         }
-        let mut freed_members = Vec::new();
-        for n in &before.nodes {
-            if group_ids.contains(&n.id) {
-                freed_members.extend(n.members());
+        let mut next_selected = Vec::new();
+        for sid in &self.canvas.selected {
+            if let Some(members) = group_members_by_id.get(sid) {
+                for m in members {
+                    if !next_selected.contains(m) {
+                        next_selected.push(m.clone());
+                    }
+                }
+            } else if !next_selected.contains(sid) {
+                next_selected.push(sid.clone());
             }
         }
         self.push_canvas_undo(before);
         if let Some(doc) = &mut self.canvas.doc {
-            doc.nodes.retain(|n| !group_ids.contains(&n.id));
-            doc.edges.retain(|e| !group_ids.contains(&e.from) && !group_ids.contains(&e.to));
+            doc.nodes.retain(|n| !group_members_by_id.contains_key(&n.id));
+            doc.edges
+                .retain(|e| !group_members_by_id.contains_key(&e.from) && !group_members_by_id.contains_key(&e.to));
             for n in &mut doc.nodes {
                 if n.kind == "group" {
-                    let mut ms = n.members();
-                    if ms.iter().any(|m| group_ids.contains(m)) {
-                        ms.retain(|m| !group_ids.contains(m));
-                        ms.extend(freed_members.iter().cloned());
+                    let old_ms = n.members();
+                    if old_ms.iter().any(|m| group_members_by_id.contains_key(m)) {
+                        let mut spliced = Vec::new();
+                        for m in old_ms {
+                            if let Some(children) = group_members_by_id.get(&m) {
+                                for c in children {
+                                    if !spliced.contains(c) {
+                                        spliced.push(c.clone());
+                                    }
+                                }
+                            } else if !spliced.contains(&m) {
+                                spliced.push(m);
+                            }
+                        }
                         n.props.insert(
                             "members".into(),
-                            serde_json::Value::Array(ms.into_iter().map(serde_json::Value::String).collect()),
+                            serde_json::Value::Array(spliced.into_iter().map(serde_json::Value::String).collect()),
                         );
                     }
                 }
             }
             refit_groups(doc);
         }
-        self.canvas.group_scope.retain(|g| !group_ids.contains(g));
-        self.canvas.selected = freed_members;
+        self.canvas.group_scope.retain(|g| !group_members_by_id.contains_key(g));
+        self.canvas.selected = next_selected;
         self.save_active_canvas();
         let _ = tx;
-    }
-
-    pub fn canvas_start_group_edit(&mut self, id: &str, tx: &mut Tx) {
-        let Some(before) = self.canvas.doc.clone() else { return };
-        let Some(node) = before.nodes.iter().find(|n| n.id == id && n.kind == "group") else { return };
-        let name = node.prop_str("name").unwrap_or("Group");
-        let mut ed = TextEdit::new(name);
-        ed.set_selection(0, name.len());
-        self.canvas.editing_group = Some((id.to_string(), ed, before));
-        tx.focus(format!("canvas-group-edit:{id}"), false);
-    }
-
-    pub fn canvas_group_edit_mut(&mut self) -> &mut TextEdit {
-        &mut self.canvas.editing_group.as_mut().expect("canvas editing_group").1
-    }
-
-    pub fn canvas_sync_group_edit(&mut self) {
-        let Some((id, txt)) = self.canvas.editing_group.as_ref().map(|(id, ed, _)| (id.clone(), ed.text.clone())) else {
-            return;
-        };
-        if let Some(doc) = &mut self.canvas.doc
-            && let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id)
-        {
-            n.props.insert("name".into(), serde_json::Value::String(txt));
-        }
-    }
-
-    pub fn canvas_commit_group_edit(&mut self) {
-        let Some((id, ed, before)) = self.canvas.editing_group.take() else { return };
-        let next = if ed.text.trim().is_empty() { "Group".to_string() } else { ed.text.trim().to_string() };
-        let changed = before
-            .nodes
-            .iter()
-            .find(|n| n.id == id)
-            .and_then(|n| n.prop_str("name"))
-            .unwrap_or("Group")
-            != next;
-        if let Some(doc) = &mut self.canvas.doc
-            && let Some(n) = doc.nodes.iter_mut().find(|n| n.id == id)
-        {
-            n.props.insert("name".into(), serde_json::Value::String(next));
-        }
-        if changed {
-            self.push_canvas_undo(before);
-            self.save_active_canvas();
-        }
     }
 
     /// Selection bar `"Line up"`: aligns 2+ selected cards cleanly in a horizontal row.
@@ -5815,34 +5799,9 @@ impl App {
         parsed
     }
 
-    /// S12: Toggles `props.folded` on a `type: "group"` node (folds/unfolds members as a unit).
-    pub fn canvas_toggle_group_fold(&mut self, id: &str) {
-        let Some(before) = self.canvas.doc.clone() else { return };
-        if let Some(doc) = &mut self.canvas.doc
-            && let Some(g) = doc.nodes.iter_mut().find(|n| n.id == id && n.kind == "group")
-        {
-            let now_folded = g.prop_bool("folded") == Some(true);
-            if now_folded {
-                g.props.remove("folded");
-            } else {
-                g.props.insert("folded".into(), serde_json::Value::Bool(true));
-                self.canvas.group_scope.retain(|gid| gid != id);
-            }
-            self.push_canvas_undo(before);
-            self.save_active_canvas();
-        }
-    }
-
-    /// S12: Returns all node IDs hidden because an ancestor group has `props.folded: true`.
+    /// Groups have no collapsed/folded card UI, so legacy `props.folded` never hides members.
     pub fn canvas_folded_member_ids(&self) -> HashSet<String> {
-        let mut hidden = HashSet::new();
-        let Some(doc) = &self.canvas.doc else { return hidden };
-        for n in &doc.nodes {
-            if n.kind == "group" && n.prop_bool("folded") == Some(true) {
-                hidden.extend(group_descendants(doc, &n.id));
-            }
-        }
-        hidden
+        HashSet::new()
     }
 
     /// S12: Copies selected cards/groups (including all recursive group members and internal edges).
@@ -6048,7 +6007,7 @@ impl App {
                         false
                     }
                 }
-                "group" => n.prop_str("name").unwrap_or("").to_lowercase().contains(&q),
+                "group" => false,
                 "link" => {
                     n.prop_str("url").unwrap_or("").to_lowercase().contains(&q)
                         || node_text(n).to_lowercase().contains(&q)
@@ -6394,13 +6353,14 @@ impl App {
     /// Fits and centers the bounding box of all currently selected canvas objects.
     fn canvas_fit_selection_centered(&mut self, tx: &mut Tx) {
         let bounds = self.canvas.doc.as_ref().and_then(|doc| {
+            let group_members = selected_member_ids(doc, &self.canvas.selected);
             let mut x0 = f64::INFINITY;
             let mut y0 = f64::INFINITY;
             let mut x1 = f64::NEG_INFINITY;
             let mut y1 = f64::NEG_INFINITY;
             let mut any = false;
             for n in &doc.nodes {
-                if self.canvas.is_selected(&n.id) {
+                if n.kind != "group" && (self.canvas.is_selected(&n.id) || group_members.contains(&n.id)) {
                     x0 = x0.min(n.x);
                     y0 = y0.min(n.y);
                     x1 = x1.max(n.x + n.width);
@@ -6423,33 +6383,56 @@ impl App {
         if doc.nodes.is_empty() {
             return;
         }
-        let folded_hidden = self.canvas_folded_member_ids();
-        let navigable = |n: &&CanvasNode| -> bool {
-            if folded_hidden.contains(&n.id) {
-                return false;
-            }
-            if !in_group_scope(doc, &n.id, &self.canvas.group_scope) {
-                return false;
+        let mut seen = HashSet::new();
+        let mut candidates: Vec<(String, [f64; 4])> = Vec::new();
+        for n in &doc.nodes {
+            if n.kind == "group" || !in_group_scope(doc, &n.id, &self.canvas.group_scope) {
+                continue;
             }
             let is_drawing = matches!(n.kind.as_str(), "shape" | "ink")
                 || (n.kind == "text" && n.prop_bool("sticky") == Some(true));
-            !(is_drawing && !self.canvas.show.shapes_stickies)
-        };
+            if is_drawing && !self.canvas.show.shapes_stickies {
+                continue;
+            }
+            let eff = enclosing_group_outside_scope(doc, &n.id, &self.canvas.group_scope)
+                .unwrap_or_else(|| n.id.clone());
+            if !seen.insert(eff.clone()) {
+                continue;
+            }
+            let rect = if eff == n.id {
+                [n.x, n.y, n.width, n.height]
+            } else {
+                let members = group_descendants(doc, &eff);
+                let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+                for m in doc.nodes.iter().filter(|m| m.kind != "group" && members.contains(&m.id)) {
+                    x0 = x0.min(m.x);
+                    y0 = y0.min(m.y);
+                    x1 = x1.max(m.x + m.width);
+                    y1 = y1.max(m.y + m.height);
+                }
+                if x0.is_finite() {
+                    [x0, y0, (x1 - x0).max(1.0), (y1 - y0).max(1.0)]
+                } else {
+                    [n.x, n.y, n.width, n.height]
+                }
+            };
+            candidates.push((eff, rect));
+        }
         let cur = self
             .canvas
             .selected
             .last()
-            .and_then(|id| doc.nodes.iter().find(|n| &n.id == id));
-        let next_rect: Option<(String, [f64; 4])> = if let Some(cur) = cur {
-            let cx = (cur.x + cur.width * 0.5) as f32;
-            let cy = (cur.y + cur.height * 0.5) as f32;
-            let mut best: Option<(f32, &CanvasNode)> = None;
-            for n in doc.nodes.iter().filter(navigable) {
-                if n.id == cur.id {
+            .and_then(|id| candidates.iter().find(|(cid, _)| cid == id));
+        let next_rect: Option<(String, [f64; 4])> = if let Some((cur_id, cr)) = cur {
+            let cx = (cr[0] + cr[2] * 0.5) as f32;
+            let cy = (cr[1] + cr[3] * 0.5) as f32;
+            let mut best: Option<(f32, &(String, [f64; 4]))> = None;
+            for cand in &candidates {
+                if &cand.0 == cur_id {
                     continue;
                 }
-                let nx = (n.x + n.width * 0.5) as f32;
-                let ny = (n.y + n.height * 0.5) as f32;
+                let nx = (cand.1[0] + cand.1[2] * 0.5) as f32;
+                let ny = (cand.1[1] + cand.1[3] * 0.5) as f32;
                 let vx = nx - cx;
                 let vy = ny - cy;
                 let forward = vx * dx + vy * dy;
@@ -6459,23 +6442,22 @@ impl App {
                 let perp = (vx * dy - vy * dx).abs();
                 let score = forward + perp * 2.2;
                 if best.is_none_or(|b| score < b.0) {
-                    best = Some((score, n));
+                    best = Some((score, cand));
                 }
             }
-            best.map(|(_, n)| (n.id.clone(), [n.x, n.y, n.width, n.height]))
+            best.map(|(_, c)| c.clone())
         } else {
             let vc = self.canvas_view_center_world();
-            doc.nodes
+            candidates
                 .iter()
-                .filter(navigable)
                 .min_by(|a, b| {
-                    let da = ((a.x + a.width * 0.5) as f32 - vc[0])
-                        .hypot((a.y + a.height * 0.5) as f32 - vc[1]);
-                    let db = ((b.x + b.width * 0.5) as f32 - vc[0])
-                        .hypot((b.y + b.height * 0.5) as f32 - vc[1]);
+                    let da = ((a.1[0] + a.1[2] * 0.5) as f32 - vc[0])
+                        .hypot((a.1[1] + a.1[3] * 0.5) as f32 - vc[1]);
+                    let db = ((b.1[0] + b.1[2] * 0.5) as f32 - vc[0])
+                        .hypot((b.1[1] + b.1[3] * 0.5) as f32 - vc[1]);
                     da.total_cmp(&db)
                 })
-                .map(|n| (n.id.clone(), [n.x, n.y, n.width, n.height]))
+                .cloned()
         };
         if let Some((id, rect)) = next_rect {
             if extend {
@@ -6552,11 +6534,6 @@ impl App {
         }
         if self.canvas.editing_edge.is_some() {
             self.canvas_commit_edge_edit();
-            self.keys_to_note(tx);
-            return true;
-        }
-        if self.canvas.editing_group.is_some() {
-            self.canvas_commit_group_edit();
             self.keys_to_note(tx);
             return true;
         }
@@ -6725,7 +6702,18 @@ impl App {
                 || matches!(&ev.key, Key::Text(t) if t.eq_ignore_ascii_case("a"));
             if is_a && !m.shift && self.canvas.stepped_in.is_none() && self.canvas.peek.is_none() {
                 if let Some(doc) = &self.canvas.doc {
-                    self.canvas.selected = doc.nodes.iter().map(|n| n.id.clone()).collect();
+                    let mut all = Vec::new();
+                    for n in &doc.nodes {
+                        if n.kind == "group" || !in_group_scope(doc, &n.id, &self.canvas.group_scope) {
+                            continue;
+                        }
+                        let eff = enclosing_group_outside_scope(doc, &n.id, &self.canvas.group_scope)
+                            .unwrap_or_else(|| n.id.clone());
+                        if !all.contains(&eff) {
+                            all.push(eff);
+                        }
+                    }
+                    self.canvas.selected = all;
                 }
                 return true;
             }
@@ -7001,10 +6989,16 @@ impl App {
     }
 
     pub fn canvas_open_card_menu(&mut self, id: &str, at: (f32, f32), tx: &mut Tx) {
-        if !self.canvas.is_selected(id) {
-            self.canvas.selected = vec![id.to_string()];
+        let effective = self
+            .canvas
+            .doc
+            .as_ref()
+            .and_then(|d| enclosing_group_outside_scope(d, id, &self.canvas.group_scope))
+            .unwrap_or_else(|| id.to_string());
+        if !self.canvas.is_selected(&effective) {
+            self.canvas.selected = vec![effective.clone()];
         }
-        self.open_menu(MenuOf::CanvasCard(id.to_string()), at, tx);
+        self.open_menu(MenuOf::CanvasCard(effective), at, tx);
     }
 
     pub fn canvas_open_empty_menu(&mut self, at: (f32, f32), tx: &mut Tx) {
@@ -7012,7 +7006,6 @@ impl App {
         if let Some(eid) = self.canvas_hit_edge_at_world(w) {
             self.canvas_commit_text_edit();
             self.canvas_commit_edge_edit();
-            self.canvas_commit_group_edit();
             self.canvas.selected.clear();
             self.canvas.selected_edge = Some(eid.clone());
             self.open_menu(MenuOf::CanvasEdge(eid), at, tx);
@@ -8742,11 +8735,12 @@ impl App {
             return;
         }
         let Some(before) = self.canvas.doc.clone() else { return };
-        let sel = self.canvas.selected.clone();
+        let mut targets: HashSet<String> = self.canvas.selected.iter().cloned().collect();
+        targets.extend(selected_member_ids(&before, &self.canvas.selected));
         let mut changed = false;
         if let Some(doc) = &mut self.canvas.doc {
             for n in &mut doc.nodes {
-                if sel.iter().any(|id| id == &n.id) && CanvasNodeStyle::is_formattable(n) && mutate(n) {
+                if targets.contains(&n.id) && CanvasNodeStyle::is_formattable(n) && mutate(n) {
                     changed = true;
                 }
             }

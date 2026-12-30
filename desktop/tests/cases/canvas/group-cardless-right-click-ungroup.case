@@ -1,0 +1,29 @@
+Cardless nested groups ignore legacy folded/name props, show Ungroup with shortcut in right-click menu, ungroup one level at a time keeping shapes in place and selected, and support undo.
+note: Note.md
+state: {"left_open": true}
+at: 3.8
+events: tap:canvas:Canvases|Nested.canvas@0.2 rtap:canvas-card:sh1@0.7 tap:canvas-menu-ungroup@1.05 rtap:canvas-card:sh1@1.45 tap:canvas-menu-ungroup@1.8 key:z+cmd@2.2 rtap:canvas-card:sh1@2.6 tap:canvas-menu-ungroup@2.95
+expect: rect:canvas-card:g_outer: None
+expect: rect:canvas-card:g_inner: None
+expect: rect:canvas-group-name:g_outer: None
+expect: rect:canvas-group-fold:g_outer: None
+expect: rect:canvas-card:sh1: present
+expect: rect:canvas-card:sh2: present
+expect: rect:canvas-card:sh3: present
+expect: rect:canvas-selection-bar: present
+--- before
+# Note
+--- file Canvases/Nested.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"g_outer","type":"group","x":10,"y":30,"width":740,"height":240,"props":{"name":"Legacy","folded":true,"members":["g_inner","sh3"]}},
+  {"id":"g_inner","type":"group","x":20,"y":50,"width":480,"height":180,"props":{"name":"Inner","members":["sh1","sh2"]}},
+  {"id":"sh1","type":"shape","x":40,"y":80,"width":200,"height":130,"props":{"shape":"rect","text":"Question?","fillStyle":"hachure","color":"lavender"}},
+  {"id":"sh2","type":"shape","x":280,"y":80,"width":200,"height":130,"props":{"shape":"rect","text":"Answer","fillStyle":"hachure","color":"sky"}},
+  {"id":"sh3","type":"shape","x":540,"y":80,"width":180,"height":130,"props":{"shape":"rect","text":"Extra","fillStyle":"hachure","color":"sage"}}
+ ],
+ "edges": []
+}
+--- after
+# Note

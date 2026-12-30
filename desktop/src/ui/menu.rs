@@ -326,41 +326,24 @@ fn canvas_card_menu(v: V, id: &str) -> Vec<Entry> {
             }));
         }
         "group" => {
-            let id_in = id.to_string();
-            let id_fold = id.to_string();
-            let id_ren = id.to_string();
             let id_ung = id.to_string();
-            let folded = node.prop_bool("folded") == Some(true);
+            let id_in = id.to_string();
+            entries.push(entry(Item {
+                key: Some("canvas-menu-ungroup"),
+                keys: Some(keymap::label_of("Ctrl+Shift+G")),
+                ..item(&icons::CLOSE, "Ungroup", Box::new(move |s, tx| {
+                    if !s.canvas.is_selected(&id_ung) {
+                        s.canvas.selected = vec![id_ung.clone()];
+                    }
+                    s.canvas_ungroup_selected(tx);
+                }))
+            }));
             entries.push(entry(Item {
                 key: Some("canvas-menu-group-enter"),
                 keys: Some(keymap::label_of("Enter")),
                 ..item(&icons::FOLDER_OPEN, "Step inside group", Box::new(move |s, tx| {
                     s.canvas.selected = vec![id_in.clone()];
                     s.canvas_step_in(tx);
-                }))
-            }));
-            entries.push(entry(Item {
-                key: Some("canvas-menu-group-fold"),
-                ..item(
-                    if folded { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT },
-                    if folded { "Unfold group" } else { "Fold group" },
-                    Box::new(move |s, _| {
-                        s.canvas_toggle_group_fold(&id_fold);
-                    }),
-                )
-            }));
-            entries.push(entry(Item {
-                key: Some("canvas-menu-group-rename"),
-                ..item(&icons::PENCIL, "Rename group", Box::new(move |s, tx| {
-                    s.canvas_start_group_edit(&id_ren, tx);
-                }))
-            }));
-            entries.push(entry(Item {
-                key: Some("canvas-menu-ungroup"),
-                keys: Some(keymap::label_of("Ctrl+Shift+G")),
-                ..item(&icons::CLOSE, "Ungroup", Box::new(move |s, tx| {
-                    s.canvas.selected = vec![id_ung.clone()];
-                    s.canvas_ungroup_selected(tx);
                 }))
             }));
         }

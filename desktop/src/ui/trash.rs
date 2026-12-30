@@ -422,13 +422,12 @@ fn tile(
                 let scale_f = ((inner_w - pad * 2.0) / span_w).min((inner_h - pad * 2.0) / span_h);
                 let ox = (inner_w - span_w * scale_f) * 0.5 - min_x * scale_f;
                 let oy = (inner_h - span_h * scale_f) * 0.5 - min_y * scale_f;
-                for sn in rects {
+                for sn in rects.iter().filter(|sn| !sn.is_group) {
                     let x = ox + sn.rect[0] * scale_f;
                     let y = oy + sn.rect[1] * scale_f;
                     let w = (sn.rect[2] * scale_f).max(4.0);
                     let h = (sn.rect[3] * scale_f).max(4.0);
-                    let col = if sn.is_group { p.ink.alpha(0.08) } else { p.bg };
-                    sh = sh.rounded_rect([x, y, w, h], 2.0, col);
+                    sh = sh.rounded_rect([x, y, w, h], 2.0, p.bg);
                 }
                 rune::canvas(sh).size(inner_w, inner_h).inert()
             };

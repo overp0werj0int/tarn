@@ -17,7 +17,7 @@ use super::components::{
 };
 use super::icons::{
     ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ARROW_CURVED, ARROW_ELBOW, ARROW_SHARP, CANVAS,
-    CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CIRCLE, CLOSE, CODE, COPY, CURSOR, DIAMOND,
+    CHEVRON_DOWN, CHEVRON_UP, CIRCLE, CLOSE, CODE, COPY, CURSOR, DIAMOND,
     DOTS_THREE, DRAW_TO_SHAPE, EDGE_ROUND, EDGE_SHARP, EXTERNAL, FILE_PLUS, FILE_TEXT,
     FILL_CROSSHATCH, FILL_HACHURE, FILL_SOLID, FIT, FOLDER, FONT, FONT_SERIF, FRAME_OFF, FRAME_ON,
     HAND, HEAD_ARROW, HEAD_BAR, HEAD_DOT, HEAD_NONE, LAYER_BACK, LAYER_BACKWARD, LAYER_FORWARD,
@@ -154,15 +154,10 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
         .live_scale(&s.canvas.live_zoom);
 
     let folded_hidden = s.canvas_folded_member_ids();
+    let empty_sel = std::collections::HashSet::new();
     let node_map: std::collections::HashMap<&str, &CanvasNode> =
         doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let base_hash = canvas_base_visual_hash(v);
-    for node in doc.nodes.iter().filter(|n| n.kind == "group") {
-        if folded_hidden.contains(&node.id) {
-            continue;
-        }
-        world = world.child(group_el(v, node, doc));
-    }
     let path_order = s.canvas_path_order();
     for node in doc.nodes.iter().filter(|n| n.kind != "group") {
         if folded_hidden.contains(&node.id) {
@@ -174,7 +169,7 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash, &empty_sel));
     }
     let (lines_el, edge_labels) = build_edges_layer(v, doc, &folded_hidden, &node_map, base_hash, "canvas-export-lines");
     world = world.child(lines_el);
@@ -244,29 +239,14 @@ pub(super) fn view(v: V) -> El {
         world = world.instant_changes();
     }
 
-    // 1. Groups (behind cards); S12: folded groups hide their members.
+    // Groups render no separate card; selecting a group outlines its member shapes directly.
     let folded_hidden = s.canvas_folded_member_ids();
+    let selected_group_members = crate::canvas_app::selected_member_ids(doc, &s.canvas.selected);
     let node_map: std::collections::HashMap<&str, &CanvasNode> =
         doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let base_hash = canvas_base_visual_hash(v);
-    for node in doc.nodes.iter().filter(|n| n.kind == "group") {
-        if folded_hidden.contains(&node.id) {
-            continue;
-        }
-        let nx0 = node.x as f32;
-        let ny0 = node.y as f32;
-        let folded = node.prop_bool("folded") == Some(true);
-        let nw = (node.width as f32).max(40.0);
-        let nh = if folded { 36.0 } else { (node.height as f32).max(40.0) };
-        if let Some([vx0, vy0, vx1, vy1]) = cull_rect
-            && (nx0 + nw < vx0 || nx0 > vx1 || ny0 + nh < vy0 || ny0 > vy1)
-        {
-            continue;
-        }
-        world = world.child(group_el(v, node, doc));
-    }
 
-    // 2. Non-group cards (respecting `Show -> Shapes and stickies`, folded groups, and Stage 8 path numbering).
+    // Non-group cards (respecting `Show -> Shapes and stickies` and Stage 8 path numbering).
     let path_order = s.canvas_path_order();
     for node in doc.nodes.iter().filter(|n| n.kind != "group") {
         if folded_hidden.contains(&node.id) {
@@ -287,7 +267,7 @@ pub(super) fn view(v: V) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash, &selected_group_members));
     }
 
     // 2b. Live freehand pen stroke preview while dragging with Pen (`P`) tool.
@@ -769,14 +749,15 @@ pub(super) fn view(v: V) -> El {
     let stack_zoom_hud = sw < tb_w + 196.0;
 
     // Floating Overview minimap (bottom-left; stacks cleanly above the bottom bar on narrow windows).
-    if s.persist.canvas_minimap && !doc.nodes.is_empty() {
+    if s.persist.canvas_minimap && doc.nodes.iter().any(|n| n.kind != "group") {
         let items: Vec<OverviewItem> = doc
             .nodes
             .iter()
+            .filter(|n| n.kind != "group")
             .map(|n| OverviewItem {
                 rect: [n.x as f32, n.y as f32, n.width as f32, n.height as f32],
-                is_group: n.kind == "group",
-                selected: s.canvas.is_selected(&n.id),
+                is_group: false,
+                selected: s.canvas.is_selected(&n.id) || selected_group_members.contains(&n.id),
             })
             .collect();
         let ov_size = if narrow_bottom {
@@ -1312,142 +1293,7 @@ fn beside_pane(v: V, bv: &crate::canvas_app::CanvasSideView, bw: f32, sh: f32) -
         )
 }
 
-/// Renders a `type: "group"` frame behind its members (`Threads.dc.html`).
-fn group_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc) -> El {
-    let p = v.p;
-    let s = v.s;
-    let c = Roles::new(p);
-    let id = node.id.clone();
-    let nx = node.x as f32;
-    let ny = node.y as f32;
-    let folded = node.prop_bool("folded") == Some(true);
-    let nw = (node.width as f32).max(120.0);
-    let nh = if folded { 36.0 } else { (node.height as f32).max(80.0) };
-    let selected = s.canvas.is_selected(&id);
-    let active_scope = s.canvas.group_scope.last().map(String::as_str) == Some(id.as_str());
-    let in_scope = in_group_scope(doc, &id, &s.canvas.group_scope);
-    let style = CanvasNodeStyle::from_node_with_sketchy(node, s.settings().canvas_sketchy);
-    let base_fill = if style.fill_color == CanvasFillColor::Surface {
-        crate::roles::mix(p.bg, p.ink, if p.dark { 0.06 } else { 0.045 })
-    } else if style.fill_color == CanvasFillColor::Transparent {
-        Color::TRANSPARENT
-    } else {
-        canvas_fill_color(p, style.fill_color)
-    };
-    let fill = base_fill.alpha(if style.fill_color == CanvasFillColor::Transparent {
-        0.0
-    } else if active_scope || folded {
-        0.9
-    } else {
-        0.72
-    });
-    let border_col = if selected || active_scope {
-        c.accent
-    } else {
-        canvas_ink_color(p, style.text_color).unwrap_or(c.hairline)
-    };
-    let border_w = if selected || active_scope { 1.5 } else { 1.0 };
-    let group_radius = if style.edges == CanvasEdges::Sharp { 0.0 } else { radius::DIALOG };
-    let group_opacity = (if in_scope { 1.0 } else { 0.32 }) * (style.opacity as f32 / 100.0);
-
-    let g_name = node.prop_str("name").unwrap_or("Group");
-    let member_count = crate::canvas_app::group_descendants(doc, &id).len();
-    let header = if let Some((eid, ed, _)) = &s.canvas.editing_group
-        && eid == &id
-    {
-        text_input(ed, sans(scale::CONTROL, weight::SEMIBOLD))
-            .key(format!("canvas-group-edit:{id}"))
-            .single_line()
-            .w(180.0)
-            .color(c.strong)
-            .caret(c.accent, c.selection)
-            .on_edit(|s: &mut App| s.canvas_group_edit_mut())
-            .on_input_change(|s: &mut App, _| s.canvas_sync_group_edit())
-            .on_input_key(|s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
-                if crate::keys::esc_again(ev, tx) {
-                    return true;
-                }
-                if matches!(ev.key, Key::Enter | Key::Escape) && ev.mods == Mods::default() {
-                    s.canvas_commit_group_edit();
-                    s.keys_to_note(tx);
-                    return true;
-                }
-                false
-            })
-            .on_focus_change(|s: &mut App, focused, _| {
-                if !focused {
-                    s.canvas_commit_group_edit();
-                }
-            })
-    } else {
-        let id_ren = id.clone();
-        let id_np = id.clone();
-        let id_ndrag = id.clone();
-        let display = if folded {
-            format!("{g_name} · {member_count}")
-        } else {
-            g_name.to_string()
-        };
-        text(display)
-            .key(format!("canvas-group-name:{id}"))
-            .font(sans(scale::CONTROL, weight::SEMIBOLD))
-            .color(if active_scope { c.accent } else { c.dim })
-            .on_press(move |s: &mut App, tx: &mut Tx| s.canvas_card_press(&id_np, tx.mods().shift, tx))
-            .on_double_press(move |s: &mut App, tx: &mut Tx| s.canvas_start_group_edit(&id_ren, tx))
-            .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| s.canvas_card_drag(&id_ndrag, d, tx))
-    };
-
-    let id_fold = id.clone();
-    let fold_btn = IconButton::new(
-        p,
-        format!("canvas-group-fold:{id}"),
-        if folded { &CHEVRON_RIGHT } else { &CHEVRON_DOWN },
-        if folded { "Unfold group" } else { "Fold group" },
-    )
-    .size(IconButtonSize::Sm)
-    .on_press(move |s: &mut App, _| s.canvas_toggle_group_fold(&id_fold));
-
-    let id_press = id.clone();
-    let id_dbl = id.clone();
-    let id_drag = id.clone();
-    let id_menu = id.clone();
-
-    let mut frame = el()
-        .key(format!("canvas-card:{id}"))
-        .pin(Some(nx + WORLD_HALF), Some(ny + WORLD_HALF), None, None)
-        .size(nw, nh)
-        .radius(group_radius)
-        .fill(fill)
-        .border(border_w, border_col)
-        .border_layout()
-        .opacity(group_opacity)
-        .paint_order(if folded { 12 } else { 4 })
-        .on_secondary_press(move |s: &mut App, at, tx: &mut Tx| {
-            s.canvas_open_card_menu(&id_menu, (at.x, at.y), tx);
-        })
-        .child(
-            row()
-                .pin(Some(space::PX_8), Some(space::PX_6), Some(space::PX_12), None)
-                .gap(space::PX_4)
-                .center_y()
-                .child(fold_btn)
-                .child(header),
-        );
-
-    if !active_scope {
-        frame = frame
-            .on_press(move |s: &mut App, tx: &mut Tx| s.canvas_card_press(&id_press, tx.mods().shift, tx))
-            .on_double_press(move |s: &mut App, tx: &mut Tx| s.canvas_card_double_press(&id_dbl, tx))
-            .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| s.canvas_card_drag(&id_drag, d, tx));
-    }
-
-    if selected && s.canvas.selected.len() == 1 && !active_scope {
-        frame = attach_connection_dots(frame, p, &id, nw, nh, false);
-    }
-    frame
-}
-
-/// Attaches the four `ConnectionDot` handles (N/E/S/W) around a selected card or group.
+/// Attaches the four `ConnectionDot` handles (N/E/S/W) around a selected card.
 fn attach_connection_dots(mut host: El, p: &crate::theme::Pal, id: &str, nw: f32, nh: f32, active: bool) -> El {
     let half = 6.0;
     let ports = [
@@ -2514,7 +2360,15 @@ fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
 
 /// Renders one card on the canvas world plane (live note, text card, image, shape, ink, scene,
 /// link, nested canvas, pile, or missing note).
-fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num: Option<usize>, base_hash: u64) -> El {
+fn card_el(
+    v: V,
+    node: &CanvasNode,
+    doc: &canvas::CanvasDoc,
+    zoom: f32,
+    step_num: Option<usize>,
+    base_hash: u64,
+    selected_group_members: &std::collections::HashSet<String>,
+) -> El {
     let p = v.p;
     let s = v.s;
     let c = Roles::new(p);
@@ -2528,8 +2382,9 @@ fn card_el(v: V, node: &CanvasNode, doc: &canvas::CanvasDoc, zoom: f32, step_num
     let is_compact_card = matches!(node.kind.as_str(), "shape" | "ink" | "text");
     let nw = (node.width as f32).max(if is_compact_card { 28.0 } else { 60.0 });
     let nh = (node.height as f32).max(if is_compact_card { 28.0 } else { 48.0 });
-    let selected = s.canvas.is_selected(&id);
-    let single_sel = selected && s.canvas.selected.len() == 1;
+    let directly_selected = s.canvas.is_selected(&id);
+    let selected = directly_selected || selected_group_members.contains(&id);
+    let single_sel = directly_selected && s.canvas.selected.len() == 1;
     let stepped_in = s.canvas.stepped_in.as_deref() == Some(id.as_str());
     let editing_this = s.canvas.editing_text.as_ref().is_some_and(|(eid, _, _)| eid == &id)
         || s.canvas.lifted_edit_session.as_ref().is_some_and(|sess| sess.card_id == id);
@@ -4262,10 +4117,11 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
             _ => None,
         };
     } else {
-        let formattable: Vec<&CanvasNode> = selected_nodes
+        let group_members = crate::canvas_app::selected_member_ids(doc, &s.canvas.selected);
+        let formattable: Vec<&CanvasNode> = doc
+            .nodes
             .iter()
-            .copied()
-            .filter(|n| CanvasNodeStyle::is_formattable(n))
+            .filter(|n| (s.canvas.is_selected(&n.id) || group_members.contains(&n.id)) && CanvasNodeStyle::is_formattable(n))
             .collect();
 
         if selected_nodes.len() == 1
@@ -4516,7 +4372,8 @@ fn format_minibar(v: V, doc: &canvas::CanvasDoc, _stage_w: f32, stage_h: f32) ->
                     s.canvas.format_sub = None;
                     s.canvas_group_selected(tx);
                 }));
-            } else if selected_nodes.len() == 1 && selected_nodes[0].kind == "group" {
+            }
+            if selected_nodes.iter().any(|n| n.kind == "group") {
                 has_action = true;
                 actions = actions.child(fmt_action_btn(p, "canvas-fmt-ungroup", "Ungroup", |s, tx| {
                     s.canvas.format_sub = None;
@@ -4788,12 +4645,14 @@ pub(super) fn nested_canvas_miniature(
 
     if let Some(rects) = s.canvas_nested_mini(rel) {
         let mut sh = Shape::new();
-        if !rects.is_empty() {
+        let visible_rects: Vec<&crate::canvas_app::NestedMiniRect> =
+            rects.iter().filter(|sn| !sn.is_group).collect();
+        if !visible_rects.is_empty() {
             let mut min_x = f32::MAX;
             let mut min_y = f32::MAX;
             let mut max_x = f32::MIN;
             let mut max_y = f32::MIN;
-            for sn in &rects {
+            for sn in &visible_rects {
                 min_x = min_x.min(sn.rect[0]);
                 min_y = min_y.min(sn.rect[1]);
                 max_x = max_x.max(sn.rect[0] + sn.rect[2]);
@@ -4805,14 +4664,12 @@ pub(super) fn nested_canvas_miniature(
             let scale_f = ((preview_w - pad * 2.0) / span_w).min((preview_h - pad * 2.0) / span_h);
             let ox = (preview_w - span_w * scale_f) * 0.5 - min_x * scale_f;
             let oy = (preview_h - span_h * scale_f) * 0.5 - min_y * scale_f;
-            for sn in &rects {
+            for sn in &visible_rects {
                 let x = ox + sn.rect[0] * scale_f;
                 let y = oy + sn.rect[1] * scale_f;
                 let w = (sn.rect[2] * scale_f).max(4.0);
                 let h = (sn.rect[3] * scale_f).max(4.0);
-                let col = if sn.is_group {
-                    p.ink.alpha(0.08)
-                } else if let Some(sc) = &sn.sticky_color {
+                let col = if let Some(sc) = &sn.sticky_color {
                     sticky_tint(p, sc)
                 } else {
                     p.bg

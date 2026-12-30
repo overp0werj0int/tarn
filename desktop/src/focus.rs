@@ -200,7 +200,6 @@ pub fn field(key: &str) -> bool {
     FIELDS.contains(&base)
         || key.starts_with("canvas-text-edit:")
         || key.starts_with("canvas-edge-edit:")
-        || key.starts_with("canvas-group-edit:")
         || (base == "editor" && base != key)
         || base.starts_with("wysiwym-edit:")
 }

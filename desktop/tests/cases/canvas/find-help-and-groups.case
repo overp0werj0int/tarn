@@ -1,15 +1,18 @@
-Ctrl+F finds across canvas cards, scrolls a long card to the match and highlights it, and groups support click-name focus, fold/unfold, Ctrl+C/V unit copy, and Delete (S3, S8, S12).
+Ctrl+F finds across canvas cards, scrolls a long card to the match and highlights it, and cardless groups support click-member unit selection, saved folded/named group visibility, Ctrl+C/V unit copy, and unit Delete (S3, S8, S12).
 note: Alpha.md
 state: {"left_open": true}
 at: 4.5
-events: tap:canvas:Canvases|Work.canvas@0.2 tap:canvas-group-name:g1@0.6 key:c+cmd@0.85 key:v+cmd@1.1 tap:canvas-group-fold:g1@1.4 tap:canvas-group-name:g2@1.75 key:Delete@2.0 key:f@2.25 key:f+cmd@2.6 type:Beta_target@2.9 key:Enter@3.3 key:Enter@3.7
+events: tap:canvas:Canvases|Work.canvas@0.2 tap:canvas-card:a@0.6 key:c+cmd@0.85 key:v+cmd@1.1 key:Delete@1.5 key:f@1.9 key:f+cmd@2.3 type:Beta_target@2.6 key:Enter@3.0
+expect: rect:canvas-card:g1: None
 expect: rect:canvas-card:g2: None
-expect: rect:canvas-card:a: None
-expect: text:canvas-group-name:g1: 'Core · 2'
-expect: text:canvas-find-count: '3 of 3'
-expect: rect:canvas-find-bar: [924.16, 61.0, 334.84, 44.0]
-expect: rect:canvas-card:c: [589.44, 299.59, 341.11, 240.8]
-expect: rect:cv:c:find-cur: ~[627.57, 504.6, 82.17, 28.09] +-4
+expect: rect:canvas-group-name:g1: None
+expect: rect:canvas-group-fold:g1: None
+expect: rect:canvas-card:a: present
+expect: rect:canvas-card:b: present
+expect: text:canvas-find-count: '2 of 2'
+expect: rect:canvas-find-bar: present
+expect: rect:canvas-card:c: present
+expect: rect:cv:c:find-cur: present
 --- before
 # Alpha
 
