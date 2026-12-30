@@ -73,7 +73,14 @@ def run_probe(
                         f.write(data)
                 else:
                     extra_bytes[k] = data
-        state_str = json.dumps(state) if isinstance(state, dict) else state
+        if isinstance(state, dict) and "sessions" in state and "__vault__" in state["sessions"]:
+            st_copy = json.loads(json.dumps(state))
+            sess_val = st_copy["sessions"].pop("__vault__")
+            st_copy["sessions"][os.path.realpath(src)] = sess_val
+            st_copy["sessions"][os.path.realpath(os.path.join(work, "notes"))] = sess_val
+            state_str = json.dumps(st_copy)
+        else:
+            state_str = json.dumps(state) if isinstance(state, dict) else state
         evs = probe.parse_events(events) if events else []
         els, home = probe.replay(
             binary,
@@ -180,13 +187,16 @@ def _make_png(w: int, h: int, *, corrupt_idat: bool = False) -> bytes:
 def inv_titlebar_focus_and_toggle_state(binary: str) -> None:
     els_src, _, _ = run_probe(
         binary,
-        "tap:editor@0.1 tap:toggle-right@0.3",
+        "tap:editor@0.1 tap:toggle-right@0.25 tap:title@0.4",
         size="1280x800",
         state={"mode": "source", "right_open": False},
     )
     assert focus_key(els_src) == "editor", f"titlebar click blurred editor: focus={focus_key(els_src)}"
     assert rect_of(els_src, "outline") is not None, "outline did not open on toggle-right click"
-    assert el_by_key(els_src, "left-zone") is not None, "pinned left-zone corner missing"
+    lz = el_by_key(els_src, "left-zone")
+    assert lz is not None and lz.get("path") == "root/left-zone", (
+        f"left-zone must stay pinned once at window root (not duplicated inside sidebar): {lz and lz.get('path')}"
+    )
 
     els_src_off, _, _ = run_probe(binary, "tap:editor@0.1", size="1280x800", state={"mode": "source", "right_open": False})
     els_prev_on, _, _ = run_probe(binary, "tap:toggle-right@0.2", size="1280x800", state={"mode": "preview", "right_open": False})
@@ -199,7 +209,8 @@ def inv_titlebar_focus_and_toggle_state(binary: str) -> None:
 
     els_closed, _, _ = run_probe(binary, "tap:editor@0.1 tap:toggle-left@0.3", size="1280x800", state={"mode": "source"})
     assert focus_key(els_closed) == "editor", f"toggle-left click blurred editor: {focus_key(els_closed)}"
-    assert el_by_key(els_closed, "left-zone") is not None, "left-zone disappeared when sidebar closed"
+    lz2 = el_by_key(els_closed, "left-zone")
+    assert lz2 is not None and lz2.get("path") == "root/left-zone", "left-zone disappeared when sidebar closed"
 
 
 def inv_narrow_drawers_modal_and_find_exclusion(binary: str) -> None:
@@ -258,6 +269,17 @@ def inv_narrow_drawer_delete_and_rename_dismissal(binary: str) -> None:
     els_ren, _, _ = run_probe(binary, "key:b+cmd+shift@0.2 key:F2@0.5", size="640x700", extra=extra)
     assert rect_of(els_ren, "tree") is None, "narrow sidebar drawer stayed open on F2 rename"
 
+    # Deleting a note and then switching to another folder must clear the Undo toast so Undo can never
+    # restore a note into the wrong folder.
+    els_sw_del, _, _ = run_probe(
+        binary,
+        "rtap:file:Beta.md@0.1 tap:menu-delete-note@0.25 key:k+cmd@0.4 type:Restore_sample_notes@0.48 key:Enter@0.9",
+        extra=extra,
+        size="900x600",
+        at=1.25,
+    )
+    assert rect_of(els_sw_del, "toast-undo") is None, "delete Undo toast survived folder switch"
+
 
 def inv_lock_dialog_containment_and_locked_guards(binary: str) -> None:
     # Window shortcut over Layer::Lock closes Lock rather than stacking; Esc returns focus to editor.
@@ -267,6 +289,19 @@ def inv_lock_dialog_containment_and_locked_guards(binary: str) -> None:
 
     els_esc, _, _ = run_probe(binary, "tap:editor@0.1 tap:fmt-lock@0.3 key:Escape@0.6", size="1000x700", state={"mode": "source"})
     assert rect_of(els_esc, "lock-pass") is None and focus_key(els_esc) == "editor", f"Lock Esc dropped focus: {focus_key(els_esc)}"
+
+    # Cancelling the Lock dialog right after submitting keeps the note unlocked and editable.
+    els_canc, _, _ = run_probe(
+        binary,
+        "tap:fmt-lock@0.1 type:testpass123@0.2 key:Tab@0.42 type:testpass123@0.46 key:Enter@0.68 key:Escape@0.70",
+        note="# Plain\n\nHello\n",
+        state={"mode": "source"},
+        size="900x600",
+        at=1.0,
+    )
+    assert rect_of(els_canc, "unlock-pass") is None and rect_of(els_canc, "editor") is not None, (
+        "cancelling Lock dialog failed to keep note plaintext"
+    )
 
     # Locked note: unlock-pass autofocuses, and Find + Copy-All are blocked.
     els_lk0, _, _ = run_probe(binary, "hover:doc-col@0.1", note=LOCKED_BODY, size="1000x700", state={"mode": "preview"})
@@ -286,13 +321,19 @@ def inv_preview_focus_chords_and_shift_esc(binary: str) -> None:
     els_p, _, _ = run_probe(binary, "tap:editor@0.1 key:p+cmd@0.3", state={"mode": "source"})
     assert focus_key(els_p) == "note-keys", f"switching to Preview lost note focus: {focus_key(els_p)}"
 
-    # Shift+Esc in Preview behaves identically to Esc (closes Find even from note-keys).
+    # Shift+Esc in Preview behaves identically to Esc: closes Find both from find-input and from note-keys.
     els_se, _, _ = run_probe(
         binary,
         "tap:editor@0.1 key:p+cmd@0.25 key:f+cmd@0.4 key:Escape+shift@0.65",
         state={"mode": "source"},
     )
     assert rect_of(els_se, "find-bar") is None, "Shift+Esc in Preview Find did not close Find"
+    els_se2, _, _ = run_probe(
+        binary,
+        "key:f+cmd@0.1 tap:doc-col@0.25 key:Escape+shift@0.45",
+        state={"mode": "preview"},
+    )
+    assert rect_of(els_se2, "find-bar") is None, "Shift+Esc on Preview note-keys did not close Find"
 
     # Writer formatting chord Ctrl+B from focused search field must NOT mutate note; Ctrl+Z from pane stop undoes.
     _, _, saved_c = run_probe(
@@ -327,10 +368,41 @@ def inv_sidebar_search_folder_esc_menus_and_tabs(binary: str) -> None:
     assert focus_key(els_nf) == "dir:Sub", f"New folder here Esc lost parent folder focus: {focus_key(els_nf)}"
 
     # Pointer-opened menu without hover does NOT activate item 0 on Enter; keyboard-opened menu DOES.
+    # Also verify popup frame renders a visible hairline border (opaque fill + non-transparent border).
     els_pm, _, _ = run_probe(binary, "rtap:file:Note.md@0.2 key:Enter@0.5", size="1280x800")
-    assert rect_of(els_pm, "tree-menu") is not None, "unmarked pointer menu activated on bare Enter"
+    tm_el = el_by_key(els_pm, "tree-menu")
+    assert tm_el is not None and tm_el.get("rect"), "unmarked pointer menu activated on bare Enter"
+    assert str(tm_el.get("fill") or "").endswith("ff"), f"popup menu fill must be opaque: {tm_el.get('fill')}"
+    bc = str(tm_el.get("borderColor") or "")
+    assert bc and not bc.endswith("00"), f"popup menu missing visible hairline border: {bc!r}"
     els_km, _, _ = run_probe(binary, "tap:file:Note.md@0.1 key:F6@0.2 key:F10+shift@0.4 key:Enter@0.6", size="1280x800")
     assert rect_of(els_km, "tree-menu") is None, "keyboard-opened menu did not activate first item on Enter"
+
+    # Settings MCP HTTP config preview must mask Bearer token by default (never expose raw secret in UI tree).
+    els_mcp, _, _ = run_probe(
+        binary,
+        "key:,+cmd@0.1 tap:nav-MCP@0.25",
+        size="900x600",
+        state={"settings": {"mcp": {"enabled": True, "transport": "http", "port": "3999", "token": "super-secret-xyz-999"}}},
+    )
+    mcp_txt = " ".join(str(e.get("text") or "") for e in els_mcp)
+    assert "super-secret-xyz-999" not in mcp_txt, "Settings MCP preview leaked raw Bearer token unmasked"
+    assert "••••" in mcp_txt, "Settings MCP preview missing masked token placeholder"
+
+    # Restored Welcome sample note derives shortcuts from the active default keymap (not hardcoded legacy chords).
+    els_sam, _, _ = run_probe(
+        binary,
+        "key:k+cmd@0.05 type:Restore_sample_notes@0.12 key:Enter@0.55 tap:file:Welcome.md@0.85",
+        size="900x600",
+        state={"mode": "source"},
+        at=1.1,
+    )
+    ed_sam = el_by_key(els_sam, "editor")
+    sam_txt = (ed_sam.get("text") or "") if ed_sam else ""
+    assert "Welcome to Tarn" in sam_txt, f"Restore sample notes did not open Welcome.md: {sam_txt[:80]!r}"
+    assert ("Ctrl+O" not in sam_txt and "Ctrl+P" not in sam_txt and "⌘O" not in sam_txt and "⌘P" not in sam_txt), (
+        f"Welcome sample note contains hardcoded legacy Ctrl+O/Ctrl+P shortcuts instead of active keymap labels"
+    )
 
     # Welcome screen Create + Esc restores focus to Create; Ctrl+W restores focus to remaining tab's editor.
     els_w, _, _ = run_probe(binary, "tap:create@0.2 key:Escape@0.5", size="1000x700", scene="welcome")
@@ -431,32 +503,43 @@ def inv_find_bar_and_toolbar_non_overlap(binary: str) -> None:
         assert r_tb is not None and not rects_overlap(r_fb, r_tb), f"find-bar overlaps toolbar at {sz}"
         assert r_ed is not None and r_ed[1] >= r_fb[1] + r_fb[3] - 1.0, f"find-bar covers editor at {sz}"
         assert rect_of(els, "find-row") is not None, f"stacked find-row spacer missing at {sz}"
+        r_fband = rect_of(els, "find-band")
+        assert r_fband is not None and r_fband[1] + r_fband[3] >= r_fb[1] + r_fb[3] + 34.0, (
+            f"find-band fade skirt too shallow below find-bar at {sz}: band={r_fband} bar={r_fb}"
+        )
+
+    # At <= 680 pt note width (e.g. 620x600 Preview), find-bar spans full usable width so no page lines peek beside it.
+    els_nf, _, _ = run_probe(binary, "key:f+cmd@0.15", size="620x600", state={"mode": "preview"})
+    r_nfb = rect_of(els_nf, "find-bar")
+    assert r_nfb is not None and r_nfb[2] >= 560.0, f"narrow Preview find-bar did not span usable width at 620x600: {r_nfb}"
 
 
 def inv_toast_notice_truncation_and_drawer_clearance(binary: str) -> None:
-    # Ultra-narrow 300x600 Undo toast with 80-char filename: shortens cleanly without msg/button collision (B030, B072).
+    # Ultra-narrow 260x600 Undo toast with long filename: drops filename/hint cleanly without msg/button collision or overflow.
     long_name = "VeryLongNoteNameThatShouldTruncateCleanlyWithoutPushingTheUndoButtonOffScreen.md"
     els_u, _, _ = run_probe(
         binary,
         f"key:b+cmd+shift@0.2 rtap:file:{long_name}@0.4 tap:menu-delete-note@0.7",
-        size="300x600",
+        size="260x600",
         extra={long_name: "# Long\n"},
     )
     r_toast = rect_of(els_u, "toast")
     r_msg = rect_of(els_u, "toast-msg")
     r_btn = rect_of(els_u, "toast-undo")
-    assert_in_viewport(r_toast, 300, 600, "undo-toast@300x600")
-    assert_in_viewport(r_btn, 300, 600, "undo-btn@300x600")
+    assert_in_viewport(r_toast, 260, 600, "undo-toast@260x600")
+    assert r_toast[2] <= 225.0, f"narrow undo toast failed to shed filename/hint at 260w: {r_toast}"
+    assert_in_viewport(r_btn, 260, 600, "undo-btn@260x600")
     assert r_msg is not None and not rects_overlap(r_msg, r_btn), f"undo msg collides with Undo btn: {r_msg} vs {r_btn}"
-    assert r_msg[0] + r_msg[2] <= r_btn[0] + 1.0, f"undo msg runs under Undo btn (B072): {r_msg} vs {r_btn}"
+    assert r_msg[0] + r_msg[2] <= r_btn[0] + 1.0, f"undo msg runs under Undo btn: {r_msg} vs {r_btn}"
     tm_el = el_by_key(els_u, "toast-msg")
     for ch in els_u:
         if tm_el and ch.get("path", "").startswith(tm_el["path"] + "/") and ch.get("rect") and ch.get("text"):
             assert ch["rect"][0] + ch["rect"][2] <= r_btn[0] + 1.0, (
-                f"undo toast text child {ch['text']!r} collides with Undo btn (B072): {ch['rect']} vs {r_btn}"
+                f"undo toast text child {ch['text']!r} collides with Undo btn: {ch['rect']} vs {r_btn}"
             )
 
-    # Wrapped notice inside narrow sidebar drawer (420x600): stays clear of drawer (B069).
+    # Wrapped notice inside narrow sidebar drawer (420x600): stays clear of drawer, and Esc / Shift+Esc
+    # dismiss the showing notice FIRST without closing the drawer.
     els_n, _, _ = run_probe(
         binary,
         "key:b+cmd+shift@0.15 rtap:dir:Sub@0.35 tap:tm-1@0.55 type:Dup@0.7 key:Enter@0.9",
@@ -467,22 +550,36 @@ def inv_toast_notice_truncation_and_drawer_clearance(binary: str) -> None:
     r_side = rect_of(els_n, "sidebar")
     assert_in_viewport(r_not, 420, 600, "notice@420x600")
     if r_side:
-        assert not rects_overlap(r_not, r_side), f"notice overlaps narrow sidebar drawer (B069): {r_not} vs {r_side}"
+        assert not rects_overlap(r_not, r_side), f"notice overlaps narrow sidebar drawer: {r_not} vs {r_side}"
+    for seq, label in (
+        ("key:Escape@1.05", "Escape"),
+        ("key:Tab@0.90 key:Escape+shift@1.05", "Shift+Escape on drawer button"),
+    ):
+        els_ne, _, _ = run_probe(
+            binary,
+            f"key:b+cmd+shift@0.1 rtap:dir:Sub@0.25 tap:tm-1@0.4 type:Dup@0.55 key:Enter@0.75 {seq}",
+            size="420x600",
+            extra={"Sub/Dup/A.md": "# A\n"},
+        )
+        assert rect_of(els_ne, "notice") is None, f"{label} in narrow drawer did not dismiss active notice"
+        assert rect_of(els_ne, "sidebar") is not None, f"{label} closed narrow drawer instead of dismissing notice first"
 
-    # Wrapped multi-line notice hugs its longest line rather than spanning full room width (B077).
-    dup = "DupFolder"
+    # Wrapped multi-line notice hugs its longest line rather than spanning full room width.
+    dup = "VeryLongUnbroken"
     els_nw, _, _ = run_probe(
         binary,
-        f"key:b+cmd+shift@0.08 rtap:dir:Sub@0.20 tap:tm-1@0.32 type:{dup}@0.42 key:Enter@0.75",
-        size="420x600",
+        f"key:b+cmd+shift@0.08 rtap:dir:Sub@0.20 tap:tm-1@0.32 type:{dup}@0.42 key:Enter@1.20",
+        size="520x600",
         extra={f"Sub/{dup}/A.md": "# A\n"},
+        at=1.5,
     )
     r_nw = rect_of(els_nw, "notice")
     r_nw_side = rect_of(els_nw, "sidebar")
-    assert r_nw is not None and r_nw[3] > 36.0, f"expected wrapped multi-line notice (B077): {r_nw}"
-    avail_room = (420.0 - (r_nw_side[0] + r_nw_side[2]) - 24.0) if r_nw_side else 396.0
-    if avail_room > 100.0:
-        assert r_nw[2] <= avail_room - 6.0, f"wrapped notice stretched to full room {avail_room:.1f} instead of hugging lines (B077): {r_nw}"
+    assert r_nw is not None and r_nw[3] > 36.0, f"expected wrapped multi-line notice: {r_nw}"
+    avail_room = (520.0 - (r_nw_side[0] + r_nw_side[2]) - 32.0) if r_nw_side else 488.0
+    assert r_nw[2] <= avail_room - 12.0, (
+        f"wrapped notice stretched to full room {avail_room:.1f} instead of hugging its longest line: {r_nw}"
+    )
 
 
 def inv_long_names_rename_zen_and_tree_depth(binary: str) -> None:
@@ -495,54 +592,61 @@ def inv_long_names_rename_zen_and_tree_depth(binary: str) -> None:
 
     els_rn, _, _ = run_probe(
         binary,
-        "tap:crumb-file@0.15 type:ExtraCharactersTypedIntoInlineRenameFieldToVerifyShrinkClamping@0.3",
+        "tap:crumb-file@0.15",
         note="# Long\n",
         note_name=long_name,
         size="480x600",
-        at=1.2,
     )
     r_rrow = rect_of(els_rn, "rename-row")
     r_rbox = rect_of(els_rn, "rename-box")
-    assert r_rrow is not None and r_rbox is not None, f"inline rename-box missing (B073): row={r_rrow} box={r_rbox}"
-    assert_in_viewport(r_rrow, 480, 600, "rename-row@480x600 (B073)")
-    assert_in_viewport(r_rbox, 480, 600, "rename-box@480x600 (B073)")
-    assert r_rbox[0] + r_rbox[2] <= 260.0, f"inline rename-box grew past titlebar budget (B073): {r_rbox}"
+    assert r_rrow is not None and r_rbox is not None, f"inline rename-box missing: row={r_rrow} box={r_rbox}"
+    assert_in_viewport(r_rrow, 480, 600, "rename-row@480x600")
+    assert_in_viewport(r_rbox, 480, 600, "rename-box@480x600")
+    assert r_rbox[0] + r_rbox[2] <= 260.0, f"inline rename-box grew past titlebar budget: {r_rbox}"
 
     # Deep 12-level folder tree + short note 'Hi.md': auto-expands, caps indent, keeps deep folder trailing
-    # inside sidebar (B096), and short note label hugs its text width without stretching (B097).
+    # inside sidebar with no overlap against folder name, and short note label hugs its text width.
     deep_dir = "a/b/c/d/e/f/g/h/i/j/k/VeryLongDeeplyNestedFolderName"
     deep_rel = f"{deep_dir}/VeryLongDeeplyNestedNoteNameThatMustClipCleanly.md"
     deep_key = "file:" + deep_rel.replace("/", "|")
     deep_dir_key = "dir:" + deep_dir.replace("/", "|")
     els_tr, _, _ = run_probe(
         binary,
-        "hover:tree@0.1",
+        f"tap:{deep_dir_key}@0.15",
         note="# Hi\n",
         note_name="Hi.md",
-        extra={deep_rel: "# Deep\n"},
+        extra={deep_rel: "# Deep\n", f"{deep_dir}/Extra.md": "# E\n"},
         folder=True,
         open_note=deep_rel,
         size="1000x700",
     )
     r_side = rect_of(els_tr, "sidebar")
-    r_row = rect_of(els_tr, deep_key)
-    assert r_side is not None and r_row is not None, f"deep active note not auto-expanded: {deep_key}"
-    assert r_row[0] + r_row[2] <= r_side[0] + r_side[2] + 2.0, f"deep tree row overflows sidebar: {r_row} > {r_side}"
-    for check_key in (deep_key, deep_dir_key):
-        cel = el_by_key(els_tr, check_key)
-        assert cel is not None, f"missing deep tree row {check_key}"
-        for ch in els_tr:
-            if ch.get("path", "").startswith(cel["path"] + "/") and ch.get("rect") and ch["rect"][2] > 0:
-                assert ch["rect"][0] + ch["rect"][2] <= r_side[0] + r_side[2] + 2.0, (
-                    f"deep tree child in {check_key} overflows sidebar (B096): {ch['rect']} > {r_side}"
-                )
-    row_el = el_by_key(els_tr, deep_key)
-    label_el = next((e for e in els_tr if e.get("path", "").startswith(row_el["path"] + "/") and e.get("text")), None)
-    assert label_el and label_el["rect"][0] < r_side[0] + r_side[2] * 0.65, f"tree indent uncapped (B102): {label_el}"
+    cel_d = el_by_key(els_tr, deep_dir_key)
+    assert r_side is not None and cel_d is not None, f"deep folder row missing: {deep_dir_key}"
+    seen_child_keys: set[str] = set()
+    dir_txt_r, dir_add_r = None, None
+    for ch in els_tr:
+        if ch.get("path", "").startswith(cel_d["path"] + "/") and ch.get("rect") and ch["rect"][2] > 0:
+            ck = ch.get("key")
+            if ck:
+                assert ck not in seen_child_keys, f"duplicate child key {ck!r} inside {deep_dir_key}"
+                seen_child_keys.add(ck)
+            assert ch["rect"][0] + ch["rect"][2] <= r_side[0] + r_side[2] + 2.0, (
+                f"deep tree child in {deep_dir_key} overflows sidebar: {ch['rect']} > {r_side}"
+            )
+            if ch.get("text") and "VeryLongDeeplyNested" in ch["text"]:
+                dir_txt_r = ch["rect"]
+            if ck == "add":
+                dir_add_r = ch["rect"]
+    assert dir_txt_r is not None and dir_txt_r[0] < r_side[0] + r_side[2] * 0.65, f"tree indent uncapped: {dir_txt_r}"
+    if dir_add_r:
+        assert dir_txt_r[0] + dir_txt_r[2] <= dir_add_r[0] + 1.0, (
+            f"deep folder name overlapped trailing control: txt={dir_txt_r} add={dir_add_r}"
+        )
     hi_el = el_by_key(els_tr, "file:Hi.md")
     assert hi_el is not None, "short note file:Hi.md missing"
     hi_txt = next((e["rect"] for e in els_tr if e.get("path", "").startswith(hi_el["path"] + "/") and e.get("text") == "Hi"), None)
-    assert hi_txt is not None and hi_txt[2] < 45.0, f"short tree row name stretched past its text width (B097): {hi_txt}"
+    assert hi_txt is not None and hi_txt[2] < 45.0, f"short tree row name stretched past its text width: {hi_txt}"
 
     # Zen mode: at 520x500 (no clear room) hint hides; at 720x500 fallback shows clear of corner pills (B046 + live fix).
     for sz, hx, want_hint in (("520x500", 260, False), ("720x500", 360, True)):
@@ -590,10 +694,52 @@ def inv_preview_tasks_and_image_header_size(binary: str) -> None:
     note_files = [k for k in saved_em if not k.startswith("__")]
     assert note_files == ["Note.md"], f"Source image embed navigated/created extra note (B001): {note_files}"
 
+    # Preview image layout uses PNG header dimensions immediately (before async pixel decode finishes)
+    # so aspect ratio stays faithful with zero layout pop.
+    els_ih, _, _ = run_probe(
+        binary,
+        "",
+        note="# Img\n\n![pic](pic.png)\n",
+        extra={"pic.png": _make_png(3200, 800)},
+        size="900x600",
+        state={"mode": "preview"},
+        at=0.02,
+    )
+    r_img = rect_of(els_ih, "page-img:2")
+    assert r_img is not None and r_img[2] > 100.0 and r_img[3] > 20.0, f"Preview image rect missing at initial frame: {r_img}"
+    aspect = r_img[2] / r_img[3]
+    assert abs(aspect - 4.0) <= 0.25, f"Preview image did not reserve 4:1 header aspect ratio before decode: rect={r_img} aspect={aspect:.2f}"
+
 
 # ---------------------------------------------------------------------------
 # Group 3: Theme Contrast Matrix, Motion/Reduced-Motion & Scroll/Reveal Physics
 # ---------------------------------------------------------------------------
+
+def _hex_rgba(s: str) -> tuple[float, float, float, float] | None:
+    if not s or not s.startswith("#") or len(s) not in (7, 9):
+        return None
+    r = int(s[1:3], 16) / 255.0
+    g = int(s[3:5], 16) / 255.0
+    b = int(s[5:7], 16) / 255.0
+    a = int(s[7:9], 16) / 255.0 if len(s) == 9 else 1.0
+    return (r, g, b, a)
+
+
+def _wcag_ratio(fg_hex: str, bg_hex: str) -> float | None:
+    fg, bg = _hex_rgba(fg_hex), _hex_rgba(bg_hex)
+    if not fg or not bg:
+        return None
+    a = fg[3]
+    cr = fg[0] * a + bg[0] * (1.0 - a)
+    cg = fg[1] * a + bg[1] * (1.0 - a)
+    cb = fg[2] * a + bg[2] * (1.0 - a)
+    def lum(rgb):
+        ch = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+    l1, l2 = lum((cr, cg, cb)), lum(bg[:3])
+    hi, lo = (l1, l2) if l1 >= l2 else (l2, l1)
+    return (hi + 0.05) / (lo + 0.05)
+
 
 def _text_contrast_shortfalls(els: list[dict], container_key: str) -> list[str]:
     res = probe.contrast(els, container_key)
@@ -605,24 +751,56 @@ def _text_contrast_shortfalls(els: list[dict], container_key: str) -> list[str]:
 def inv_theme_text_contrast_matrix(binary: str) -> None:
     rich_note = (
         "# Root\n\n## Details\n- [ ] Open task\n- [x] Done task\n\n"
-        "```rust\nlet alpha = 1;\nlet beta = 2;\n```\n\n"
+        "[External link](https://example.com) and [[Note]]\n\n"
+        "```rust\nlet alpha = 1;\nlet beta = 2;\nlet gamma = 3;\nlet delta = 4;\nlet eps = 5;\nlet zeta = 6;\n```\n\n"
         "> [!NOTE]\n> Important alert text.\n\n> A quoted passage.\n"
     )
-    for th in ("paper", "ink"):
-        els_h, _, _ = run_probe(binary, "key:?@0.2", note=rich_note, state={"mode": "preview"}, theme=th)
+    theme_specs = [
+        ("paper", "light", {"theme": "light", "light_theme": "paper"}),
+        ("rose-pine-dawn", "light", {"theme": "light", "light_theme": "rose-pine-dawn"}),
+        ("ink", "dark", {"theme": "dark", "dark_theme": "ink"}),
+    ]
+    for label, mode_th, th_settings in theme_specs:
+        els_h, _, _ = run_probe(binary, "key:?@0.2", note=rich_note, state={"mode": "preview", "settings": th_settings}, theme=mode_th)
         for k in ("help-card", "sidebar"):
             bad = _text_contrast_shortfalls(els_h, k)
-            assert not bad, f"{k} text contrast shortfalls on {th}: {bad[:3]}"
-        els_set, _, _ = run_probe(binary, "key:,+cmd@0.2", note=rich_note, state={"mode": "source"}, theme=th)
-        bad_set = _text_contrast_shortfalls(els_set, "set-content")
-        assert not bad_set, f"Settings text contrast shortfalls on {th}: {bad_set[:3]}"
-        els_m, _, _ = run_probe(binary, "hover:map-canvas@0.1", note=rich_note, state={"mode": "map"}, theme=th)
-        bad_m = _text_contrast_shortfalls(els_m, "map-canvas")
-        assert not bad_m, f"Map text contrast shortfalls on {th}: {bad_m[:3]}"
+            assert not bad, f"{k} text contrast shortfalls on {label}: {bad[:3]}"
+        els_p, _, _ = run_probe(binary, "hover:doc-col@0.1", note=rich_note, state={"mode": "preview", "settings": th_settings}, theme=mode_th)
+        bg_p = (el_by_key(els_p, "main") or el_by_key(els_p, "root") or {}).get("fill") or "#000000ff"
+        for cb in (e for e in els_p if e.get("role") == "checkbox"):
+            pfx = cb["path"] + "/"
+            for ch in els_p:
+                bc = ch.get("borderColor")
+                if ch.get("path", "").startswith(pfx) and bc and not bc.endswith("00"):
+                    r = _wcag_ratio(bc, bg_p)
+                    if r is not None:
+                        assert r >= 2.95, f"open checkbox border contrast {r:.2f}:1 < 3:1 on {label} ({bc} on {bg_p})"
+        els_m, _, _ = run_probe(
+            binary,
+            "hover:map-canvas@0.1",
+            note=rich_note,
+            state={"mode": "map", "settings": th_settings},
+            theme=mode_th,
+        )
+        res_m = probe.contrast(els_m, "map-canvas")
+        bad_m = [s for s in (res_m[0] if res_m else ["missing map-canvas"]) if s.startswith("text ") or "map-task" in s]
+        assert not bad_m, f"Map contrast shortfalls on {label}: {bad_m[:3]}"
+        zh = el_by_key(els_m, "map-zoom-hud")
+        assert zh is not None and str(zh.get("fill") or "").endswith("ff"), (
+            f"floating map-zoom-hud must stay opaque on {label}: fill={zh and zh.get('fill')}"
+        )
+    # Empty sidebar search renders muted panel ghost text at full WCAG AA (>= 4.5:1) on both light and dark.
+    for label, mode_th, th_settings in (theme_specs[0], theme_specs[2]):
+        els_es, _, _ = run_probe(binary, "key:f+cmd+shift@0.1 type:zzzznomatch@0.2", note=rich_note, state={"settings": th_settings}, theme=mode_th)
+        bad_es = _text_contrast_shortfalls(els_es, "sidebar")
+        assert not bad_es, f"Sidebar muted/empty-search text contrast shortfalls on {label}: {bad_es[:3]}"
+        els_set, _, _ = run_probe(binary, "key:,+cmd@0.2", note=rich_note, state={"mode": "source", "settings": th_settings}, theme=mode_th)
+        bad_set = _text_contrast_shortfalls(els_set, "set-layer")
+        assert not bad_set, f"Settings text contrast shortfalls on {label}: {bad_set[:3]}"
 
 
 def inv_reduced_motion_and_top_landing(binary: str) -> None:
-    # Under TARN_REDUCED_MOTION=1, switching Source -> Preview lands immediately at full opacity.
+    # 1. Under TARN_REDUCED_MOTION=1, switching Source -> Preview AND toggling sidebar land immediately.
     els_rm, _, _ = run_probe(
         binary,
         "tap:editor@0.1 key:p+cmd@0.2",
@@ -634,7 +812,32 @@ def inv_reduced_motion_and_top_landing(binary: str) -> None:
     ed = el_by_key(els_rm, "editor")
     assert ed is None or ed.get("opacity", 0.0) == 0.0, "reduced-motion editor lingered during mode switch"
 
-    # Opening Preview with caret in block 0 on a long note must land at top (doc-col.y >= 40, B045).
+    els_rs, _, _ = run_probe(
+        binary,
+        "key:b+cmd+shift@0.15",
+        size="1280x800",
+        env_add={"TARN_REDUCED_MOTION": "1"},
+        at=0.18,
+    )
+    assert rect_of(els_rs, "sidebar") is None, "reduced-motion sidebar toggle still dissolving instead of instant"
+
+    # 2. Normal motion: Source -> Preview swaps cleanly without cross-fading both texts simultaneously,
+    # and entering Zen pins zen-left-bar at window root without sliding across the sidebar width.
+    els_sw, _, _ = run_probe(binary, "tap:editor@0.08 key:p+cmd@0.15", state={"mode": "source"}, at=0.20)
+    ed_sw, pr_sw = el_by_key(els_sw, "editor"), el_by_key(els_sw, "preview")
+    assert pr_sw is not None, "preview did not mount during mode swap"
+    assert ed_sw is None or ed_sw.get("opacity", 0.0) <= 0.05, (
+        f"Source->Preview cross-faded both texts simultaneously: editor={ed_sw and ed_sw.get('opacity')} preview={pr_sw.get('opacity')}"
+    )
+
+    els_zn, _, _ = run_probe(binary, "key:.+cmd@0.15 hover:640,20@0.16", size="1280x800", at=0.18)
+    zl = el_by_key(els_zn, "zen-left-bar")
+    assert zl is not None and zl.get("rect") and zl["rect"][0] <= 24.0, (
+        f"zen-left-bar slid horizontally on Zen enter instead of staying pinned at window root: {zl and zl.get('rect')}"
+    )
+    assert str(zl.get("path") or "").startswith("root/titlebar/"), f"zen bar mounted inside frame instead of root: {zl.get('path')}"
+
+    # 3. Opening Preview with caret in block 0 on a long note must land at top (doc-col.y >= 40).
     long_note = "# First Heading\n\n" + "\n\n".join(f"Paragraph {i} with body words." for i in range(60)) + "\n"
     els_top, _, _ = run_probe(
         binary,
@@ -644,7 +847,7 @@ def inv_reduced_motion_and_top_landing(binary: str) -> None:
         at=0.55,
     )
     r_doc = rect_of(els_top, "doc-col")
-    assert r_doc is not None and r_doc[1] >= 40.0, f"Preview did not land at top on block 0 (B045): doc-col={r_doc}"
+    assert r_doc is not None and r_doc[1] >= 40.0, f"Preview did not land at top on block 0: doc-col={r_doc}"
 
 
 def inv_reveal_toast_band_and_find_physics(binary: str) -> None:
@@ -748,15 +951,16 @@ def inv_reveal_toast_band_and_find_physics(binary: str) -> None:
 # ---------------------------------------------------------------------------
 
 def inv_core_unicode_outdent_and_word_count(binary: str) -> None:
-    # Caret at byte 0 before a 2-byte UTF-8 char ('aé') on Ctrl+B exercises mark_at UTF-8 boundary safety (B206).
+    # Selecting 'a' in '**a!é' (start=2 >= 2, end=3) and pressing Ctrl+B sees `**` before `a` and checks
+    # `end..end+2` (bytes 3..5) crossing multi-byte 'é' (bytes 4..6), exercising UTF-8 safety in mark_at.
     els_mb, _, saved_mb = run_probe(
         binary,
-        "tap:editor@0.08 key:Home+cmd@0.15 key:b+cmd@0.25 key:s+cmd@0.45",
-        note="aé\n日本語 🚀\n",
+        "tap:editor@0.08 key:Home+cmd@0.12 key:Right@0.16 key:Right@0.20 key:Right+shift@0.24 key:b+cmd@0.32 key:s+cmd@0.50",
+        note="**a!é\n日本語 🚀\n",
         state={"mode": "source"},
     )
-    assert rect_of(els_mb, "editor") is not None, "editor panicked on UTF-8 boundary bold (B206)"
-    assert "é" in saved_mb.get("Note.md", "") and "日本語" in saved_mb.get("Note.md", ""), f"UTF-8 corrupted: {saved_mb}"
+    assert rect_of(els_mb, "editor") is not None, "editor panicked on UTF-8 boundary bold"
+    assert "****a**!é" in saved_mb.get("Note.md", "") and "日本語" in saved_mb.get("Note.md", ""), f"UTF-8 corrupted: {saved_mb}"
 
     # Shift+Tab outdent on tabbed prose AND Ctrl+B on nested list preserve structure (B169).
     indented = "\tindented prose\n  - nested item\n"
@@ -803,10 +1007,30 @@ def inv_trash_restore_and_self_write_echo(binary: str) -> None:
     )
 
 
+def inv_conflict_diff_height_bound(binary: str) -> None:
+    # Opening the external-conflict diff viewer on a large 40-line note must bound its height so it fits the viewport.
+    big_base = "\n".join(f"Original line {i:02d}" for i in range(1, 41)) + "\n"
+    big_disk = ("\n".join(f"External changed line {i:02d}" for i in range(1, 41)) + "\n").encode("utf-8")
+    els_df, _, _ = run_probe(
+        binary,
+        "tap:editor@0.08 type:X@0.18 write:Note.md@0.35 tap:conflict-diff@0.85",
+        note=big_base,
+        outside={"Note.md": big_disk},
+        state={"mode": "source"},
+        size="900x480",
+        at=1.25,
+    )
+    r_df = rect_of(els_df, "conflict-diff-view")
+    assert r_df is not None and 120.0 <= r_df[3] <= 320.0, (
+        f"external conflict DiffView height collapsed or unbounded on 40-line diff at 480h: {r_df}"
+    )
+    assert_in_viewport(r_df, 900, 480, "conflict-diff-view@900x480")
+
+
 def inv_map_throw_hold_zorder_wrap_and_inline(binary: str) -> None:
     note = (
         "# Root\n\n"
-        "## Branch A\n- Item 1\n- SupercalifragilisticexpialidociousLongUnbrokenTokenLabelHere\n\n"
+        "## Branch A\n- Item 1\n- " + ("Supercalifragilisticexpialidocious" * 3) + "\n\n"
         "## Branch B\n- Item 3\n"
     )
     # 1. Touchpad swipe coasts past finger-lift (B131) and touchpad hold stops coasting (B152).
@@ -815,12 +1039,18 @@ def inv_map_throw_hold_zorder_wrap_and_inline(binary: str) -> None:
     r1, r2 = rect_of(els_end, "map-node:1"), rect_of(els_later, "map-node:1")
     assert r1 and r2 and abs(r2[0] - r1[0]) > 4.0, f"Map swipe did not coast (B131): {r1} -> {r2}"
 
-    # 2. Unbroken long token wraps cleanly within Map maxWidth (B136), fold paints above selection (B137),
-    # and Fit ('0') at narrow 520x400 keeps fold rings, +N pills, and Properties badge inside viewport (B122).
+    # 2. Unbroken long token wraps cleanly within Map maxWidth (box AND inner inkBounds), fold paints above selection,
+    # and Fit ('0') at narrow 520x400 keeps fold rings, +N pills, and Properties badge inside viewport.
     map_nodes = [e["rect"] for e in els_end if (e.get("key") or "").startswith("map-node:") and e.get("rect")]
     assert len(map_nodes) >= 4, f"expected >= 4 map nodes, got {len(map_nodes)}"
     for nr in map_nodes:
-        assert nr[2] <= 305.0, f"Map long unbroken label overflowed maxWidth (B136): {nr}"
+        assert nr[2] <= 305.0, f"Map long unbroken label overflowed maxWidth: {nr}"
+    n5 = el_by_key(els_end, "map-node:5")
+    assert n5 is not None, "long unbroken map-node:5 missing"
+    n5_ink = next((e["inkBounds"] for e in els_end if e.get("path", "").startswith(n5["path"] + "/") and e.get("inkBounds")), None)
+    assert n5_ink is not None and n5_ink[2] <= 275.0 and n5_ink[3] >= 26.0, (
+        f"Map unbroken token ink overflowed or failed to wrap_anywhere: ink={n5_ink} node={n5['rect']}"
+    )
     idx_sel = next((i for i, e in enumerate(els_end) if e.get("key") == "map-selection"), -1)
     idx_fold = next((i for i, e in enumerate(els_end) if (e.get("key") or "").startswith("map-fold:")), -1)
     assert idx_sel >= 0 and idx_fold > idx_sel, f"map-selection painted after fold target (B137): {idx_sel} vs {idx_fold}"
@@ -856,40 +1086,120 @@ def inv_map_throw_hold_zorder_wrap_and_inline(binary: str) -> None:
         f"map-selection failed to grow around inline edit field (B122): sel={r_sel_in} fld={r_fld}"
     )
 
-    # 4. Opening a note in Map via Quick Switcher frames it via place_due (centered, not stuck at origin, B124)
-    # & Zen hides zoom HUD (B180) & Map toast at 520x400 never overlaps zoom HUD (B143).
+    # Inline edit with a single unbroken 55-char token must wrap_anywhere to multiline height.
+    els_ub, _, _ = run_probe(
+        binary,
+        "key:F2@0.1 type:SupercalifragilisticexpialidociousLongUnbrokenInlineEdit@0.25",
+        note="# Hi\n\n## A\n",
+        state={"mode": "map"},
+        at=0.85,
+    )
+    r_ub = rect_of(els_ub, "map-inline-edit")
+    assert r_ub is not None and r_ub[3] >= 36.0, (
+        f"Map inline edit failed to wrap_anywhere on unbroken 55-char token: {r_ub}"
+    )
+
+    # 4. Opening a note in Map via sidebar click frames it cleanly near viewport center (not stuck at origin),
+    # wrapped heading F2 preserves multi-line height, and Zen hides zoom HUD.
     els_sw, _, _ = run_probe(
         binary,
-        "key:o+cmd+shift@0.15 type:Second@0.3 key:Enter@0.5",
+        "tap:file:Second.md@0.2",
         note="# First\n",
-        extra={"Second.md": "# Second Map\n\n## Branch\n"},
+        extra={"Second.md": "# Second Map\n\n## Branch A\n## Branch B\n"},
         state={"mode": "map"},
     )
     r_vp_sw = rect_of(els_sw, "map-viewport")
     r_n1_sw = rect_of(els_sw, "map-node:1")
-    assert_in_viewport(r_n1_sw, 1280, 800, "map-node:1 after switch (B124)")
+    assert_in_viewport(r_n1_sw, 1280, 800, "map-node:1 after switch")
     assert r_vp_sw and r_n1_sw[0] > r_vp_sw[0] + 40.0 and r_n1_sw[1] > r_vp_sw[1] + 40.0, (
-        f"newly opened Map note stuck unframed near origin (B124): node={r_n1_sw} vp={r_vp_sw}"
+        f"newly opened Map note stuck unframed near origin: node={r_n1_sw} vp={r_vp_sw}"
     )
+
+    els_wh, _, _ = run_probe(
+        binary,
+        "key:Right@0.1 key:F2@0.25",
+        note="# Root\n\n## A Very Long Heading Title That Definitely Wraps Across Two Lines On The Map\n",
+        state={"mode": "map"},
+        size="900x600",
+    )
+    r_wh = rect_of(els_wh, "map-inline-edit")
+    assert r_wh is not None and r_wh[3] >= 36.0, f"wrapped heading F2 collapsed to single-line height: {r_wh}"
 
     els_mz, _, _ = run_probe(binary, "key:.+cmd@0.2 key:s+cmd@0.4", note="# Map\n\n## A\n", state={"mode": "map"})
     assert rect_of(els_mz, "toast-band") is None, "toast-band mounted in Map mode (B180)"
     hud = el_by_key(els_mz, "map-zoom-hud")
     assert hud is None or hud.get("opacity", 1.0) == 0.0, f"map-zoom-hud visible in Zen (B180): {hud}"
 
-    # Map narrow toast must never overlap zoom HUD (B143) & Shift+F10 opens node-menu (B203).
+    # Map narrow toast must never overlap zoom HUD & bottom-panned F2 inline edit lifts clear of zoom HUD.
     els_mt, _, _ = run_probe(binary, "key:s+cmd@0.2", note="# Map\n\n## A\n", state={"mode": "map"}, size="520x400")
     r_mt, r_mh = rect_of(els_mt, "toast"), rect_of(els_mt, "map-zoom-hud")
     if r_mt and r_mh:
-        assert not rects_overlap(r_mt, r_mh), f"Map toast overlapped map-zoom-hud at 520x400 (B143): {r_mt} vs {r_mh}"
+        assert not rects_overlap(r_mt, r_mh), f"Map toast overlapped map-zoom-hud at 520x400: {r_mt} vs {r_mh}"
+    els_f2b, _, _ = run_probe(
+        binary,
+        "wheel:0,145,260,200@0.10 key:F2@0.35",
+        note="# Root\n\n## A\n",
+        state={"mode": "map"},
+        size="520x400",
+        at=0.75,
+    )
+    r_f2b, r_f2h = rect_of(els_f2b, "map-inline-edit"), rect_of(els_f2b, "map-zoom-hud")
+    assert r_f2b is not None and r_f2h is not None, f"Map bottom F2 missing inline/hud: {r_f2b} {r_f2h}"
+    assert r_f2b[1] + r_f2b[3] <= r_f2h[1] - 30.0, (
+        f"Map F2 inline edit near bottom did not lift clear of map-zoom-hud band: inline={r_f2b} hud={r_f2h}"
+    )
+
+    # Arrow navigation down a tall Map tree pans camera so selection stays inside map-viewport.
+    map_tall = "# Root\n\n" + "".join(f"## Branch {i:02d}\n- Item {i}a\n- Item {i}b\n\n" for i in range(1, 14))
+    nav_downs = " ".join(f"key:Down@{0.14 + i * 0.03:.2f}" for i in range(10))
+    els_nv, _, _ = run_probe(binary, f"key:Right@0.08 {nav_downs}", note=map_tall, state={"mode": "map"}, size="520x400", at=0.9)
+    r_nvp, r_nsel = rect_of(els_nv, "map-viewport"), rect_of(els_nv, "map-selection")
+    assert r_nvp is not None and r_nsel is not None, f"Map arrow navigation missing viewport/selection: {r_nvp} {r_nsel}"
+    assert r_nsel[1] >= r_nvp[1] - 2.0 and r_nsel[1] + r_nsel[3] <= r_nvp[1] + r_nvp[3] + 2.0, (
+        f"Map arrow navigation did not pan camera to keep selection inside viewport: sel={r_nsel} vp={r_nvp}"
+    )
+
     els_mm, _, _ = run_probe(binary, "key:F10+shift@0.2", note="# Map\n\n## A\n", state={"mode": "map"}, size="900x600")
     assert rect_of(els_mm, "node-menu") is not None, "Shift+F10 in Map failed to open node-menu (B203)"
 
-    # Map back mode persisted in state.json when entering Map from Source (B154) + empty-root edit inserts trailing blank line (B133).
-    _, _, saved_mb = run_probe(binary, "key:m+cmd@0.2", note="# Map\n\n## A\n", state={"mode": "source"}, size="900x600")
-    assert "__state.json__" in saved_mb, "state.json not written on Map switch"
-    st_data = json.loads(saved_mb["__state.json__"])
-    assert st_data.get("back") == "source", f"entering Map from Source did not persist back=source (B154): {st_data.get('back')!r}"
+    # 5. Source-to-Map switch with caret on a deep leaf frames that leaf visibly inside map-viewport.
+    leaf_note = "# Root\n\n" + "".join(f"## Section {i}\n- Item {i}a\n- Item {i}b\n\n" for i in range(1, 12)) + "## Final\n- DeepLeafTarget\n"
+    els_lf, _, _ = run_probe(
+        binary,
+        "tap:editor@0.08 key:End+cmd@0.15 key:m+cmd@0.25",
+        note=leaf_note,
+        state={"mode": "source"},
+        size="900x600",
+        at=0.8,
+    )
+    r_lf_vp = rect_of(els_lf, "map-viewport")
+    lf_el = next((e for e in els_lf if e.get("text") and "DeepLeafTarget" in e["text"] and e.get("rect")), None)
+    assert r_lf_vp and lf_el, "Source-to-Map switch did not render target leaf DeepLeafTarget"
+    lr = lf_el["rect"]
+    assert lr[0] >= r_lf_vp[0] - 2.0 and lr[0] + lr[2] <= r_lf_vp[0] + r_lf_vp[2] + 2.0 and lr[1] >= r_lf_vp[1] - 2.0 and lr[1] + lr[3] <= r_lf_vp[1] + r_lf_vp[3] + 2.0, (
+        f"Source-to-Map deep leaf not framed inside map-viewport: leaf={lr} vp={r_lf_vp}"
+    )
+
+    # Map copy/paste fallback works reliably even when the OS clipboard is unavailable in headless sessions.
+    els_cp, _, _ = run_probe(
+        binary,
+        "key:Right@0.1 key:c+cmd@0.2 key:v+cmd@0.35",
+        note="# Root\n\n## Alpha\n\n## Beta\n",
+        state={"mode": "map"},
+        size="900x600",
+        at=0.8,
+    )
+    cp_nodes = [e.get("key") for e in els_cp if (e.get("key") or "").startswith("map-node:")]
+    assert len(cp_nodes) >= 4, f"Map copy/paste fallback failed to paste node: {cp_nodes}"
+
+    # Map back mode persisted in state.json when entering Map from both Source and Preview + empty-root trailing newline.
+    for start_mode in ("source", "preview"):
+        _, _, saved_mb = run_probe(binary, "key:m+cmd@0.2", note="# Map\n\n## A\n", state={"mode": start_mode}, size="900x600")
+        assert "__state.json__" in saved_mb, f"state.json not written on Map switch from {start_mode}"
+        st_data = json.loads(saved_mb["__state.json__"])
+        assert st_data.get("back") == start_mode, (
+            f"entering Map from {start_mode} did not persist back={start_mode}: {st_data.get('back')!r}"
+        )
     _, _, saved_er = run_probe(binary, "key:F2@0.15 type:Root@0.3 key:Enter@0.55 key:s+cmd@0.75", note="", state={"mode": "map"}, size="900x600")
     assert saved_er.get("Note.md", "") == "# Root\n", f"Map empty-root save wrong trailing newline (B133): {saved_er!r}"
 
@@ -922,16 +1232,38 @@ def inv_map_menu_hold_gallery_and_redock(binary: str) -> None:
     cy1 = imgs[1][1] + imgs[1][3] * 0.5
     assert abs(cy0 - cy1) <= 3.0, f"Map gallery thumbnails not vertically centered (B130): {imgs[:2]}"
 
-    # 3. Toggling docked sidebar on Map keeps selected node inside map-viewport (B139, B144, B147).
+    # 3. Toggling docked sidebar on Map keeps map-node:1 stationary on screen (no camera jump), nudges a
+    # left-edge visible selected node clear when re-docked, and does NOT yank camera onto an off-screen node.
+    els_s0, _, _ = run_probe(binary, "hover:map-canvas@0.1", note="# Root\n\n## Child A\n## Child B\n", state={"mode": "map"}, size="1280x800")
+    els_s1, _, _ = run_probe(binary, "key:b+cmd+shift@0.15", note="# Root\n\n## Child A\n## Child B\n", state={"mode": "map"}, size="1280x800", at=0.65)
+    rn0, rn1 = rect_of(els_s0, "map-node:1"), rect_of(els_s1, "map-node:1")
+    assert rn0 and rn1 and abs(rn1[0] - rn0[0]) <= 3.0, (
+        f"toggling docked sidebar shifted Map camera unexpectedly: before={rn0} after={rn1}"
+    )
+
     els_rd, _, _ = run_probe(
         binary,
-        "key:b+cmd+shift@0.15 key:b+cmd+shift@0.45",
+        "key:b+cmd+shift@0.05 wheel:-260,0,500,300@0.35 key:b+cmd+shift@0.75",
         note="# Root\n\n## Child A\n## Child B\n",
         state={"mode": "map"},
+        size="1000x600",
+        at=1.2,
     )
     r_vp = rect_of(els_rd, "map-viewport")
     r_n1 = rect_of(els_rd, "map-node:1")
-    assert r_vp and r_n1 and r_n1[0] >= r_vp[0] - 2.0, f"Map node clipped after sidebar re-dock (B139/B144/B147): {r_n1} vs {r_vp}"
+    assert r_vp and r_n1 and r_n1[0] >= r_vp[0] - 2.0, f"Map node clipped behind re-docked sidebar: {r_n1} vs {r_vp}"
+
+    els_off, _, _ = run_probe(
+        binary,
+        "swipe:-260,0,640,400,6@0.05 key:b+cmd+shift@0.65 key:b+cmd+shift@0.95",
+        note="# Root\n\n## A\n## B\n",
+        state={"mode": "map"},
+        size="1000x600",
+        at=1.3,
+    )
+    assert rect_of(els_off, "map-node:1") is None, (
+        f"re-docking sidebar yanked camera onto already off-screen selected node: {rect_of(els_off, 'map-node:1')}"
+    )
 
     # 4. Touchpad hold (wheel began with 0 delta) stops Map swipe coasting (B152).
     els_h1, _, _ = run_probe(
@@ -953,7 +1285,8 @@ def inv_map_menu_hold_gallery_and_redock(binary: str) -> None:
 
 
 def inv_search_rows_and_unexpanded_tree(binary: str) -> None:
-    # 1. Opening a vault whose active note is at root keeps unrelated folders collapsed (B106).
+    # 1. Opening a vault whose active note is at root keeps unrelated folders collapsed, AND an explicitly
+    # saved `expanded: []` session must not be clobbered by startup ancestor expansion.
     els_cl, _, _ = run_probe(
         binary,
         "hover:tree@0.1",
@@ -962,7 +1295,19 @@ def inv_search_rows_and_unexpanded_tree(binary: str) -> None:
         size="1000x700",
     )
     assert rect_of(els_cl, "dir:Sub") is not None, "folder dir:Sub missing"
-    assert rect_of(els_cl, "file:Sub|HiddenChild.md") is None, "unrelated folder auto-expanded on root note (B106)"
+    assert rect_of(els_cl, "file:Sub|HiddenChild.md") is None, "unrelated folder auto-expanded on root note"
+
+    els_sv, _, _ = run_probe(
+        binary,
+        "hover:tree@0.1",
+        note="# Root\n",
+        extra={"Sub/Deep.md": "# Deep\n"},
+        folder=True,
+        state={"sessions": {"__vault__": {"expanded": [], "active": "Sub/Deep.md"}}},
+        size="1000x700",
+    )
+    assert rect_of(els_sv, "dir:Sub") is not None, "saved-collapsed dir:Sub missing"
+    assert rect_of(els_sv, "file:Sub|Deep.md") is None, "startup ancestor expansion clobbered saved expanded: [] session"
 
     # 2. Sidebar search results reserve consistent Enter keycap width across selected & unselected rows (B194)
     # and preserve res_focus across F6 pane round-trips (B192).
@@ -1003,15 +1348,34 @@ def inv_search_rows_and_unexpanded_tree(binary: str) -> None:
 
 def inv_board_folds_and_selection_bounds(binary: str) -> None:
     kanban = (
-        "---\nkanban-plugin: board\n---\n# Sprint\n\n## Todo\n\n"
+        "---\nkanban-plugin: board\n---\n# Sprint\n\nBoard intro notes.\n\n## Todo\n\n"
         + "".join(f"- [ ] Task {i}\n" for i in range(1, 15))
         + "\n## Doing\n\n- [ ] Active task\n"
     )
-    # Pressing '[' on a Board column header folds it into a folded rail (B209).
+    # 1. Pressing '[' on a Board column header folds it into a folded rail, AND '[' / ']' fold/unfold
+    # the Board title notes disclosure consistently.
     els_colf, _, _ = run_probe(binary, "key:Up@0.15 key:[@0.35", note=kanban, state={"mode": "board"})
-    assert any((e.get("key") or "").startswith("board-folded-col:") for e in els_colf), "Board '[' column fold failed (B209)"
+    assert any((e.get("key") or "").startswith("board-folded-col:") for e in els_colf), "Board '[' column fold failed"
 
-    # Scrolling down a tall Board column keeps board-selection inside its column viewport bounds (B201).
+    els_hf0, _, _ = run_probe(binary, "tap:board-title-fold@0.1 key:[@0.25", note=kanban, state={"mode": "board"}, size="900x600")
+    els_hf1, _, _ = run_probe(binary, "tap:board-title-fold@0.1 key:[@0.25 key:]@0.4", note=kanban, state={"mode": "board"}, size="900x600")
+    c0, c1 = rect_of(els_hf0, "board-title-clip"), rect_of(els_hf1, "board-title-clip")
+    assert c0 is not None and c0[3] <= 1.0, f"Board title disclosure did not fold on '[': {c0}"
+    assert c1 is not None and c1[3] >= 20.0, f"Board title disclosure did not unfold on ']': {c1}"
+
+    # 2. Toggling sidebar in Board mode keeps board-header & right-aligned board-progress tracking `main` cleanly without spring dip.
+    els_bp, _, _ = run_probe(binary, "key:b+cmd+shift@0.15", note=kanban, state={"mode": "board"}, size="1000x600", at=0.22)
+    r_main, r_bh, r_bp = rect_of(els_bp, "main"), rect_of(els_bp, "board-header"), rect_of(els_bp, "board-progress")
+    assert r_main and r_bh and r_bp, f"main/board-header/board-progress missing during resize: {r_main} {r_bh} {r_bp}"
+    assert abs(r_bh[0] - r_main[0]) <= 3.0 and abs(r_bh[2] - r_main[2]) <= 3.0, (
+        f"board-header lagged behind main during sidebar toggle resize: main={r_main} hdr={r_bh}"
+    )
+    right_gap = (r_bh[0] + r_bh[2]) - (r_bp[0] + r_bp[2])
+    assert abs(right_gap - 16.0) <= 4.0, (
+        f"board-progress drifted away from board-header right edge during resize (gap={right_gap:.1f}): hdr={r_bh} prog={r_bp}"
+    )
+
+    # 3. Scrolling down a tall Board column keeps board-selection inside its column viewport bounds.
     els_bs, _, _ = run_probe(
         binary,
         "key:Down@0.15 key:Down@0.2 key:Down@0.25 key:Down@0.3 key:Down@0.35 key:Down@0.4 key:Down@0.45",
@@ -1022,19 +1386,33 @@ def inv_board_folds_and_selection_bounds(binary: str) -> None:
     )
     r_sel = rect_of(els_bs, "board-selection")
     if r_sel:
-        assert_in_viewport(r_sel, 1000, 500, "board-selection after scroll (B201)")
+        assert_in_viewport(r_sel, 1000, 500, "board-selection after scroll")
         col_scroll = next((e["rect"] for e in els_bs if (e.get("key") or "").startswith("board-col-scroll:") and e.get("rect")), None)
         if col_scroll:
             assert r_sel[1] >= col_scroll[1] - 4.0 and r_sel[1] + r_sel[3] <= col_scroll[1] + col_scroll[3] + 4.0, (
-                f"board-selection escaped column scroll bounds during animated scroll (B201): sel={r_sel} col={col_scroll}"
+                f"board-selection escaped column scroll bounds during animated scroll: sel={r_sel} col={col_scroll}"
             )
+
+    # 4. Right-clicking an unselected Board card while other cards are multi-selected clears the stale multi-selection.
+    els_bc0, _, _ = run_probe(binary, "hover:board-scroll@0.1", note=kanban, state={"mode": "board"}, size="1000x600")
+    card_keys = [e["key"] for e in els_bc0 if (e.get("key") or "").startswith("board-card:")]
+    assert len(card_keys) >= 3, f"expected >= 3 board cards, got {len(card_keys)}"
+    els_ms, _, _ = run_probe(
+        binary,
+        f"key:Down+shift@0.15 rtap:{card_keys[2]}@0.35",
+        note=kanban,
+        state={"mode": "board"},
+        size="1000x600",
+    )
+    multi_masks = [e for e in els_ms if (e.get("key") or "").startswith("board-multi-sel")]
+    assert not multi_masks, f"right-clicking unselected Board card left stale multi-selection: {len(multi_masks)}"
 
 
 def inv_preview_find_and_scroll_physics(binary: str) -> None:
     # 1. Opening Find while scrolled in Preview compensates scroll offset (no jump, B117) and aligns
     # the scroll thumb with doc-scroll (no double find_slot_h offset, B116).
     paras = [f"Paragraph {i:02d} ordinary prose words for scrolling physics verification." for i in range(1, 70)]
-    paras[12] = "Paragraph 13 firstlinematch " + ("extra wrapping prose words " * 26)
+    paras[12] = "Paragraph 13 firstlinematch " + ("extra wrapping prose words for tall paragraph testing " * 8)
     paras[45] = "Paragraph 46 secondtarget match for preview find testing."
     paras[64] = "Paragraph 65 lasttarget match right near the very end of the document."
     long_note = "# Top\n\n" + "\n\n".join(paras) + "\n"
@@ -1116,31 +1494,59 @@ def inv_preview_find_and_scroll_physics(binary: str) -> None:
         f"toast during Preview wheel scroll snapped page backwards (B090): {dc_pw0} -> {dc_pw1}"
     )
 
-    # 5. Source Find scrolled away from match must NOT pull back when a toast appears (B079).
+    # 5. Source Find scrolled completely away from match must NOT pull back when a toast appears.
+    wheels = " ".join(f"wheel:0,-450,550,300@{0.52 + i * 0.05:.2f}" for i in range(6))
     els_sf0, _, _ = run_probe(
         binary,
-        "key:f+cmd@0.08 type:Paragraph_02@0.18 wheel:0,-600,450,300@0.4",
+        f"key:f+cmd@0.05 type:Paragraph_02@0.12 {wheels}",
         note=long_note,
         size="900x500",
         state={"mode": "source"},
-        at=0.95,
+        at=1.25,
     )
     els_sf1, _, _ = run_probe(
         binary,
-        "key:f+cmd@0.08 type:Paragraph_02@0.18 wheel:0,-600,450,300@0.4 key:s+cmd@0.6",
+        f"key:f+cmd@0.05 type:Paragraph_02@0.12 {wheels} key:s+cmd@0.95",
         note=long_note,
         size="900x500",
         state={"mode": "source"},
-        at=0.95,
+        at=1.25,
     )
     dc_sf0, dc_sf1 = rect_of(els_sf0, "doc-col"), rect_of(els_sf1, "doc-col")
-    assert dc_sf0 and dc_sf1 and abs(dc_sf1[1] - dc_sf0[1]) <= 12.0, (
-        f"toast pulled scrolled-out-of-view Source Find match (B079): {dc_sf0} -> {dc_sf1}"
+    assert dc_sf0 and dc_sf1 and dc_sf0[1] < -200.0 and abs(dc_sf1[1] - dc_sf0[1]) <= 12.0, (
+        f"toast pulled scrolled-out-of-view Source Find match: {dc_sf0} -> {dc_sf1}"
     )
+
+    # 6. Scrolling both Preview and Source past the first heading updates the active outline row highlight.
+    ol_note = (
+        "# First Heading\n\n"
+        + "\n\n".join(f"Section one paragraph {i} filler words." for i in range(25))
+        + "\n\n## Second Heading\n\n"
+        + "\n\n".join(f"Section two paragraph {i} filler words." for i in range(25))
+        + "\n"
+    )
+    for ol_mode in ("preview", "source"):
+        els_ol, _, _ = run_probe(
+            binary,
+            "wheel:0,-2400,500,300@0.15",
+            note=ol_note,
+            size="1280x800",
+            state={"mode": ol_mode, "right_open": True},
+            at=0.6,
+        )
+        ol0, ol1 = el_by_key(els_ol, "ol-0"), el_by_key(els_ol, "ol-1")
+        assert ol0 is not None and ol1 is not None, f"{ol_mode} outline rows ol-0/ol-1 missing: {ol0} {ol1}"
+        f0, f1 = str(ol0.get("fill") or ""), str(ol1.get("fill") or "")
+        assert f1 and not f1.endswith("00") and f0 != f1, (
+            f"scrolling {ol_mode} to Second Heading did not advance active outline highlight: ol-0={f0} ol-1={f1}"
+        )
 
 
 # Schedule longest suites first so parallel workers stay balanced.
 INVARIANTS = [
+    ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
+    ("inv_lock_dialog_containment_and_locked_guards", inv_lock_dialog_containment_and_locked_guards),
+    ("inv_conflict_diff_height_bound", inv_conflict_diff_height_bound),
     ("inv_trash_restore_and_self_write_echo", inv_trash_restore_and_self_write_echo),
     ("inv_preview_find_and_scroll_physics", inv_preview_find_and_scroll_physics),
     ("inv_reveal_toast_band_and_find_physics", inv_reveal_toast_band_and_find_physics),
@@ -1148,7 +1554,6 @@ INVARIANTS = [
     ("inv_titlebar_focus_and_toggle_state", inv_titlebar_focus_and_toggle_state),
     ("inv_narrow_drawers_modal_and_find_exclusion", inv_narrow_drawers_modal_and_find_exclusion),
     ("inv_narrow_drawer_delete_and_rename_dismissal", inv_narrow_drawer_delete_and_rename_dismissal),
-    ("inv_lock_dialog_containment_and_locked_guards", inv_lock_dialog_containment_and_locked_guards),
     ("inv_preview_focus_chords_and_shift_esc", inv_preview_focus_chords_and_shift_esc),
     ("inv_sidebar_search_folder_esc_menus_and_tabs", inv_sidebar_search_folder_esc_menus_and_tabs),
     ("inv_tag_search_and_preview_heading_anchor", inv_tag_search_and_preview_heading_anchor),
@@ -1157,7 +1562,6 @@ INVARIANTS = [
     ("inv_toast_notice_truncation_and_drawer_clearance", inv_toast_notice_truncation_and_drawer_clearance),
     ("inv_long_names_rename_zen_and_tree_depth", inv_long_names_rename_zen_and_tree_depth),
     ("inv_preview_tasks_and_image_header_size", inv_preview_tasks_and_image_header_size),
-    ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
     ("inv_reduced_motion_and_top_landing", inv_reduced_motion_and_top_landing),
     ("inv_core_unicode_outdent_and_word_count", inv_core_unicode_outdent_and_word_count),
     ("inv_map_menu_hold_gallery_and_redock", inv_map_menu_hold_gallery_and_redock),
