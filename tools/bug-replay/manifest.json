@@ -66,7 +66,7 @@
       "summary": "Fix title bar button clicks blurring the editor and stopping typing/keyboard scrolling until the note was clicked again.",
       "patch": "patches/B015.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B016",
@@ -74,7 +74,7 @@
       "summary": "Fix Welcome sample note displaying Quire-preset shortcuts instead of the default omarky preset keymap labels.",
       "patch": "patches/B016.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B017",
@@ -145,8 +145,8 @@
       "commit": "b932ba6d3a3d260006e070b19617b2324f4d34ee",
       "summary": "Fix source/preview mode switch cross-fading both texts simultaneously for ~130ms.",
       "patch": "patches/B025.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B026",
@@ -154,7 +154,7 @@
       "summary": "Fix mode switch and sidebar still dissolving for ~150ms under reduced motion instead of landing instantly.",
       "patch": "patches/B026.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B027",
@@ -162,7 +162,7 @@
       "summary": "Fix sidebar toggle button fading out while a duplicate copy slid across the title bar when closing the sidebar.",
       "patch": "patches/B027.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B028",
@@ -170,7 +170,7 @@
       "summary": "Fix zen mode floating pill sliding ~210pt while fading in as the sidebar collapsed.",
       "patch": "patches/B028.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B029",
@@ -178,7 +178,7 @@
       "summary": "Fix delete Undo toast restoring a note into whichever folder was newly opened instead of ending the offer when its folder closes.",
       "patch": "patches/B029.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B030",
@@ -226,7 +226,7 @@
       "summary": "Fix menus, folder delete dialog, drag ghost, and error notice lacking a hairline border and blending into dark theme backgrounds.",
       "patch": "patches/B037.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B038",
@@ -249,8 +249,8 @@
       "commit": "0722ba1bc316f8c6cae8141604df29e9d267aebf",
       "summary": "Fix stacked find band cutting off abruptly at bar foot and leaving half-sliced ghost text lines.",
       "patch": "patches/B040.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B041",
@@ -297,8 +297,8 @@
       "commit": "aca0e83a4d0c2ec8e3d613c8c2f1084a84a7122c",
       "summary": "Fix truncated name tooltips showing raw multi-line paths that wrapped to 4 lines and covered panel tabs.",
       "patch": "patches/B048.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B049",
@@ -337,8 +337,8 @@
       "commit": "f5dccbca12a7067184eac4871f9014d07fed7a42",
       "summary": "Fix empty-note 'Start writing...' placeholder sitting in the gutter at x 0 instead of the text column, plus tooltip/slash/zen hint placement.",
       "patch": "patches/B053.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B055",
@@ -473,16 +473,16 @@
       "commit": "0e8939bce5607d70ed6ea91b8b27ebd94133c234",
       "summary": "Fix Undo toast text colliding with and running underneath the Undo button in narrow widths.",
       "patch": "patches/B072.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B073",
       "commit": "d345485ae3b962b1ba4f1bfdb1af4ed392180ffb",
       "summary": "Fix long title bar rename field growing unbounded past window right edge, hiding caret and '.md'.",
       "patch": "patches/B073.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B074",
@@ -505,8 +505,8 @@
       "commit": "8c7965449a69999e14c6256bed3d80bc5061585e",
       "summary": "Fix wrapped notice pill spanning full available width and leaving an uneven right gap instead of hugging its longest line.",
       "patch": "patches/B077.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B079",
@@ -514,7 +514,7 @@
       "summary": "Fix appearing toast pulling a scrolled-out-of-view or high-in-view find match by up to 621pt in writer.",
       "patch": "patches/B079.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B080",
@@ -529,8 +529,8 @@
       "commit": "cce343d75e54e4ac99cd32dae86ea2cba6c70e13",
       "summary": "Fix shrinking/dismissing tall toast band snapping scroll offset in one frame and failing to retarget on a second shrink.",
       "patch": "patches/B083.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B084",
@@ -553,8 +553,8 @@
       "commit": "89c7e4903360285bddec5426e2cc963cac9cf821",
       "summary": "Fix appearing toast band scrolling the reader for an entire paragraph block even when the match on its first line was already clear.",
       "patch": "patches/B086.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B087",
@@ -570,23 +570,23 @@
       "summary": "Fix Shift/Ctrl/Alt+Esc doing nothing on the reader's note in preview mode.",
       "patch": "patches/B088.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B089",
       "commit": "a6fe3a8da8ae0ed239766be4329645755b13b8e2",
       "summary": "Fix regression from a9b57c9 where rapid consecutive Find steps jumped 112pt in one frame instead of gliding.",
       "patch": "patches/B089.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B090",
       "commit": "829949ed09f3587b3ccfe39f2b46b815a4baac54",
       "summary": "Fix toast band appearing during wheel scroll snapping the page backwards 106pt and killing wheel momentum.",
       "patch": "patches/B090.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B091",
@@ -594,7 +594,7 @@
       "summary": "Fix far Find step in reader double-jumping by up to hundreds of points after virtual rows laid out differently from estimates.",
       "patch": "patches/B091.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B092",
@@ -610,7 +610,7 @@
       "summary": "Fix Esc in narrow drawer with a showing message closing the drawer and leaving the message instead of dismissing the message first.",
       "patch": "patches/B093.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B094",
@@ -618,7 +618,7 @@
       "summary": "Fix Shift+Esc on a narrow drawer button closing the drawer instead of dismissing a showing message first.",
       "patch": "patches/B094.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B095",
@@ -713,8 +713,8 @@
       "commit": "13ad8a0fb591eaab0178bc83516f9b6c99922a29",
       "summary": "Fix Command Palette bottom fade obscuring the last visible command row.",
       "patch": "patches/B107.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B108",
@@ -746,7 +746,7 @@
       "summary": "Fix narrow Find band hiding reading progress line and leaving peeking text between 561pt and 680pt widths.",
       "patch": "patches/B111.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B112",
@@ -817,8 +817,8 @@
       "commit": "c0896ce07be4cb5a27ee4ec8ddce09e920cfa9ef",
       "summary": "Fix preview task reflow, outline tracking, edit-sheet scroll, search sync, tab keys, copy-path, and pan cursors.",
       "patch": "patches/B120.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B121",
@@ -938,15 +938,15 @@
       "summary": "Fix all 14-theme WCAG AA contrast shortfalls on Map and broken LITE_ZOOM cards.",
       "patch": "patches/B135.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B136",
       "commit": "a8da7dd66900d6851e99beaf4915c391fad2766b",
       "summary": "Fix unbreakable tokens overflowing Map maxWidth and Bezier links colliding with folded +N pills.",
       "patch": "patches/B136.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B137",
@@ -969,8 +969,8 @@
       "commit": "b8af472ccd5284d04749d0d9ca3926c91b29071a",
       "summary": "Fix unbounded Map drag ghost and camera shift when toggling sidebar/drawer/collapse.",
       "patch": "patches/B139.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B140",
@@ -1001,24 +1001,24 @@
       "commit": "fda8570f1788f91fea40072b183f86df192d4cb2",
       "summary": "Fix Map toast-band covering zoom HUD, tall inline drafts colliding with zoom HUD at 520x400, and HUD separator failing 3:1 contrast.",
       "patch": "patches/B143.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B144",
       "commit": "01846baeb6fc018db564a860e67d2729e7f23eb0",
       "summary": "Fix pointer fold clicks shifting partly clipped Map nodes, narrow drawer active-note click not restoring root pan, sidebar re-dock obscuring selected node, and clipped task clicks.",
       "patch": "patches/B144.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B145",
       "commit": "eaebf04e842051829260cd03816f27e1b153ed63",
       "summary": "Fix wrapped heading F2 collapsing height, Quote/Alert list height mismeasurement, narrow table footer clipping, and camera restore bugs.",
       "patch": "patches/B145.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B146",
@@ -1033,8 +1033,8 @@
       "commit": "5f48408fa7fb72ac24969d200d4a227c2fa345f9",
       "summary": "Fix unsafe off-screen sidebar re-dock nudge and narrow OPEN-row failing to close drawer on Map.",
       "patch": "patches/B147.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B149",
@@ -1057,16 +1057,16 @@
       "commit": "5c949a313021b707ac3cf6baacd55893beed9dfa",
       "summary": "Mixed commit fixing Map ignoring touchpad finger landing during coast (plus pan culling performance optimization).",
       "patch": "patches/B152.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B154",
       "commit": "38cc0ccb15ffdd24af3a90aacee17831a45eab5f",
       "summary": "Mixed commit fixing delayed Map text-size layout misalignment and Ctrl+M return view after restart.",
       "patch": "patches/B154.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B155",
@@ -1145,8 +1145,8 @@
       "commit": "5729ed38f4a2438a8dfb1a2eae87e9bd3e9f3eaa",
       "summary": "Fix cancelling/dismissing lock dialog failing to abort in-flight PBKDF2 and idle auto-lock ignoring pointer/scroll activity.",
       "patch": "patches/B164.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B165",
@@ -1218,7 +1218,7 @@
       "summary": "Mixed Preview & Edit Sheet commit fixing conflict-diff scroll and headless paste bugs.",
       "patch": "patches/B173.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B174",
@@ -1337,8 +1337,8 @@
       "commit": "561a950d7f2dbf24c90eb809c11de334fe36dd69",
       "summary": "Fix MCP HTTP server causing TCP RST by closing sockets without half-closing and draining unread bytes.",
       "patch": "patches/B189.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B190",
@@ -1441,8 +1441,8 @@
       "commit": "e99a7832cca5969ea6bd97d94b0b3b501a676d5b",
       "summary": "Fix Ctrl/Shift click double-click bounce, off-viewport key-slide overlay, stale multi-selection on column fold, and reverse Map Shift+Arrow contraction.",
       "patch": "patches/B203.patch",
-      "expected": "green",
-      "caught_by": null
+      "expected": "red",
+      "caught_by": "invariants"
     },
     {
       "id": "B204",
@@ -1466,7 +1466,7 @@
       "summary": "Fuzzer addition that fixed a real UTF-8 slice panic in format::mark_at and offset shift bug in writer::shift.",
       "patch": "patches/B206.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B207",
@@ -1482,7 +1482,7 @@
       "summary": "Fix inconsistent [/]/f shortcut handling on Board fold disclosures.",
       "patch": "patches/B209.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B210",
@@ -1554,7 +1554,7 @@
       "summary": "Fix card sheet holding an image opening clipped at 223pt and jumping in height once the image decoded.",
       "patch": "patches/B219.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B220",
@@ -1569,8 +1569,8 @@
       "commit": "6c93ebb112cf67899b12d5d481b80d18159f52ee",
       "summary": "Fix Board header's 180ms spring fighting the 160ms page spring, causing the right-aligned progress count to dip 16pt left on resize.",
       "patch": "patches/B221.patch",
-      "expected": "red",
-      "caught_by": "lint"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B222",
@@ -1586,7 +1586,7 @@
       "summary": "Fix links being invisible on Rose Pine Dawn cards/nodes, Source links failing contrast (3.4:1), and open checkboxes missing 3:1 in 13 of 14 themes.",
       "patch": "patches/B223.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B225",
@@ -1594,7 +1594,7 @@
       "summary": "Fix 94% translucent floating bars letting text bleed through zoom HUD/toolbar/tooltips, and Map type bar overlapping the row above.",
       "patch": "patches/B225.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B227",
