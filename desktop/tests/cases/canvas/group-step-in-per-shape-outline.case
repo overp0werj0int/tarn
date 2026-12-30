@@ -1,0 +1,22 @@
+Stepping inside a selected group via right-click menu hides the outer group outline and shows per-shape selection outlines on individually clicked members.
+note: Note.md
+state: {"left_open": true}
+at: 2.6
+events: tap:canvas:Canvases|Demo.canvas@0.2 rtap:canvas-card:txt1@0.8 tap:canvas-menu-group-enter@1.3 tap:canvas-card:txt1@1.9
+expect: rect:canvas-group-outline:g1: None
+expect: rect:canvas-card-outline:txt1: present
+expect: rect:canvas-card-outline:sh1: None
+--- before
+# Note
+--- file Canvases/Demo.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"g1","type":"group","x":120,"y":140,"width":560,"height":170,"props":{"members":["sh1","txt1"]}},
+  {"id":"sh1","type":"shape","x":120,"y":140,"width":560,"height":120,"props":{"shape":"rect","fillStyle":"hachure","strokeColor":"ink","edges":"round"}},
+  {"id":"txt1","type":"text","x":195,"y":152,"width":450,"height":158,"props":{"text":"Tarn work canvas","font":"hand","size":"xl","color":"coral","framed":false}}
+ ],
+ "edges": []
+}
+--- after
+# Note

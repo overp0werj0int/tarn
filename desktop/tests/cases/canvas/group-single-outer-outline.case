@@ -1,0 +1,22 @@
+Selecting a group renders one outer selection outline around the group union with no per-shape outlines; stepping inside the group reveals per-shape outlines on selected members.
+note: Note.md
+state: {"left_open": true}
+at: 1.5
+events: tap:canvas:Canvases|Demo.canvas@0.2 tap:canvas-card:sh1@0.8
+expect: rect:canvas-group-outline:g1: present
+expect: rect:canvas-card-outline:sh1: None
+expect: rect:canvas-card-outline:txt1: None
+--- before
+# Note
+--- file Canvases/Demo.canvas
+{
+ "version": 1,
+ "nodes": [
+  {"id":"g1","type":"group","x":120,"y":140,"width":560,"height":170,"props":{"members":["sh1","txt1"]}},
+  {"id":"sh1","type":"shape","x":120,"y":140,"width":560,"height":120,"props":{"shape":"rect","fillStyle":"hachure","strokeColor":"ink","edges":"round"}},
+  {"id":"txt1","type":"text","x":195,"y":152,"width":450,"height":158,"props":{"text":"Tarn work canvas","font":"hand","size":"xl","color":"coral","framed":false}}
+ ],
+ "edges": []
+}
+--- after
+# Note

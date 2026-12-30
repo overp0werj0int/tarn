@@ -154,7 +154,6 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
         .live_scale(&s.canvas.live_zoom);
 
     let folded_hidden = s.canvas_folded_member_ids();
-    let empty_sel = std::collections::HashSet::new();
     let node_map: std::collections::HashMap<&str, &CanvasNode> =
         doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let base_hash = canvas_base_visual_hash(v);
@@ -169,7 +168,7 @@ pub(crate) fn export_view(s: &App, cx: &mut rune::Cx<App>) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash, &empty_sel));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
     }
     let (lines_el, edge_labels) = build_edges_layer(v, doc, &folded_hidden, &node_map, base_hash, "canvas-export-lines");
     world = world.child(lines_el);
@@ -239,9 +238,9 @@ pub(super) fn view(v: V) -> El {
         world = world.instant_changes();
     }
 
-    // Groups render no separate card; selecting a group outlines its member shapes directly.
+    // Groups render no separate card; selecting a group draws one outer selection outline around
+    // its tight member union, while per-shape outlines only appear after stepping inside the group.
     let folded_hidden = s.canvas_folded_member_ids();
-    let selected_group_members = crate::canvas_app::selected_member_ids(doc, &s.canvas.selected);
     let node_map: std::collections::HashMap<&str, &CanvasNode> =
         doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let base_hash = canvas_base_visual_hash(v);
@@ -267,7 +266,17 @@ pub(super) fn view(v: V) -> El {
             continue;
         }
         let step_num = path_order.iter().position(|id| id == &node.id).map(|i| i + 1);
-        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash, &selected_group_members));
+        world = world.child(card_el(v, node, doc, cam.zoom, step_num, base_hash));
+    }
+
+    // Single outer selection outline for each selected (or connect-active) group outside scope.
+    for node in doc.nodes.iter().filter(|n| n.kind == "group") {
+        if folded_hidden.contains(&node.id) || s.canvas.group_scope.iter().any(|g| g == &node.id) {
+            continue;
+        }
+        if let Some(outline) = group_selection_outline_el(v, node, doc, &folded_hidden, cull_rect) {
+            world = world.child(outline);
+        }
     }
 
     // 2b. Live freehand pen stroke preview while dragging with Pen (`P`) tool.
@@ -750,6 +759,7 @@ pub(super) fn view(v: V) -> El {
 
     // Floating Overview minimap (bottom-left; stacks cleanly above the bottom bar on narrow windows).
     if s.persist.canvas_minimap && doc.nodes.iter().any(|n| n.kind != "group") {
+        let selected_group_members = crate::canvas_app::selected_member_ids(doc, &s.canvas.selected);
         let items: Vec<OverviewItem> = doc
             .nodes
             .iter()
@@ -2358,6 +2368,80 @@ fn edge_label_el(v: V, edge: &CanvasEdge, mid: [f32; 2], selected: bool) -> El {
         })
 }
 
+/// Renders one outer accent selection outline around a selected (or connect-active) group's
+/// tight union bounding box, matching regular shape selection borders with no card chrome.
+fn group_selection_outline_el(
+    v: V,
+    group: &CanvasNode,
+    doc: &canvas::CanvasDoc,
+    folded_hidden: &std::collections::HashSet<String>,
+    cull_rect: Option<[f32; 4]>,
+) -> Option<El> {
+    let s = v.s;
+    let id = &group.id;
+    let selected = s.canvas.is_selected(id);
+    let connect_src = s.canvas.connect_from.as_deref() == Some(id.as_str());
+    let connect_hover = matches!(
+        &s.canvas.drag,
+        Some(CanvasDrag::Connect { hover_target: Some(t), .. } | CanvasDrag::ReconnectEdge { hover_target: Some(t), .. }) if t == id
+    );
+    let outline_w = if connect_hover {
+        2.0
+    } else if selected || connect_src {
+        1.5
+    } else {
+        return None;
+    };
+
+    let descendants = crate::canvas_app::group_descendants(doc, id);
+    let mut x0 = f32::MAX;
+    let mut y0 = f32::MAX;
+    let mut x1 = f32::MIN;
+    let mut y1 = f32::MIN;
+    let mut found = false;
+    for m in doc.nodes.iter().filter(|n| n.kind != "group" && descendants.contains(&n.id)) {
+        if folded_hidden.contains(&m.id) {
+            continue;
+        }
+        let is_drawing = matches!(m.kind.as_str(), "shape" | "ink")
+            || (m.kind == "text" && m.prop_bool("sticky") == Some(true));
+        if is_drawing && !s.canvas.show.shapes_stickies {
+            continue;
+        }
+        let is_compact = matches!(m.kind.as_str(), "shape" | "ink" | "text");
+        let mx = m.x as f32;
+        let my = m.y as f32;
+        let mw = (m.width as f32).max(if is_compact { 28.0 } else { 60.0 });
+        let mh = (m.height as f32).max(if is_compact { 28.0 } else { 48.0 });
+        x0 = x0.min(mx);
+        y0 = y0.min(my);
+        x1 = x1.max(mx + mw);
+        y1 = y1.max(my + mh);
+        found = true;
+    }
+    let (gx, gy, gw, gh) = if found {
+        (x0, y0, (x1 - x0).max(1.0), (y1 - y0).max(1.0))
+    } else {
+        (group.x as f32, group.y as f32, (group.width as f32).max(1.0), (group.height as f32).max(1.0))
+    };
+    if let Some([vx0, vy0, vx1, vy1]) = cull_rect
+        && (gx + gw < vx0 || gx > vx1 || gy + gh < vy0 || gy > vy1)
+    {
+        return None;
+    }
+
+    let c = Roles::new(v.p);
+    Some(
+        el().key(format!("canvas-group-outline:{id}"))
+            .pin(Some(gx + WORLD_HALF), Some(gy + WORLD_HALF), None, None)
+            .size(gw, gh)
+            .radius(radius::DIALOG)
+            .border(outline_w, c.accent)
+            .paint_order(22)
+            .inert(),
+    )
+}
+
 /// Renders one card on the canvas world plane (live note, text card, image, shape, ink, scene,
 /// link, nested canvas, pile, or missing note).
 fn card_el(
@@ -2367,7 +2451,6 @@ fn card_el(
     zoom: f32,
     step_num: Option<usize>,
     base_hash: u64,
-    selected_group_members: &std::collections::HashSet<String>,
 ) -> El {
     let p = v.p;
     let s = v.s;
@@ -2382,9 +2465,8 @@ fn card_el(
     let is_compact_card = matches!(node.kind.as_str(), "shape" | "ink" | "text");
     let nw = (node.width as f32).max(if is_compact_card { 28.0 } else { 60.0 });
     let nh = (node.height as f32).max(if is_compact_card { 28.0 } else { 48.0 });
-    let directly_selected = s.canvas.is_selected(&id);
-    let selected = directly_selected || selected_group_members.contains(&id);
-    let single_sel = directly_selected && s.canvas.selected.len() == 1;
+    let selected = s.canvas.is_selected(&id);
+    let single_sel = selected && s.canvas.selected.len() == 1;
     let stepped_in = s.canvas.stepped_in.as_deref() == Some(id.as_str());
     let editing_this = s.canvas.editing_text.as_ref().is_some_and(|(eid, _, _)| eid == &id)
         || s.canvas.lifted_edit_session.as_ref().is_some_and(|sess| sess.card_id == id);
@@ -2486,7 +2568,8 @@ fn card_el(
     let id_menu = id.clone();
 
     let active_outline = (active_outline_w > 0.0).then(|| {
-        el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        el().key(format!("canvas-card-outline:{id}"))
+            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .radius(card_radius)
             .border(active_outline_w, c.accent)
             .inert()
