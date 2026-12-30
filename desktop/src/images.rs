@@ -54,9 +54,11 @@ pub struct Images {
     /// The size each of those files' headers gives, read when the file is first asked for, so a
     /// picture takes its room before its decode is done.
     heads: std::cell::RefCell<HashMap<rune::ImageId, [u32; 2]>>,
-    /// Async thumbnail handles for the Attachments Gallery Tab (320 pt max decode width), keyed
-    /// by `(path, modified_ns)` so rendering tiles performs zero `fs::metadata` syscalls.
-    thumbs: std::cell::RefCell<HashMap<(PathBuf, u128), rune::Image>>,
+    /// Async thumbnail handles for the Attachments Gallery Tab and Trash/Palette image cards
+    /// (`440 pt` scaled at the active display scale), keyed by `(path, modified_ns, scale_pct)`
+    /// with the `tick` each was last asked for so large galleries (>256 items) never evict active
+    /// handles mid-frame while stale thumbnails from previous vaults or scale factors still drop.
+    thumbs: std::cell::RefCell<HashMap<(PathBuf, u128, u32), (rune::Image, u64)>>,
     /// How many kept images had loaded at the last poll.
     done: std::cell::Cell<usize>,
     /// Counts what changes the pictures the reader page shows: a load, or the folder's image
@@ -105,20 +107,34 @@ impl Images {
         image.size().or_else(|| self.heads.borrow().get(&image.id()).copied()).filter(|[w, h]| *w > 0 && *h > 0)
     }
 
-    /// An attachment thumbnail decoded asynchronously at gallery tile resolution (`320 pt` max),
-    /// keyed by `(path, modified_ns)` so grid frames avoid per-tile filesystem metadata calls.
+    /// An attachment thumbnail decoded asynchronously and scaled to gallery tile resolution
+    /// (`440 pt` max side at the active display scale so both 4:3 and wide/tall screenshots stay
+    /// sharp on 2x Retina while remaining strictly within GPU atlas limits), keyed by
+    /// `(path, modified_ns, scale_pct)` so grid frames avoid per-tile filesystem metadata calls
+    /// and oversized rasters still decode.
     pub fn thumb(&self, path: &Path, modified_ns: u128) -> Option<rune::Image> {
         let cache = self.cache.as_ref()?;
+        let scale = crate::theme::scale().clamp(1.0, 4.0);
+        let scale_key = (scale * 100.0).round() as u32;
+        let now = self.tick.get();
+        self.asked.set(true);
+        let key = (path.to_path_buf(), modified_ns, scale_key);
         let mut thumbs = self.thumbs.borrow_mut();
-        if thumbs.len() > 256 {
-            thumbs.clear();
+        if let Some((image, at)) = thumbs.get_mut(&key) {
+            *at = now;
+            return Some(image.clone());
         }
-        Some(
-            thumbs
-                .entry((path.to_path_buf(), modified_ns))
-                .or_insert_with(|| cache.file(path, 320.0, crate::theme::scale()))
-                .clone(),
-        )
+        if thumbs.len() >= 256 {
+            thumbs.retain(|_, (_, at)| *at + 1 >= now);
+        }
+        let limits = rune::ImageLimits::new()
+            .with_max_source_side(32_768)
+            .with_max_source_pixels(256_000_000)
+            .with_max_source_alloc(512 * 1024 * 1024)
+            .with_first_frame_only(true);
+        let image = cache.file_scaled_with_limits(path, 440.0, scale, limits);
+        thumbs.insert(key, (image.clone(), now));
+        Some(image)
     }
 
     /// True when an image loaded since the last call, so the view runs again with its size.
@@ -127,7 +143,7 @@ impl Images {
             self.tick.set(self.tick.get() + 1);
         }
         let local = self.files.borrow().values().filter(|(i, _)| i.is_ready()).count();
-        let thumbs = self.thumbs.borrow().values().filter(|i| i.is_ready()).count();
+        let thumbs = self.thumbs.borrow().values().filter(|(i, _)| i.is_ready()).count();
         let remote = if self.remote_any.load(std::sync::atomic::Ordering::Relaxed) {
             self.remote.lock().unwrap_or_else(std::sync::PoisonError::into_inner).values().filter(|r| !matches!(r, Remote::Loading)).count()
         } else {
@@ -147,7 +163,7 @@ impl Images {
         let handles: Vec<rune::Image> = {
             let f = self.files.borrow();
             let t = self.thumbs.borrow();
-            f.values().map(|(i, _)| i.clone()).chain(t.values().cloned()).collect()
+            f.values().map(|(i, _)| i.clone()).chain(t.values().map(|(i, _)| i.clone())).collect()
         };
         for img in handles {
             let _ = img.wait();

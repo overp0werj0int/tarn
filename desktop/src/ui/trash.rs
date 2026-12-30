@@ -82,43 +82,47 @@ pub(super) fn card_surface(c: &Roles, card_bg: rune::Color, body: El) -> El {
         .child(body)
 }
 
-/// Renders a contained (aspect-preserving) image thumbnail body inside a `CARD_W × PREVIEW_H` card.
+/// Renders an aspect-preserving cover image preview (`SurfaceFit::Fill`) sized to fill its
+/// `CARD_W × PREVIEW_H` card, or a legible format-badged fallback when the image is loading or
+/// cannot be decoded.
 pub(super) fn card_image_body(
+    p: &crate::theme::Pal,
     img: Option<rune::Image>,
-    inner_w: f32,
-    inner_h: f32,
     alt: String,
+    ext_label: String,
     c: &Roles,
 ) -> El {
-    match img.and_then(|im| im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|sz| (im, sz))) {
-        Some((im, [nw, nh])) => {
-            let k = (inner_w / nw as f32).min(inner_h / nh as f32);
-            let w = (nw as f32 * k).round().clamp(1.0, inner_w);
-            let h = (nh as f32 * k).round().clamp(1.0, inner_h);
-            row().w_full().h_full().center().inert().child(
-                el().pixels(im.pixels())
-                    .size(w, h)
-                    .role("img")
-                    .label(alt),
-            )
-        }
-        None => row()
+    match img.and_then(|im| im.size().filter(|[w, h]| *w > 0 && *h > 0).map(|_| im)) {
+        Some(im) => el()
+            .w_full()
+            .h_full()
+            .pixels_fit(im.pixels(), rune::SurfaceFit::Fill)
+            .inert()
+            .role("img")
+            .label(alt),
+        None => col()
             .w_full()
             .h_full()
             .center()
+            .gap(space::PX_6)
             .inert()
-            .child(icon(&IMAGE, 24.0).color(c.faint)),
+            .role("img")
+            .label(alt)
+            .child(icon(&IMAGE, 24.0).color(c.dim))
+            .child(TagBadge::new(p, ext_label).tone(TagTone::Neutral).el()),
     }
 }
 
 /// Renders a non-image file badge body inside a `CARD_W × PREVIEW_H` Canvas-style card.
-pub(super) fn card_file_body(p: &crate::theme::Pal, c: &Roles, ext_label: String) -> El {
+pub(super) fn card_file_body(p: &crate::theme::Pal, c: &Roles, alt: String, ext_label: String) -> El {
     col()
         .w_full()
         .h_full()
         .center()
         .gap(space::PX_6)
         .inert()
+        .role("img")
+        .label(alt)
         .child(icon(&FILE_TEXT, 24.0).color(c.dim))
         .child(TagBadge::new(p, ext_label).tone(TagTone::Neutral).el())
 }
@@ -436,7 +440,13 @@ fn tile(
         TrashCardPreview::Image => {
             let abs = s.vault.as_ref().map(|vt| vt.path.join(TRASH_DIR).join(&entry.name));
             let img = abs.as_deref().and_then(|path| s.images.thumb(path, entry.deleted_at));
-            (c.panel, card_image_body(img, inner_w, inner_h, title.clone(), c))
+            let ext_label = std::path::Path::new(&entry.original_rel)
+                .extension()
+                .and_then(|e| e.to_str())
+                .filter(|e| !e.is_empty())
+                .map(|e| e.to_ascii_uppercase())
+                .unwrap_or_else(|| "IMAGE".to_string());
+            (c.panel, card_image_body(p, img, title.clone(), ext_label, c))
         }
         TrashCardPreview::Folder { notes, items } => {
             let count_txt = if *notes > 0 {
@@ -458,7 +468,7 @@ fn tile(
                     .child(TagBadge::new(p, count_txt).tone(TagTone::Neutral).el()),
             )
         }
-        TrashCardPreview::File { ext } => (c.panel, card_file_body(p, c, ext.clone())),
+        TrashCardPreview::File { ext } => (c.panel, card_file_body(p, c, title.clone(), ext.clone())),
     };
 
     let surface = card_surface(c, card_bg, body);

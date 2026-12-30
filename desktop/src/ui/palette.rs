@@ -603,9 +603,25 @@ fn image_preview_pane(v: V, rel: Option<&str>) -> rune::El {
 
     let (body, dims) = if crate::md::is_image(rel) {
         let img = abs.as_deref().and_then(|path| v.s.images.thumb(path, modified_ns));
-        let dims = img.as_ref().and_then(|im| im.size());
+        let ext_raw = std::path::Path::new(rel)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
+        let ext = if ext_raw.is_empty() { "IMAGE".into() } else { ext_raw.to_ascii_uppercase() };
+        let header_dims = abs
+            .as_deref()
+            .filter(|_| !ext_raw.eq_ignore_ascii_case("svg") && !ext_raw.eq_ignore_ascii_case("svgz"))
+            .and_then(|path| crate::attachments::read_attachment_details(path, ext_raw).dimensions)
+            .map(|(w, h)| [w, h]);
+        let dims = header_dims.or_else(|| {
+            img.as_ref().and_then(|im| {
+                im.intrinsic_size()
+                    .map(|[w, h]| [w.round() as u32, h.round() as u32])
+                    .or_else(|| im.size())
+            })
+        });
         (
-            super::trash::card_image_body(img, box_w - 2.0, box_h - 2.0, name.clone(), &c),
+            super::trash::card_image_body(p, img, name.clone(), ext, &c),
             dims,
         )
     } else {
@@ -614,7 +630,7 @@ fn image_preview_pane(v: V, rel: Option<&str>) -> rune::El {
             .and_then(|e| e.to_str())
             .map(|e| e.to_ascii_uppercase())
             .unwrap_or_else(|| "FILE".into());
-        (super::trash::card_file_body(p, &c, ext), None)
+        (super::trash::card_file_body(p, &c, name.clone(), ext), None)
     };
 
     let frame = el()

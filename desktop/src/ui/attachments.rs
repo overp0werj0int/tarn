@@ -274,20 +274,23 @@ fn tile(v: V, c: &Roles, item: &AttachmentItem, idx: usize, selected: bool, dimm
     let rel_preview = item.rel.clone();
     let rel_copy = item.rel.clone();
     let rel_del = item.rel.clone();
-    let inner_w = CARD_W - 2.0;
-    let inner_h = PREVIEW_H - 2.0;
 
     let body = if item.is_image {
         let abs = v.s.vault.as_ref().map(|vt| vt.path.join(&item.rel));
         let img = abs.as_deref().and_then(|path| v.s.images.thumb(path, item.modified_ns));
-        card_image_body(img, inner_w, inner_h, item.name.clone(), c)
+        let ext_label = if item.ext.is_empty() {
+            "IMAGE".to_string()
+        } else {
+            item.ext.to_ascii_uppercase()
+        };
+        card_image_body(p, img, item.name.clone(), ext_label, c)
     } else {
         let ext_label = if item.ext.is_empty() {
             "FILE".to_string()
         } else {
             item.ext.to_ascii_uppercase()
         };
-        card_file_body(p, c, ext_label)
+        card_file_body(p, c, item.name.clone(), ext_label)
     };
 
     let surface = card_surface(c, c.panel, body);
