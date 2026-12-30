@@ -657,7 +657,7 @@ pub(super) fn view(v: V) -> El {
         let mh = (start[1] - cur[1]).abs();
         if mw > 2.0 || mh > 2.0 {
             stage = stage.child(
-                selection_overlay(p, "canvas-marquee", radius::INNER, 1.5, 0.75)
+                selection_overlay(p, "canvas-marquee", radius::INNER, 1.0)
                     .pin(Some(x0), Some(y0), None, None)
                     .size(mw, mh)
                     .paint_order(45),
@@ -668,7 +668,7 @@ pub(super) fn view(v: V) -> El {
     // Sidebar drop target subtle highlight border while dragging a note over the canvas.
     if s.canvas.drop_hover.is_some() {
         stage = stage.child(
-            selection_overlay(p, "canvas-drop-ring", radius::INNER, 2.0, 0.8)
+            selection_overlay(p, "canvas-drop-ring", radius::INNER, border::FOCUS / border::ACTIVE)
                 .pin(Some(4.0), Some(4.0), Some(4.0), Some(4.0))
                 .paint_order(48),
         );

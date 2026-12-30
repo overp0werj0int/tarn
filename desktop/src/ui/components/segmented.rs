@@ -176,6 +176,8 @@ fn build_segmented(
     }
     let strip_w = if widths.is_empty() { 0.0 } else { (cursor - gap).max(0.0) };
     let active_idx = segs.iter().position(|sg| sg.on && sg.disabled_reason.is_none());
+    let seg_key = |i: usize, own: Option<&str>| own.map_or_else(|| format!("{key}-{i}"), String::from);
+    let active_key = active_idx.map(|i| seg_key(i, segs[i].key.as_deref())).unwrap_or_default();
 
     let mut r = row()
         .key(key)
@@ -195,7 +197,7 @@ fn build_segmented(
     for (i, sg) in segs.into_iter().enumerate() {
         let on = sg.on && sg.disabled_reason.is_none();
         let w = widths[i];
-        let seg_key = sg.key.map(String::from).unwrap_or_else(|| format!("{key}-{i}"));
+        let seg_key = seg_key(i, sg.key.as_deref());
         let is_icon_only = sg.icon.is_some() && sg.label.is_empty();
         let rest_ink = if is_icon_only { Zone::Chrome.icon_rest(p) } else { text_rest_ink };
 
@@ -330,6 +332,8 @@ fn build_segmented(
                 .paint_order(1)
                 .frame_motion(pill_anim)
                 .inert()
+                // The pill covers the segment under it, so it draws that segment's focus ring.
+                .selection_for(p, Zone::Chrome, active_key)
                 .child(sweep_clip),
             p,
             1.0,

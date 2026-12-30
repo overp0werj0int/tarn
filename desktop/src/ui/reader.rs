@@ -79,7 +79,6 @@ pub fn find_bar(v: V) -> El {
         IconButton::new(v.p, key, glyph, help)
             .size(IconButtonSize::Sm)
             .tint(quiet.faint, c.text)
-            .ring(super::tokens::FocusRing::Tight)
             .disabled(!enabled)
             .focus_stop()
             .keeps_text_selection()

@@ -52,7 +52,7 @@ pub(super) const CARD_PX: f32 = space::PX_12;
 /// Maximum visible lines on a board card before clipping with triple dots (scrollable on Find).
 pub(super) const CARD_MAX_LINES: f32 = 3.0;
 /// Scroll-edge fade height inside columns (matching Edit Sheet / panels).
-pub(super) const COL_FADE: f32 = space::SCROLL_FADE_PANEL;
+pub(super) const COL_FADE: f32 = space::MAIN_EDGE_FADE;
 /// Controlled reading measure for B3 Strips (`66 × B`, `924 pt` at default `B = 14`).
 pub(super) fn strips_max_w(b: f32) -> f32 {
     page::r(b * 66.0).max(760.0)
@@ -172,6 +172,13 @@ impl RenderCtx<'_> {
 
     pub(super) fn scope(&self) -> crate::note_view::ViewScope {
         self.v.scope()
+    }
+
+    /// The outline of one member of a multi-selection. The card at the cursor has none of its own:
+    /// the sliding `board-selection` is already round it.
+    fn multi_ring(&self, selected: bool, id: NodeId, rad: f32) -> Option<El> {
+        (selected && self.sel != Some(id))
+            .then(|| super::components::selection_overlay(self.v.p, self.key(&format!("board-multi-sel:{id}")), rad, 1.0))
     }
 
     fn hover_anim(&self) -> Anim {
@@ -450,7 +457,8 @@ pub(super) fn board(v: V) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .w_full()
-        .focusable(true)
+        // An empty board has nothing to walk: Tab goes on to its `Add a column` button.
+        .focusable(model.has_headings())
         .no_focus_ring()
         .role("group")
         .label("Kanban columns")
@@ -544,12 +552,11 @@ pub(super) fn board_selection_layer(rc: &RenderCtx, folded_cols: &HashSet<NodeId
     {
         board.sel_col_anchor.set(anchor);
         board.sel_scroll_opacity.set(alpha);
-        let lit = if rc.v.s.layer().is_none() { 1.0 } else { 0.6 };
         Some(
             Highlight::spatial("board", rc.v.p, c, glass_r)
                 .rim_key(rc.key("board-selection"))
                 .radius(glass_rad)
-                .lit(lit)
+                .focused(rc.v.s.page_has_keys(rc.v.is_primary()))
                 .rim_el()
                 .live_offset(&board.sel_scroll_offset)
                 .live_opacity(&board.sel_scroll_opacity),

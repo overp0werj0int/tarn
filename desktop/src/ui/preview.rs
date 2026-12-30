@@ -243,6 +243,8 @@ pub(super) struct Rich {
     span_styles: Vec<rune::text::SpanStyle>,
     strikes: Vec<(usize, usize, Option<Color>)>,
     links: Vec<(std::ops::Range<usize>, String, Color)>,
+    /// The ring round the link the keyboard is on.
+    focus_ring: Option<Color>,
     /// Find matches painted over the text (RD-59).
     pub(super) marks: Vec<TextHighlight>,
     /// Inline-code, kbd, and inline tag pill chips with hairline borders `(start, end, color, width)`.
@@ -782,7 +784,11 @@ impl Rich {
             && self.links.iter().any(|(_, id, _)| crate::reader::BloomTarget::from_link_id(id).is_some());
         for (range, id, color) in self.links {
             // Links underline only under the pointer (PAGE-73).
-            e = e.link(rune::Link::new(range, id).hover(LinkPaint::new().underline(color)));
+            let mut link = rune::Link::new(range, id).hover(LinkPaint::new().underline(color));
+            if let Some(ring) = self.focus_ring {
+                link = link.focused(LinkPaint::new().ring(ring, super::tokens::border::FOCUS));
+            }
+            e = e.link(link);
         }
         if let Some(bg) = sel {
             e = e.selectable(true).selection_color(bg);
@@ -1790,7 +1796,7 @@ impl Cx<'_> {
     }
 
     pub(super) fn rich(&self, runs: &[Run], tone: Tone) -> Rich {
-        let mut r = Rich { bloom: self.page_chrome, scope: self.v.scope(), ..Rich::default() };
+        let mut r = Rich { bloom: self.page_chrome, scope: self.v.scope(), focus_ring: Some(super::components::SelectionStyle::accent_for(self.v.p, self.v.p.bg)), ..Rich::default() };
         r.runs(runs, self, tone);
         r
     }
@@ -1803,7 +1809,7 @@ impl Cx<'_> {
     }
 
     fn rich_at_opts(&self, runs: &[Run], tone: Tone, pid: Option<usize>, allow_small_caps: bool, opening_lead: bool) -> Rich {
-        let mut r = Rich { bloom: self.page_chrome, scope: self.v.scope(), ..Rich::default() };
+        let mut r = Rich { bloom: self.page_chrome, scope: self.v.scope(), focus_ring: Some(super::components::SelectionStyle::accent_for(self.v.p, self.v.p.bg)), ..Rich::default() };
         r.runs_with(runs, self, tone, allow_small_caps, opening_lead);
         r.marks = self.marks(pid, &r.text, 0).0;
         r

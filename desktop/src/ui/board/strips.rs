@@ -20,7 +20,7 @@ use super::{
 use super::super::components::{
     COMPACT_PROGRESS_W, CheckboxSize, IconButton, IconButtonSize, ProgressCircleSize, TagBadge, checkbox_box_sized,
     checkbox_control, column_progress_color, compact_progress_bar, compact_progress_inline, progress_circle_labeled,
-    progress_circle_toggle, progress_pct_label, selection_overlay, stage_pips, tag_pill_measure_w, task_progress_color,
+    progress_circle_toggle, progress_pct_label, stage_pips, tag_pill_measure_w, task_progress_color,
 };
 use super::super::icons;
 use super::super::map as ui_map;
@@ -179,7 +179,7 @@ pub(super) fn strips_board(
         .min_h(0.0)
         .w_full()
         .clip_soft(0.0)
-        .focusable(true)
+        .focusable(model.has_headings())
         .no_focus_ring()
         .role("group")
         .label("Kanban strips")
@@ -358,16 +358,7 @@ fn populate_column_groups(
                 group_head = group_head.hover(c.hover);
             }
         }
-        if multi_selected {
-            let (bw, ba) = if !head_selected { (1.5, 0.75) } else { (1.0, 0.45) };
-            group_head = group_head.child(selection_overlay(
-                rc.v.p,
-                rc.key(&format!("board-multi-sel:{hid}")),
-                radius::CONTROL,
-                bw,
-                ba,
-            ));
-        }
+        group_head = group_head.children(rc.multi_ring(multi_selected, hid, radius::CONTROL));
 
         let sc_p = rc.scope();
         let sc_dp = rc.scope();
@@ -941,16 +932,7 @@ fn strip_row_with_subtasks(
         .child(middle_slot)
         .child(progress_slot);
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        strip = strip.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{cid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    strip = strip.children(rc.multi_ring(multi_selected, cid, radius::CONTROL));
 
     if settling {
         strip = strip.opacity(0.0);
@@ -1137,16 +1119,7 @@ fn strip_subtask_row(rc: &RenderCtx, sub: &Card, depth: usize) -> El {
         .child(check)
         .child(label_el);
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        row_el = row_el.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{sid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    row_el = row_el.children(rc.multi_ring(multi_selected, sid, radius::CONTROL));
     if settling {
         row_el = row_el.opacity(0.0);
     } else {

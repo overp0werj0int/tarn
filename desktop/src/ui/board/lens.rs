@@ -17,7 +17,7 @@ use super::{
 use super::super::components::{
     Button, CheckboxSize, IconButton, IconButtonSize, ProgressCircleSize, RailTick, RailTicksSize, TagBadge,
     card_hairline_border, checkbox_box_sized, checkbox_control, column_progress_color, compact_progress_bar_with_key,
-    drop_zone, progress_circle, progress_circle_labeled, progress_pct_label, rail_ticks, selection_overlay,
+    drop_zone, progress_circle, progress_circle_labeled, progress_pct_label, rail_ticks,
     task_progress_color,
 };
 use super::super::icons;
@@ -339,16 +339,7 @@ fn lens_focus_header(
         head = head.child(add_btn);
     }
 
-    if multi_selected {
-        let (bw, ba) = if !head_selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        head = head.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{hid}")),
-            radius::FIELD,
-            bw,
-            ba,
-        ));
-    }
+    head = head.children(rc.multi_ring(multi_selected, hid, radius::FIELD));
 
     el().key(rc.key(&format!("board-head-host:{hid}")))
         .w_full()
@@ -854,16 +845,7 @@ fn lens_distant_rail(
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)),
         );
     }
-    if multi_selected {
-        let (bw, ba) = if head_selected { (1.0, 0.45) } else { (1.5, 0.75) };
-        rail = rail.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{hid}")),
-            radius::COLUMN,
-            bw,
-            ba,
-        ));
-    }
+    rail = rail.children(rc.multi_ring(multi_selected, hid, radius::COLUMN));
     let host_key = rc.key(&if col_settling {
         format!("board-col-seat-host:{hid}")
     } else {
@@ -1100,16 +1082,7 @@ fn lens_rich_card(
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_cl, |s| s.board_card_laid_out(cid, scroll_id, r, tx)))
         .child(body_col);
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        card = card.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{cid}")),
-            radius::FIELD,
-            bw,
-            ba,
-        ));
-    }
+    card = card.children(rc.multi_ring(multi_selected, cid, radius::FIELD));
 
     if settling {
         card = card.opacity(0.0);
@@ -1280,16 +1253,7 @@ fn lens_subtask_row(rc: &RenderCtx, sub: &Card, scroll_id: u64, depth: usize) ->
         .child(check)
         .child(label_el);
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        row_el = row_el.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{sid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    row_el = row_el.children(rc.multi_ring(multi_selected, sid, radius::CONTROL));
     if settling {
         row_el = row_el.opacity(0.0);
     } else {
@@ -1411,16 +1375,7 @@ fn lens_neighbor_card(
         .child(el().mt(2.5).child(progress_circle(card_frac, glyph_col, ProgressCircleSize::Sm)))
         .child(title_box.grow(1.0).min_w(0.0));
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        item = item.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{cid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    item = item.children(rc.multi_ring(multi_selected, cid, radius::CONTROL));
 
     if settling {
         item = item.opacity(0.0);

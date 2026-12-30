@@ -6,12 +6,12 @@
 
 use rune::{El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
-use super::{Control, Highlight, label};
+use super::{Control, Highlight, input_focus_ring_when, label};
 use crate::app::App;
 use crate::theme::Pal;
 use crate::ui::V;
 use crate::ui::styles::{self, literal, placeholder_ink};
-use crate::ui::tokens::{FocusRing, Zone, border, radius, size, space};
+use crate::ui::tokens::{Zone, border, radius, size, space};
 
 /// A text field's placeholder, set through [`Hint::hint`] and never `El::placeholder` directly:
 /// Rune draws a focused field's 1.5 pt caret at the text's start, where the placeholder's first
@@ -52,7 +52,7 @@ impl InputSize {
     }
 }
 
-/// Shared bordered frame for single-line text inputs with scoped `FocusRing::Input` (`SB-95`).
+/// Shared bordered frame for single-line text inputs with a scoped focus ring (`SB-95`).
 pub fn input_frame(p: &Pal, key: impl Into<String>, sz: InputSize, bad: bool, focused: bool) -> El {
     let rad = sz.radius();
     let edge = if bad {
@@ -62,7 +62,7 @@ pub fn input_frame(p: &Pal, key: impl Into<String>, sz: InputSize, bad: bool, fo
     } else {
         p.line
     };
-    FocusRing::Input.apply_when(
+    input_focus_ring_when(
         row()
             .key(key.into())
             .w_full()
@@ -80,7 +80,7 @@ pub fn input_frame(p: &Pal, key: impl Into<String>, sz: InputSize, bad: bool, fo
 
 /// Shared bordered frame for multi-line text areas (such as Sync credentials JSON).
 pub fn area_frame(p: &Pal, key: impl Into<String>, h: f32, bad: bool, focused: bool) -> El {
-    FocusRing::Input.apply_when(
+    input_focus_ring_when(
         col()
             .key(key.into())
             .w_full()
@@ -107,9 +107,12 @@ pub fn secret_toggle(
 ) -> El {
     let tip = if revealed { format!("Hide {aria_noun}") } else { format!("Show {aria_noun}") };
     let key = key.into();
+    // Its right corners follow the box's inner corners, so the focus ring does too.
+    let rad = radius::FIELD - border::CONTROL;
     let btn = row()
         .key(key.clone())
         .h_full()
+        .corners([0.0, rad, rad, 0.0])
         .px(space::PAD_INPUT_X)
         .center()
         .border_sides([0.0, 0.0, 0.0, border::HAIRLINE], p.line)

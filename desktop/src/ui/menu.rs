@@ -906,7 +906,10 @@ fn tree(v: V, on: &MenuOn, at: (f32, f32)) -> Vec<Entry> {
                 }
                 entries.extend([
                     entry(item(&icons::FILE_PLUS, "New note here", Box::new(move |s, tx| s.new_note_in(Some(&f), None, tx)))),
-                    entry(item(&icons::FOLDER_PLUS, "New folder here", Box::new(move |s, tx| s.start_new_folder(&f2, tx)))),
+                    entry(Item {
+                        key: Some("menu-new-folder"),
+                        ..item(&icons::FOLDER_PLUS, "New folder here", Box::new(move |s, tx| s.start_new_folder(&f2, tx)))
+                    }),
                     Entry::Sep,
                     entry(Item {
                         key: Some("menu-rename-folder"),

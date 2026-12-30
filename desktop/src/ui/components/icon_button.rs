@@ -13,7 +13,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
 use crate::ui::styles::{self, nav};
-use crate::ui::tokens::{FocusRing, Zone, motion, radius, size, space, state};
+use crate::ui::tokens::{Zone, motion, radius, size, space, state};
 
 /// Coupled target size, glyph size and corner radius — locked to 2 sizes maximum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +85,6 @@ pub struct IconButton<'a> {
     expanded: Option<bool>,
     group_opacity: Option<(f32, f32)>,
     cursor_pointer: bool,
-    ring: FocusRing,
     focus_stop: bool,
     keeps_selection: bool,
     no_window_drag: bool,
@@ -113,7 +112,6 @@ impl<'a> IconButton<'a> {
             expanded: None,
             group_opacity: None,
             cursor_pointer: false,
-            ring: FocusRing::Standard,
             focus_stop: false,
             keeps_selection: false,
             no_window_drag: false,
@@ -143,7 +141,6 @@ impl<'a> IconButton<'a> {
             expanded: None,
             group_opacity: None,
             cursor_pointer: false,
-            ring: FocusRing::Standard,
             focus_stop: false,
             keeps_selection: false,
             no_window_drag: false,
@@ -245,11 +242,6 @@ impl<'a> IconButton<'a> {
 
     pub fn aria_label(mut self, label: impl Into<String>) -> Self {
         self.aria_label = Some(label.into());
-        self
-    }
-
-    pub fn ring(mut self, ring: FocusRing) -> Self {
-        self.ring = ring;
         self
     }
 
@@ -416,7 +408,6 @@ impl<'a> IconButton<'a> {
             }
         };
 
-        let _ = self.ring;
         e = e.hover(hl_fill);
         if focusable {
             e = e.selection(p, self.zone);

@@ -11,7 +11,7 @@ use crate::theme::Pal;
 
 /// Hairline and control border thicknesses and unified surface border colours:
 /// `0.5 pt` hairlines separate surfaces and panels; `1.0 pt` outlines frame interactive controls;
-/// `1.5 pt` strokes mark active selection and focus rings.
+/// `1.5 pt` marks a selection at rest and `2 pt` the keyboard focus ring.
 ///
 /// Change [`border::surface`] or [`border::panel`] here to update every elevated surface border
 /// (menus, popups, dialogs, mini-cards, toolbars, tooltips, panel cards, and shell frames) in one
@@ -23,8 +23,11 @@ pub mod border {
     pub const HAIRLINE: f32 = 0.5;
     /// Interactive control outlines (outline/destructive/pill buttons, text inputs, checkboxes, choice cards/pills).
     pub const CONTROL: f32 = 1.0;
-    /// Active selection and focus accent rings (`Highlight`, `FocusRing`, selected cards, drop zones).
+    /// Selection at rest: selected cards, columns and nodes the keyboard is not on, drop zones.
     pub const ACTIVE: f32 = 1.5;
+    /// The keyboard focus ring (WCAG 2.4.13 asks for 2). Rune rounds strokes down to whole pixels,
+    /// so 1.5 drew a 1 px ring at 1x and 1.25x; 2 draws 2, 2, 3 and 4 px at 1x, 1.25x, 1.5x and 2x.
+    pub const FOCUS: f32 = 2.0;
 
     /// Unified hairline border colour for elevated surfaces on `p.bg` (menus, popups, dialogs,
     /// mini-cards, toolbars, tooltips, find bar, action cards).
@@ -562,45 +565,6 @@ pub fn selection_glow(stroke: Color, dark: bool, blur: f32, alpha_dark: f32, alp
         spread: 0.0,
         color: stroke.alpha(if dark { alpha_dark } else { alpha_light }),
         inset: false,
-    }
-}
-
-/// Named keyboard focus rings (unified Fey/Linear crisp accent rings).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FocusRing {
-    /// Standard crisp flush accent ring on controls Tab reaches (1.5 wide, flush inside, contrast-verified accent).
-    Standard,
-    /// Tight flush accent ring for closely spaced controls such as find-bar buttons and task boxes.
-    Tight,
-    /// Single-line text input focus-within accent ring (1.5 wide, flush inside, contrast-verified accent).
-    Input,
-    /// Control seated inside a bordered input box, such as search-clear (1.5 wide, flush inside, contrast-verified accent).
-    Inset,
-}
-
-impl FocusRing {
-    pub fn spec(self, p: &Pal) -> (f32, f32, Color) {
-        let accent = Roles::readable_on(Roles::readable_on(p.acc, p.bg, 3.1), p.side, 3.1);
-        let input_accent = Roles::readable_on(Roles::readable_on(p.acc, p.bg, 4.5), p.side, 4.5);
-        let w = border::ACTIVE;
-        match self {
-            FocusRing::Standard => (w, -w, accent),
-            FocusRing::Tight => (w, -w, accent),
-            FocusRing::Input => (w, -w, input_accent),
-            FocusRing::Inset => (w, -w, accent),
-        }
-    }
-
-    pub fn apply(self, e: El, p: &Pal) -> El {
-        let (w, gap, c) = self.spec(p);
-        match self {
-            FocusRing::Input => e.focus_within_ring(w, gap, c),
-            _ => e.focus_ring(w, gap, c),
-        }
-    }
-
-    pub fn apply_when(self, e: El, p: &Pal, active: bool) -> El {
-        if active { self.apply(e, p) } else { e }
     }
 }
 

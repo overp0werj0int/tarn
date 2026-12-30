@@ -58,7 +58,7 @@ pub use dialog::{
 pub use diff_view::{DiffLineKind, DiffRow, DiffView, diff_line_colors};
 pub use divider::Divider;
 pub use empty_state::EmptyState;
-pub use highlight::{GLASS_R, Highlight, Selectable};
+pub use highlight::{GLASS_R, Highlight, Selectable, SelectionStyle};
 pub use icon_button::{IconButton, IconButtonSize, ToggleKind};
 pub use input::{Hint, InputSize, area_frame, input_frame, literal_field, mono_box, password_field, secret_display};
 pub use kbd::{Keycap, KeycapGroup, kbd, kbd_measure_w, kbd_spacer, key_hint};

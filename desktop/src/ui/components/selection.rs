@@ -9,7 +9,7 @@
 
 use rune::{Color, Cursor, El, Icon, Tx, el, icon, row, text};
 
-use super::{Button, Control, Highlight, bar_sep, kbd, mini_button, toolbar_surface};
+use super::{Button, Control, Highlight, SelectionStyle, bar_sep, kbd, mini_button, toolbar_surface};
 use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
@@ -115,14 +115,14 @@ pub fn selection_bar(
         .child(toolbar_surface(bar, p, 1.0))
 }
 
-/// Accent multi-selection border pinned across a card, column, or map node. It has no fill, so
-/// what it selects keeps its own colour.
-pub fn selection_overlay(p: &Pal, key: impl Into<String>, rad: f32, border_w: f32, border_alpha: f32) -> El {
-    let c = Roles::new(p);
+/// The resting selection border pinned across a card, column, or map node, `k` times its usual
+/// width (a zoomed-out map thickens it). It has no fill, so what it selects keeps its own colour.
+pub fn selection_overlay(p: &Pal, key: impl Into<String>, rad: f32, k: f32) -> El {
+    let style = SelectionStyle::resting(p, p.bg);
     el().key(key.into())
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .radius(rad)
-        .border(border_w, c.accent.alpha(border_alpha))
+        .border(style.stroke_w * k, style.stroke)
         .border_layout()
         .inert()
 }

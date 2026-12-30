@@ -296,12 +296,12 @@ def components():
         '<span class="q-input" style="width:160px;background:var(--q-code);border-color:transparent;font:12px var(--q-font-mono)">http://127.0.0.1</span>',
         [("Sizes (max 2)", "Panel 28 tall (radius 6 CONTROL); Dialog 32 tall (radius 6 FIELD)"),
          ("Helpers", "input_frame, password_field (with Highlight::chrome secret toggle), literal_field, secret_display, area_frame, mono_box (read-only URL/endpoint)"),
-         ("Focus", "FocusRing::Input (1.5 wide, 1 inside, readable faint)"), ("Placeholder", "panel faint, at least 4.5:1"), ("Selection", "sel")]))
+         ("Focus", "SelectionStyle::input (2 pt accent, flush inside)"), ("Placeholder", "panel faint, at least 4.5:1"), ("Selection", "sel")]))
     c.append(comp("search.field", "Search field", "ui/components/search_field.rs SearchField",
         '<span class="q-input q-search" style="width:180px">Search notes<span class="q-kbd q-kbd-c" style="margin-left:auto">⌃ /</span></span>'
         '<span class="q-input" style="width:200px;border:0;border-bottom:1px solid var(--q-line);border-radius:0">Filter shortcuts…</span>',
         [("Variants (max 2)", "Framed(InputSize::Panel | Dialog) for Sidebar & Settings Shortcuts; Header (bottom-hairline modal row) for Palette, Tag Picker & Help"),
-         ("Clear button", "Unified inline IconButton(Sm) with FocusRing::Inset when query is non-empty"),
+         ("Clear button", "Unified inline IconButton(Sm) when query is non-empty"),
          ("Slots", "Optional custom leading slot (Palette mode badge / Tag Picker removable chips) and trailing slot (key hint)")]))
     c.append(comp("menu", "Menu and confirm popover", "ui/components/menu.rs menu_list / menu_rows / menu_rows_width / confirm_popover; ui/menu.rs",
         f'<span class="q-menu"><span class="q-mrow"><i class="q-mic">{G14}</i>Rename<span class="q-kbd q-kbd-c q-mkbd">F2</span></span>'
@@ -313,7 +313,7 @@ def components():
         [("Panel", "padding 4 (PX_4), gap 1 (GAP_MICRO), radius 12 (DIALOG), popup_frame (0.5 pt hairline, Elevation::Popup)"), ("Width", "at least 196 to 228 by menu, measured to fit icon + label + keycap badge"),
          ("Row", "28 tall (MENU_ROW), padding 8 (PX_8), gap 8 (GAP_CONTROL), radius 6 (CONTROL)"),
          ("Radio mode", "checked: Option<bool> switches to role menuitemradio with trailing CHECK and accent icon (Palette mode picker)"),
-         ("Highlight", "Selectable::selection_menu: neutral p.hover on pointer hover, canonical Fey/Linear 1.5 pt accent selection on keyboard navigation (never SelectionGlass)"),
+         ("Highlight", "Selectable::selection_menu: neutral p.hover on pointer hover, canonical 2 pt accent focus ring on keyboard navigation (never SelectionGlass)"),
          ("Grouping", "1 pt hairline dividers group actions; leading/trailing/duplicate dividers suppressed automatically"),
          ("Confirm popover", "confirm_popover builds anchored destructive confirmations (folder delete)")]))
     c.append(comp("picker.modal", "Top-anchored picker modal", "ui/components/picker_modal.rs PickerModal",
@@ -349,7 +349,7 @@ def components():
          ("Micro-primitives", "section_header (10 pt uppercase 590), active_bar (2 pt accent edge tick), branch_bar (3 pt vertical branch-colour pill)")]))
     c.append(comp("highlight", "Unified selection and chrome primitives", "ui/components/highlight.rs Selectable / Highlight; ui/components/chrome.rs Control / bar_sep / dots",
         '<span class="q-row is-hover" style="width:140px">Hover</span><span class="q-row" style="width:150px;background:color-mix(in srgb,var(--q-acc) 12%,transparent);border:1.5px solid var(--q-acc);box-shadow:inset 0 0 10px color-mix(in srgb,var(--q-acc) 22%,transparent)">Selected (accent)</span>',
-        [("Selectable & Highlight", "Single Fey/Linear-inspired accent selection across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles: 1.5 pt contrast-verified accent border with no fill, optional outer accent glow (Settings → Appearance Outline blur, off by default for crisp outlines), and 2 pt outset ring on solid-filled controls — completely independent of pointer hover"),
+        [("Selectable & Highlight", "Single Fey/Linear-inspired accent selection across all bars, buttons, lists, menus, modals, inputs, Map nodes, Board cards/columns, and Attachments tiles: a 2 pt contrast-verified accent ring where the keyboard is, a softer 1.5 pt one on a selection at rest, no fill, optional outer accent glow (Settings → Appearance Outline blur, off by default for crisp outlines), and 2 pt outset ring on solid-filled controls — completely independent of pointer hover"),
          ("Spatial selection", "Highlight::spatial renders the same crisp accent outline (zero glass zoom or drop shadow) with optional inner glow"),
          ("Chrome primitives", "Control trait (keyboard/pointer activation), label(), padded(), bar_sep(), window dots(), name_tip(), Tarn MARK")]))
     c.append(comp("side.rows", "Sidebar rows", "ui/sidebar/parts.rs; ui/sidebar/tree.rs",
@@ -370,7 +370,7 @@ def components():
         f'<span class="q-findbar"><span class="q-input q-bare" style="width:120px">Find in note</span><span class="q-fcount">2 / 7</span>'
         f'<span class="q-ibtn q-mini">{G12}</span><span class="q-ibtn q-mini">{G12}</span><span class="q-ibtn q-mini">{G12}</span></span>',
         [("Bar", "radius 6 (CONTROL), 1 hairline, page colour, Elevation::Popup"), ("Field", "Inter Variable 13, placeholder 'Find in note'"), ("Count", "'i / n' at 12 tabular; 'No matches' in readable_err()"),
-         ("Buttons", "IconButton(Sm) 24 × 24 (including Aa/W IconButton::text switches), FocusRing::Tight"), ("Keys", "Enter next, Shift+Enter previous, Esc closes and returns focus"),
+         ("Buttons", "IconButton(Sm) 24 × 24 (including Aa/W IconButton::text switches)"), ("Keys", "Enter next, Shift+Enter previous, Esc closes and returns focus"),
          ("Shares a row with", "the formatting toolbar: IconButton(Md) 28 × 28 buttons, radius 6")]))
     c.append(comp("toast", "Toast, Undo and notice", "ui/components/toast.rs toast_bar; ui/reader.rs",
         '<span class="q-toast">Copied the block</span><span class="q-toast q-undo">Deleted “Ideas”<span class="q-pillbtn">Undo</span></span>',
@@ -453,8 +453,8 @@ RULES = [
     ("Contrast is computed", "An accent is moved toward white or black until it reaches 3:1 on the page. Text on the accent is whichever of white or black reads better."),
     ("Pixel grid", "Chrome sizes round to device pixels (theme::px); page line boxes round to whole points (page::r)."),
     ("Layers", "Light layers (menus, drawers, layout picker) sit without a full-window modal scrim (drawers dim the page under the title bar). Heavy layers (palette, Settings, lock, trash, help, edit sheet, lightbox) sit on a full-window scrim. Every open layer traps Tab, closes on Esc or a click outside, and returns focus on close."),
-    ("Unified Fey/Linear accent selection", "Every keyboard or pointer-selected item in Tarn (bars, buttons, segmented controls, sidebar/outline rows, menus, Command Palette, Tag Picker, Keyboard Help, Settings, text inputs, Map nodes, Kanban Board cards/columns, and Attachments tiles) shares one accent selection via Selectable / Highlight: crisp 1.5 pt contrast-verified accent border with no fill, and optional outer accent glow controlled by Settings → Appearance Outline blur (off by default for crisp outlines) — completely independent of pointer hover, with zero glass zoom or black drop shadows."),
-    ("Focus ring", "Named rings in ui/tokens.rs (FocusRing) match Highlight: 1.5 pt flush contrast-verified accent border on Standard, Tight, Inset, and Input (4.5:1 on Input; 3.1:1+ everywhere else), with a 2 pt outset accent ring on solid-filled Primary/ArmedDestructive buttons and Switch tracks."),
+    ("Unified Fey/Linear accent selection", "Every keyboard or pointer-selected item in Tarn (bars, buttons, segmented controls, sidebar/outline rows, menus, Command Palette, Tag Picker, Keyboard Help, Settings, text inputs, Map nodes, Kanban Board cards/columns, and Attachments tiles) shares one accent selection via Selectable / Highlight: a 2 pt contrast-verified accent ring where the keyboard is and a softer 1.5 pt one on a selection at rest, no fill, and optional outer accent glow controlled by Settings → Appearance Outline blur (off by default for crisp outlines) — completely independent of pointer hover, with zero glass zoom or black drop shadows."),
+    ("Focus ring", "SelectionStyle in ui/components/highlight.rs: 2 pt (border::FOCUS) flush inside, 3.1:1 or more against the page and a current row, and 2 pt outside solid-filled Primary/ArmedDestructive buttons and Switch tracks."),
     ("One Tab stop per list", "Tab enters a list at its current row and leaves on the next Tab. Arrows move inside. F6 and Shift+F6 move between panes."),
     ("Esc", "Closes the nearest thing: a notice, then find, then an inline field, then the layer (clearing a non-empty query first in the palette and help search). In Source it then returns to Preview."),
     ("Keys shown to the user", "Keycaps render modifiers and special keys as Phosphor Regular SVG icons inside outline <kbd> badges (11 pt compact, 12 pt full, no '+'): ⌃ ⇧ K (⌘ ⇧ K on macOS), ⌥ ↑, ⎋, ⏎, ⌦. Modifiers order ⌃ ⌥ ⇧. Tooltips use the floating pill surface and show plain action names with no keycaps. Help and Settings search match both symbols and English key names."),

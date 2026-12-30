@@ -2,9 +2,15 @@
 //! `MAP-055`, `BRD-012`).
 //!
 //! One codepath — [`SelectionStyle`], [`Selectable`] on [`rune::El`], and [`Highlight`] — governs
-//! every selectable surface in Tarn with a crisp `1.5 pt` contrast-verified accent border
-//! (`>= 3.1:1`), no fill, optional outer accent edge glow (`Settings::outline_blur`), and a `2 pt`
-//! outset ring on solid-filled controls, completely independent of pointer hover.
+//! every selectable surface in Tarn, with no fill and independent of pointer hover, in two roles:
+//!
+//! - **Focus**, where the keyboard is: a solid `2 pt` accent ring (`border::FOCUS`), flush inside
+//!   the element so no scroll container cuts it, or `2 pt` outside a solid-filled control. It may
+//!   carry an outer glow (`Settings::outline_blur`). One shows at a time.
+//! - **Resting selection** ([`SelectionStyle::resting`]): `1.5 pt` in a softer accent, for the other
+//!   cards of a multi-selection and for the selected card or node while the keyboard is elsewhere.
+//!
+//! Both hold at least 3.1:1 against their surface.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -16,8 +22,6 @@ use crate::ui::tokens::{Zone, border, radius};
 
 /// Default corner radius of a spatial selection overlay (`MAP-055`, aligned with `radius::CONTROL`).
 pub const GLASS_R: f32 = radius::CONTROL;
-/// Default stroke width for unified Fey/Linear accent selection (`1.5 pt`).
-pub const SELECTION_STROKE_W: f32 = border::ACTIVE;
 /// Outset gap for accent rings around solid-filled controls (`Primary`, `ArmedDestructive`, `Switch`).
 pub const SELECTION_OUTSET_GAP: f32 = 2.0;
 /// Minimum graphic contrast of the accent selection stroke against its surface (`WCAG 2.4.13`, `MAP-055`).
@@ -46,13 +50,16 @@ pub struct SelectionStyle {
     pub stroke_w: f32,
     pub offset: f32,
     pub glow: Option<Shadow>,
-    pub lit: f32,
     pub radius: Option<f32>,
 }
 
 impl SelectionStyle {
+    /// The accent, moved until it stands out from `surface_bg` and from the darkest fill a flush
+    /// ring is drawn over: a current row, which Rune lights as hovered while it has the keyboard.
     pub fn accent_for(p: &Pal, surface_bg: Color) -> Color {
-        Roles::readable_on(p.acc, surface_bg, OUTLINE_MIN_CONTRAST)
+        let on_page = Roles::readable_on(p.acc, surface_bg, OUTLINE_MIN_CONTRAST);
+        let current = Highlight::active_hover_fill_on(p, Highlight::active_fill_on(p, surface_bg));
+        Roles::readable_on(on_page, current, OUTLINE_MIN_CONTRAST)
     }
 
     fn glow_for(p: &Pal, stroke: Color) -> Option<Shadow> {
@@ -71,10 +78,9 @@ impl SelectionStyle {
         let stroke = Self::accent_for(p, zone.bg(p));
         Self {
             stroke,
-            stroke_w: SELECTION_STROKE_W,
-            offset: -SELECTION_STROKE_W,
+            stroke_w: border::FOCUS,
+            offset: -border::FOCUS,
             glow: Self::glow_for(p, stroke),
-            lit: 1.0,
             radius: None,
         }
     }
@@ -82,10 +88,9 @@ impl SelectionStyle {
     pub fn outset(p: &Pal, zone: Zone) -> Self {
         Self {
             stroke: Self::accent_for(p, zone.bg(p)),
-            stroke_w: SELECTION_STROKE_W,
+            stroke_w: border::FOCUS,
             offset: SELECTION_OUTSET_GAP,
             glow: None,
-            lit: 1.0,
             radius: None,
         }
     }
@@ -93,10 +98,9 @@ impl SelectionStyle {
     pub fn input(p: &Pal, zone: Zone) -> Self {
         Self {
             stroke: Self::accent_for(p, zone.bg(p)),
-            stroke_w: SELECTION_STROKE_W,
-            offset: -SELECTION_STROKE_W,
+            stroke_w: border::FOCUS,
+            offset: -border::FOCUS,
             glow: None,
-            lit: 1.0,
             radius: None,
         }
     }
@@ -105,27 +109,23 @@ impl SelectionStyle {
         let stroke = Roles::readable_on(c.accent, c.bg, OUTLINE_MIN_CONTRAST);
         Self {
             stroke,
-            stroke_w: SELECTION_STROKE_W,
+            stroke_w: border::FOCUS,
             offset: 0.0,
             glow: Self::glow_for(p, stroke),
-            lit: 1.0,
             radius: None,
         }
     }
 
-    fn scale_color(c: Color, lit: f32) -> Color {
-        if lit >= 0.999 { c } else { c.alpha(c.a * lit.clamp(0.0, 1.0)) }
-    }
-
-    pub fn resolved_stroke(self) -> Color {
-        Self::scale_color(self.stroke, self.lit)
-    }
-
-    pub fn resolved_glow(self) -> Option<Shadow> {
-        self.glow.map(|mut sh| {
-            sh.color = Self::scale_color(sh.color, self.lit);
-            sh
-        })
+    /// A selection the keyboard is not on, on a surface of colour `bg`.
+    pub fn resting(p: &Pal, bg: Color) -> Self {
+        let soft = crate::roles::mix(bg, Self::accent_for(p, bg), 0.6);
+        Self {
+            stroke: Roles::readable_on(soft, bg, OUTLINE_MIN_CONTRAST),
+            stroke_w: border::ACTIVE,
+            offset: 0.0,
+            glow: None,
+            radius: None,
+        }
     }
 }
 
@@ -138,6 +138,9 @@ pub trait Selectable: Sized {
     fn selection_outset(self, p: &Pal, zone: Zone) -> Self {
         self.selection_with(SelectionStyle::outset(p, zone))
     }
+
+    /// The focus ring of the control keyed `key`, drawn by the element that covers it.
+    fn selection_for(self, p: &Pal, zone: Zone, key: impl Into<String>) -> Self;
 
     fn selection_menu(self, p: &Pal) -> Self;
 
@@ -153,11 +156,16 @@ pub trait Selectable: Sized {
 }
 
 impl Selectable for El {
+    fn selection_for(self, p: &Pal, zone: Zone, key: impl Into<String>) -> Self {
+        let style = SelectionStyle::standard(p, zone);
+        self.focus_ring_for(key, style.stroke_w, style.offset, style.stroke)
+    }
+
     fn selection_menu(self, p: &Pal) -> Self {
         let style = SelectionStyle::standard(p, Zone::Chrome);
         self.no_focus_ring()
             .focus_highlight(p.hover)
-            .focus_ring(style.stroke_w, style.offset, style.resolved_stroke())
+            .focus_ring(style.stroke_w, style.offset, style.stroke)
     }
 
     fn selection_input(self, p: &Pal, zone: Zone, active: bool) -> Self {
@@ -165,7 +173,7 @@ impl Selectable for El {
             return self;
         }
         let style = SelectionStyle::input(p, zone);
-        let mut e = self.focus_within_ring(style.stroke_w, style.offset, style.resolved_stroke());
+        let mut e = self.focus_within_ring(style.stroke_w, style.offset, style.stroke);
         if let Some(r) = style.radius {
             e = e.focus_ring_radius(r);
         }
@@ -175,7 +183,7 @@ impl Selectable for El {
     fn selection_with(self, style: SelectionStyle) -> Self {
         let mut e = self
             .no_focus_ring()
-            .focus_ring(style.stroke_w, style.offset, style.resolved_stroke());
+            .focus_ring(style.stroke_w, style.offset, style.stroke);
         if let Some(r) = style.radius {
             e = e.focus_ring_radius(r);
         }
@@ -185,8 +193,8 @@ impl Selectable for El {
     fn selection_when_with(self, style: SelectionStyle, selected: bool) -> Self {
         let mut e = self.no_focus_ring();
         if selected {
-            e = e.border(style.stroke_w, style.resolved_stroke());
-            if let Some(glow) = style.resolved_glow() {
+            e = e.border(style.stroke_w, style.stroke);
+            if let Some(glow) = style.glow {
                 e = e.shadow_outside().box_shadow(glow);
             }
         }
@@ -346,9 +354,11 @@ impl<'a> Highlight<'a> {
         self
     }
 
-    /// Sets active alpha intensity (`1.0` focused/active, `0.6` dimmed behind a layer).
-    pub fn lit(mut self, lit: f32) -> Self {
-        self.style.lit = lit.clamp(0.0, 1.0);
+    /// Whether the keyboard is on this selection; without it the overlay rests.
+    pub fn focused(mut self, on: bool) -> Self {
+        if !on {
+            self.style = SelectionStyle { radius: self.style.radius, ..SelectionStyle::resting(self.p, self.p.bg) };
+        }
         self
     }
 
@@ -371,10 +381,7 @@ impl<'a> Highlight<'a> {
             }
             PointerMode::Chrome { .. } => {
                 if let Some(hover) = self.hover_fill {
-                    let hc = SelectionStyle::scale_color(hover, self.style.lit);
-                    if hc.a > 0.0 {
-                        e = e.hover(hc);
-                    }
+                    e = e.hover(hover);
                 }
                 e.selection_with(self.style)
             }
@@ -402,9 +409,9 @@ impl<'a> Highlight<'a> {
             .pin(Some(x), Some(y), None, None)
             .size(w, h)
             .radius(rad)
-            .border(self.style.stroke_w * self.rim_scale, self.style.resolved_stroke())
+            .border(self.style.stroke_w * self.rim_scale, self.style.stroke)
             .inert();
-        if let Some(mut sh) = self.style.resolved_glow() {
+        if let Some(mut sh) = self.style.glow {
             sh.blur *= self.rim_scale;
             e = e.shadow_outside().box_shadow(sh);
         }

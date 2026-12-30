@@ -15,7 +15,7 @@ use super::super::components::{
     Hint, Button, EmptyState, Highlight, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring,
     label, name_tip, note_status_icons, popup_frame,
 };
-use super::super::tokens::{Zone, space};
+use super::super::tokens::{Zone, border, space};
 use super::parts::{COL, END_TEXT, GAP, ICON_IN, INNER_RADIUS, INSET, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X};
 use super::ICON;
 use crate::app::App;
@@ -642,13 +642,13 @@ fn attachments_folder_row(v: V, f: &Folder, depth: usize, on: bool) -> El {
 }
 
 /// Soft right-edge fade veil revealed alongside a row's hover-only pin/unpin button so long note
-/// titles dissolve into the hovered row fill instead of colliding with the icon. Inset `2 pt`
-/// inside the row's rounded corners and focus ring.
+/// titles dissolve into the hovered row fill instead of colliding with the icon. Inset inside the
+/// row's focus ring, with that ring's inner corners.
 fn hover_action_veil(surf: rune::Color, pin_right: f32) -> El {
-    let inset_right = if pin_right == 0.0 { 2.0 } else { pin_right };
-    let cover_w = if pin_right == 0.0 { TARGET - 2.0 } else { TARGET };
+    let ring = border::FOCUS;
+    let (inset_right, cover_w, end) = if pin_right == 0.0 { (ring, TARGET - ring, RADIUS - ring) } else { (pin_right, TARGET, 0.0) };
     row()
-        .pin(None, Some(2.0), Some(inset_right), Some(2.0))
+        .pin(None, Some(ring), Some(inset_right), Some(ring))
         .group_opacity(0.0, 1.0)
         .inert()
         .child(
@@ -656,7 +656,7 @@ fn hover_action_veil(surf: rune::Color, pin_right: f32) -> El {
                 .h_full()
                 .linear_gradient(std::f32::consts::FRAC_PI_2, [(0.0, surf.alpha(0.0)), (1.0, surf)]),
         )
-        .child(el().w(cover_w).h_full().fill(surf))
+        .child(el().w(cover_w).h_full().corners([0.0, end, end, 0.0]).fill(surf))
 }
 
 /// The `PINNED · N` list rendered cleanly between the Open shelf and the vault tree (`P-SIDE-03`).

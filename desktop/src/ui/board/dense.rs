@@ -23,7 +23,7 @@ use super::super::components::{
     Button, CheckboxSize, IconButton, IconButtonSize, ProgressCircleSize, RailTick, RailTicksSize, TagBadge,
     checkbox_box_sized, checkbox_control, column_progress_color, compact_progress_bar, compact_progress_bar_with_key,
     drop_zone, progress_circle, progress_circle_labeled, progress_circle_toggle, progress_pct_label, rail_ticks,
-    segmented_progress_rail_full, selection_overlay, status_dot, tag_hue_color, task_progress_color,
+    segmented_progress_rail_full, status_dot, tag_hue_color, task_progress_color,
 };
 use super::super::icons;
 use super::super::map as ui_map;
@@ -159,16 +159,7 @@ fn dense_column_header(
     if selected && !rc.holding {
         head_row = head_row.paint_order(10);
     }
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        head_row = head_row.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{hid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    head_row = head_row.children(rc.multi_ring(multi_selected, hid, radius::CONTROL));
 
     let sc_p = rc.scope();
     let sc_dp = rc.scope();
@@ -338,10 +329,7 @@ fn dense_rail_el(
         drop_zone(rc.v.p, rc.key(&format!("board-folded-drop:{hid}")), radius::CONTROL, 0.06, 0.75)
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
     });
-    let multi_ring = multi_selected.then(|| {
-        let (bw, ba) = if selected { (1.0, 0.45) } else { (1.5, 0.75) };
-        selection_overlay(rc.v.p, rc.key(&format!("board-multi-sel:{hid}")), radius::CONTROL, bw, ba)
-    });
+    let multi_ring = rc.multi_ring(multi_selected, hid, radius::CONTROL);
 
     let sc_pr = rc.scope();
     let sc_mn = rc.scope();
@@ -547,15 +535,7 @@ fn dense_card_compact(
     if has_ind {
         row_el = row_el.child(indicators);
     }
-    if multi_selected {
-        row_el = row_el.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{cid}")),
-            radius::CONTROL,
-            1.5,
-            0.75,
-        ));
-    }
+    row_el = row_el.children(rc.multi_ring(multi_selected, cid, radius::CONTROL));
     if settling {
         row_el = row_el.opacity(0.0);
     } else {
@@ -792,16 +772,7 @@ fn dense_card_open(
     if has_body {
         open_card = open_card.child(body);
     }
-    if multi_selected {
-        let (bw, ba) = if selected { (1.0, 0.45) } else { (1.5, 0.75) };
-        open_card = open_card.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{cid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    open_card = open_card.children(rc.multi_ring(multi_selected, cid, radius::CONTROL));
 
     let sc_p = rc.scope();
     let sc_dp = rc.scope();
@@ -944,16 +915,7 @@ fn dense_subtask_row(rc: &RenderCtx, sub: &Card, col_id: u64, depth: usize) -> E
         .child(check)
         .child(label_el);
 
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        row_el = row_el.child(selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{sid}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    row_el = row_el.children(rc.multi_ring(multi_selected, sid, radius::CONTROL));
     if settling {
         row_el = row_el.opacity(0.0);
     } else {

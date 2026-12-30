@@ -641,6 +641,10 @@ fn doc_scroll(v: V) -> El {
         margin = top_band(v);
     } else {
         scroll = scroll.scroll_fade(super::main_edge_scroll_fade());
+        if !s.writing() {
+            // Tab brings a link or a section clear of the edge fade.
+            margin = super::tokens::space::MAIN_EDGE_FADE + super::tokens::space::PX_8;
+        }
     }
     let lower_with_band = s.writing()
         && v.caret.is_some_and(|c| c[1] + c[3] / 2.0 > v.vh / 2.0)

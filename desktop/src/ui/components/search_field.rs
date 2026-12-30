@@ -13,7 +13,7 @@ use crate::app::App;
 use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::icons::{CLOSE, SEARCH};
-use crate::ui::tokens::{FocusRing, Zone, size, space};
+use crate::ui::tokens::{Zone, size, space};
 
 /// Style variant of [`SearchField`] — strictly 2 variants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,7 +147,6 @@ impl<'a> SearchField<'a> {
                     IconButton::new(p, ck, &CLOSE, self.clear_aria)
                         .size(IconButtonSize::Sm)
                         .inner_radius()
-                        .ring(FocusRing::Inset)
                         .zone(self.zone)
                         .focus_stop()
                         .on_press(move |s, tx| act(s, tx)),

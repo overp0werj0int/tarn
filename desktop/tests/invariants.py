@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -369,7 +371,7 @@ def inv_sidebar_search_folder_esc_menus_and_tabs(binary: str) -> None:
     # New folder here + Esc inside narrow sidebar drawer returns focus to parent folder row.
     els_nf, _, _ = run_probe(
         binary,
-        "key:b+cmd+shift@0.2 rtap:dir:Sub@0.4 tap:tm-1@0.6 key:Escape@0.85",
+        "key:b+cmd+shift@0.2 rtap:dir:Sub@0.4 tap:menu-new-folder@0.6 key:Escape@0.85",
         size="640x700",
         extra={"Sub/Child.md": "# Child\n"},
     )
@@ -559,7 +561,7 @@ def inv_toast_notice_truncation_and_drawer_clearance(binary: str) -> None:
     # dismiss the showing notice FIRST without closing the drawer.
     els_n, _, _ = run_probe(
         binary,
-        "key:b+cmd+shift@0.15 rtap:dir:Sub@0.35 tap:tm-1@0.55 type:Dup@0.7 key:Enter@0.9",
+        "key:b+cmd+shift@0.15 rtap:dir:Sub@0.35 tap:menu-new-folder@0.55 type:Dup@0.7 key:Enter@0.9",
         size="420x600",
         extra={"Sub/Dup/A.md": "# A\n"},
     )
@@ -574,7 +576,7 @@ def inv_toast_notice_truncation_and_drawer_clearance(binary: str) -> None:
     ):
         els_ne, _, _ = run_probe(
             binary,
-            f"key:b+cmd+shift@0.1 rtap:dir:Sub@0.25 tap:tm-1@0.4 type:Dup@0.55 key:Enter@0.75 {seq}",
+            f"key:b+cmd+shift@0.1 rtap:dir:Sub@0.25 tap:menu-new-folder@0.4 type:Dup@0.55 key:Enter@0.75 {seq}",
             size="420x600",
             extra={"Sub/Dup/A.md": "# A\n"},
         )
@@ -585,7 +587,7 @@ def inv_toast_notice_truncation_and_drawer_clearance(binary: str) -> None:
     dup = "VeryLongUnbroken"
     els_nw, _, _ = run_probe(
         binary,
-        f"key:b+cmd+shift@0.08 rtap:dir:Sub@0.20 tap:tm-1@0.32 type:{dup}@0.42 key:Enter@1.20",
+        f"key:b+cmd+shift@0.08 rtap:dir:Sub@0.20 tap:menu-new-folder@0.32 type:{dup}@0.42 key:Enter@1.20",
         size="520x600",
         extra={f"Sub/{dup}/A.md": "# A\n"},
         at=1.5,
@@ -2315,7 +2317,36 @@ def inv_attachment_tiles_render_card_sized_preview_or_fallback(binary: str) -> N
 
 
 # Schedule longest suites first so parallel workers stay balanced.
+def inv_focus_ring_drawn_whole_and_once(binary: str) -> None:
+    """The keyboard's ring is 2 px on a 1x display, uncovered and uncut, and only one element has it."""
+    if not all(importlib.util.find_spec(m) for m in ("numpy", "PIL")):
+        print("note: focus ring pixels not measured (needs numpy and Pillow)")
+        return
+    tour = os.path.join(os.path.dirname(os.path.abspath(__file__)), "focus_tour.py")
+    # The board's title bar is walked with the arrows too: its mode and layout pill has round ends.
+    for scenes in (["^(settings|empty-board|swimlanes|preview-rich)$", "--tabs", "10", "--no-walk"], ["^board$", "--tabs", "6"]):
+        with tempfile.TemporaryDirectory(prefix="tarn-inv-tour-") as out:
+            r = subprocess.run(
+                [sys.executable, tour, "--bin", binary, "--scale", "1", "--jobs", "2", "--out", out, "--only", *scenes],
+                capture_output=True, text=True,
+            )
+            assert r.returncode == 0, f"focus ring missing, cut, faint or over a neighbour:\n{r.stdout}{r.stderr}"
+            with open(os.path.join(out, "tour.json"), encoding="utf-8") as f:
+                stops = json.load(f)
+        thin = [(s["scene"], s["key"], s["px"]) for s in stops if s["role"] != "link" and any(s["px"]) and min(s["px"]) < 2]
+        assert not thin, f"focus ring under 2 px at 1x: {thin}"
+
+    # The card at the cursor has the sliding outline, so the group's own outline leaves it out.
+    note = "---\nkanban-plugin: board\n---\n\n# B\n\n## Todo\n\n- [ ] one\n- [ ] two\n- [ ] three\n"
+    els, _, _ = run_probe(binary, "key:Down+shift@0.2 key:Down+shift@0.4", note=note, state={"mode": "board"}, at=1.0)
+    keys = [e.get("key") or "" for e in els]
+    assert "board-selection" in keys, "no cursor outline in a multi-selection"
+    rings = [k for k in keys if k.startswith("board-multi-sel:")]
+    assert len(rings) == 2, f"3 selected cards should draw 2 group outlines and the cursor's: {rings}"
+
+
 INVARIANTS = [
+    ("inv_focus_ring_drawn_whole_and_once", inv_focus_ring_drawn_whole_and_once),
     ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
     ("inv_rotated_text_sharpness_across_scales", inv_rotated_text_sharpness_across_scales),
     ("inv_attachment_tiles_render_card_sized_preview_or_fallback", inv_attachment_tiles_render_card_sized_preview_or_fallback),

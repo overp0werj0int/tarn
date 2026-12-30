@@ -295,10 +295,11 @@ impl ShellFrame {
     }
 }
 
-/// Global fallback keyboard focus ring (`Cx::focus_ring`): unified Fey/Linear crisp `1.5 pt`
-/// flush accent ring matching [`components::Selectable`] and [`components::SelectionStyle`].
+/// The ring for a focused control that sets none of its own (`Cx::focus_ring`): the standard one,
+/// readable on the page and on the side panels.
 pub(crate) fn focus_ring(p: &Pal) -> (f32, f32, rune::Color) {
-    tokens::FocusRing::Standard.spec(p)
+    let style = components::SelectionStyle::standard(p, tokens::Zone::Chrome);
+    (style.stroke_w, style.offset, components::SelectionStyle::accent_for(p, p.side))
 }
 
 /// How one thing gives way to another in its place: the old one goes at once and the new one

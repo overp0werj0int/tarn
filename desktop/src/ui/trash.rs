@@ -151,7 +151,6 @@ pub(super) fn canvas_card_grid_scroll(
     let s = v.s;
     let [sx, sy, _, _] = Highlight::grid_item_rect(sel_idx, cols, CARD_W, cell_h, GRID_GAP, GRID_GAP);
     let sel_rect = [sx, sy + PREVIEW_H + LABEL_GAP, CARD_W, NAME_H];
-    let lit = if s.layer().is_none() { 1.0 } else { 0.6 };
     let glide = if crate::motion::reduced() {
         rune::Spring::NONE
     } else {
@@ -160,7 +159,7 @@ pub(super) fn canvas_card_grid_scroll(
     let sel_rim = Highlight::spatial(sel_scope, p, c, sel_rect)
         .rim_key(sel_rim_key)
         .radius(radius::CONTROL)
-        .lit(lit)
+        .focused(s.page_has_keys(true))
         .rim_el();
     let sel_layer = el()
         .key(sel_layer_key)

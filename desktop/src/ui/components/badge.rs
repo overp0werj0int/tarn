@@ -477,6 +477,7 @@ impl<'a> TagBadge<'a> {
                     run(s, tx);
                 })
                 .focusable(false)
+                .no_focus_ring()
             };
         }
         let (fill, ink) = self.colors();
@@ -511,6 +512,7 @@ impl<'a> TagBadge<'a> {
                 run(s, tx);
             })
             .focusable(false)
+            .no_focus_ring()
         }
     }
 

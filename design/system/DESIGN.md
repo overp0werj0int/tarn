@@ -93,7 +93,9 @@ radius vocabulary, and hairline border system (while preserving all 15 Tarn colo
 - Border thickness (`tokens::border`): `HAIRLINE` (0.5 pt) for structural frames, dialogs,
   popups, panels, floating bars, tooltips, dividers, subtle cards, and keycaps; `CONTROL` (1.0 pt)
   for interactive control outlines (outline/destructive buttons, text inputs, checkboxes, choice
-  cards/pills); `ACTIVE` (1.5 pt) for accent focus and selection rings.
+  cards/pills); `ACTIVE` (1.5 pt) for a selection at rest; `FOCUS` (2 pt)
+  for the keyboard focus ring. Rune rounds a line down to whole device pixels, so 2 pt is the
+  thinnest ring that stays 2 px on a 1× or 1.25× display.
 - Control heights (strict 4 pt steps): `CONTROL_BAR` (24) in bars and pills, `CONTROL_PANEL` (28)
   in panels, menu/palette/settings rows (`MENU_ROW` = 28), segments, switches (`48 × 28`), and
   row buttons, `CONTROL_DIALOG` (32) in dialog buttons, dialog inputs, and toasts. Title bar and
@@ -406,14 +408,22 @@ autocomplete popup, formatting toolbar, and undo toasts):
 Every selectable bar button, list row, menu item, modal row, text input, choice card, Map node,
 Kanban Board card/column, and Attachments tile in Tarn routes through one customizable selection
 codepath in `desktop/src/ui/components/highlight.rs` (`Selectable`, `Highlight`,
-enforced by `ui_guardrails` in `desktop/tests/lint.py`):
+enforced by `ui_guardrails` in `desktop/tests/lint.py`). `desktop/tests/focus_tour.py` tabs through
+every screen and measures the ring at each stop:
 
 - **Fey / Linear-inspired accent visual language (completely independent of hover)**:
-  - **Crisp accent border**: `1.5 pt` contrast-verified accent stroke (`Roles::readable_on(p.acc, bg, 3.1)`, `>= 3.1:1` WCAG 2.4.13 graphic contrast on every light and dark theme), flush inside element bounds (`offset = -1.5` in Rune `focus_ring`, `distance = 0.0` on spatial overlays) so selections never clip inside tight toolbars or scrollports.
+  - **Focus ring, where the keyboard is**: a solid `2 pt` (`border::FOCUS`) accent stroke, flush inside element bounds so it never clips in a tight toolbar or scrollport. `SelectionStyle::accent_for` keeps it `>= 3.1:1` (WCAG 2.4.13) against the page and against a current row's own fill, in every theme.
+  - **Resting selection, what an action applies to**: `SelectionStyle::resting`, `1.5 pt` (`border::ACTIVE`) in a softer accent that still holds `3.1:1`. It marks the other cards of a multi-selection, and the selected card, node or tile while the keyboard is in a toolbar, the sidebar or a dialog. So only one full-strength ring shows at a time.
+  - **One outline per element**: the card at the cursor of a multi-selection has only the sliding outline. A tag or other passive child of a focused element draws no ring (`no_focus_ring`).
+  - **Distance from the edge**: flush (over the control's own border) where that border is neutral: buttons, inputs, rows, tags, cards on the board. `2 pt` off (`selection_outset`) where the edge is already accent, because a flush ring would vanish into it: solid fills, switches, and `choice_card` / `choice_pill`, whose selected border is accent. Accent swatches use `6 pt`, clear of the chosen swatch's halo.
+  - **Rounded parents**: the end segments of a pill or a rounded box carry its corners themselves (`corners`), never a `clip_rounded` that would cut their ring.
+  - **Covered controls**: where another element is drawn over the focused one (the sliding thumb of `segmented`), that element draws the ring (`Selectable::selection_for`).
+  - **Scroll margins**: `scroll_margin` is at least the edge fade's height, so a focused element never lands under a fade.
+  - **Links in the preview**: the same `2 pt` ring round the words of the focused link, line by line.
   - **No fill**: the border alone marks the selection; nothing inside the selected frame is tinted. Board and Map multi-selection overlays (`selection_overlay`) are border-only too.
   - **Optional outer accent edge glow (Outline blur)**: subtle Fey-style outer accent glow (`blur = 10 pt`, `22%` dark / `12%` light) on controlled list selections (`Ctrl+K` Command Palette, Tag Picker, Keyboard Help, Autocomplete) and spatial overlays (Map, Board, Attachments). Off by default (`Settings::outline_blur = false`) for crisp outlines; toggled in Settings → Appearance.
-  - **Outset ring for solid-filled controls (`Selectable::selection_outset`)**: `Primary` buttons, `ArmedDestructive` buttons, and `Switch` tracks draw the same `1.5 pt` accent ring `2 pt` outside their fill with no wash, keeping razor-sharp contrast against accent or error fills.
-  - **Text inputs (`Selectable::selection_input`)**: single-line and compound input bars (`SearchField`, `input_frame`, `find-bar`) draw the same crisp `1.5 pt` flush accent border on `:focus-within` with no wash.
+  - **Outset ring for solid-filled controls (`Selectable::selection_outset`)**: `Primary` buttons, `ArmedDestructive` buttons, and `Switch` tracks draw the same `2 pt` accent ring `2 pt` outside their fill with no wash, keeping razor-sharp contrast against accent or error fills.
+  - **Text inputs (`Selectable::selection_input`)**: single-line and compound input bars (`SearchField`, `input_frame`, `find-bar`) draw the same `2 pt` flush accent border on `:focus-within` with no wash.
   - **Pointer hover stays strictly independent**: components apply their own subtle neutral `.hover(...)` fill (`Zone::hover(p)` / `c.hover` / `p.hover`); hovering another item never hijacks keyboard selection.
 - **Spatial views (`Highlight::spatial`)**: Map, Kanban Board, and Attachments Gallery render
   the exact same crisp Fey/Linear accent selection (zero content zoom popping, zero white glass

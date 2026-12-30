@@ -252,7 +252,16 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                 }
             };
 
+            // The bar is laid out from the right, so a fraction of a point in these names would
+            // put every button to their left off the pixel grid.
+            let to_whole = |name: &str| {
+                let w = rune::text::measure(name, &[], super::styles::control(), None).0;
+                w.ceil() - w
+            };
+
             if let Some(l) = layout_name {
+                // Each half has the pill's round end, so its fill and focus ring follow the pill.
+                let end = size::CONTROL_BAR * 0.5;
                 let mode_btn = Button::ghost(p, "mode-menu-btn", name)
                     .sm()
                     .aria_label(format!("Display mode: {name}"))
@@ -263,16 +272,16 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                     .keeps_text_selection()
                     .on_press(|s: &mut App, tx| s.toggle_mode_menu(tx))
                     .pl(space::PX_8)
-                    .pr(space::PX_6)
+                    .pr(space::PX_6 + to_whole(name))
                     .gap(space::PX_6)
-                    .radius(0.0)
                     .fill(if mode_open {
                         Highlight::active_hover_fill(p)
                     } else {
                         rune::Color::TRANSPARENT
                     })
                     .hover(Highlight::active_hover_fill(p))
-                    .no_window_drag();
+                    .no_window_drag()
+                    .corners([end, 0.0, 0.0, end]);
 
                 let layout_btn = Button::ghost(p, "layout-menu-btn", l)
                     .sm()
@@ -285,16 +294,16 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                     .keeps_text_selection()
                     .on_press(|s: &mut App, tx| s.toggle_layout_picker(tx))
                     .pl(space::PX_6)
-                    .pr(space::PX_8)
+                    .pr(space::PX_8 + to_whole(l))
                     .gap(space::PX_6)
-                    .radius(0.0)
                     .fill(if layout_open {
                         Highlight::active_hover_fill(p)
                     } else {
                         rune::Color::TRANSPARENT
                     })
                     .hover(Highlight::active_hover_fill(p))
-                    .no_window_drag();
+                    .no_window_drag()
+                    .corners([0.0, end, end, 0.0]);
 
                 return Some(
                     row()
@@ -304,7 +313,6 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                         .radius(radius::PILL)
                         .fill(Highlight::active_fill(p))
                         .border(border::HAIRLINE, p.line)
-                        .clip_rounded(radius::PILL)
                         .modal_exempt(mode_open || layout_open)
                         .no_window_drag()
                         .on_layout_tx(|s: &mut App, [x, y, w, h], tx| {
@@ -342,11 +350,11 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                 .focus_stop()
                 .keeps_text_selection();
             if locked {
-                return Some(btn.disabled(true).el().gap(space::PX_6).no_window_drag());
+                return Some(btn.disabled(true).el().gap(space::PX_6 + 0.5 * to_whole(name)).no_window_drag());
             }
             Some(
                 btn.on_press(|s: &mut App, tx| s.toggle_mode_menu(tx))
-                    .gap(space::PX_6)
+                    .gap(space::PX_6 + 0.5 * to_whole(name))
                     .hover(Highlight::active_hover_fill(p))
                     .modal_exempt(mode_open)
                     .no_window_drag()

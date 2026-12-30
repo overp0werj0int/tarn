@@ -421,6 +421,24 @@ def write_sheets(out, results):
             sheet.save(os.path.join(sheets, "%s-%d.png" % (group, page // 9 + 1)))
 
 
+def prepare(binary, tmp):
+    """Copies of the demo folder under `tmp`, and what `fill` needs to name its cards and lines."""
+    work = os.path.join(tmp, "work")
+    os.makedirs(work)
+    demo = shutil.copytree(DEMO, os.path.join(tmp, "plain", "Lumen Launch"))
+    conflict_demo = shutil.copytree(DEMO, os.path.join(tmp, "conflict", "Lumen Launch"))
+    long_demo = shutil.copytree(DEMO, os.path.join(tmp, "long", "Lumen Launch"))
+    shutil.copy(LONG, long_demo)
+    demos = {"plain": demo, "conflict": conflict_demo, "long": long_demo}
+    with open(os.path.join(demo, "Board.md")) as f:
+        board = f.read()
+    with open(os.path.join(conflict_demo, CONFLICT), "w") as f:
+        f.write(board.replace("Ship date is 14 January", "Ship date is 21 January").replace("- [ ] #a11y Contrast", "- [x] #a11y Contrast"))
+    with open(os.path.join(demo, "Notes", "Metrics.md")) as f:
+        rich = f.read().splitlines()
+    return demos, card_ids(binary, work, demo), board.splitlines(), rich
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=os.path.join(DESKTOP, "target", "screens"))
@@ -448,20 +466,7 @@ def main():
     results = []
     with tempfile.TemporaryDirectory(prefix="tarn-screens-") as tmp:
         work = os.path.join(tmp, "work")
-        os.makedirs(work)
-        demo = shutil.copytree(DEMO, os.path.join(tmp, "plain", "Lumen Launch"))
-        conflict_demo = shutil.copytree(DEMO, os.path.join(tmp, "conflict", "Lumen Launch"))
-        long_demo = shutil.copytree(DEMO, os.path.join(tmp, "long", "Lumen Launch"))
-        shutil.copy(LONG, long_demo)
-        demos = {"plain": demo, "conflict": conflict_demo, "long": long_demo}
-        with open(os.path.join(demo, "Board.md")) as f:
-            board = f.read()
-        with open(os.path.join(conflict_demo, CONFLICT), "w") as f:
-            f.write(board.replace("Ship date is 14 January", "Ship date is 21 January").replace("- [ ] #a11y Contrast", "- [x] #a11y Contrast"))
-        lines = board.splitlines()
-        with open(os.path.join(demo, "Notes", "Metrics.md")) as f:
-            rich = f.read().splitlines()
-        ids = card_ids(a.bin, work, demo)
+        demos, ids, lines, rich = prepare(a.bin, tmp)
         for n, s in enumerate(shots, 1):
             rel = os.path.join(s["group"], s["id"] + ".png")
             path = os.path.join(out, rel)

@@ -493,10 +493,7 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
         super::super::components::drop_zone(rc.v.p, rc.key(&format!("board-folded-drop:{id}")), radius::CONTROL, 0.06, 0.75)
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
     });
-    let multi_ring = multi_selected.then(|| {
-        let (bw, ba) = if selected { (1.0, 0.45) } else { (1.5, 0.75) };
-        super::super::components::selection_overlay(rc.v.p, rc.key(&format!("board-multi-sel:{id}")), radius::CONTROL, bw, ba)
-    });
+    let multi_ring = rc.multi_ring(multi_selected, id, radius::CONTROL);
     let mut face = el()
         .key(rc.key(&format!("board-head-host:{id}")))
         .w(crate::page::BOARD_RAIL_W)
@@ -684,16 +681,7 @@ fn subtask_row_el(rc: &RenderCtx, sub: &Card, col_id: u64, col_branch: usize, de
         .label(t.nodes[sub.node].label.clone())
         .focus_selected((selected || multi_selected) && !settling)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.board_card_laid_out(id, col_id, r, tx)));
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        row_el = row_el.child(super::super::components::selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{id}")),
-            radius::CONTROL,
-            bw,
-            ba,
-        ));
-    }
+    row_el = row_el.children(rc.multi_ring(multi_selected, id, radius::CONTROL));
     if settling {
         row_el = row_el.opacity(0.0);
     } else {
@@ -907,16 +895,7 @@ pub(super) fn column_header(
     if selected && !rc.holding {
         head_row = head_row.paint_order(10);
     }
-    if multi_selected {
-        let (bw, ba) = if !selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        head_row = head_row.child(super::super::components::selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{id}")),
-            radius::FIELD,
-            bw,
-            ba,
-        ));
-    }
+    head_row = head_row.children(rc.multi_ring(multi_selected, id, radius::FIELD));
     let sc_p = rc.scope();
     let sc_dp = rc.scope();
     let sc_sp = rc.scope();
@@ -979,16 +958,7 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
         .focus_selected((selected || multi_selected) && !settling)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_cl, |s| s.board_card_laid_out(id, col_id, r, tx)))
         .child(body);
-    if multi_selected {
-        let (bw, ba) = if !glass_selected { (1.5, 0.75) } else { (1.0, 0.45) };
-        card = card.child(super::super::components::selection_overlay(
-            rc.v.p,
-            rc.key(&format!("board-multi-sel:{id}")),
-            radius::FIELD,
-            bw,
-            ba,
-        ));
-    }
+    card = card.children(rc.multi_ring(multi_selected, id, radius::FIELD));
 
     if settling {
         card = card.opacity(0.0);

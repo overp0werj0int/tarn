@@ -251,14 +251,13 @@ pub(super) fn canvas(v: V) -> El {
         let r = crate::map_layout::glass_rect(g, w, h, l.metrics.pad_b);
         (r, super::components::GLASS_R.min(r[3] / 2.0))
     });
-    let lit = if map_st.canvas_focused { 1.0 } else { 0.6 };
     let rim = (1.0 / cam.1.max(map_app::ZOOM_MIN)).max(1.0);
     let sel_glass = glass.map(|([x, y, w, h], rad)| {
         super::components::Highlight::spatial("map", v.p, c, [x + W, y + W, w, h])
             .rim_key(v.key("map-selection"))
             .radius(rad)
             .rim(rim)
-            .lit(lit)
+            .focused(map_st.canvas_focused)
             .order(None)
     });
     // Explicitly selected map nodes (including focused when also selected) share the exact
@@ -393,15 +392,15 @@ pub(super) fn canvas(v: V) -> El {
         world = world.child(g.rim_el());
     }
     for &(i, r, rad) in &multi_sel_boxes {
-        let border_w = if i == sel { 1.0_f32.max(rim) } else { 1.5_f32.max(rim) };
-        let border_alpha = if i == sel { 0.45 } else { 0.75 };
+        if i == sel && glass.is_some() {
+            continue;
+        }
         world = world.child(
             super::components::selection_overlay(
                 v.p,
                 v.key(&format!("map-multi-sel:{}", t.nodes[i].id)),
                 rad,
-                border_w,
-                border_alpha,
+                rim,
             )
             .pin(Some(r[0] + W), Some(r[1] + W), None, None)
             .size(r[2], r[3]),
@@ -482,7 +481,7 @@ pub(super) fn canvas(v: V) -> El {
     });
     let marquee_el = map_st.marquee.as_ref().map(|mq| {
         let r = mq.rect();
-        super::components::selection_overlay(v.p, v.key("map-marquee"), super::tokens::radius::INNER, 1.5, 0.75)
+        super::components::selection_overlay(v.p, v.key("map-marquee"), super::tokens::radius::INNER, 1.0)
             .pin(Some(r[0]), Some(r[1]), None, None)
             .size(r[2], r[3])
             .paint_order(25)
@@ -1482,7 +1481,7 @@ pub(super) fn zoom_hud(v: V) -> Option<El> {
     let pct = format!("{pct_num}%");
     let pct_font = styles::mono(styles::scale::MONO_SM, styles::mono_line(styles::scale::MONO_SM));
     let pct_slot = if let Some(ze) = &s.map.zoom_edit {
-        super::tokens::FocusRing::Input.apply_when(
+        super::components::input_focus_ring_when(
             rune::row()
                 .key("zoom-pct-box")
                 .h(super::components::MINI_BTN)

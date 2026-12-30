@@ -571,6 +571,9 @@ pub struct App {
     /// Last focused element key observed by `poll`, so same-frame follow-up polls don't
     /// clobber a `res_focus` set by a handler whose `tx.focus` has not yet latched.
     last_focused: Option<String>,
+    /// Whether the keyboard was on the page, rather than a bar, a side panel or a field, when the
+    /// focus last moved: the page's selection rests while it isn't ([`Self::page_has_keys`]).
+    page_keys: bool,
     /// The layers open over the page, bottom first (`crate::layer`).
     pub(crate) layers: Vec<crate::layer::Open>,
     /// Where focus goes back to, from a layer that closed in this change, for a layer that
@@ -940,6 +943,7 @@ pub fn init() -> App {
         search_job: None,
         search_job_seq: 0,
         last_focused: None,
+        page_keys: true,
         layers: Vec::new(),
         handed: None,
         layer_swap: false,
@@ -1380,6 +1384,12 @@ impl App {
         p
     }
 
+    /// Whether the board's or gallery's selection is where the keyboard acts, so it draws the
+    /// focus ring. A mounted view on a canvas (`primary` false) keeps its ring under any focus.
+    pub(crate) fn page_has_keys(&self, primary: bool) -> bool {
+        self.layer().is_none() && (self.page_keys || !primary)
+    }
+
     /// Runs before each frame: writes due notes and settings, and picks up writer errors.
     pub fn poll(&mut self, t: f64, tx: &mut Tx) -> bool {
         self.now.set(t);
@@ -1456,6 +1466,9 @@ impl App {
                 self.search_opened_sidebar = false;
             }
             self.last_focused = focused_now.map(str::to_string);
+            let page_keys = focused_now.is_none_or(|k| k == crate::focus::NOTE || k == "board-columns");
+            changed |= self.page_keys != page_keys;
+            self.page_keys = page_keys;
             if let Some(k) = self.last_focused.as_deref() {
                 if k.starts_with("res-") {
                     if self.res_focus.as_deref() != Some(k) {

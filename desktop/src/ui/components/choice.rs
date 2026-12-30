@@ -44,7 +44,8 @@ impl CheckboxSize {
 
 /// Selectable bordered card (`radius::FIELD`, `role("radio")` inside a `radiogroup`
 /// `focus_group`). Uses the unified [`Highlight`] codepath (`p.soft` fill + `1.5 pt` `p.acc`
-/// border when selected; unified keyboard + mouse highlight with crisp flush border on focus).
+/// border when selected). The focus ring stands `2 pt` off: flush, it would cover the selected
+/// card's accent border, and the focused card is nearly always the selected one.
 pub fn choice_card(
     p: &Pal,
     key: impl Into<String>,
@@ -65,7 +66,7 @@ pub fn choice_card(
     if !selected {
         card = card.hover(Highlight::active_fill(p));
     }
-    card.selection(p, Zone::Chrome)
+    card.selection_outset(p, Zone::Chrome)
 }
 
 /// Opaque theme-aware tonal card surface for compact grid pickers (`Layer::Layouts`): lifts
@@ -106,7 +107,7 @@ pub fn tonal_choice_card(
     } else {
         card = card.hover(Highlight::active_fill_on(p, idle));
     }
-    card.selection(p, Zone::Chrome)
+    card.selection_outset(p, Zone::Chrome)
 }
 
 /// Compact `28 pt` selectable pill (`radius::CONTROL`, `space::PAD_INPUT_X`), used for radio
@@ -136,7 +137,7 @@ pub fn choice_pill(
     } else {
         base = base.hover(Highlight::active_fill(p));
     }
-    let base = base.selection(p, Zone::Chrome);
+    let base = base.selection_outset(p, Zone::Chrome);
     if is_radio {
         base.choice(selected, run)
     } else {
@@ -171,7 +172,8 @@ pub fn checkbox_box_sized(p: &Pal, checked: bool, sz: CheckboxSize, scale: f32) 
         bx = bx.child(
             rune::el()
                 .key("hot")
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                // Over the resting border, not inside it.
+                .pin(Some(-bw), Some(-bw), Some(-bw), Some(-bw))
                 .radius(rad)
                 .border(bw, p.acc)
                 .group_opacity(0.0, 1.0),
@@ -198,7 +200,7 @@ pub fn checkbox_box_typeset(p: &Pal, checked: bool, side: f32) -> El {
         bx = bx.child(
             rune::el()
                 .key("hot")
-                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .pin(Some(-1.0), Some(-1.0), Some(-1.0), Some(-1.0))
                 .border(1.0, c.strong)
                 .group_opacity(0.0, 1.0),
         );

@@ -4,11 +4,11 @@ use rune::{Color, El, Key, ScrollSpec, Tx, col, el, row, text, text_input};
 
 use super::V;
 use super::components::{
-    Hint, Button, ButtonVariant, Control, EmptyState, InputSize, SCROLL_FADE, SearchField, choice_pill, dialog_frame, faded,
+    Hint, Button, ButtonVariant, Control, EmptyState, InputSize, SCROLL_FADE, SearchField, choice_pill, dialog_frame, faded, Selectable, SelectionStyle,
     KeycapGroup, label, section_header, seg, segmented_sm, settings_seg, stepper, switch, tag_badge,
 };
 use super::layer::Card;
-use super::tokens::{border, radius, size, space};
+use super::tokens::{Zone, border, radius, size, space};
 use super::{settings_mcp, settings_sync};
 use crate::app::{App, FontSlot, SECS, Sec};
 use super::styles::{self, literal, note, sans};
@@ -92,7 +92,8 @@ pub(super) fn settings(v: V) -> Card {
         .min_h(0.0)
         .w_full()
         .scroll(ScrollSpec { stick_bottom: false })
-        .scroll_margin(SCROLL_FADE)
+        // Clear of the edge fade, with room for the frame round a focused field.
+        .scroll_margin(SCROLL_FADE + space::PX_8)
         .child(faded("set", v.p.bg, col().key(format!("set-body-{title}")).w_full().px(pad(v)).pb(pad(v)).child(body)));
     let (set_enter, set_exit) = super::slide_transition_v(s.set_slide);
     let page = col()
@@ -531,7 +532,7 @@ fn accent_block(v: V) -> El {
             e.set_selection(n, n);
         }
     };
-    let mut swatches = row().key("swatches").w_full().gap(8.0).center_y().flex_wrap().role("radiogroup").focus_group();
+    let mut swatches = row().key("swatches").w_full().gap(space::PX_12).center_y().flex_wrap().role("radiogroup").focus_group();
     for &(hex, name) in theme::ACCENTS {
         let on = current == hex;
         if hex.is_empty() {
@@ -551,6 +552,8 @@ fn accent_block(v: V) -> El {
             .label(name)
             .help(format!("{name} {hex}"))
             .choice(on, move |s: &mut App, _: &mut Tx| set_accent(s, hex));
+        // Clear of the chosen swatch's halo, which reaches 4 pt out.
+        dot = Selectable::selection_with(dot, SelectionStyle { offset: 6.0, ..SelectionStyle::outset(p, Zone::Chrome) });
         if on {
             dot = dot.box_shadow(rune::Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: p.ink2, inset: false }).box_shadow(rune::Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 2.0, color: p.bg, inset: false });
         }
