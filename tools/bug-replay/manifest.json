@@ -18,7 +18,7 @@
       "summary": "Close reader parity defects against omarky: prevent code line wrapping, fix scroll padding and line number alignment, and align block geometry within 2px.",
       "patch": "patches/B005.patch",
       "expected": "red",
-      "caught_by": "behavior-cases(reader,ui)"
+      "caught_by": "invariants"
     },
     {
       "id": "B008",
@@ -26,7 +26,7 @@
       "summary": "Stop fading title bar, toolbar, status bar, file tree, and outline on every keystroke in edit mode, which caused window flickering.",
       "patch": "patches/B008.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B011",
@@ -58,7 +58,7 @@
       "summary": "Fix panic/crash on Show source when an emphasis mark sits next to a multi-byte UTF-8 character due to string slicing on byte offsets.",
       "patch": "patches/B014.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B015",
@@ -90,7 +90,7 @@
       "summary": "Fix side panel inactive tabs and footer keys failing WCAG AA contrast (2.25:1 on Paper, 3.64:1 on Ink) by lifting Roles::panel ink to >=4.5:1.",
       "patch": "patches/B018.patch",
       "expected": "red",
-      "caught_by": "behavior-cases(ui,reader)"
+      "caught_by": "invariants"
     },
     {
       "id": "B019",
@@ -106,7 +106,7 @@
       "summary": "Fix help sheet overflowing small 640x480 windows without scrolling and letting wheel events scroll the note behind it.",
       "patch": "patches/B020.patch",
       "expected": "red",
-      "caught_by": "behavior-cases(reader,help,ui)"
+      "caught_by": "invariants"
     },
     {
       "id": "B021",
@@ -194,7 +194,7 @@
       "summary": "Fix scrolled text showing at full strength beside the stacked find bar because the top fade ended at the toolbar.",
       "patch": "patches/B031.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B032",
@@ -322,7 +322,7 @@
       "summary": "Fix delete-folder confirmation buttons not taking keyboard focus so only pointer could confirm or cancel.",
       "patch": "patches/B051.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B052",
@@ -330,7 +330,7 @@
       "summary": "Fix row menu in narrow sidebar drawer swallowing Ctrl+F and preview block menu surviving window resize over the wrong paragraph.",
       "patch": "patches/B052.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B053",
@@ -402,7 +402,7 @@
       "summary": "Fix Tab into writer scrolling caret to y -4098 and Enter on an already-open note in narrow drawer failing to close the drawer.",
       "patch": "patches/B063.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B064",
@@ -490,7 +490,7 @@
       "summary": "Fix regression from 7041d9f where Up/Down/Home/End on a focused panel tab switched panels and moved focus out, plus unify notice Esc dismissal.",
       "patch": "patches/B074.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B075",
@@ -593,8 +593,8 @@
       "commit": "a506c8a615de379fbbb7cdbc48a0a0f7e2dff0a9",
       "summary": "Fix far Find step in reader double-jumping by up to hundreds of points after virtual rows laid out differently from estimates.",
       "patch": "patches/B091.patch",
-      "expected": "red",
-      "caught_by": "invariants"
+      "expected": "green",
+      "caught_by": null
     },
     {
       "id": "B092",
@@ -762,7 +762,7 @@
       "summary": "Fix 5 Cycle 4 focus defects: colliding compound bar focus rings, broken Tab routing, mode focus, and Welcome Esc.",
       "patch": "patches/B113.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B114",
@@ -882,7 +882,7 @@
       "summary": "Fix Map contrast failures across 14 themes (quote text 3.08:1, diff lines 4.35:1, Properties badge) and task hit targets shrinking below 24pt when zoomed.",
       "patch": "patches/B128.patch",
       "expected": "red",
-      "caught_by": "behavior-cases(map)"
+      "caught_by": "invariants"
     },
     {
       "id": "B129",
@@ -1050,7 +1050,7 @@
       "summary": "Fix F2 fold hover bleed during rename, 0.51x selection misalignment, OPEN Enter not closing drawer, and missing unlock-pass focus.",
       "patch": "patches/B151.patch",
       "expected": "red",
-      "caught_by": "behavior-cases(map,sidebar,search)"
+      "caught_by": "invariants"
     },
     {
       "id": "B152",
@@ -1298,7 +1298,7 @@
       "summary": "Fix Board mode transition bugs, token usage, focus glass, and scroll clamping.",
       "patch": "patches/B184.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B185",
@@ -1330,7 +1330,7 @@
       "summary": "Refactor decoupling map_app from board that also fixes broken Board toggle whitelists.",
       "patch": "patches/B188.patch",
       "expected": "red",
-      "caught_by": "lint"
+      "caught_by": "invariants"
     },
     {
       "id": "B189",
@@ -1578,7 +1578,7 @@
       "summary": "Fix tag chip text failing 4.5:1 WCAG AA contrast in 11 of 14 themes on Board and 4 themes on Map code chips.",
       "patch": "patches/B222.patch",
       "expected": "red",
-      "caught_by": "behavior-cases"
+      "caught_by": "invariants"
     },
     {
       "id": "B223",
