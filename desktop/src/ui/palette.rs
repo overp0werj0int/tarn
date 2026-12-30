@@ -99,25 +99,14 @@ pub(super) fn prepare_commands(v: V) -> rune::El {
     col().w_full().items_center().px(20.0).child(card.el)
 }
 
-/// A section's caption with its count of matches, or none when its one row is the offer to
-/// create a note.
-fn section_title(sec: PalSection, count: usize, empty_all: bool) -> String {
-    let title = sec.title_for(empty_all).to_uppercase();
-    if count == 0 { title } else { format!("{title} · {count}") }
-}
-
-fn section_hdr(p: &crate::theme::Pal, sec: PalSection, count: usize, first: bool, empty_all: bool) -> rune::El {
-    let ink = styles::caption_ink(p);
-    let cap_font = styles::sans(styles::CAPTION, styles::weight::SEMIBOLD)
-        .tracking(1.0)
-        .features(styles::INTER_FEATURES_TNUM);
+fn section_hdr(p: &crate::theme::Pal, sec: PalSection, first: bool, empty_all: bool) -> rune::El {
     let mut r = row()
         .key(sec.key())
         .w_full()
         .px(space::PX_8)
         .center_y()
         .transition(rune::Transition::none())
-        .child(text(section_title(sec, count, empty_all)).font(cap_font).color(ink));
+        .child(styles::caption(sec.title_for(empty_all), false, p));
     if first {
         r = r.h(SEC_HDR_H);
     } else {
@@ -267,15 +256,14 @@ fn palette_card(v: V, d: commands::PalData, pal: &Palette) -> Card {
     let lbl_style = nav(styles::scale::CONTROL, false);
     let icon_rest = Zone::Chrome.icon_rest(p);
     let err_ink = styles::error_ink(p);
-    let show_sections = !single_mode;
+    let show_sections = d.mode == PalMode::All;
     let empty_all = d.mode == PalMode::All && q.text.trim().is_empty();
     let mut cur_sec: Option<PalSection> = None;
 
     for (i, it) in d.items.iter().enumerate() {
         if show_sections && cur_sec != Some(it.section) {
             let first = cur_sec.is_none();
-            let cnt = d.section_count(it.section);
-            list = list.child(section_hdr(p, it.section, cnt, first, empty_all));
+            list = list.child(section_hdr(p, it.section, first, empty_all));
             cur_sec = Some(it.section);
         }
         let on = i == d.idx;

@@ -2,7 +2,7 @@ Tab/Shift+Tab and clicking inline scope pills in Ctrl+K switch scopes while keep
 state: {"mode": "board", "right_open": false}
 events: key:k+cmd@0.2 type:ui@0.4 key:Tab@0.7 tap:pal-scope-notes@1.0
 expect: text:pal-scopes: 'All Notes Commands Headings Tasks Tags'
-expect: text:pal-sec-notes: 'NOTES'
+expect: rect:pal-sec-notes: None
 expect: text:pal-0: 'Create note “ui” new'
 --- before
 ---

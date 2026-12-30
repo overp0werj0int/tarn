@@ -386,7 +386,17 @@ def fsm_settings_controls_and_sizes(tmp, fast, bin_path):
 def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
     """Verify PickerModal, inline TagBadge scope pills, Menu, and Tag Picker FSMs."""
     note = write_temp_note(tmp, "board.md", KANBAN_NOTE)
-    # 1. Command Palette PickerModal + inline 22 pt TagBadge scope pills -> Tab cycle -> click pill
+    # 1. Command Palette PickerModal + inline 24 pt TagBadge scope pills -> All headers without counts -> Tab / click omits headers
+    r_all, _ = run_probe(
+        "key:k+cmd@0.2",
+        ["text:pal-sec-notes", "text:pal-sec-commands"],
+        ["--note", note, "--at", "0.6"],
+        fast=fast,
+        bin_path=bin_path,
+    )
+    check(r_all.get("text:pal-sec-notes", "").strip("'") == "RECENT NOTES", f"All scope notes header should omit count: {r_all}")
+    check(r_all.get("text:pal-sec-commands", "").strip("'") == "COMMANDS", f"All scope commands header should omit count: {r_all}")
+
     r1, _ = run_probe(
         "key:k+cmd@0.2 key:Tab@0.5",
         [
@@ -396,7 +406,8 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
             "rect:pal-scope-notes",
             "rect:pal-scope-tags",
             "text:pal-scopes",
-            "text:pal-sec-notes",
+            "rect:pal-sec-notes",
+            "text:pal-0",
         ],
         ["--note", note, "--at", "0.9"],
         fast=fast,
@@ -408,16 +419,18 @@ def fsm_palette_menu_and_tag_badge(tmp, fast, bin_path):
     check(parse_rect(r1.get("rect:pal-scopes")) is not None, f"inline scope strip pal-scopes must render: {r1}")
     check(pill is not None and approx(pill[3], 24.0), f"inline scope pill height expected 24 pt, got {pill}")
     check(r1.get("text:pal-scopes", "").strip("'") == "All Notes Commands Headings Tasks Tags", f"unexpected scope pills: {r1}")
-    check(r1.get("text:pal-sec-notes", "").strip("'").startswith("NOTES · "), f"Tab should switch to Notes scope: {r1}")
+    check(parse_rect(r1.get("rect:pal-sec-notes")) is None, f"Notes scope must omit section header: {r1}")
+    check("board" in r1.get("text:pal-0", ""), f"Tab should switch to Notes scope: {r1}")
 
     r2, _ = run_probe(
         "key:k+cmd@0.2 tap:pal-scope-commands@0.6",
-        ["text:pal-sec-commands", "focus"],
+        ["rect:pal-sec-commands", "text:pal-0", "focus"],
         ["--note", note, "--at", "1.0"],
         fast=fast,
         bin_path=bin_path,
     )
-    check(r2.get("text:pal-sec-commands", "").strip("'").startswith("COMMANDS · "), f"clicking Commands pill should activate Commands scope: {r2}")
+    check(parse_rect(r2.get("rect:pal-sec-commands")) is None, f"Commands scope must omit section header: {r2}")
+    check("New note" in r2.get("text:pal-0", ""), f"clicking Commands pill should activate Commands scope: {r2}")
     check("pal-input" in r2.get("focus", ""), f"clicking scope pill should keep focus on pal-input: {r2}")
 
     # 1b. Menu FSM: Shift+F10 on a Kanban card opens Menu (board-card-menu) with menuitem rows and closes on Esc

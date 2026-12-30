@@ -471,7 +471,7 @@ pub enum Action {
 }
 
 pub struct Item {
-    /// Section this item belongs to (used for uppercase section captions with tabular counts).
+    /// Section this item belongs to (used for uppercase section captions in `All` mode).
     pub section: PalSection,
     /// Optional dimmed directory prefix rendered before `segs` (e.g. `"docs/behavior/"`).
     pub prefix: String,
@@ -495,14 +495,6 @@ pub struct PalData {
     pub idx: usize,
     /// Full number of matched items before per-section/list capping.
     pub total: usize,
-    /// Full match count for each section present in `items`.
-    pub section_counts: Vec<(PalSection, usize)>,
-}
-
-impl PalData {
-    pub fn section_count(&self, sec: PalSection) -> usize {
-        self.section_counts.iter().find(|(s, _)| *s == sec).map_or(0, |(_, n)| *n)
-    }
 }
 
 /// Splits `s` into runs of matched and unmatched characters.
@@ -833,7 +825,6 @@ pub fn pal_data(s: &App, dark: bool) -> Option<PalData> {
 pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: usize, move_path: Option<&str>) -> PalData {
     let q = raw_q.trim();
     let mut items = Vec::new();
-    let mut section_counts: Vec<(PalSection, usize)> = Vec::new();
     let total;
 
     match mode {
@@ -990,12 +981,6 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                 });
             }
             total = note_total + extra_items.len();
-            if note_total > 0 {
-                section_counts.push((PalSection::Notes, note_total));
-            }
-            if !extra_items.is_empty() {
-                section_counts.push((PalSection::Folders, extra_items.len()));
-            }
             items = note_items;
             items.extend(extra_items);
         }
@@ -1045,9 +1030,6 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
             }
             img_items.extend(file_items);
             total = img_items.len();
-            if total > 0 {
-                section_counts.push((PalSection::Notes, total));
-            }
             items = img_items;
         }
         PalMode::MoveFolder => {
@@ -1090,9 +1072,6 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                 list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
             }
             total = list.len();
-            if total > 0 {
-                section_counts.push((PalSection::Folders, total));
-            }
             for (_, folder, lbl, idx) in list {
                 let sub = if folder.is_empty() { "/".to_string() } else { String::new() };
                 let icon = if folder.is_empty() { CmdIcon::FolderOpen } else { CmdIcon::Folder };
@@ -1115,60 +1094,38 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
         PalMode::Files => {
             let (note_items, note_total, _) = build_note_items(s, q, 50, true);
             total = note_total;
-            if !note_items.is_empty() {
-                section_counts.push((PalSection::Notes, note_total));
-            }
             items = note_items;
         }
         PalMode::Commands => {
             let (cmd_items, cmd_total, _) = build_command_items(s, dark, q, usize::MAX);
             total = cmd_total;
-            if cmd_total > 0 {
-                section_counts.push((PalSection::Commands, cmd_total));
-            }
             items = cmd_items;
         }
         PalMode::Headings => {
             let (h_items, h_total, _) = build_heading_items(s, q, 60);
             total = h_total;
-            if h_total > 0 {
-                section_counts.push((PalSection::Headings, h_total));
-            }
             items = h_items;
         }
         PalMode::Tasks => {
             let (t_items, t_total, _) = build_task_items(s, q, 60);
             total = t_total;
-            if t_total > 0 {
-                section_counts.push((PalSection::Tasks, t_total));
-            }
             items = t_items;
         }
         PalMode::Tags => {
             let (tag_items, note_items, tag_total, note_total, _) = build_tag_items(s, q, 40, 40);
             let exact_drill = q.strip_prefix('#').map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty());
             if exact_drill.is_some() && !note_items.is_empty() {
-                section_counts.push((PalSection::Notes, note_total));
                 items.extend(note_items);
                 // Keep partial/related tags accessible below when more than just the exact tag matched.
                 let extra_tags: Vec<Item> = tag_items
                     .into_iter()
                     .filter(|it| !matches!(&it.action, Action::FilterTag(tg) if exact_drill.as_deref() == Some(tg.as_str())))
                     .collect();
-                if !extra_tags.is_empty() {
-                    section_counts.push((PalSection::Tags, extra_tags.len()));
-                    items.extend(extra_tags);
-                }
+                items.extend(extra_tags);
                 total = note_total;
             } else {
-                if tag_total > 0 {
-                    section_counts.push((PalSection::Tags, tag_total));
-                    items.extend(tag_items);
-                }
-                if note_total > 0 {
-                    section_counts.push((PalSection::Notes, note_total));
-                    items.extend(note_items);
-                }
+                items.extend(tag_items);
+                items.extend(note_items);
                 total = tag_total + note_total;
             }
         }
@@ -1176,18 +1133,9 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
             if q.starts_with('#') {
                 let (tag_items, note_items, tag_total, note_total, _) = build_tag_items(s, q, 10, 10);
                 let (task_items, task_total, _) = build_task_items(s, q, 6);
-                if tag_total > 0 {
-                    section_counts.push((PalSection::Tags, tag_total));
-                    items.extend(tag_items);
-                }
-                if note_total > 0 {
-                    section_counts.push((PalSection::Notes, note_total));
-                    items.extend(note_items);
-                }
-                if task_total > 0 {
-                    section_counts.push((PalSection::Tasks, task_total));
-                    items.extend(task_items);
-                }
+                items.extend(tag_items);
+                items.extend(note_items);
+                items.extend(task_items);
                 total = tag_total + note_total + task_total;
             } else if q.is_empty() {
                 let (note_items, note_total, _) = build_note_items(s, "", PalSection::Notes.empty_limit(), false);
@@ -1195,17 +1143,8 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                 let (h_items, h_total, _) = build_heading_items(s, "", PalSection::Headings.empty_limit());
                 let (t_items, t_total, _) = build_task_items(s, "", PalSection::Tasks.empty_limit());
                 let (tag_items, _, tag_total, _, _) = build_tag_items(s, "", PalSection::Tags.empty_limit(), 0);
-                for (sec, group, cnt) in [
-                    (PalSection::Notes, note_items, note_total),
-                    (PalSection::Commands, cmd_items, cmd_total),
-                    (PalSection::Headings, h_items, h_total),
-                    (PalSection::Tasks, t_items, t_total),
-                    (PalSection::Tags, tag_items, tag_total),
-                ] {
-                    if !group.is_empty() {
-                        section_counts.push((sec, cnt));
-                        items.extend(group);
-                    }
+                for group in [note_items, cmd_items, h_items, t_items, tag_items] {
+                    items.extend(group);
                 }
                 total = note_total + cmd_total + h_total + t_total + tag_total;
             } else {
@@ -1215,17 +1154,16 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                 let (t_items, t_total, t_best) = build_task_items(s, q, PalSection::Tasks.query_limit());
                 let (tag_items, _, tag_total, _, tag_best) = build_tag_items(s, q, PalSection::Tags.query_limit(), 0);
                 let mut groups = vec![
-                    (note_best, 0usize, PalSection::Notes, note_items, note_total),
-                    (cmd_best, 1usize, PalSection::Commands, cmd_items, cmd_total),
-                    (h_best, 2usize, PalSection::Headings, h_items, h_total),
-                    (t_best, 3usize, PalSection::Tasks, t_items, t_total),
-                    (tag_best, 4usize, PalSection::Tags, tag_items, tag_total),
+                    (note_best, 0usize, note_items, note_total),
+                    (cmd_best, 1usize, cmd_items, cmd_total),
+                    (h_best, 2usize, h_items, h_total),
+                    (t_best, 3usize, t_items, t_total),
+                    (tag_best, 4usize, tag_items, tag_total),
                 ];
-                groups.retain(|g| !g.3.is_empty());
+                groups.retain(|g| !g.2.is_empty());
                 groups.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.1.cmp(&b.1)));
                 let mut sum = 0usize;
-                for (_, _, sec, group, cnt) in groups {
-                    section_counts.push((sec, cnt));
+                for (_, _, group, cnt) in groups {
                     items.extend(group);
                     sum += cnt;
                 }
@@ -1244,8 +1182,6 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
                         unlocked: false,
                         conflict: false,
                     });
-                    // The offer to create a note is no match: its section counts none.
-                    section_counts.push((PalSection::Notes, 0));
                 }
                 total = sum;
             }
@@ -1253,7 +1189,7 @@ pub fn pal_data_for(s: &App, dark: bool, mode: PalMode, raw_q: &str, raw_idx: us
     }
 
     let idx = raw_idx.min(items.len().saturating_sub(1));
-    PalData { mode, items, idx, total, section_counts }
+    PalData { mode, items, idx, total }
 }
 
 /// Runs a row: the palette closes first (except when drilling into a `#tag` inside the palette),
