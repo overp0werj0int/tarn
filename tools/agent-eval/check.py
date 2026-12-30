@@ -331,7 +331,18 @@ def run_eval(binary: Path) -> list[str]:
             assert_true(p_rej.returncode != 0, f"unsafe URI must be rejected by `tarn open`: {uri}")
             p_direct = run_cli(binary, [uri], env)
             assert_true(p_direct.returncode != 0, f"unsafe URI must be rejected directly: {uri}")
-        passed.append("cli: tarn:// navigation-only URI validation")
+
+        # Standalone .md file outside known vaults must resolve to isolated Note mode (not its whole parent folder)
+        solo_dir = base / "StandaloneOutside"
+        solo_dir.mkdir()
+        solo_file = solo_dir / "Solo.md"
+        solo_file.write_text("# Solo\n", encoding="utf-8")
+        (solo_dir / "Sibling.md").write_text("# Sibling\n", encoding="utf-8")
+        p_solo = run_cli(binary, ["open", str(solo_file), "--dry-run", "--json"], env)
+        assert_eq(p_solo.returncode, 0, f"standalone open --dry-run failed: {p_solo.stderr}")
+        solo_res = json.loads(p_solo.stdout)
+        assert_eq(solo_res.get("kind"), "note", f"standalone file outside known folders must open as note: {solo_res}")
+        passed.append("cli: tarn:// navigation-only URI validation + standalone Note-mode target")
 
         # 10. MCP JSON-RPC stdio round-trip (`tarn mcp --folder <vault>`)
         mcp_requests = [
@@ -380,6 +391,64 @@ def run_eval(binary: Path) -> list[str]:
         assert_true("[[Docs/Ship#Goals|launch goals]]" in idx_after and "[[Ship]]" in idx_after, f"MCP move wikilink rewrite: {idx_after}")
         assert_eq(r2[15]["isError"], True, "MCP outline_note must refuse locked note")
         passed.append("mcp: stdio JSON-RPC round-trip (outline/read/update/dry_run/stale_rev/move/lock)")
+
+        # 11. MCP security & boundary matrix: symlinks, node_modules, hidden folders,
+        # locked-note rename_note, and legacy `confirm: true` write compatibility.
+        outside_secret = base / "outside-secret.md"
+        outside_secret.write_text("# Top Secret\nDo not leak.\n", encoding="utf-8")
+        outside_dir = base / "outside-dir"
+        outside_dir.mkdir()
+        (outside_dir / "escape.md").write_text("# Escaped\n", encoding="utf-8")
+        os.symlink(outside_secret, vault / "sym-escape.md")
+        os.symlink(outside_dir, vault / "sym-dir")
+        (vault / "node_modules" / "pkg").mkdir(parents=True)
+        (vault / "node_modules" / "pkg" / "README.md").write_text("# Dep\n", encoding="utf-8")
+        (vault / "Secret").mkdir(exist_ok=True)
+        (vault / "Secret" / "Hidden.md").write_text("# Hidden\n", encoding="utf-8")
+
+        # Update state with hidden folder + legacy `confirm: true` (must still allow write)
+        sec_state = json.loads(state_path.read_text(encoding="utf-8"))
+        sec_state["settings"]["mcp"]["hidden"] = ["Secret"]
+        sec_state["settings"]["mcp"]["confirm"] = True
+        state_path.write_text(json.dumps(sec_state, indent=2), encoding="utf-8")
+
+        mcp_sec_reqs = [
+            {"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": {"name": "read_note", "arguments": {"path": "sym-escape.md"}}},
+            {"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {"name": "create_note", "arguments": {"path": "sym-dir/pwn.md", "content": "x"}}},
+            {"jsonrpc": "2.0", "id": 22, "method": "tools/call", "params": {"name": "read_note", "arguments": {"path": "node_modules/pkg/README.md"}}},
+            {"jsonrpc": "2.0", "id": 23, "method": "tools/call", "params": {"name": "create_note", "arguments": {"path": "node_modules/pkg/new.md", "content": "x"}}},
+            {"jsonrpc": "2.0", "id": 24, "method": "tools/call", "params": {"name": "create_note", "arguments": {"path": "Secret/new.md", "content": "x"}}},
+            {"jsonrpc": "2.0", "id": 25, "method": "tools/call", "params": {"name": "move_note", "arguments": {"path": "Index.md", "to": "Secret/Index.md"}}},
+            {"jsonrpc": "2.0", "id": 26, "method": "tools/call", "params": {"name": "rename_note", "arguments": {"path": "Locked.md", "new_name": "Unlocked"}}},
+            {"jsonrpc": "2.0", "id": 27, "method": "tools/call", "params": {"name": "create_note", "arguments": {"path": "AllowedWrite.md", "content": "# Works with legacy confirm:true\n"}}},
+        ]
+        p_sec = run_cli(
+            binary,
+            ["mcp", "--folder", str(vault)],
+            env,
+            stdin_text="\n".join(json.dumps(m) for m in mcp_sec_reqs) + "\n",
+        )
+        assert_eq(p_sec.returncode, 0, f"tarn mcp security matrix failed: {p_sec.stderr}")
+        r_sec = {m["id"]: m["result"] for m in (json.loads(line) for line in p_sec.stdout.splitlines() if line.strip())}
+        for rid, label, needle in [
+            (20, "MCP read_note must block symlink escape", ""),
+            (21, "MCP create_note must block symlinked parent directory", ""),
+            (22, "MCP read_note must block node_modules", ""),
+            (23, "MCP create_note must block node_modules", ""),
+            (24, "MCP create_note must block hidden folder", "hidden"),
+            (25, "MCP move_note must block hidden folder target", "hidden"),
+            (26, "MCP rename_note must refuse locked note", "locked"),
+        ]:
+            assert_eq(r_sec[rid].get("isError"), True, f"{label}: {r_sec[rid]}")
+            if needle:
+                msg = json.dumps(r_sec[rid]).lower()
+                assert_true(needle in msg, f"{label} expected {needle!r} in error: {msg}")
+        assert_true(not (outside_dir / "pwn.md").exists(), "symlink escape write must not touch outside dir")
+        assert_true(not (vault / "Secret" / "new.md").exists(), "hidden folder create must not write")
+        assert_true((vault / "Locked.md").is_file() and not (vault / "Unlocked.md").exists(), "locked note must not be renamed")
+        assert_true(not r_sec[27].get("isError"), f"legacy confirm:true must not block write access: {r_sec[27]}")
+        assert_true((vault / "AllowedWrite.md").is_file(), "AllowedWrite.md created")
+        passed.append("mcp: security & boundary matrix (symlinks/node_modules/hidden/locked-rename/confirm)")
 
     return passed
 

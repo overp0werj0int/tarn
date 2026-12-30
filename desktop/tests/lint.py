@@ -388,6 +388,304 @@ def check_hygiene_guardrails() -> list[str]:
     return errors
 
 
+def check_escape_discipline() -> list[str]:
+    """Escape handling must normalize Shift+Esc everywhere and dismiss notices before drawers."""
+    errors: list[str] = []
+    for path in walk_rs(SRC):
+        rel = path.relative_to(SRC).as_posix()
+        lines = prod_lines(path)
+        for idx, line in enumerate(lines, 1):
+            code = strip_comment(line)
+            if "Key::Escape" in code and ("!ev.mods.shift" in code or "!mods.shift" in code or "!m.shift" in code):
+                errors.append(f"src/{rel}:{idx}: Escape handler excludes Shift (use keys::esc_again / !mods.logo): {code}")
+
+    keys_body = "\n".join(prod_lines(SRC / "keys.rs"))
+    if "esc_again(" not in keys_body:
+        errors.append("src/keys.rs: window key dispatch must normalize modified Escape via esc_again()")
+    for idx, line in enumerate(prod_lines(SRC / "keys.rs"), 1):
+        code = strip_comment(line)
+        if "esc_again(" in code and "Mode::Preview" in code:
+            errors.append(f"src/keys.rs:{idx}: esc_again() must apply unconditionally across all modes including Preview")
+
+    layer_ui_lines = prod_lines(UI / "layer.rs")
+    drawer_esc_ok = False
+    for idx, line in enumerate(layer_ui_lines, 1):
+        code = strip_comment(line)
+        if "Key::Escape" in code and "esc_takes_notice" in code:
+            if "mods.is_empty()" in code or "Mods::default()" in code:
+                errors.append(f"ui/layer.rs:{idx}: drawer Escape notice check must accept Shift+Esc (!ev.mods.logo)")
+            else:
+                drawer_esc_ok = True
+    if not drawer_esc_ok:
+        errors.append("ui/layer.rs: drawer modal must intercept Escape via esc_takes_notice() before closing")
+    return errors
+
+
+def check_keymap_toggle_completeness() -> list[str]:
+    """Every mode-scoped toggle action in keymap.rs must be wired in keys.rs, layer.rs, and focus.rs."""
+    errors: list[str] = []
+    keymap_body = "\n".join(prod_lines(SRC / "keymap.rs"))
+    declared = sorted(set(re.findall(r'"([a-z]+\.(?:toggle-sidebar|toggle-outline|settings|help|layout))"', keymap_body)))
+    if not declared:
+        errors.append("src/keymap.rs: failed to extract toggle action IDs")
+        return errors
+
+    keys_body = "\n".join(prod_lines(SRC / "keys.rs"))
+    layer_body = "\n".join(prod_lines(SRC / "layer.rs"))
+    focus_body = "\n".join(prod_lines(SRC / "focus.rs"))
+
+    toggles_layer = layer_body.split("pub fn toggles(", 1)[1] if "pub fn toggles(" in layer_body else ""
+    toggles_focus = focus_body.split("fn toggles(", 1)[1].split("impl App", 1)[0] if "fn toggles(" in focus_body else ""
+
+    for aid in declared:
+        quoted = f'"{aid}"'
+        if quoted not in keys_body:
+            errors.append(f"src/keys.rs: missing handler dispatch for keymap action {quoted}")
+        if quoted not in toggles_layer:
+            errors.append(f"src/layer.rs::toggles: missing toggle mapping for keymap action {quoted}")
+        if aid.endswith((".toggle-sidebar", ".toggle-outline")) and quoted not in toggles_focus:
+            errors.append(f"src/focus.rs::toggles: missing pane toggle mapping for keymap action {quoted}")
+    return errors
+
+
+def check_modal_and_chrome_contracts() -> list[str]:
+    """Enforce modal focus return, symmetric drawer exemptions, titlebar focus preservation, and UI secret redaction."""
+    errors: list[str] = []
+    for path in walk_rs(UI):
+        rel = path.relative_to(UI).as_posix()
+        for idx, line in enumerate(prod_lines(path), 1):
+            code = strip_comment(line)
+            if ".modal_tx(" in code and ".focus_return(" not in code:
+                errors.append(f"ui/{rel}:{idx}: modal_tx() must chain .focus_return() so closing never drops focus")
+            if ".modal_exempt(" in code and ("Drawer::Outline" in code or "Drawer::Sidebar" in code):
+                errors.append(f"ui/{rel}:{idx}: modal_exempt() must apply symmetrically to Kind::Drawer(_), not one side")
+
+    titlebar_body = "\n".join(prod_lines(UI / "titlebar.rs"))
+    if titlebar_body.count(".preserve_focus_on_press(true)") < 3:
+        errors.append("ui/titlebar.rs: corner, title bar, and zen bar must set .preserve_focus_on_press(true)")
+    tb_fn = titlebar_body.split("pub fn titlebar(", 1)[1].split("\n}", 1)[0] if "pub fn titlebar(" in titlebar_body else ""
+    if "swap()" not in tb_fn:
+        errors.append("ui/titlebar.rs::titlebar must transition via super::swap() to prevent zen/bar slide")
+
+    mcp_ui = "\n".join(prod_lines(UI / "settings_mcp.rs"))
+    if "Bearer" in mcp_ui and "masked" not in mcp_ui:
+        errors.append("ui/settings_mcp.rs: Bearer token preview must support masking instead of exposing raw secret")
+
+    sample_body = "\n".join(prod_lines(SRC / "sample.rs"))
+    if "default_label" not in sample_body:
+        errors.append("src/sample.rs: Welcome note must derive shortcuts via keymap default_label, not hardcoded chords")
+    if 'cfg!(target_os = "macos")' in sample_body:
+        errors.append("src/sample.rs: do not hardcode platform shortcut strings (use keymap::default_label)")
+
+    # Pinned window corner toggle lives once at window root, never duplicated inside sidebar.
+    sidebar_mod = "\n".join(prod_lines(UI / "sidebar/mod.rs"))
+    if "titlebar::corner(" in sidebar_mod:
+        errors.append("ui/sidebar/mod.rs: titlebar::corner() must stay pinned once at window root, not duplicated in sidebar")
+
+    # Reading progress bar must paint above narrow find/toolbar bands (paint_order >= 36).
+    reader_ui = "\n".join(prod_lines(UI / "reader.rs"))
+    for idx, line in enumerate(prod_lines(UI / "reader.rs"), 1):
+        code = strip_comment(line)
+        if '"progress"' in code and "paint_order(" in code:
+            m = re.search(r"paint_order\((\d+)\)", code)
+            if m and int(m.group(1)) < 36:
+                errors.append(f"ui/reader.rs:{idx}: progress bar paint_order({m.group(1)}) sits below narrow find band (must be >= 36)")
+
+    # Design-system component sizing contracts: PickerModal fade cap and DiffView max_h scrolling.
+    picker_body = "\n".join(prod_lines(UI / "components/picker_modal.rs"))
+    m_fade = re.search(r"pub const PICKER_SCROLL_FADE:\s*f32\s*=\s*([^;]+);", picker_body)
+    if not m_fade or "SCROLL_FADE" in m_fade.group(1):
+        errors.append("ui/components/picker_modal.rs: PICKER_SCROLL_FADE must stay compact (<= 12 pt, not full SCROLL_FADE)")
+    diff_body = "\n".join(prod_lines(UI / "components/diff_view.rs"))
+    if "max_body_h" in diff_body and ".max_h(" not in diff_body:
+        errors.append("ui/components/diff_view.rs: DiffView must apply .max_h() when max_body_h is set so long diffs scroll")
+
+    # Core text formatting must slice bytes safely on UTF-8 boundaries.
+    fmt_path = CORE_SRC / "format.rs"
+    if fmt_path.is_file():
+        for idx, line in enumerate(prod_lines(fmt_path), 1):
+            code = strip_comment(line)
+            if re.search(r"&text\[[a-z_]+\.\.[a-z_]+\s*\+", code):
+                errors.append(f"crates/tarn-core/src/format.rs:{idx}: raw byte-offset &str slice can panic on UTF-8 (use .as_bytes().get()): {code}")
+
+    # Panel text/ghost contrast floor in roles.rs must never drop below WCAG AA (4.5:1).
+    roles_path = SRC / "roles.rs"
+    if roles_path.is_file():
+        for idx, line in enumerate(prod_lines(roles_path), 1):
+            code = strip_comment(line)
+            if "r.ghost" in code and re.search(r"\b3\.0[0-9]?\b", code):
+                errors.append(f"src/roles.rs:{idx}: panel ghost ink must stay lifted to WCAG AA (>= 4.5:1), not 3.05:1: {code}")
+
+    # Board fold controls must use canonical [/]/f keys, never legacy {/}.
+    for rel in ("board/header.rs", "board/swimlanes.rs"):
+        p = UI / rel
+        if p.is_file():
+            for idx, line in enumerate(prod_lines(p), 1):
+                code = strip_comment(line)
+                if '"{"' in code or '"}"' in code or "'{' " in code or "'}'" in code:
+                    errors.append(f"ui/{rel}:{idx}: legacy '{{'/'}}' fold shortcut in board disclosure (use '['/']'/'f')")
+    return errors
+
+
+def check_surface_and_motion_contracts() -> list[str]:
+    """Enforce opaque floating surfaces, popup borders, lifted contrast inks, and reduced-motion discipline."""
+    errors: list[str] = []
+    hex_color_re = re.compile(r'"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?"')
+    hex_allowed = {"tokens.rs", "canvas.rs", "settings.rs", "preview/code.rs"}
+    for path in walk_rs(UI):
+        rel = path.relative_to(UI).as_posix()
+        if rel == "tokens.rs":
+            continue
+        for idx, line in enumerate(prod_lines(path), 1):
+            code = strip_comment(line)
+            if ".backdrop_blur(" in code:
+                errors.append(f"ui/{rel}:{idx}: floating surfaces must stay opaque (no .backdrop_blur()): {code}")
+            if re.search(r"\bColor::(?:rgb|rgba|from_rgb)\s*\(", code):
+                errors.append(f"ui/{rel}:{idx}: raw hardcoded Color::rgb literal outside tokens/roles: {code}")
+            if rel not in hex_allowed and not code.startswith("svg!(") and hex_color_re.search(code):
+                errors.append(f"ui/{rel}:{idx}: raw hex color string outside palette/roles: {code}")
+
+    # Contrast lifting contracts on interactive controls, Source links, and Map cards.
+    choice_body = "\n".join(prod_lines(UI / "components/choice.rs"))
+    if "readable_on(" not in choice_body:
+        errors.append("ui/components/choice.rs: open checkbox borders must lift ink via Roles::readable_on()")
+
+    writer_body = "\n".join(prod_lines(SRC / "writer.rs"))
+    for idx, line in enumerate(prod_lines(SRC / "writer.rs"), 1):
+        code = strip_comment(line)
+        if re.search(r"\bc\.link\b", code) and "readable_on" not in code:
+            errors.append(f"src/writer.rs:{idx}: raw unlifted c.link in Source syntax spans (lift via Roles::readable_on): {code}")
+
+    map_card_body = "\n".join(prod_lines(UI / "map/card.rs"))
+    for idx, line in enumerate(prod_lines(UI / "map/card.rs"), 1):
+        code = strip_comment(line)
+        if "c.ghost" in code:
+            errors.append(f"ui/map/card.rs:{idx}: low-contrast c.ghost on Map card (use lifted dim/faint ink): {code}")
+
+    dialog_body = "\n".join(prod_lines(UI / "components/dialog.rs"))
+    popup_fn = dialog_body.split("pub fn popup_frame(", 1)[1].split("\n}", 1)[0] if "pub fn popup_frame(" in dialog_body else ""
+    if "Elevation::Popup.frame(" not in popup_fn:
+        errors.append("ui/components/dialog.rs::popup_frame must use Elevation::Popup.frame() for hairline border")
+
+    for rel, fn_sig in (("components/mini_bar.rs", "pub fn toolbar_surface("), ("components/tooltip.rs", "pub fn tooltip_look(")):
+        body = "\n".join(prod_lines(UI / rel))
+        fn_body = body.split(fn_sig, 1)[1].split("\n}", 1)[0] if fn_sig in body else ""
+        if ".alpha(" in fn_body:
+            errors.append(f"ui/{rel}: {fn_sig} must keep opaque fill (no .alpha() translucency)")
+
+    ui_mod = "\n".join(prod_lines(UI / "mod.rs"))
+    if ".instant_changes()" not in ui_mod:
+        errors.append("ui/mod.rs: root UI tree must apply .instant_changes() under reduced motion")
+
+    editor_ui = "\n".join(prod_lines(UI / "editor.rs"))
+    if ".thumb_fade(" in editor_ui and ("Spring::NONE" not in editor_ui or "thumb_shown.smooth(" not in editor_ui):
+        errors.append("ui/editor.rs: scrollbar .thumb_fade() must smooth via Spring::NONE under reduced motion")
+    if "Transition::opacity()" in editor_ui and "super::swap()" not in editor_ui:
+        errors.append("ui/editor.rs: mode switches must use super::swap(), not symmetric Transition::opacity()")
+
+    board_hdr = UI / "board/header.rs"
+    if board_hdr.is_file():
+        hdr_code = "\n".join(strip_comment(l) for l in prod_lines(board_hdr))
+        parts = hdr_code.split('.key(rc.key("board-header"))')
+        for part in parts[1:]:
+            after_hdr = part.split("\n}", 1)[0]
+            if ".motion(" in after_hdr and "glide_spring" in after_hdr:
+                errors.append("ui/board/header.rs: board-header container must not attach competing glide_spring() motion on resize")
+    return errors
+
+
+def check_lifecycle_and_io_contracts() -> list[str]:
+    """Enforce async-job cancellation, vault-switch cleanup, viewport hold parity, HTTP half-close, and header sizing."""
+    errors: list[str] = []
+
+    # 1. Every layer-dismissal / replacement path in layer.rs must cancel any in-flight Lock job.
+    layer_src = SRC / "layer.rs"
+    if layer_src.is_file():
+        ltext = "\n".join(strip_comment(l) for l in prod_lines(layer_src))
+        for fn_name in ("fn open_layer(", "fn show_layer(", "fn pop_layer(", "fn field_opened(", "fn close_layers("):
+            if fn_name in ltext:
+                body = ltext.split(fn_name, 1)[1].split("\n    pub ", 1)[0].split("\n    fn ", 1)[0]
+                if "self.layers" in body and "cancel_lock_job" not in body:
+                    errors.append(f"src/layer.rs::{fn_name.rstrip('(')} drops/replaces layers without cancel_lock_job()")
+
+    # 2. Vault switch/reset in app.rs must clear vault-scoped transient state (undo delete, folder rename, lock job).
+    app_src = SRC / "app.rs"
+    if app_src.is_file():
+        atext = "\n".join(strip_comment(l) for l in prod_lines(app_src))
+        if "self.trash_entries.clear();" in atext:
+            chunk = atext.split("self.trash_entries.clear();", 1)[0][-400:]
+            for field in ("self.deleted = None;", "self.renaming_folder = None;", "self.lock_job = None;"):
+                if field not in chunk:
+                    errors.append(f"src/app.rs: vault reset before self.trash_entries.clear() missing `{field}`")
+
+        # 3. Touchpad hold must stop coasting on every interactive viewport (map, canvas, split view_slots).
+        if "pub fn touchpad_hold(" in atext:
+            th_body = atext.split("pub fn touchpad_hold(", 1)[1].split("\n    }", 1)[0]
+            for vp in ("self.map.viewport.touchpad_hold(", "self.canvas.viewport.touchpad_hold(", "viewport.touchpad_hold("):
+                if vp not in th_body:
+                    errors.append(f"src/app.rs::touchpad_hold missing `{vp}`")
+            if "view_slots" not in th_body:
+                errors.append("src/app.rs::touchpad_hold must also stop coasting in split `view_slots`")
+
+    # 4. Local HTTP responder must flush, half-close (Shutdown::Write), and drain unread request bytes to avoid TCP RST.
+    mcp_src = SRC / "mcp.rs"
+    if mcp_src.is_file():
+        mtext = "\n".join(strip_comment(l) for l in prod_lines(mcp_src))
+        if "fn respond(" in mtext:
+            rbody = mtext.split("fn respond(", 1)[1]
+            if "Shutdown::Write" not in rbody or ".read(" not in rbody:
+                errors.append("src/mcp.rs::respond must half-close (Shutdown::Write) and drain unread bytes before closing")
+
+    # 5. Truncated path tooltips must measure and cap line count rather than returning raw multi-line paths.
+    chrome_src = UI / "components/chrome.rs"
+    if chrome_src.is_file():
+        ctext = "\n".join(strip_comment(l) for l in prod_lines(chrome_src))
+        if "pub fn name_tip(" in ctext:
+            nt_body = ctext.split("pub fn name_tip(", 1)[1].split("\n}\n", 1)[0]
+            if "text::measure(" not in nt_body:
+                errors.append("ui/components/chrome.rs::name_tip must measure/cap tooltip lines via rune::text::measure")
+
+    # 6. Pre-decode image sizing must fall back to parsed file headers so image containers never open clipped and jump.
+    img_src = SRC / "images.rs"
+    if img_src.is_file():
+        itext = "\n".join(strip_comment(l) for l in prod_lines(img_src))
+        if "pub fn size(" in itext:
+            sz_body = itext.split("pub fn size(", 1)[1].split("\n    }", 1)[0]
+            if "heads" not in sz_body:
+                errors.append("src/images.rs::Images::size must fall back to pre-read `heads` dimensions before async decode finishes")
+
+    # 7. Unified scroll-reveal single authority: reader.rs must route reveal/find moves through
+    #    crate::reveal::Reveal rather than issuing competing raw scroll_center/scroll_into_view/scroll_to commands.
+    reader_src = SRC / "reader.rs"
+    reveal_src = SRC / "reveal.rs"
+    if reader_src.is_file() and reveal_src.is_file():
+        rraw = "\n".join(prod_lines(reader_src))
+        vraw = "\n".join(prod_lines(reveal_src))
+        def fn_slice(src: str, sig: str) -> str:
+            if sig not in src:
+                return ""
+            return "\n".join(strip_comment(l) for l in src.split(sig, 1)[1].split("\n    }", 1)[0].splitlines())
+        rm_body = fn_slice(rraw, "pub(crate) fn reveal_match(")
+        if rm_body and "tx.scroll_" in rm_body:
+            errors.append("src/reader.rs::reveal_match must delegate to self.reader.reveal, not issue raw tx.scroll_* calls")
+        bl_body = fn_slice(rraw, "pub(crate) fn band_laid_out(")
+        if bl_body and ("tx.scroll_" in bl_body or "on_band_layout(" not in bl_body):
+            errors.append("src/reader.rs::band_laid_out must route through self.reader.reveal.on_band_layout without raw tx.scroll_* bypasses")
+        pr_body = fn_slice(rraw, "pub(crate) fn poll_reveal(")
+        if pr_body and (pr_body.count("tx.scroll_to_with(") > 1 or "self.reader.reveal.leaving" in pr_body):
+            errors.append("src/reader.rs::poll_reveal must execute RevealAction only, without parallel shrink/leaving scroll bypasses")
+        if "enum Arrive" in rraw:
+            arr_body = "\n".join(strip_comment(l) for l in rraw.split("enum Arrive", 1)[1].split("\n}", 1)[0].splitlines())
+            if re.search(r"\bCenter\b", arr_body):
+                errors.append("src/reader.rs::Arrive must not add unmeasured Center shortcut (causes virtual-list double-jump)")
+        if "pub enum MatchAction" in vraw:
+            ma_body = "\n".join(strip_comment(l) for l in vraw.split("pub enum MatchAction", 1)[1].split("\n}", 1)[0].splitlines())
+            if re.search(r"\bCenter\b", ma_body):
+                errors.append("src/reveal.rs::MatchAction must compute explicit scroll offsets (no unmeasured Center variant)")
+
+    return errors
+
+
 def main() -> int:
     checks = [
         ("no_rust_unit_tests", check_no_rust_unit_tests),
@@ -396,6 +694,11 @@ def main() -> int:
         ("ui_guardrails", check_ui_guardrails),
         ("component_contracts", check_component_contracts),
         ("hygiene_guardrails", check_hygiene_guardrails),
+        ("escape_key_discipline", check_escape_discipline),
+        ("keymap_toggle_completeness", check_keymap_toggle_completeness),
+        ("modal_and_chrome_contracts", check_modal_and_chrome_contracts),
+        ("surface_and_motion_contracts", check_surface_and_motion_contracts),
+        ("lifecycle_and_io_contracts", check_lifecycle_and_io_contracts),
     ]
     failed = 0
     for name, fn in checks:

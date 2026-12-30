@@ -85,6 +85,7 @@ def main() -> int:
             ("specs", [py, str(ROOT / "docs/reader-writer/tools/check-specs.py")], ROOT),
             ("agent-eval (CLI + MCP)", [py, str(ROOT / "tools/agent-eval/check.py"), "--bin", str(binary)], ROOT),
             ("component FSM", [py, str(DESKTOP / "tests/component_fsm.py"), "--bin", str(binary), "-j", str(a.jobs)], DESKTOP),
+            ("invariants", [py, str(DESKTOP / "tests/invariants.py"), "--bin", str(binary), "-j", str(a.jobs)], DESKTOP),
             (
                 "behavior cases",
                 [py, str(DESKTOP / "tests/cases.py"), "--bin", str(binary), "-j", str(a.jobs)]
