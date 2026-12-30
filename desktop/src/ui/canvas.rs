@@ -2780,7 +2780,7 @@ fn card_filename_pill(
     pill = pill.child(
         text(title.to_string())
             .font(sans(scale::SMALL, weight::MEDIUM))
-            .color(if stepped_in { c.accent } else { c.dim })
+            .color(Roles::readable_on(if stepped_in { c.accent } else { c.dim }, pill_bg, 4.7))
             .truncate()
             .shrink()
             .min_w(0.0),
