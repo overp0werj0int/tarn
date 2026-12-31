@@ -1,0 +1,15 @@
+After a press on the card's formatting toolbar typing goes on in the text, and the button in force at the caret is lit (SHEET-052).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.4 key:End@0.7 type:_@0.8 tap:sheet-fmt-bold@1.0 type:new@1.3
+at: 1.6
+expect: focus: sheet-editor {any}
+expect: rect:sheet-toolbar: [{any}, {any}, {any}, 40.0]
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship word
+- [ ] Another card

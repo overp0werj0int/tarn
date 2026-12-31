@@ -1,0 +1,15 @@
+With the formatting toolbar off in Settings a card's editor has none either (SHEET-052).
+state: {"mode": "board", "left_open": false, "right_open": false, "settings": {"toolbar": false}}
+events: key:e@0.4
+at: 1.0
+expect: rect:sheet-toolbar: None
+expect: rect:sheet-editor: [{any}]
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship word
+- [ ] Another card

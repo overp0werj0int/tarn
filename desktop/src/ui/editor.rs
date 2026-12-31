@@ -796,40 +796,60 @@ fn lock_button(v: V) -> El {
     b.on_press(|s: &mut App, tx| s.ask_lock(tx))
 }
 
+/// The formatting buttons, from bold to image, with those in force at `caret` lit. `prefix` keeps
+/// the edit sheet's keys apart from the page's under it.
+pub(super) fn format_buttons(v: V, prefix: &str, doc: &str, caret: usize) -> Vec<El> {
+    use super::components::{IconButton, IconButtonSize, ToggleKind};
+    use super::icons::{BOLD, BULLETS, CODE, HEADING, IMAGE, ITALIC, LINK, NUMBERS, QUOTE, STRIKE, TASK, WIKI};
+    use crate::format::Fmt;
+    let p = v.p;
+    let at = |key: &str| format!("{prefix}{key}");
+    let tip = |name: &str, id: &str| v.s.keymap.tip(name, id);
+    let active = crate::writer::active_formats(doc, caret.min(doc.len()));
+    let btn = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt| {
+        IconButton::new(p, &at(key), glyph, help)
+            .size(IconButtonSize::Md)
+            .on_press(move |s: &mut App, tx| s.format(f, tx))
+    };
+    let toggle = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt, on: bool| {
+        IconButton::new(p, &at(key), glyph, help)
+            .size(IconButtonSize::Md)
+            .toggle(ToggleKind::AccentSwitch(on))
+            .on_press(move |s: &mut App, tx| s.format(f, tx))
+    };
+    let sep = |key: &str| super::components::toolbar_sep(p, &at(key));
+    vec![
+        toggle("fmt-bold", &BOLD, tip("Bold", "writer.bold"), Fmt::Bold, active.bold),
+        toggle("fmt-italic", &ITALIC, tip("Italic", "writer.italic"), Fmt::Italic, active.italic),
+        toggle("fmt-strike", &STRIKE, tip("Strikethrough", "writer.strikethrough"), Fmt::Strike, active.strike),
+        toggle("fmt-heading", &HEADING, "Heading".to_string(), Fmt::Heading, active.heading),
+        sep("sep-1"),
+        btn("fmt-link", &LINK, tip("Insert link", "writer.link"), Fmt::Link),
+        btn("fmt-wiki", &WIKI, tip("Insert note link", "writer.wiki-link"), Fmt::Wiki),
+        sep("sep-2"),
+        toggle("fmt-bullets", &BULLETS, tip("Bulleted list", "writer.bulleted-list"), Fmt::Bullet, active.bullet),
+        toggle("fmt-numbers", &NUMBERS, tip("Numbered list", "writer.numbered-list"), Fmt::Number, active.number),
+        toggle("fmt-task", &TASK, tip("Task", "writer.task-list"), Fmt::Task, active.task),
+        toggle("fmt-quote", &QUOTE, tip("Quote", "writer.blockquote"), Fmt::Quote, active.quote),
+        toggle("fmt-code", &CODE, tip("Inline code", "writer.inline-code"), Fmt::Code, active.code),
+        sep("sep-3"),
+        IconButton::new(p, &at("fmt-image"), &IMAGE, tip(crate::commands::INSERT_IMAGE, "app.insert-image"))
+            .size(IconButtonSize::Md)
+            .on_press(|s: &mut App, tx| s.pick_image(tx)),
+    ]
+}
+
 /// The formatting toolbar: a pill at the top of the note column, its first icon's box on the
 /// column's left edge, as the text is. It scrolls with the note
 /// until it reaches TOOLBAR_TOP below the title bar, then stays there, and the note scrolls
 /// under it.
 fn toolbar(v: V) -> El {
-    use super::components::{IconButton, IconButtonSize, ToggleKind};
-    use super::icons::{BOLD, BULLETS, CODE, HEADING, IMAGE, ITALIC, LINK, NUMBERS, QUOTE, STRIKE, TASK, WIKI};
-    use crate::format::Fmt;
     let p = v.p;
-    let tip = |name: &str, id: &str| v.s.keymap.tip(name, id);
     let (doc, caret) = if v.s.mode == Mode::Edit {
-        if let Some(e) = v.s.wysiwym_active_edit() {
-            (e.text.as_str(), e.focus.min(e.text.len()))
-        } else {
-            (v.s.active_text(), 0)
-        }
+        v.s.wysiwym_active_edit().map_or_else(|| (v.s.active_text(), 0), |e| (e.text.as_str(), e.focus))
     } else {
-        let doc = v.s.active_text();
-        let caret = v.s.active.as_ref().and_then(|a| v.s.edits.get(a)).map_or(0, |e| e.focus.min(doc.len()));
-        (doc, caret)
+        (v.s.active_text(), v.s.active.as_ref().and_then(|a| v.s.edits.get(a)).map_or(0, |e| e.focus))
     };
-    let active = crate::writer::active_formats(doc, caret);
-    let btn = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt| {
-        IconButton::new(p, key, glyph, help)
-            .size(IconButtonSize::Md)
-            .on_press(move |s: &mut App, tx| s.format(f, tx))
-    };
-    let toggle = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt, on: bool| {
-        IconButton::new(p, key, glyph, help)
-            .size(IconButtonSize::Md)
-            .toggle(ToggleKind::AccentSwitch(on))
-            .on_press(move |s: &mut App, tx| s.format(f, tx))
-    };
-    let sep = |key: &str| super::components::toolbar_sep(p, key);
     // At rest the toolbar has no background and no border, as the text around it. The
     // background, its shadow and the find bar's corner and hairline come in while the note
     // scrolls under the toolbar, so the two bars on one row look alike (RAD).
@@ -886,22 +906,8 @@ fn toolbar(v: V) -> El {
             .keeps_text_selection()
             .children(band)
             .child(back)
-            .child(toggle("fmt-bold", &BOLD, tip("Bold", "writer.bold"), Fmt::Bold, active.bold))
-            .child(toggle("fmt-italic", &ITALIC, tip("Italic", "writer.italic"), Fmt::Italic, active.italic))
-            .child(toggle("fmt-strike", &STRIKE, tip("Strikethrough", "writer.strikethrough"), Fmt::Strike, active.strike))
-            .child(toggle("fmt-heading", &HEADING, "Heading".to_string(), Fmt::Heading, active.heading))
-            .child(sep("sep-1"))
-            .child(btn("fmt-link", &LINK, tip("Insert link", "writer.link"), Fmt::Link))
-            .child(btn("fmt-wiki", &WIKI, tip("Insert note link", "writer.wiki-link"), Fmt::Wiki))
-            .child(sep("sep-2"))
-            .child(toggle("fmt-bullets", &BULLETS, tip("Bulleted list", "writer.bulleted-list"), Fmt::Bullet, active.bullet))
-            .child(toggle("fmt-numbers", &NUMBERS, tip("Numbered list", "writer.numbered-list"), Fmt::Number, active.number))
-            .child(toggle("fmt-task", &TASK, tip("Task", "writer.task-list"), Fmt::Task, active.task))
-            .child(toggle("fmt-quote", &QUOTE, tip("Quote", "writer.blockquote"), Fmt::Quote, active.quote))
-            .child(toggle("fmt-code", &CODE, tip("Inline code", "writer.inline-code"), Fmt::Code, active.code))
-            .child(sep("sep-3"))
-            .child(IconButton::new(p, "fmt-image", &IMAGE, tip(crate::commands::INSERT_IMAGE, "app.insert-image")).size(IconButtonSize::Md).on_press(|s: &mut App, tx| s.pick_image(tx)))
-            .child(sep("sep-4"))
+            .children(format_buttons(v, "", doc, caret))
+            .child(super::components::toolbar_sep(p, "sep-4"))
             .child(lock_button(v)),
         v,
     )

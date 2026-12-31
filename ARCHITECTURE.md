@@ -599,7 +599,9 @@ note, by a path no file can have (`sheet::draft_path`, in the note's own folder 
 images resolve; `App::note_text`, `App::set_text` and `App::set_draft` know it). So the sheet's
 Edit view is the real one: `ui::wysiwym` in a mounted view of its own (`ViewId::Sheet`), and
 nothing reaches the vault before the sheet saves. Ctrl+E swaps it for the draft as Markdown
-source (`Sheet::source`, SHEET-051). Both faces share Source's inline autocomplete engine
+source (`Sheet::source`, SHEET-051). Over both sits the page's formatting toolbar
+(`ui::editor::format_buttons`, SHEET-052), since `App::format` acts on whichever field has the
+edit. Both faces share Source's inline autocomplete engine
 (`writer::ac_trigger`, `writer::extract_urls`, `ui::editor::ac_popover_for` for
 `[[wikilink#heading]]`, `#tag`, and `[label](https://...)` URLs) and `Tab` / `Shift+Tab`
 completion-slot cycling (`writer::next_completion_slot`) while keeping `Esc` popover dismissal

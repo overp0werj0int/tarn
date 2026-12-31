@@ -1,0 +1,21 @@
+A card's Edit view has the formatting toolbar: Bold wraps the selected word, lights up, leaves the keyboard in the text, and the save writes it (SHEET-052).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.4 key:End@0.7 key:Left+ctrl+shift@0.8 tap:sheet-fmt-bold@1.0 key:Enter+cmd@1.5
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship word
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship **word**
+- [ ] Another card

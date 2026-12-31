@@ -54,6 +54,8 @@ pub(super) fn sheet(v: V, sh: &Sheet) -> Card {
 /// The editor of the edit sheet and the card window, in its scroll area: Tarn's Edit view on the
 /// draft, or the draft's Markdown source (SHEET-051).
 fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
+    let bar = v.s.settings().toolbar.then(|| format_bar(v));
+    let limit = if bar.is_some() { (limit - super::components::TOOLBAR_H - space::PX_4).max(90.0) } else { limit };
     let input = if sh.source {
         source_field(v, sh, measure, gutter)
     } else {
@@ -77,7 +79,29 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     if !sh.source {
         area = area.on_press(|s: &mut App, tx: &mut Tx| s.sheet_press_below(tx));
     }
-    area.child(el().key("sheet-pad").w_full().py(space::PX_6).child(input))
+    let area = area.child(el().key("sheet-pad").w_full().py(space::PX_6).child(input));
+    match bar {
+        Some(bar) => col().key("sheet-writer").w_full().gap(space::PX_4).child(bar).child(area),
+        None => area,
+    }
+}
+
+/// The page's formatting toolbar over the sheet's text, in both of its views (SHEET-052). It
+/// stays put while the text scrolls, and scrolls sideways in a card too narrow for it.
+fn format_bar(v: V) -> El {
+    let (doc, caret) = v.s.sheet_field_ref().map_or(("", 0), |e| (e.text.as_str(), e.focus));
+    let bar = super::focus::stop(super::components::toolbar_row("sheet-toolbar"))
+        .on_press(|_: &mut App| {})
+        .label("Formatting")
+        .keeps_text_selection()
+        .children(super::editor::format_buttons(v, "sheet-", doc, caret));
+    row()
+        .key("sheet-toolbar-room")
+        .ml(super::editor::TOOLBAR_X)
+        .mr(super::editor::TOOLBAR_X)
+        .scroll_x()
+        .scroll_fade(ScrollFade::strength(FADE).full_at(0.5).linear())
+        .child(bar)
 }
 
 /// The draft as Markdown source, styled as the writer's Source mode.

@@ -1,0 +1,21 @@
+The formatting toolbar works the same over a card's Markdown source (SHEET-052).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.4 key:e+cmd@0.7 key:End@1.0 key:Left+ctrl+shift@1.1 tap:sheet-fmt-italic@1.3 key:Enter+cmd@1.8
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship word
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship *word*
+- [ ] Another card
