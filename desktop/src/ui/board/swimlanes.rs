@@ -54,6 +54,13 @@ pub(super) fn swimlanes_board_row(
     } else {
         widths.iter().sum::<f32>() + (widths.len() - 1) as f32 * col_gap
     };
+    // The lanes' rules and labels start past the rails left of the first open column.
+    let lead = if open_cols.is_empty() {
+        0.0
+    } else {
+        let shown = model.columns.iter().map(|c| c.key_id(t)).filter(|&id| held_col != Some(id));
+        shown.take_while(|id| folded_cols.contains(id)).count() as f32 * (crate::page::BOARD_RAIL_W + col_gap)
+    };
     let head_h = crate::page::BOARD_HEAD_H;
 
     // 1. Sticky top column headers row directly on `c.bg` (A1 Hairline, zero panel slabs). A rail
@@ -249,12 +256,13 @@ pub(super) fn swimlanes_board_row(
                 row()
                     .w_full()
                     .h(lane_h)
+                    .pl(lead)
                     .center_y()
                     .child(el().w_full().h(1.0).fill(c.hairline)),
             )
             .child(
                 row()
-                    .pin(Some(0.0), Some(0.0), None, None)
+                    .pin(Some(lead), Some(0.0), None, None)
                     .h(lane_h)
                     .pr(space::PX_8)
                     .center_y()

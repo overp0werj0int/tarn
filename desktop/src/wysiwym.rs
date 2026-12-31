@@ -85,10 +85,12 @@ fn drawn_as_prose(text: &str) -> bool {
 }
 
 /// The byte of a block's source `text` that is drawn `drawn` bytes into its text, with the marks
-/// Edit mode hides left out (`ui::wysiwym`).
+/// Edit mode hides left out and the page's own characters for some of the source's
+/// (`ui::wysiwym`).
 fn source_at(text: &str, drawn: usize) -> usize {
     let mut st = writer::State::default();
     let (mut at, mut left) = (0, drawn);
+    let others = crate::blocks::drawn_marks(text);
     for (i, ln) in text.split('\n').enumerate() {
         let (styled, next) = writer::line(ln, i == 0, st, 16.0, &writer::Ink::CLEAR, &|_| true);
         st = next;
@@ -103,8 +105,9 @@ fn source_at(text: &str, drawn: usize) -> usize {
                 let m = [t.open, t.close].into_iter().find(|m| m.0 <= b && b < m.1)?;
                 Some((m.1, if t.is_code { 2 } else { 0 }))
             });
+            let other = others.iter().find(|(r, _)| r.start == at + b).map(|(r, to)| (r.end - at, to.len()));
             let ch = ln[b..].chars().next().map_or(1, char::len_utf8);
-            let (to, w) = mark.unwrap_or((b + ch, ch));
+            let (to, w) = mark.or(other).unwrap_or((b + ch, ch));
             if left < w {
                 return at + b;
             }

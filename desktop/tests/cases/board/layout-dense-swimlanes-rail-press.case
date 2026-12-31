@@ -1,0 +1,44 @@
+A press on a Dense rail where it hangs over the lanes unfolds its column (BRD-033).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: rtap:board-head-host:2546225302909784246@0.2 tap:menu-board-col-fold@0.5 tap:board-swimlanes@1.0 tap:235,600@1.6
+expect: rect:board-folded-col:2546225302909784246: None
+--- before
+---
+kanban-plugin: board
+kanban-layout: dense
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui

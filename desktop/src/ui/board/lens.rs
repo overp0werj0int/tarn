@@ -241,7 +241,7 @@ fn lens_columns_row(
         let stage = match dist {
             0 => lens_focus_stage(rc, model, ci, col_data, lm.focal_w, col_settling),
             1 => lens_neighbor_stage(rc, model, ci, col_data, col_settling),
-            _ => lens_distant_rail(rc, model, ci, col_data, col_settling),
+            _ => lens_distant_rail(rc, model, ci, col_data, col_settling, None),
         };
         r = r.child(stage);
     }
@@ -721,12 +721,15 @@ fn lens_neighbor_stage(
     stage
 }
 
+/// A distant stage's rail. Under Swimlanes it is the same rail, `hang_h` tall: its host keeps the
+/// headers' height and the rail hangs from it down the board, past every lane (BRD-033).
 fn lens_distant_rail(
     rc: &RenderCtx,
     model: &board::Board,
     ci: usize,
     col_data: &Column,
     col_settling: bool,
+    hang_h: Option<f32>,
 ) -> El {
     let c = &rc.cx.look.c;
     let t = rc.t;
@@ -849,7 +852,11 @@ fn lens_distant_rail(
     } else {
         format!("board-col-host:{hid}")
     });
-    let mut host = el().key(host_key).w(LENS_RAIL_W).h_full().min_h(0.0).child_exit(Transition::none()).child(rail);
+    let host = el().key(host_key).w(LENS_RAIL_W).child_exit(Transition::none());
+    let mut host = match hang_h {
+        None => host.h_full().min_h(0.0).child(rail),
+        Some(h) => host.child(el().pin(Some(0.0), Some(0.0), None, None).size(LENS_RAIL_W, h).child(rail)),
+    };
     if col_settling {
         host = host.opacity(0.0);
     }
@@ -1447,6 +1454,8 @@ fn lens_swimlanes_row(
     // Exact x-offset of the focused stage inside `lm.row_inner_w` so one continuous card backdrop
     // spans both header and body with zero seam.
     let mut focal_x = 0.0f32;
+    // The lanes' labels start past the rails left of the focused stage and its neighbour.
+    let mut lead = 0.0f32;
     let mut found_focal = false;
     let mut seen = 0usize;
     for (ci, col_data) in model.columns.iter().enumerate() {
@@ -1463,10 +1472,16 @@ fn lens_swimlanes_row(
         }
         focal_x += match ci.abs_diff(focus_ci) {
             1 => LENS_NEIGHBOR_W,
-            _ => LENS_RAIL_W,
+            _ => {
+                lead += LENS_RAIL_W + LENS_GAP;
+                LENS_RAIL_W
+            }
         };
         seen += 1;
     }
+
+    let row_h = lm.view_h.max(160.0);
+    let stage_h = (row_h - top_pad).max(120.0);
 
     // 1. Sticky top stage headers matching the exact 3 zoom widths.
     let mut headers_row = row()
@@ -1582,59 +1597,7 @@ fn lens_swimlanes_row(
                 }
                 el().key(host_key).w(LENS_NEIGHBOR_W).child(cell)
             }
-            _ => {
-                let (stage_frac, status_col) = lens_stage_status(rc, model, ci, col_data, c.bg);
-                let count_st = styles::tabular(styles::ui(
-                    styles::scale::CONTROL,
-                    styles::weight::SEMIBOLD,
-                    page::line(styles::scale::CONTROL, 1.3),
-                ));
-                let count_el = text(visible_count.to_string())
-                    .key(rc.key(&format!("board-count:{hid}")))
-                    .font(count_st)
-                    .color(c.strong);
-                let head_selected = rc.sel == Some(hid) && !col_settling;
-                let multi_selected = rc.v.s.board_is_multi_selected_of(rc.v.view, hid) && !rc.holding && !col_settling;
-                let sc_hl = rc.scope();
-                let sc_f = rc.scope();
-                let sc_m = rc.scope();
-                let sc_d = rc.scope();
-                let mut cell = row()
-                    .key(rc.key(&format!("board-head-host:{hid}")))
-                    .w(LENS_RAIL_W)
-                    .h(LENS_HEAD_H + space::PX_8)
-                    .pt(space::PX_8)
-                    .gap(space::PX_4)
-                    .center()
-                    .radius(radius::COLUMN)
-                    .cursor(Cursor::Pointer)
-                    .role("region")
-                    .label(format!("{}, {} tasks, click to focus", n.label, visible_count))
-                    .help(format!("Focus {}", n.label))
-                    .focus_selected(head_selected || multi_selected)
-                    .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_f, |s| s.board_set_lens_focus(hid, tx)))
-                    .on_secondary_press(move |s: &mut App, at, tx| s.in_view(&sc_m, |s| s.board_column_menu(hid, Some((at.x, at.y)), tx)))
-                    .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| s.in_view(&sc_d, |s| s.board_col_drag(hid, d, tx)))
-                    .child(bounds_marker)
-                    .child(
-                        el().key(rc.key(&head_key(hid)))
-                            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                            .inert()
-                            .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(hid, r, tx))),
-                    )
-                    .child(progress_circle_labeled(
-                        rc.key(&format!("board-col-circle:{hid}")),
-                        progress_pct_label(stage_frac),
-                        stage_frac,
-                        status_col,
-                        ProgressCircleSize::Md,
-                    ))
-                    .child(count_el);
-                if !rc.holding {
-                    cell = cell.hover(c.hover).hover_motion(hover_anim, hover_anim);
-                }
-                el().key(host_key).w(LENS_RAIL_W).child(cell)
-            }
+            _ => lens_distant_rail(rc, model, ci, col_data, col_settling, Some(stage_h - outer_pad)),
         };
 
         if col_settling {
@@ -1769,7 +1732,7 @@ fn lens_swimlanes_row(
                     .color(c.faint),
             );
 
-        let left_inset = if focus_ci == 0 { space::PX_10 } else { 0.0 };
+        let left_inset = if focus_ci == 0 { space::PX_10 } else { lead };
         let lane_head = el()
             .key(rc.key(&format!("board-lane-head:{lane_key}")))
             .w_full()
@@ -1977,61 +1940,8 @@ fn lens_swimlanes_row(
                         }
                         cell
                     }
-                    _ => {
-                        let sc_cell = rc.scope();
-                        let sc_focus = rc.scope();
-                        let lt_layout = lane.tag.clone();
-                        let mut cell = row()
-                            .key(rc.key(&format!("board-lane-cell:{hid}:{lane_key}")))
-                            .w(LENS_RAIL_W)
-                            .flex_wrap()
-                            .justify_center()
-                            .items_start()
-                            .gap(space::PX_4)
-                            .py(space::PX_6)
-                            .px(space::PX_8)
-                            .cursor(Cursor::Pointer)
-                            .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_focus, |s| s.board_set_lens_focus(hid, tx)))
-                            .on_layout_tx(move |s: &mut App, r, tx| {
-                                s.in_view(&sc_cell, |s| s.board_lane_cell_laid_out(ci, lt_layout.clone(), r, tx))
-                            });
-
-                        for card in &col_data.cards {
-                            if !lane.matches_card(t, card) || !card.matches_filters(t, rc.filters) {
-                                continue;
-                            }
-                            let cid = t.nodes[card.node].id;
-                            let done = board::task_state(t, card.node) == Some(Task::Done);
-                            let is_sel = rc.sel == Some(cid) || rc.v.s.board_is_multi_selected_of(rc.v.view, cid);
-                            let tick_col = if is_sel {
-                                c.accent
-                            } else if done {
-                                c.faint
-                            } else {
-                                c.dim
-                            };
-                            cell = cell.child(
-                                el().key(rc.key(&format!("board-lens-tick:{cid}")))
-                                    .size(14.0, 3.0)
-                                    .radius(2.0)
-                                    .fill(tick_col),
-                            );
-                        }
-
-                        if is_drop {
-                            cell = cell.child(
-                                drop_zone(
-                                    rc.v.p,
-                                    rc.key(&format!("board-lane-drop:{hid}:{lane_key}")),
-                                    radius::CONTROL,
-                                    0.06,
-                                    0.75,
-                                )
-                                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)),
-                            );
-                        }
-                        cell
-                    }
+                    // A rail's slice of the lane stays empty under the rail hanging over it.
+                    _ => el().key(rc.key(&format!("board-lane-rail:{hid}:{lane_key}"))).w(LENS_RAIL_W),
                 };
 
                 lane_row = lane_row.child(cell);
@@ -2061,8 +1971,6 @@ fn lens_swimlanes_row(
         );
     }
 
-    let row_h = lm.view_h.max(160.0);
-    let stage_h = (row_h - top_pad).max(120.0);
     let lanes_max_h = (stage_h - outer_pad - (LENS_HEAD_H + space::PX_8)).max(100.0);
     let sc_lv = rc.scope();
     let sc_br = rc.scope();

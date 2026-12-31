@@ -924,6 +924,38 @@ fn seat_tag(at: usize, tag: &str, k: f32, c: &Roles, spans: &mut Vec<Span>, room
     set(last, tag.len(), after * k + name.ceil() - name + style.tracking);
 }
 
+/// The characters the drawn block has in place of `text`'s own, for the field to draw too: curly
+/// quotes, dashes and the like. One that stands for several shows the source while the caret or
+/// the selection `sel` touches it, as every other mark does.
+fn field_drawn_marks(text: &str, sel: (usize, usize)) -> Vec<(Range<usize>, String)> {
+    let mut marks = crate::blocks::drawn_marks(text);
+    marks.retain(|(r, _)| r.len() == 1 || sel.1 < r.start || r.end < sel.0);
+    marks
+}
+
+/// `text` as a field with `drawn` marks draws it, and `spans` over that.
+fn as_drawn(text: &str, spans: &[Span], drawn: &[(Range<usize>, String)]) -> (String, Vec<Span>) {
+    let mut out = String::with_capacity(text.len() + drawn.len() * 2);
+    // Each mark's end in `text`, and in `out`.
+    let mut ends = vec![(0usize, 0usize)];
+    let mut at = 0;
+    for (r, to) in drawn {
+        out.push_str(&text[at..r.start]);
+        out.push_str(to);
+        at = r.end;
+        ends.push((at, out.len()));
+    }
+    out.push_str(&text[at..]);
+    let place = |byte: u32| {
+        let byte = byte as usize;
+        let k = ends.partition_point(|e| e.0 <= byte) - 1;
+        let start = drawn.get(k).map_or(text.len(), |(r, _)| r.start);
+        (ends[k].1 + byte.min(start) - ends[k].0) as u32
+    };
+    let spans = spans.iter().map(|sp| Span { start: place(sp.start), end: place(sp.end), ..*sp }).collect();
+    (out, spans)
+}
+
 /// Estimates the height of the active `text_input` at `width` using the same unified `style`
 /// passed to Rune, so image companion frames reserve the exact remaining height.
 fn measure_active_input_height(
@@ -1028,7 +1060,17 @@ fn field_marks(v: V, edit: &TextEdit, block_bytes: Range<usize>, c: &Roles) -> V
 }
 
 /// The live field ("editor") on the active block's text, or on a table cell's.
-fn live_field(v: V, edit: &TextEdit, style: TextStyle, color: Color, c: &Roles, styling: BlockStyling, marks: Vec<TextHighlight>) -> El {
+#[allow(clippy::too_many_arguments)]
+fn live_field(
+    v: V,
+    edit: &TextEdit,
+    style: TextStyle,
+    color: Color,
+    c: &Roles,
+    styling: BlockStyling,
+    drawn: Vec<(Range<usize>, String)>,
+    marks: Vec<TextHighlight>,
+) -> El {
     let (spans, strikes, line_fills, line_layouts, code_corners, tag_room, _) = styling;
     let sc = v.scope();
     let sc_e = sc.clone();
@@ -1053,6 +1095,7 @@ fn live_field(v: V, edit: &TextEdit, style: TextStyle, color: Color, c: &Roles, 
     let input = writer_caret(input, c)
         .spellcheck(s.settings().spellcheck)
         .label(if in_sheet { "Edit the block" } else { "Note" })
+        .replace_ranges(drawn)
         .spans(spans)
         .span_styles(unspaced)
         .strikes(strikes)
@@ -1103,12 +1146,13 @@ fn active_table(v: V, cx: &Cx, look: &Look, t: &crate::blocks::Table, line: usiz
     let field = |(style, align, color): (TextStyle, rune::Align, Color)| {
         let ink = Ink { text: color, ..Ink::new(c) };
         let styling = wysiwym_block_styling(text, sel, false, false, true, look, &ink, c, 0.0, style, &resolves, None);
-        let spans = styling.0.clone();
-        let (sample, width) = (text.to_string(), rune::text::measure(text, &spans, style, None).0);
+        let drawn = field_drawn_marks(text, sel);
+        let (sample, spans) = as_drawn(text, &styling.0, &drawn);
+        let width = rune::text::measure(&sample, &spans, style, None).0;
         let marks = field_marks(v, edit, cell.at.clone(), c);
         Some(preview::table::Field {
             cell: (cell.row, cell.col),
-            input: live_field(v, edit, style, color, c, styling, marks).align(align),
+            input: live_field(v, edit, style, color, c, styling, drawn, marks).align(align),
             width,
             height: Box::new(move |w| measure_active_input_height(&sample, style, &spans, w)),
         })
@@ -1195,12 +1239,17 @@ fn active_block_row(
             &resolves,
             frame.as_ref(),
         );
-    let input_h = measure_active_input_height(block_text, style, &spans, text_w);
+    let words = active_block.is_none_or(|bl| {
+        matches!(bl.kind, Kind::Heading { .. } | Kind::Paragraph { .. } | Kind::List(_) | Kind::Quote { .. } | Kind::Alert { .. })
+    });
+    let drawn = if words { field_drawn_marks(block_text, sel) } else { Vec::new() };
+    let (sample, sample_spans) = as_drawn(block_text, &spans, &drawn);
+    let input_h = measure_active_input_height(&sample, style, &sample_spans, text_w);
     let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
 
     let marks = field_marks(v, edit, line_bytes(doc_text, &lines), c);
     let styling = (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker);
-    let input = live_field(v, edit, style, ink.text, c, styling, marks).hint("Start writing…", c.ghost);
+    let input = live_field(v, edit, style, ink.text, c, styling, drawn, marks).hint("Start writing…", c.ghost);
     let in_sheet = in_sheet(v);
 
     // Whisper-quiet 2 pt accent rail placed outside the full hanging gutter so it always sits

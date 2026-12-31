@@ -1,0 +1,84 @@
+A Lens rail dragged past its neighbour under Swimlanes moves its column and focuses it, as without them (BRD-020, BRD-033).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.3 drag:1120,400>75,0,0.5@0.9 key:s+cmd@2.6
+expect: rect:board-lens-rail-name:2546225302909784246: present
+expect: rect:board-lens-rail-name:18096923558149823303: None
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng

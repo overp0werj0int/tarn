@@ -1679,45 +1679,103 @@ fn finish(runs: Vec<Run>) -> Vec<Run> {
 
 /// markdown-it's replacements that pulldown-cmark's smart punctuation leaves out.
 fn typographer(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut at = 0;
+    for (r, to) in typographer_marks(s) {
+        out.push_str(&s[at..r.start]);
+        out.push_str(to);
+        at = r.end;
+    }
+    out.push_str(&s[at..]);
+    out
+}
+
+/// Where [`typographer`] replaces bytes of `s`, in order, and with what.
+fn typographer_marks(s: &str) -> Vec<(Range<usize>, &'static str)> {
+    const SIGNS: [(&str, &str); 4] = [("(c)", "©"), ("(r)", "®"), ("(tm)", "™"), ("+-", "±")];
+    let mut out = Vec::new();
     if !s.contains(['(', '+', '.', '?', '!', ',']) {
-        return s.to_string();
+        return out;
     }
-    let mut t = s.to_string();
-    for (a, b) in [("(c)", "©"), ("(C)", "©"), ("(r)", "®"), ("(R)", "®"), ("(tm)", "™"), ("(TM)", "™"), ("(Tm)", "™"), ("(tM)", "™"), ("+-", "±")] {
-        t = t.replace(a, b);
-    }
-    let mut out = String::with_capacity(t.len());
-    let c: Vec<char> = t.chars().collect();
-    let mut i = 0;
-    while i < c.len() {
-        let run = |ch: char| c[i..].iter().take_while(|&&x| x == ch).count();
-        match c[i] {
+    let mut at = 0;
+    let mut prev = ' ';
+    while let Some(ch) = s[at..].chars().next() {
+        let rest = &s[at..];
+        let run = |of: &[char]| rest.len() - rest.trim_start_matches(of).len();
+        let sign = SIGNS.iter().find(|(from, _)| rest.get(..from.len()).is_some_and(|t| t.eq_ignore_ascii_case(from)));
+        let (len, to) = match ch {
+            '(' | '+' if sign.is_some() => sign.map(|&(from, to)| (from.len(), to)).unwrap_or_default(),
             // Two or more dots, or pulldown-cmark's ellipsis and any dots after it: one
             // ellipsis, or two dots after `?` and `!`.
-            '.' | '…' if c[i] == '…' || c.get(i + 1) == Some(&'.') || c.get(i + 1) == Some(&'…') => {
-                let n = c[i..].iter().take_while(|&&x| x == '.' || x == '…').count();
-                if out.ends_with(['?', '!']) {
-                    out.push_str("..");
-                } else {
-                    out.push('…');
-                }
-                i += n;
-            }
-            '?' | '!' if run(c[i]) >= 4 => {
-                let n = run(c[i]);
-                (0..3).for_each(|_| out.push(c[i]));
-                i += n;
-            }
-            ',' if run(',') >= 2 => {
-                out.push(',');
-                i += run(',');
-            }
-            ch => {
-                out.push(ch);
-                i += 1;
-            }
+            '.' | '…' if run(&['.', '…']) > 1 => (run(&['.', '…']), if matches!(prev, '?' | '!') { ".." } else { "…" }),
+            '?' if run(&['?']) >= 4 => (run(&['?']), "???"),
+            '!' if run(&['!']) >= 4 => (run(&['!']), "!!!"),
+            ',' if run(&[',']) >= 2 => (run(&[',']), ","),
+            _ => (ch.len_utf8(), ""),
+        };
+        if !to.is_empty() && &rest[..len] != to {
+            out.push((at..at + len, to));
         }
+        prev = rest[..len].chars().next_back().unwrap_or(ch);
+        at += len;
     }
+    out
+}
+
+/// Where the page draws other characters than `src` holds (PAGE-81), in order: its curly quotes,
+/// dashes, ellipses, signs and entities. A field with the source in it draws the same ones, so
+/// its words stand where the page has them (WR-230).
+pub fn drawn_marks(src: &str) -> Vec<(Range<usize>, String)> {
+    let mut out = Vec::new();
+    if !src.contains(['"', '\'', '-', '.', '&', '(', '+', '?', '!', ',']) {
+        return out;
+    }
+    // A block's own indent is not code.
+    let lead = src.len() - src.trim_start_matches([' ', '\t']).len();
+    let src = &src[lead..];
+    // The text since the last mark, and where each of its bytes is from.
+    let mut text = String::new();
+    let mut from: Vec<Range<usize>> = Vec::new();
+    let mut flush = |text: &mut String, from: &mut Vec<Range<usize>>| {
+        let mut marks = typographer_marks(text).into_iter().peekable();
+        let mut at = 0;
+        while at < text.len() {
+            if let Some((r, to)) = marks.next_if(|(r, _)| r.start == at) {
+                out.push((lead + from[r.start].start..lead + from[r.end - 1].end, to.to_string()));
+                at = r.end;
+                continue;
+            }
+            let r = from[at].clone();
+            let n = from[at..].iter().take_while(|x| **x == r).count();
+            if text[at..at + n] != src[r.clone()] {
+                out.push((lead + r.start..lead + r.end, text[at..at + n].to_string()));
+            }
+            at += n;
+        }
+        text.clear();
+        from.clear();
+    };
+    let mut skip = 0usize;
+    for (e, r) in Parser::new_ext(src, parser_options()).into_offset_iter() {
+        match e {
+            Event::Start(Tag::CodeBlock(_) | Tag::Image { .. }) => skip += 1,
+            Event::End(TagEnd::CodeBlock | TagEnd::Image) => skip = skip.saturating_sub(1),
+            Event::Text(t) if skip == 0 => {
+                if t[..] == src[r.clone()] {
+                    for (i, ch) in t.char_indices() {
+                        from.extend(std::iter::repeat_n(r.start + i..r.start + i + ch.len_utf8(), ch.len_utf8()));
+                    }
+                } else {
+                    from.extend(std::iter::repeat_n(r, t.len()));
+                }
+                text.push_str(&t);
+                continue;
+            }
+            _ => {}
+        }
+        flush(&mut text, &mut from);
+    }
+    flush(&mut text, &mut from);
     out
 }
 

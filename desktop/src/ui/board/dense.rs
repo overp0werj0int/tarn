@@ -202,14 +202,16 @@ fn dense_wip_bar(rc: &RenderCtx, col_data: &Column, col_w: f32) -> El {
         ))
 }
 
-/// Folded column hairline rail (`w(32.0)`) for A4 Dense.
+/// Folded column hairline rail (`w(32.0)`) for A4 Dense. Under Swimlanes it is the same rail,
+/// `hang_h` tall: its host keeps the headers' height and the rail hangs from it past every lane
+/// (BRD-033).
 fn dense_rail_el(
     rc: &RenderCtx,
     model: &board::Board,
     ci: usize,
     col_data: &Column,
     settling: bool,
-    compact_header: bool,
+    hang_h: Option<f32>,
 ) -> El {
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
@@ -237,81 +239,60 @@ fn dense_rail_el(
 
     let sc_hl = rc.scope();
     let sc_cl = rc.scope();
-    let mut face = if compact_header {
-        row()
-            .key(rc.key(&format!("board-folded-col:{hid}")))
-            .mount_whole().transition(Transition::none())
-            .w_full()
-            .h(48.0)
-            .center()
-            .radius(radius::CONTROL)
-            .focus_selected(selected || multi_selected)
-            .role("group")
-            .label(format!("{}, {cards_lbl}, folded", n.label))
-            .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(hid, r, tx)))
-            .child(progress_circle_labeled(
-                rc.key(&format!("board-col-circle:{hid}")),
-                progress_pct_label(stage_frac),
-                stage_frac,
-                status_col,
-                ProgressCircleSize::Md,
-            ))
-    } else {
-        let ticks_data: Vec<RailTick> = visible_cards
-            .iter()
-            .map(|card| {
-                let cid = t.nodes[card.node].id;
-                RailTick {
-                    key: rc.key(&format!("board-folded-tick:{cid}")),
-                    done: board::task_state(t, card.node) == Some(Task::Done),
-                    selected: rc.sel == Some(cid) || rc.v.s.board_is_multi_selected_of(rc.v.view, cid),
-                }
-            })
-            .collect();
-        let ticks = rail_ticks(
-            c,
-            rc.key(&format!("board-folded-ticks:{hid}")),
-            &ticks_data,
-            RailTicksSize::Sm,
-        );
-        let sz = page::r(b * 0.86);
-        let st = styles::ui(sz, styles::weight::SEMIBOLD, page::line(sz, 1.3));
-        let mut rich = ui_map::label(rc.cx, n, st, c.strong);
-        if let Some(f) = rc.find {
-            rich.marks = find_marks(c, &rich.text, f, col_data.heading);
-        }
-        let lh = st.line_height.max(st.size * 1.25);
-        let len = (rich.measure(st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
-        let vname = rich
-            .el(st, c.strong, None)
-            .focusable(false)
-            .truncate()
-            .size(len, lh)
-            .pin(Some((lh - len) * 0.5), Some((len - lh) * 0.5), None, None)
-            .rotate(std::f32::consts::FRAC_PI_2);
-        col()
-            .key(rc.key(&format!("board-folded-col:{hid}")))
-            .mount_whole().transition(Transition::none())
-            .w_full()
-            .py(space::PX_8)
-            .gap(space::PX_8)
-            .items_center()
-            .radius(radius::CONTROL)
-            .focus_selected(selected || multi_selected)
-            .role("group")
-            .label(format!("{}, {cards_lbl}, folded", n.label))
-            .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(hid, r, tx)))
-            .child(progress_circle_labeled(
-                rc.key(&format!("board-col-circle:{hid}")),
-                progress_pct_label(stage_frac),
-                stage_frac,
-                status_col,
-                ProgressCircleSize::Md,
-            ))
-            .child(head_count(rc, count_text).key(rc.key(&format!("board-folded-count:{hid}"))))
-            .children(ticks)
-            .child(el().key(rc.key(&format!("board-folded-name:{hid}"))).size(lh, len).child(vname))
-    };
+    let ticks_data: Vec<RailTick> = visible_cards
+        .iter()
+        .map(|card| {
+            let cid = t.nodes[card.node].id;
+            RailTick {
+                key: rc.key(&format!("board-folded-tick:{cid}")),
+                done: board::task_state(t, card.node) == Some(Task::Done),
+                selected: rc.sel == Some(cid) || rc.v.s.board_is_multi_selected_of(rc.v.view, cid),
+            }
+        })
+        .collect();
+    let ticks = rail_ticks(
+        c,
+        rc.key(&format!("board-folded-ticks:{hid}")),
+        &ticks_data,
+        RailTicksSize::Sm,
+    );
+    let sz = page::r(b * 0.86);
+    let st = styles::ui(sz, styles::weight::SEMIBOLD, page::line(sz, 1.3));
+    let mut rich = ui_map::label(rc.cx, n, st, c.strong);
+    if let Some(f) = rc.find {
+        rich.marks = find_marks(c, &rich.text, f, col_data.heading);
+    }
+    let lh = st.line_height.max(st.size * 1.25);
+    let len = (rich.measure(st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
+    let vname = rich
+        .el(st, c.strong, None)
+        .focusable(false)
+        .truncate()
+        .size(len, lh)
+        .pin(Some((lh - len) * 0.5), Some((len - lh) * 0.5), None, None)
+        .rotate(std::f32::consts::FRAC_PI_2);
+    let mut face = col()
+        .key(rc.key(&format!("board-folded-col:{hid}")))
+        .mount_whole().transition(Transition::none())
+        .w_full()
+        .py(space::PX_8)
+        .gap(space::PX_8)
+        .items_center()
+        .radius(radius::CONTROL)
+        .focus_selected(selected || multi_selected)
+        .role("group")
+        .label(format!("{}, {cards_lbl}, folded", n.label))
+        .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_hl, |s| s.board_head_laid_out(hid, r, tx)))
+        .child(progress_circle_labeled(
+            rc.key(&format!("board-col-circle:{hid}")),
+            progress_pct_label(stage_frac),
+            stage_frac,
+            status_col,
+            ProgressCircleSize::Md,
+        ))
+        .child(head_count(rc, count_text).key(rc.key(&format!("board-folded-count:{hid}"))))
+        .children(ticks)
+        .child(el().key(rc.key(&format!("board-folded-name:{hid}"))).size(lh, len).child(vname));
 
     if !rc.holding && !selected && !is_drop {
         face = face.hover(c.hover).hover_motion(hover_anim, hover_anim);
@@ -341,31 +322,26 @@ fn dense_rail_el(
     } else {
         format!("board-col-host:{hid}")
     });
-    let mut host = el()
-        .key(host_key)
+    let mut body = el()
+        .key(rc.key(&format!("board-head-host:{hid}")))
         .w(DENSE_RAIL_W)
-        .child_exit(Transition::none())
-        .child(
-            el().key(rc.key(&format!("board-head-host:{hid}")))
-                .w(DENSE_RAIL_W)
-                .cursor(Cursor::Pointer)
-                .help(format!("Unfold {}", n.label))
-                .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_pr, |s| s.board_click_rail(hid, tx)))
-                .on_secondary_press(move |s: &mut App, at, tx| {
-                    s.in_view(&sc_mn, |s| s.board_column_menu(hid, Some((at.x, at.y)), tx))
-                })
-                .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| {
-                    s.in_view(&sc_dr, |s| s.board_col_drag(hid, d, tx))
-                })
-                .child(bounds_marker)
-                .child(face)
-                .children(drop_ring)
-                .children(multi_ring),
-        );
+        .cursor(Cursor::Pointer)
+        .help(format!("Unfold {}", n.label))
+        .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_pr, |s| s.board_click_rail(hid, tx)))
+        .on_secondary_press(move |s: &mut App, at, tx| s.in_view(&sc_mn, |s| s.board_column_menu(hid, Some((at.x, at.y)), tx)))
+        .on_drag(move |s: &mut App, d: &mut Drag, tx: &mut Tx| s.in_view(&sc_dr, |s| s.board_col_drag(hid, d, tx)))
+        .child(bounds_marker)
+        .child(face)
+        .children(drop_ring)
+        .children(multi_ring);
+    if let Some(h) = hang_h {
+        body = body.pin(Some(0.0), Some(0.0), None, None).h(h);
+    }
+    let mut host = el().key(host_key).w(DENSE_RAIL_W).child_exit(Transition::none()).child(body);
     if settling {
         host = host.opacity(0.0);
     }
-    if !compact_header && rc.fold_gliding(hid) {
+    if hang_h.is_none() && rc.fold_gliding(hid) {
         host = host.clip_rounded(radius::CONTROL);
     }
     host
@@ -1206,7 +1182,7 @@ fn dense_columns_row(
 
         let col_settling = settling_col == Some(hid);
         cols_row = cols_row.child(if folded_cols.contains(&hid) {
-            dense_rail_el(rc, model, ci, col_data, col_settling, false)
+            dense_rail_el(rc, model, ci, col_data, col_settling, None)
         } else {
             dense_column_el(rc, model, ci, col_data, col_w, top_pad, outer_pad, col_settling)
         });
@@ -1285,6 +1261,19 @@ fn dense_swimlanes_row(
     }
 
     let head_h = 48.0;
+    let view_h = {
+        let l = rc.v.board().layout.borrow();
+        if l.scroll_view[3] > 0.0 {
+            l.scroll_view[3]
+        } else if l.view[3] > 0.0 {
+            l.view[3]
+        } else {
+            rc.v.vh
+        }
+    };
+    let row_h = view_h.max(160.0);
+    let lanes_max_h = (row_h - top_pad - head_h - CARD_GAP).max(100.0);
+    let rail_h = (row_h - top_pad - outer_pad).max(head_h);
 
     // 1. Sticky top header row (`board-lane-headers`): 144 pt blank corner cell + column headers.
     let mut headers_row = row()
@@ -1322,7 +1311,7 @@ fn dense_swimlanes_row(
 
         let col_settling = settling_col == Some(hid);
         if folded_cols.contains(&hid) {
-            headers_row = headers_row.child(dense_rail_el(rc, model, ci, col_data, col_settling, true));
+            headers_row = headers_row.child(dense_rail_el(rc, model, ci, col_data, col_settling, Some(rail_h)));
             continue;
         }
 
@@ -1530,45 +1519,22 @@ fn dense_swimlanes_row(
             .gap(0.0)
             .child(gutter);
 
+        // The rule over the lane breaks at the rails.
+        let line = |w: f32| el().w(w).h(1.0).fill(c.hairline);
+        let mut rule = row().w_full().inert().child(line(LANE_GUTTER_W));
+
         for (ci, col_data) in model.columns.iter().enumerate() {
             let hid = col_data.key_id(t);
             if held_col == Some(hid) {
                 continue;
             }
             lane_row = lane_row.child(el().w(1.0).fill(c.hairline).inert());
+            let railed = folded_cols.contains(&hid);
+            rule = rule.child(line(1.0)).child(if railed { el().w(DENSE_RAIL_W) } else { line(col_w) });
 
-            if folded_cols.contains(&hid) {
-                let lane_ticks: Vec<RailTick> = if is_expanded {
-                    col_data
-                        .cards
-                        .iter()
-                        .filter(|card| lane.matches_card(t, card) && card.matches_filters(t, rc.filters))
-                        .map(|card| {
-                            let cid = t.nodes[card.node].id;
-                            RailTick {
-                                key: rc.key(&format!("board-folded-tick:{cid}")),
-                                done: board::task_state(t, card.node) == Some(Task::Done),
-                                selected: rc.sel == Some(cid) || rc.v.s.board_is_multi_selected_of(rc.v.view, cid),
-                            }
-                        })
-                        .collect()
-                } else {
-                    Vec::new()
-                };
-                let ticks = rail_ticks(
-                    c,
-                    rc.key(&format!("board-folded-ticks:{hid}:{lane_key}")),
-                    &lane_ticks,
-                    RailTicksSize::Sm,
-                );
-                lane_row = lane_row.child(
-                    col()
-                        .key(rc.key(&format!("board-lane-rail:{hid}:{lane_key}")))
-                        .w(DENSE_RAIL_W)
-                        .py(space::PX_6)
-                        .items_center()
-                        .children(ticks),
-                );
+            if railed {
+                // Empty, so the rail behind it shows whole.
+                lane_row = lane_row.child(el().key(rc.key(&format!("board-lane-rail:{hid}:{lane_key}"))).w(DENSE_RAIL_W));
                 continue;
             }
 
@@ -1700,24 +1666,11 @@ fn dense_swimlanes_row(
         let lane_section = col()
             .key(rc.key(&format!("board-lane:{lane_key}")))
             .w_full()
-            .child(el().w_full().h(1.0).fill(c.hairline).inert())
+            .child(rule)
             .child(lane_row);
 
         lanes_stack = lanes_stack.child(lane_section);
     }
-
-    let view_h = {
-        let l = rc.v.board().layout.borrow();
-        if l.scroll_view[3] > 0.0 {
-            l.scroll_view[3]
-        } else if l.view[3] > 0.0 {
-            l.view[3]
-        } else {
-            rc.v.vh
-        }
-    };
-    let row_h = view_h.max(160.0);
-    let lanes_max_h = (row_h - top_pad - head_h - CARD_GAP).max(100.0);
 
     let sc_lv = rc.scope();
     let sc_br = rc.scope();
@@ -1732,7 +1685,9 @@ fn dense_swimlanes_row(
             .max_h(lanes_max_h)
             .scroll(ScrollSpec::default())
             .scroll_fade(super::super::main_edge_scroll_fade())
-            .scroll_margin(COL_FADE),
+            .scroll_margin(COL_FADE)
+            // Over the hanging rails, for the sticky tags to cover them as the board scrolls.
+            .paint_order(3),
         rc,
         LANES_SCROLL_ID,
     )

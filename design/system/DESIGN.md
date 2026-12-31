@@ -317,7 +317,7 @@ buttons lapse after 2 s in the edit sheet.
     container (`board-lens-focus` / `board-lens-focal-backdrop`, `0.5 pt` hairline border,
     `radius::COLUMN`) spanning both header and body in Columns and Swimlanes, `12 pt` header padding
     aligned to rich cards (2-column card grid above `540 pt`), `204 pt` neighbor title lists, `52 pt`
-    distant tick rails, and true 2D spatial keyboard navigation (`NavTopology::Spatial2D` +
+    distant tick rails (whole under Swimlanes, as every folded rail is), and true 2D spatial keyboard navigation (`NavTopology::Spatial2D` +
     `step_2d`).
 
   Clicking `Tags` opens a 1-column `popup_frame` menu

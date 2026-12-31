@@ -1,0 +1,11 @@
+Down in Edit keeps the caret's column in a line whose quotes are drawn curly (WR-230).
+state: {"mode": "edit", "left_open": false, "right_open": false, "settings": {"preview_font": "sans"}}
+events: key:Home@0.2 key:Right@0.30 key:Right@0.32 key:Right@0.34 key:Right@0.36 key:Right@0.38 key:Right@0.40 key:Right@0.42 key:Right@0.44 key:Right@0.46 key:Right@0.48 key:Right@0.50 key:Right@0.52 key:Right@0.54 key:Right@0.56 key:Right@0.58 key:Right@0.60 key:Right@0.62 key:Right@0.64 key:Right@0.66 key:Right@0.68 key:Right@0.70 key:Right@0.72 key:Right@0.74 key:Right@0.76 key:Right@0.78 key:Right@0.80 key:Right@0.82 key:Right@0.84 key:Right@0.86 key:Right@0.88 key:Right@0.90 key:Right@0.92 key:Right@0.94 key:Right@0.96 key:Right@0.98 key:Right@1.00 key:Right@1.02 key:Right@1.04 key:Right@1.06 key:Right@1.08 key:Down@1.3 type:|@1.7 key:s+cmd@2.1
+--- before
+The very first line of this short note, long enough to reach across.
+
+Say "one" and "two" and "three" then stop here now, and go on a bit more.
+--- after
+The very first line of this short note, long enough to reach across.
+
+Say "one" and "two" and "three" the|n stop here now, and go on a bit more.

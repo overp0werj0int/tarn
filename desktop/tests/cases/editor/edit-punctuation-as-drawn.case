@@ -1,0 +1,8 @@
+The paragraph with the caret in Edit has the curly quotes, dashes and ellipses it is drawn with, so its words do not move, and the note keeps its own (WR-230, PAGE-81).
+state: {"mode": "edit", "left_open": false, "right_open": false, "settings": {"preview_font": "sans"}}
+events: key:Down@0.3 key:s+cmd@0.7
+expect: text:editor: 'Say “one” and it’s – well… (©) `a "b" -- c` done.'
+--- before
+The very first line of this short note, long enough to reach across.
+
+Say "one" and it's -- well... ((c)) `a "b" -- c` done.

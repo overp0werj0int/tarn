@@ -1,0 +1,82 @@
+A card dropped on a Lens rail under Swimlanes goes to that column and keeps its tags (BRD-020, BRD-033).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.3 drag:180,319>820,120,0.5@0.9 key:s+cmd@2.4
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+- [ ] Idea three #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui

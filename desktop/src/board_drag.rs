@@ -688,9 +688,16 @@ impl App {
         // 0. A rail takes a card held anywhere over its own slice of the row, at any height, and
         // half the gap either side of it: it is narrow, and its column sits there whole.
         let half_gap = crate::page::r(self.settings().size as f32 * 12.0 / 14.0) * 0.5;
+        // Lens draws the columns away from its focus as rails too, which no lane divides.
+        let lens_focus = (self.board_swimlanes() && self.board_layout() == board::Layout::Lens)
+            .then(|| self.board_lens_focus_col_of(None, &t, &model));
+        let is_rail = |ci: usize| match lens_focus {
+            Some(focus) => ci.abs_diff(focus) > 1,
+            None => model.columns.get(ci).is_some_and(|col| folded.contains(&col.key_id(&t))),
+        };
         for (ci, col) in model.columns.iter().enumerate() {
             let cid = col.key_id(&t);
-            if !folded.contains(&cid) {
+            if !is_rail(ci) {
                 continue;
             }
             if let Some(&fr) = layout.cols.get(&cid)
@@ -713,7 +720,7 @@ impl App {
         // 0b. In swimlane mode, aim directly at the hovered `(column, swimlane)` cell.
         if self.board_swimlanes() && !layout.lane_cells.is_empty() {
             let mut hit: Option<(usize, Option<String>, f32)> = None;
-            for (ci, lane_tag, cr) in &layout.lane_cells {
+            for (ci, lane_tag, cr) in layout.lane_cells.iter().filter(|(ci, ..)| !is_rail(*ci)) {
                 let dx = if px < cr[0] { cr[0] - px } else if px > cr[0] + cr[2] { px - (cr[0] + cr[2]) } else { 0.0 };
                 let dy = if py < cr[1] { cr[1] - py } else if py > cr[1] + cr[3] { py - (cr[1] + cr[3]) } else { 0.0 };
                 let dist = dx.hypot(dy);

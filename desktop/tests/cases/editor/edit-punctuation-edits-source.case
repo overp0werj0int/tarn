@@ -1,0 +1,8 @@
+A dash drawn for two hyphens in Edit is the two hyphens once the caret is at them, each erased on its own, and typed quotes are saved straight (WR-230).
+state: {"mode": "edit", "left_open": false, "right_open": false, "settings": {"preview_font": "sans"}}
+events: key:End@0.2 key:Backspace@0.4 type:_"hi"@0.7 key:s+cmd@1.4
+expect: text:editor: 'Wait - “hi”'
+--- before
+Wait --
+--- after
+Wait - "hi"

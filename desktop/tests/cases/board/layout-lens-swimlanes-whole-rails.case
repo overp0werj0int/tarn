@@ -1,0 +1,47 @@
+Under Swimlanes a distant Lens stage keeps the one whole rail it has without them, its ticks in one stack and its name under them (BRD-033, BRD-037).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.3
+expect: rect:board-head-host:10856064137881781609: [974.0, 114.0, 52.0, 630.0]
+expect: rect:board-lens-ticks:10856064137881781609: present
+expect: rect:board-lens-rail-name:10856064137881781609: present
+expect: rect:board-lane-cell:10856064137881781609:tag:ui: None
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui

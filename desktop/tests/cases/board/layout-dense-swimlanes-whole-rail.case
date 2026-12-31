@@ -1,0 +1,46 @@
+Under Swimlanes a folded Dense column keeps its whole rail, with its count, its ticks in one stack and its name (BRD-033, BRD-037).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: rtap:board-head-host:2546225302909784246@0.2 tap:menu-board-col-fold@0.5 tap:board-swimlanes@1.0
+expect: text:board-folded-count:2546225302909784246: '4'
+expect: text:board-folded-name:2546225302909784246: 'Backlog'
+expect: rect:board-folded-ticks:2546225302909784246: present
+--- before
+---
+kanban-plugin: board
+kanban-layout: dense
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui

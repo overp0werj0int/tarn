@@ -1,0 +1,46 @@
+A press low on a Lens rail under Swimlanes focuses its stage, and the lanes' labels start past the rails then on the left (BRD-033, BRD-037).
+size: 1280x760
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: tap:board-swimlanes@0.3 tap:1120,600@0.8
+at: 2.4
+expect: text:board-lens-rail-name:2546225302909784246: 'Backlog'
+expect: rect:board-lane-label:tag:ui: ~[196.0, 172.0, 88.3, 28.0]
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Backlog
+
+- [ ] Idea one #ui
+- [ ] Idea two #ui
+- [ ] Idea three #eng
+- [ ] Idea four
+
+## Next
+
+- [ ] Next a #eng
+- [ ] Next b #ui
+
+## Doing
+
+- [ ] Active work #ui
+- [ ] More work #eng
+
+## Review
+
+- [ ] Look at this #ui
+
+## Later
+
+- [ ] Later a #ui
+- [ ] Later b #ui
+- [ ] Later c #eng
+
+## Done
+
+- [x] Shipped item #eng
+- [x] Shipped two #ui
