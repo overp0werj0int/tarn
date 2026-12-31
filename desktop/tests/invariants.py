@@ -1390,8 +1390,13 @@ def inv_board_folds_and_selection_bounds(binary: str) -> None:
         f"board-header lagged behind main during sidebar toggle resize: main={r_main} hdr={r_bh}"
     )
     right_gap = (r_bh[0] + r_bh[2]) - (r_bp[0] + r_bp[2])
-    assert abs(right_gap - 16.0) <= 4.0, (
-        f"board-progress drifted away from board-header right edge during resize (gap={right_gap:.1f}): hdr={r_bh} prog={r_bp}"
+    # The insets change with the width (BRD-007), and both sides are the same on every frame. The
+    # title starts 20 pt in, after its chevron.
+    r_bt = rect_of(els_bp, "board-title")
+    assert r_bt, "board-title missing during resize"
+    left_gap = r_bt[0] - 20.0 - r_bh[0]
+    assert right_gap >= 12.0 and abs(right_gap - left_gap) <= 4.0, (
+        f"board-progress drifted away from board-header right edge during resize (left={left_gap:.1f} right={right_gap:.1f}): hdr={r_bh} prog={r_bp}"
     )
 
     # 3. Scrolling down a tall Board column keeps board-selection inside its column viewport bounds.

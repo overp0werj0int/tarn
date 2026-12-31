@@ -3,7 +3,7 @@ state: {"mode": "board", "right_open": false}
 at: 2.6
 events: rtap:board-head-host:10856064137881781609@0.2 tap:menu-board-col-fold@0.4 tap:board-card-title:10173445015552079248@0.7 key:Escape@1.1 key:Right@1.4 key:Right@1.6 key:Left@1.8
 expect: selected: board-folded-col:10856064137881781609
-expect: rect:board-folded-col:10856064137881781609: [557.0, 113.0, 40.0, 131.0]
+expect: rect:board-folded-col:10856064137881781609: [577.0, 113.0, 40.0, 131.0]
 --- before
 ---
 kanban-plugin: board

@@ -2,9 +2,9 @@ Folded columns stand as rails in their places beside a tall open column, which k
 state: {"mode": "board", "right_open": false}
 events: rtap:board-head-host:10856064137881781609@0.2 tap:menu-board-col-fold@0.4 rtap:board-head-host:3797247949787526136@0.6 tap:menu-board-col-fold@0.8
 expect: rect:board-scroll: [249.0, 105.0, 1022.0, 686.0]
-expect: rect:board-col-host:10736194977767075865: [265.0, 113.0, 272.0, 662.0]
-expect: rect:board-folded-col:10856064137881781609: [557.0, 113.0, 40.0, 131.0]
-expect: rect:board-folded-col:3797247949787526136: [617.0, 113.0, 40.0, 127.0]
+expect: rect:board-col-host:10736194977767075865: [285.0, 113.0, 272.0, 662.0]
+expect: rect:board-folded-col:10856064137881781609: [577.0, 113.0, 40.0, 131.0]
+expect: rect:board-folded-col:3797247949787526136: [637.0, 113.0, 40.0, 127.0]
 expect: rect:board-folded-dock: None
 --- before
 ---

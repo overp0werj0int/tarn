@@ -328,11 +328,15 @@ pub(super) fn board(v: V) -> El {
         );
     }
 
-    let header_el = board_header_el(&rc, &doc, &model, col_w, col_gap, outer_pad);
+    let side = header::board_side(&rc, &model, outer_pad);
+    // Lens centres its columns itself.
+    let side_pad = if board_layout == board::Layout::Lens { outer_pad } else { side };
+    board.side_pad.set(side_pad);
+    let header_el = board_header_el(&rc, &doc, &model, col_w, col_gap, outer_pad, side);
     let top_pad = if header_el.is_some() {
         space::PX_8
     } else {
-        header::board_top_pad(&rc, header::board_max_w(&rc, &model, outer_pad), outer_pad, 0.0)
+        header::board_top_pad(&rc, side, outer_pad, 0.0)
     };
 
     let cols_row = if board_layout == board::Layout::Dense {
@@ -343,7 +347,7 @@ pub(super) fn board(v: V) -> El {
             folded_cols,
             folded_lanes,
             SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w },
-            SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad },
+            SwimlaneMetrics { col_w, col_gap, outer_pad, side_pad, top_pad },
         )
     } else if board_layout == board::Layout::Lens {
         lens::lens_board_row(
@@ -353,7 +357,7 @@ pub(super) fn board(v: V) -> El {
             folded_cols,
             folded_lanes,
             SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w },
-            SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad },
+            SwimlaneMetrics { col_w, col_gap, outer_pad, side_pad, top_pad },
         )
     } else if let Some(ref lanes) = lanes {
         swimlanes_board_row(
@@ -363,7 +367,7 @@ pub(super) fn board(v: V) -> El {
             folded_cols,
             folded_lanes,
             SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w },
-            SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad },
+            SwimlaneMetrics { col_w, col_gap, outer_pad, side_pad, top_pad },
         )
     } else {
         let sc_row = rc.scope();
@@ -373,7 +377,7 @@ pub(super) fn board(v: V) -> El {
             .gap(col_gap)
             .pt(top_pad)
             .pb(outer_pad)
-            .px(outer_pad)
+            .px(side_pad)
             .h_full()
             .motion(rc.glide_spring())
             .child_exit(Transition::none())
@@ -478,7 +482,7 @@ pub(super) fn board(v: V) -> El {
                 .h_full()
                 .scroll_x()
                 .scroll_fade(super::main_edge_scroll_fade())
-                .scroll_margin(outer_pad + COL_PAD)
+                .scroll_margin(side_pad + COL_PAD)
                 .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_sv, |s| s.board_scroll_view_laid_out(r, tx)))
                 .on_scroll_offset({
                     let sx = board.scroll_x.clone();

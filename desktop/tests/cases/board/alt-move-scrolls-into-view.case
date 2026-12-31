@@ -3,8 +3,8 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 events: key:Down@0.2 key:Right+alt@0.5
 at: 1.0
 expect: selected: board-head:16941853534695688155
-expect: rect:board-selection: [16.0, 104.0, 272.0, 32.0]
-expect: rect:board-card:9297011997816534924: [308.0, 1064.0, 272.0, 40.0]
+expect: rect:board-selection: [80.0, 120.0, 272.0, 32.0]
+expect: rect:board-card:9297011997816534924: [372.0, 1080.0, 272.0, 40.0]
 --- before
 ---
 kanban-plugin: board

@@ -181,6 +181,8 @@ pub struct BoardState {
     pub layout: RefCell<BoardLayout>,
     /// Horizontal pan state while dragging empty board space `(start_scroll_x, start_pointer_x)`.
     pub pan_drag: Option<(f32, f32)>,
+    /// From the board's sides to its columns, as last drawn (BRD-007).
+    pub side_pad: Cell<f32>,
     /// Current horizontal scroll offset of `board-scroll`.
     pub scroll_x: Rc<Cell<f32>>,
     /// Current vertical scroll offset per column (keyed by column heading `NodeId`).
@@ -274,6 +276,7 @@ impl Default for BoardState {
             hold: Hold::None,
             layout: RefCell::new(BoardLayout::default()),
             pan_drag: None,
+            side_pad: Cell::new(0.0),
             scroll_x: Rc::new(Cell::new(0.0)),
             col_scroll: Rc::new(RefCell::new(HashMap::new())),
             sel_scroll_offset: Live::new([0.0, 0.0]),
@@ -2349,8 +2352,7 @@ impl App {
         if !nc.scroll_pending {
             return true;
         }
-        let b = self.settings().size as f32;
-        let outer_pad = crate::page::r(b * 16.0 / 14.0);
+        let side_pad = self.board.side_pad.get();
         let cur_x = self.board.scroll_x.get();
         let now = self.now.get();
         let from_x = crate::reader::glide_from(cur_x, self.board.row_glide, now);
@@ -2365,15 +2367,15 @@ impl App {
             let col_right_in_row = col_left_in_row + col_r[2];
             let vis_left = col_left_in_row - from_x;
             let vis_right = col_right_in_row - from_x;
-            let delta = if vis_left < outer_pad {
-                vis_left - outer_pad
-            } else if vis_right > vw - outer_pad {
-                vis_right - (vw - outer_pad)
+            let delta = if vis_left < side_pad {
+                vis_left - side_pad
+            } else if vis_right > vw - side_pad {
+                vis_right - (vw - side_pad)
             } else {
                 0.0
             };
             if delta.abs() > 0.5 {
-                let row_w = layout.row_w.max(col_right_in_row + outer_pad);
+                let row_w = layout.row_w.max(col_right_in_row + side_pad);
                 let max_x = (row_w - vw).max(0.0);
                 let next_x = (from_x + delta).clamp(0.0, max_x);
                 ((next_x - from_x).abs() > 0.5).then_some(next_x)
@@ -2895,8 +2897,7 @@ impl App {
         let cur_y = self.board.col_scroll.borrow().get(&scroll_cid).copied().unwrap_or(0.0);
         let reduced = crate::motion::reduced();
         let now = self.now.get();
-        let b = self.settings().size as f32;
-        let outer_pad = crate::page::r(b * 16.0 / 14.0);
+        let side_pad = self.board.side_pad.get();
         let from_x = crate::reader::glide_from(cur_x, self.board.row_glide, now);
         let from_y = crate::reader::glide_from(cur_y, self.board.col_glide.get(&scroll_cid).copied(), now);
 
@@ -2914,10 +2915,10 @@ impl App {
                 let col_right_in_row = col_left_in_row + col_r[2];
                 let vis_left = col_left_in_row - from_x;
                 let vis_right = col_right_in_row - from_x;
-                let delta = if vis_left < outer_pad {
-                    vis_left - outer_pad
-                } else if vis_right > vw - outer_pad {
-                    vis_right - (vw - outer_pad)
+                let delta = if vis_left < side_pad {
+                    vis_left - side_pad
+                } else if vis_right > vw - side_pad {
+                    vis_right - (vw - side_pad)
                 } else {
                     0.0
                 };

@@ -1162,7 +1162,7 @@ fn dense_columns_row(
     metrics: SwimlaneMetrics,
 ) -> El {
     let SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w } = drag;
-    let SwimlaneMetrics { col_w, outer_pad, top_pad, .. } = metrics;
+    let SwimlaneMetrics { col_w, outer_pad, side_pad, top_pad, .. } = metrics;
     let c = &rc.cx.look.c;
     let t = rc.t;
     let board = rc.v.board();
@@ -1175,7 +1175,7 @@ fn dense_columns_row(
         .gap(0.0)
         .pt(top_pad)
         .pb(outer_pad)
-        .px(outer_pad)
+        .px(side_pad)
         .h_full()
         .motion(rc.glide_spring())
         .child_exit(Transition::none())
@@ -1259,7 +1259,7 @@ fn dense_swimlanes_row(
     metrics: SwimlaneMetrics,
 ) -> El {
     let SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w } = drag;
-    let SwimlaneMetrics { col_w, outer_pad, top_pad, .. } = metrics;
+    let SwimlaneMetrics { col_w, outer_pad, side_pad, top_pad, .. } = metrics;
     let c = &rc.cx.look.c;
     let b = rc.cx.look.b;
     let t = rc.t;
@@ -1745,7 +1745,7 @@ fn dense_swimlanes_row(
         .key(rc.key("board-row"))
         .items_start()
         .pt(top_pad)
-        .px(outer_pad)
+        .px(side_pad)
         .h(row_h)
         .max_h(row_h)
         .clip_soft(0.0)

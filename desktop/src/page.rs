@@ -24,6 +24,28 @@ pub const BOARD_RAIL_W: f32 = 40.0;
 /// A Kanban column's inner padding (BRD-008) and its header row's height (BRD-009).
 pub const BOARD_COL_PAD: f32 = 8.0;
 pub const BOARD_HEAD_H: f32 = 32.0;
+/// The Lens layout's stages: the widest one in focus, the one beside it, a further one's rail, and
+/// the gap between them.
+pub const LENS_MAX_FOCUS_W: f32 = 680.0;
+pub const LENS_NEIGHBOR_W: f32 = 204.0;
+pub const LENS_RAIL_W: f32 = 52.0;
+pub const LENS_GAP: f32 = 8.0;
+/// The furthest a board's header and its columns go from the edges on a wide window.
+pub const BOARD_INSET_MAX: f32 = 80.0;
+
+/// From the sides of a board `view_w` wide to its `columns`, as Lens centres them with its first
+/// one in focus, between `outer_pad` and `BOARD_INSET_MAX`. Columns and Dense keep it at their
+/// sides, and all three over the header (BRD-007). It holds still while the focus moves.
+pub fn board_inset(view_w: f32, columns: usize, outer_pad: f32) -> f32 {
+    if columns == 0 {
+        return outer_pad;
+    }
+    let beside = match columns - 1 {
+        0 => 0.0,
+        n => LENS_NEIGHBOR_W + (n - 1) as f32 * LENS_RAIL_W + n as f32 * LENS_GAP,
+    };
+    r((view_w - LENS_MAX_FOCUS_W - beside) * 0.5).min(BOARD_INSET_MAX).max(outer_pad)
+}
 /// Frontmatter margin rail width (`176`), gap to the text column (`24`), and minimum left margin
 /// required for the margin-rail layout (`200`).
 pub const FRONT_RAIL_W: f32 = 176.0;

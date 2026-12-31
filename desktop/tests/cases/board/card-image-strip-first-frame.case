@@ -4,12 +4,12 @@ state: {"mode": "board", "left_open": false, "right_open": false}
 file: attachments/tall.png ../map/fixtures/tall.png
 events: hover:10,10@0.0
 at: 0.0
-expect: rect:board-card:12416961222549434277: [16.0, 126.0, 272.0, 128.0]
-expect: rect:board-card-image:12416961222549434277: [29.0, 159.0, 246.0, 82.0]
+expect: rect:board-card:12416961222549434277: [80.0, 148.0, 272.0, 128.0]
+expect: rect:board-card-image:12416961222549434277: [93.0, 181.0, 246.0, 82.0]
 expect: label:board-card-image:12416961222549434277: 'Wireframe'
 expect: role:board-card-image:12416961222549434277: img
 expect: label:board-mark:12416961222549434277:image: None
-expect: rect:board-card:12048338397421768727: [16.0, 260.0, 272.0, 66.0]
+expect: rect:board-card:12048338397421768727: [80.0, 282.0, 272.0, 66.0]
 expect: rect:board-card-image:12048338397421768727: None
 expect: label:board-mark:12048338397421768727:image: 'Image'
 --- before

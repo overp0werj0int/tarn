@@ -743,11 +743,12 @@ impl App {
         let col_w = crate::page::r(b * 20.0);
         let col_gap = crate::page::r(b * 12.0 / 14.0);
         let outer_pad = crate::page::r(b * 16.0 / 14.0);
+        let side_pad = self.board.side_pad.get();
         let col_rect = |ci: usize, col: &board::Column| -> [f32; 4] {
             if let Some(&r) = layout.cols.get(&col.key_id(&t)) {
                 return r;
             }
-            let x = view[0] + outer_pad - self.board.scroll_x.get() + ci as f32 * (col_w + col_gap);
+            let x = view[0] + side_pad - self.board.scroll_x.get() + ci as f32 * (col_w + col_gap);
             [x, view[1] + outer_pad, col_w, 80.0]
         };
 
@@ -1109,7 +1110,7 @@ impl App {
         {
             return Some([r[0] + r[2] + col_gap - view[0], r[1] - view[1]]);
         }
-        Some([outer_pad, outer_pad])
+        Some([self.board.side_pad.get(), outer_pad])
     }
 
     /// Per-frame board animation step: settle glide, edge auto-scroll (BRD-018), and velocity

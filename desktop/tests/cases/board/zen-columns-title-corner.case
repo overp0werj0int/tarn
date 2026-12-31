@@ -1,0 +1,34 @@
+In Zen mode a Columns board keeps Lens's distance at its sides and over its title, and its columns come back to it after a walk to the last one and back (BRD-007).
+state: {"mode": "board", "left_open": false, "right_open": false}
+size: 1220x800
+events: key:.+cmd@0.3 key:Right@0.5 key:Right@0.6 key:Right@0.7 key:Right@0.8 key:Left@1.2 key:Left@1.3 key:Left@1.4 key:Left@1.5
+at: 2.6
+expect: rect:board-title: ~[74.0, 69.0, 169.0, 26.0] +-2.0
+expect: rect:board-row: [0.0, {any}, {any}, {any}]
+--- before
+---
+kanban-plugin: board
+kanban-layout: columns
+---
+
+# Tarn project board
+
+## Todo
+
+- [ ] Card in Todo
+
+## Doing
+
+- [ ] Card in Doing
+
+## Review
+
+- [ ] Card in Review
+
+## Later
+
+- [ ] Card in Later
+
+## Done
+
+- [ ] Card in Done

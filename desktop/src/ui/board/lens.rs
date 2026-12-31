@@ -32,12 +32,10 @@ use crate::board_app::{LANES_SCROLL_ID, card_key, col_key, head_key};
 use crate::map::NodeId;
 use crate::page;
 
+use page::{LENS_GAP, LENS_MAX_FOCUS_W, LENS_NEIGHBOR_W, LENS_RAIL_W};
+
 const LENS_MIN_FOCUS_W: f32 = 380.0;
-const LENS_MAX_FOCUS_W: f32 = 680.0;
 const LENS_TWO_COL_W: f32 = 540.0;
-const LENS_NEIGHBOR_W: f32 = 204.0;
-const LENS_RAIL_W: f32 = 52.0;
-const LENS_GAP: f32 = space::PX_8;
 const LENS_HEAD_H: f32 = 44.0;
 const LENS_RAIL_NAME_MAX: f32 = 180.0;
 const LENS_SUB_INDENT: f32 = CheckboxSize::Sm.box_px() + space::PX_8;

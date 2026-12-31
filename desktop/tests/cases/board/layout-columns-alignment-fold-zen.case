@@ -2,11 +2,11 @@ In Columns (A1) Zen mode, the H1 board header clears the floating bar, column he
 state: {"mode": "board", "focus": true, "left_open": false, "right_open": false}
 events: key:f@0.2 key:Down@0.4 key:Down@0.55 key:Down@0.7 key:Right+alt@0.9 key:Left@1.1 key:Down@1.25 key:Down@1.4 key:Down@1.55 key:Backspace@1.75 key:c@2.0 type:Created_task_#ui@2.2 key:Enter@3.0 key:Enter@3.2 key:Escape@3.5 key:Right@3.7 key:Up@3.85 key:Up@4.0 key:f@4.2 key:Left@4.4 key:Up@4.6 key:Up@4.8 key:Up@5.0 key:Up@5.2 tap:board-title-fold@5.4 key:s+cmd@5.7
 expect: selected: board-head:10736194977767075865
-expect: rect:board-title-row: ~[10.0, 57.0, 166.0, 26.0] +-8.0
+expect: rect:board-title-row: ~[74.0, 72.0, 166.16, 32.0] +-8.0
 expect: rect:board-title-body: present
-expect: rect:board-head:10736194977767075865: [16.0, 142.0, 272.0, 32.0]
-expect: rect:board-selection: [16.0, 142.0, 272.0, 32.0]
-expect: rect:board-card:10970523120207857643: [16.0, 182.0, 272.0, 128.5]
+expect: rect:board-head:10736194977767075865: [80.0, 158.0, 272.0, 32.0]
+expect: rect:board-selection: [80.0, 158.0, 272.0, 32.0]
+expect: rect:board-card:10970523120207857643: [80.0, 198.0, 272.0, 128.5]
 expect: rect:board-subs:10970523120207857643: present
 expect: rect:board-folded-col:10856064137881781609: present
 expect: rect:board-folded-ticks:10856064137881781609: present

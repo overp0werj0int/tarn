@@ -1,31 +1,29 @@
 use super::*;
 
-/// The furthest a board's header goes from the top, on a window too wide to match its side.
-const TOP_MAX: f32 = 80.0;
 const TITLE_ROW_H: f32 = 32.0;
 
-/// The room over a board's header, or over its columns without one, so its ink is as far from the
-/// pane's top edge as from its sides (BRD-007). `max_w` caps the centred content, and `ink` is how
-/// far under the room the ink starts. The title bar's height counts as room where the board has one.
-pub(super) fn board_top_pad(rc: &RenderCtx, max_w: Option<f32>, outer_pad: f32, ink: f32) -> f32 {
-    let view_w = match rc.v.board().layout.borrow().view[2] {
-        w if w > 0.0 => w,
-        _ => rc.v.vw,
+/// How far a board's content is from the sides of its pane in each layout, at rest.
+pub(super) fn board_side(rc: &RenderCtx, model: &board::Board, outer_pad: f32) -> f32 {
+    // The width the pane is going to, not the last one laid out: a side that came a frame late would
+    // cut a sliding panel's motion short.
+    let view_w = match rc.v.view {
+        Some(sp) => sp.size[0],
+        None => super::super::editor::doc_width(rc.v),
     };
-    let side = max_w.map_or(outer_pad, |w| ((view_w - w) * 0.5).max(outer_pad)).min(TOP_MAX.max(outer_pad));
+    match rc.v.s.board_layout_of(rc.v.view) {
+        board::Layout::Strips => ((view_w - strips_max_w(rc.cx.look.b)) * 0.5).min(page::BOARD_INSET_MAX).max(outer_pad),
+        _ => page::board_inset(view_w, model.columns.len(), outer_pad),
+    }
+}
+
+/// The room over a board's header, or over its columns without one, so its ink is `side` from the
+/// pane's top edge too (BRD-007). `ink` is how far under the room the ink starts. The title bar's
+/// height counts as room where the board has one.
+pub(super) fn board_top_pad(rc: &RenderCtx, side: f32, outer_pad: f32, ink: f32) -> f32 {
     if rc.v.is_primary() && !rc.v.focus() {
         (side - super::super::titlebar::BAR_H - ink).max(outer_pad).ceil()
     } else {
         (side - ink).max(0.0).ceil()
-    }
-}
-
-/// The widest the board's content goes in the layouts that centre it.
-pub(super) fn board_max_w(rc: &RenderCtx, model: &board::Board, outer_pad: f32) -> Option<f32> {
-    match rc.v.s.board_layout_of(rc.v.view) {
-        board::Layout::Strips => Some(strips_max_w(rc.cx.look.b)),
-        board::Layout::Lens if model.has_headings() => Some(super::lens::lens_header_max_w(rc, model, outer_pad)),
-        _ => None,
     }
 }
 
@@ -46,8 +44,14 @@ pub(super) fn board_header_el(
     col_w: f32,
     col_gap: f32,
     outer_pad: f32,
+    side: f32,
 ) -> Option<El> {
-    let header_cap = board_max_w(rc, model, outer_pad);
+    // Lens and Strips centre their content, and the header with it. The others hold it at the side.
+    let (header_cap, px) = match rc.v.s.board_layout_of(rc.v.view) {
+        board::Layout::Strips => (Some(strips_max_w(rc.cx.look.b)), outer_pad),
+        board::Layout::Lens if model.has_headings() => (Some(super::lens::lens_header_max_w(rc, model, outer_pad)), outer_pad),
+        _ => (None, side),
+    };
     let controls = board_controls_el(rc, model);
     let Some(h_node) = model.header else {
         let count = styles::small();
@@ -60,8 +64,8 @@ pub(super) fn board_header_el(
             col().key(rc.key("board-header"))
                 .w_full()
                 .items_center()
-                .px(outer_pad)
-                .pt(board_top_pad(rc, header_cap, outer_pad, caps_in(count_h, count.size)))
+                .px(px)
+                .pt(board_top_pad(rc, side, outer_pad, caps_in(count_h, count.size)))
                 .pb(space::PX_8)
                 .child(inner)
         });
@@ -75,9 +79,9 @@ pub(super) fn board_header_el(
     let max_body_w = header_cap.unwrap_or(3.0 * col_w + 2.0 * col_gap);
     let view = rc.v.board().layout.borrow().view;
     let avail_w = if view[2] > 0.0 {
-        (view[2] - 2.0 * outer_pad).max(160.0)
+        (view[2] - 2.0 * px).max(160.0)
     } else {
-        (rc.v.vw - 2.0 * outer_pad).max(160.0)
+        (rc.v.vw - 2.0 * px).max(160.0)
     };
     let body_w = avail_w.min(max_body_w);
     let hover_anim = rc.hover_anim();
@@ -96,7 +100,7 @@ pub(super) fn board_header_el(
         .min_w(0.0);
 
     let title_h = rune::text::measure("0", &[], title_st, None).1 + if has_preamble { 2.0 * space::PX_2 } else { 0.0 };
-    let top_pad = board_top_pad(rc, header_cap, outer_pad, caps_in(title_h.max(TITLE_ROW_H), title_st.size));
+    let top_pad = board_top_pad(rc, side, outer_pad, caps_in(title_h.max(TITLE_ROW_H), title_st.size));
 
     let mut title_row = row()
         .key(rc.key("board-title-row"))
@@ -142,8 +146,8 @@ pub(super) fn board_header_el(
                     _ => false,
                 })
             });
-        // Shift the 24 pt chevron target left by 6 pt so its 12 pt glyph sits flush on `outer_pad`
-        // (the column container edge) and the title starts at `outer_pad + 20 pt` (flush with the
+        // Shift the 24 pt chevron target left by 6 pt so its 12 pt glyph sits flush on `px`
+        // (the column container edge) and the title starts at `px + 20 pt` (flush with the
         // column header bar and card title text).
         title_row = title_row
             .ml(-space::PX_6)
@@ -218,7 +222,7 @@ pub(super) fn board_header_el(
             .w_full()
             .items_center()
             .pt(top_pad)
-            .px(outer_pad)
+            .px(px)
             .pb(space::PX_8)
             .child_exit(Transition::none())
             .child(inner),

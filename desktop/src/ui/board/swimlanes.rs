@@ -14,6 +14,8 @@ pub(super) struct SwimlaneMetrics {
     pub(super) col_w: f32,
     pub(super) col_gap: f32,
     pub(super) outer_pad: f32,
+    /// From the board's sides to its columns.
+    pub(super) side_pad: f32,
     pub(super) top_pad: f32,
 }
 
@@ -29,7 +31,7 @@ pub(super) fn swimlanes_board_row(
     metrics: SwimlaneMetrics,
 ) -> El {
     let SwimlaneDrag { held_col, settling_col, col_drag_slot, slot_w } = drag;
-    let SwimlaneMetrics { col_w, col_gap, outer_pad, top_pad } = metrics;
+    let SwimlaneMetrics { col_w, col_gap, outer_pad, side_pad, top_pad } = metrics;
     let c = &rc.cx.look.c;
     let t = rc.t;
     let col_count = model.columns.len();
@@ -469,7 +471,7 @@ pub(super) fn swimlanes_board_row(
         .key(rc.key("board-row"))
         .items_start()
         .pt(top_pad)
-        .px(outer_pad)
+        .px(side_pad)
         .h(row_h)
         .max_h(row_h)
         .clip_soft(0.0)

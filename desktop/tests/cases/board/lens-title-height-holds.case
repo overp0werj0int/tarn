@@ -1,0 +1,33 @@
+Moving the focus along a Lens board leaves its title at the same height (BRD-007).
+state: {"mode": "board", "left_open": false, "right_open": false}
+size: 1220x800
+events: key:.+cmd@0.3 key:Right@0.5 key:Right@0.7
+at: 2.6
+expect: rect:board-title: [{any}, 69.0, {any}, 26.0]
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Tarn project board
+
+## Todo
+
+- [ ] Card in Todo
+
+## Doing
+
+- [ ] Card in Doing
+
+## Review
+
+- [ ] Card in Review
+
+## Later
+
+- [ ] Card in Later
+
+## Done
+
+- [ ] Card in Done
