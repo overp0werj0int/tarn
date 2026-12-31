@@ -397,6 +397,9 @@ impl App {
         }
         if self.writing() {
             let pasted = content.text();
+            if self.table_paste(pasted, tx) {
+                return true;
+            }
             let wrapped = {
                 let e = self.target_edit();
                 smart_url_paste(&e.text, e.anchor, e.focus, pasted).map(|(w, end)| (e.anchor.min(e.focus), e.anchor.max(e.focus), w, end))
@@ -438,6 +441,9 @@ impl App {
     pub fn paste_plain_content(&mut self, content: &rune::ClipboardContent, tx: &mut Tx) -> bool {
         if !self.writing() || content.text().is_empty() {
             return false;
+        }
+        if self.table_paste(content.text(), tx) {
+            return true;
         }
         let e = self.target_edit();
         e.paste(content.text());

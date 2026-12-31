@@ -137,6 +137,8 @@ const WRITER: &[Group] = &[
             h("Numbered / bulleted / task list", &["writer.numbered-list", "writer.bulleted-list", "writer.task-list"]),
             h("Toggle task", &["writer.toggle-checkbox"]),
             h("Move line up / down", &["writer.move-up", "writer.move-down"]),
+            h("Insert / delete table row", &["table.row-below", "table.row-delete"]),
+            h("Move table column", &["table.column-left", "table.column-right"]),
             h("Indent / outdent", &["writer.indent", "writer.outdent"]),
             h("Continue a list or quote", &["writer.continue-block"]),
             h("Follow the link", &["writer.follow-link", "writer.follow-link-click"]),

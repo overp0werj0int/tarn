@@ -1,0 +1,26 @@
+Insert table in the Edit view draws the table and puts the caret in its first header cell (WR-235).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:7@0.3 key:End@0.5 key:k+cmd@0.7 type:insert_table@1.0 key:Enter@1.9 type:Hd@2.3 key:Tab@2.7 type:Two@2.9 key:s+cmd@3.5
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+
+| Hd  | Two |     |
+| --- | --- | --- |
+|     |     |     |

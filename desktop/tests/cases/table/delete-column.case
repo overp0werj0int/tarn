@@ -1,0 +1,22 @@
+A column's menu deletes it (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:1@0.3 tap:table-column@0.8 tap:table-col-delete@1.4 key:s+cmd@2.0
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | C    |
+| --- | ---: |
+| a1  | c1   |
+| a2  | c2   |
+
+End line

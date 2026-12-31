@@ -1,0 +1,22 @@
+Find lands on its match inside the drawn cell (WR-231).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: key:f+cmd@0.3 type:b2@0.5 key:Enter@0.9 key:Escape@1.2 type:Z@1.5 key:s+cmd@2.1
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| a2  | Z     | c2   |
+
+End line

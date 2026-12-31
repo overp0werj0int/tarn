@@ -55,7 +55,7 @@ pub(super) fn sheet(v: V, sh: &Sheet) -> Card {
 /// draft, or the draft's Markdown source (SHEET-051).
 fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     let bar = v.s.settings().toolbar.then(|| format_bar(v));
-    let limit = if bar.is_some() { (limit - super::components::TOOLBAR_H - space::PX_4).max(90.0) } else { limit };
+    let limit = if bar.is_some() { (limit - super::components::TOOLBAR_H).max(90.0) } else { limit };
     let input = if sh.source {
         source_field(v, sh, measure, gutter)
     } else {
@@ -64,7 +64,9 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     let scroll_state = sh.scroll.clone();
     let mut area = col()
         .key("sheet-scroll")
-        .w_full()
+        // A table's handles stand half outside the text (WR-232), and the scroll area clips.
+        .mx(-PAD_X)
+        .px(PAD_X)
         .min_h(90.0)
         .max_h(limit)
         .scroll(ScrollSpec { stick_bottom: false })
@@ -79,9 +81,9 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     if !sh.source {
         area = area.on_press(|s: &mut App, tx: &mut Tx| s.sheet_press_below(tx));
     }
-    let area = area.child(el().key("sheet-pad").w_full().py(space::PX_6).child(input));
+    let area = area.child(el().key("sheet-pad").w_full().py(space::PX_12).child(input));
     match bar {
-        Some(bar) => col().key("sheet-writer").w_full().gap(space::PX_4).child(bar).child(area),
+        Some(bar) => col().key("sheet-writer").w_full().child(bar).child(area),
         None => area,
     }
 }

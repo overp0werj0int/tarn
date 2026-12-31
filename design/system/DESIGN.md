@@ -376,6 +376,9 @@ through `ui/components/mini_card.rs` (`MiniCard`):
   as a `Button::pill` (branch bar, name, chevron) opening Move to, the `status_toggle`, `TagBadge`
   chips and a ghost `Tag` button opening the Tag Picker. It wraps under the mini-bar's reserve, and
   its controls are disabled in Edit mode.
+- A table being edited (`WR-232`) has its row and column handles and its add buttons centred on the
+  table's frame. Each is a one-button `mini_bar_at` with a `mini_button_at` at `0.75`. The cell with
+  the caret has a 2 pt accent ring, and the column or row whose menu is open has the selection wash.
 
 ## Tooltips
 

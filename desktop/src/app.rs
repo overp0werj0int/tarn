@@ -4409,7 +4409,7 @@ impl App {
         if self.map_format(f) {
             return;
         }
-        if !self.writing() {
+        if !self.writing() || (f.makes_block() && self.target_cell().is_some()) {
             return;
         }
         let e = self.target_edit();

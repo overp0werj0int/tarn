@@ -147,6 +147,11 @@ pub fn line(ln: &str, first: bool, st: State, e: f32, ink: &Ink, resolves: &dyn 
     (from_core_styled(styled), next)
 }
 
+/// Formats a table cell's text via `tarn_core::writer::cell` into Rune spans.
+pub fn cell(text: &str, e: f32, ink: &Ink, resolves: &dyn Fn(&str) -> bool) -> Styled {
+    from_core_styled(tarn_core::writer::cell(text, e, &ink.to_core(), resolves))
+}
+
 /// A line outside the current paragraph (WR-82): swaps colours to `ghost` and drops backgrounds.
 pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
     from_core_styled(tarn_core::writer::fade(&to_core_styled(s), len, to_core_color(ghost)))

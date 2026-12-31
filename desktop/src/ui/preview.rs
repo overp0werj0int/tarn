@@ -1069,6 +1069,7 @@ pub(super) fn render_markdown_styled(
         page_chrome: false,
         link_line: false,
         diagrams: true,
+        edits: false,
         tags: None,
         sidenotes_active: false,
         fm_in_rail: false,
@@ -1380,7 +1381,7 @@ pub fn preview(v: V) -> El {
                 let sc_row = row_sc.clone();
                 let fm_info_cell = fm_info_row.clone();
                 rune::memo(key.clone(), row_ver, || {
-                    let cx = Cx { v, look: &look_row, doc: Some(&doc), find: (*find_row).as_ref(), selectable: true, page_chrome: is_primary, link_line: false, diagrams: true, tags: None, sidenotes_active, fm_in_rail: fm_rail_active, note_path: v.view.map(|sp| sp.note.as_str()) };
+                    let cx = Cx { v, look: &look_row, doc: Some(&doc), find: (*find_row).as_ref(), selectable: true, page_chrome: is_primary, link_line: false, diagrams: true, edits: false, tags: None, sidenotes_active, fm_in_rail: fm_rail_active, note_path: v.view.map(|sp| sp.note.as_str()) };
                     let tone = Tone { color: look_row.c.text, size: look_row.b, lead: look_row.lead, contained: false, quote_depth: 0 };
                     // A right-click on the row, its gap above included, opens its block's menu (RD-68).
                     let line = bl.lines.start;
@@ -1631,6 +1632,7 @@ pub fn preview(v: V) -> El {
                 page_chrome: true,
                 link_line: false,
                 diagrams: true,
+                edits: false,
                 tags: None,
                 sidenotes_active: false,
                 fm_in_rail: true,
@@ -1680,7 +1682,7 @@ pub fn preview(v: V) -> El {
 pub fn context(v: V, doc: &Doc, i: usize) -> El {
     let look = look(v);
     let Some(bl) = doc.blocks.get(i) else { return el() };
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
+    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: false, page_chrome: false, link_line: false, diagrams: true, edits: false, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
     let tone = Tone { color: look.c.dim, size: look.b, lead: look.lead, contained: false, quote_depth: 0 };
     cx.block(bl, tone).w_full()
 }
@@ -1689,7 +1691,7 @@ pub fn context(v: V, doc: &Doc, i: usize) -> El {
 /// Card Mini Window.
 pub fn render_blocks_ui(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {
     let look = look_ui_at(v, width);
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
+    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, edits: false, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
     let tone = Tone { color: look.c.text, size: look.b, lead: 1.6, contained: true, quote_depth: 0 };
     cx.stack(blocks, tone, false).w_full()
 }
@@ -1713,6 +1715,7 @@ pub(in crate::ui) fn render_blocks_preview_for(
         page_chrome: false,
         link_line: false,
         diagrams: true,
+        edits: false,
         tags: None,
         sidenotes_active: false,
         fm_in_rail: false,
@@ -1762,6 +1765,8 @@ pub(super) struct Cx<'a> {
     /// cards show a mark for it, and inside a map card (a quote, an alert) it stays source. A
     /// Mermaid node on the map draws its own diagram (`map::card`, MAP-049).
     diagrams: bool,
+    /// Edit mode's drawn blocks: a table's cells take the caret, and it shows its handles.
+    edits: bool,
     /// `#tag`s draw as `TagBadge` chips in this tone, as on the board (`Cx::map`, MAP-053), else
     /// as inline-code chips (BLK-101).
     tags: Option<super::components::TagTone>,
@@ -1837,7 +1842,7 @@ impl<'a> Cx<'a> {
 
     /// The reader's renderer for the map's labels and cards, marking `find`'s matches.
     pub(super) fn map(v: V<'a>, look: &'a Look, find: Option<&'a Hl>) -> Cx<'a> {
-        Cx { v, look, doc: None, find, selectable: false, page_chrome: false, link_line: true, diagrams: false, tags: Some(super::components::TagTone::Accent), sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
+        Cx { v, look, doc: None, find, selectable: false, page_chrome: false, link_line: true, diagrams: false, edits: false, tags: Some(super::components::TagTone::Accent), sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
     }
 
     /// Associates this context with a specific note path for relative images and task toggles.
@@ -1853,14 +1858,14 @@ impl<'a> Cx<'a> {
 
     /// Standalone reader renderer for modal previews (such as the expanded table `MiniCard`).
     pub(super) fn modal(v: V<'a>, look: &'a Look, doc: &'a Doc) -> Cx<'a> {
-        Cx { v, look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None }
+        Cx { v, look, doc: Some(doc), find: None, selectable: true, page_chrome: false, link_line: false, diagrams: true, edits: false, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None }
     }
 
     /// Live WYSIWYM renderer for non-active blocks in `Mode::Edit`: renders real headings,
     /// formatted inline text, clickable task checkboxes, tables, code blocks, callouts, images,
     /// and Mermaid diagrams while letting plain clicks activate inline editing.
     pub(super) fn wysiwym(v: V<'a>, look: &'a Look, doc: &'a Doc, find: Option<&'a Hl>) -> Cx<'a> {
-        Cx { v, look, doc: Some(doc), find, selectable: false, page_chrome: false, link_line: false, diagrams: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
+        Cx { v, look, doc: Some(doc), find, selectable: false, page_chrome: false, link_line: false, diagrams: true, edits: true, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: v.view.map(|sp| sp.note.as_str()) }
     }
 }
 

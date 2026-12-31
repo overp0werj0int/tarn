@@ -84,6 +84,29 @@ fn cmd_destructive(
     Cmd { label: label.into(), action, icon, destructive: true, keywords, run }
 }
 
+/// What the palette does to the table with the caret in Edit mode (WR-232).
+fn table_commands() -> Vec<Cmd> {
+    use crate::blocks::Align;
+    use crate::table_edit::TableOp;
+    const WORDS: &[&str] = &["table", "row", "column", "cell"];
+    vec![
+        cmd("Table: insert row above", "", CmdIcon::Plus, WORDS, |s, tx| s.table_op(TableOp::RowAbove, tx)),
+        cmd("Table: insert row below", "table.row-below", CmdIcon::Plus, WORDS, |s, tx| s.table_op(TableOp::RowBelow, tx)),
+        cmd("Table: insert column left", "", CmdIcon::Plus, WORDS, |s, tx| s.table_op(TableOp::ColLeft, tx)),
+        cmd("Table: insert column right", "", CmdIcon::Plus, WORDS, |s, tx| s.table_op(TableOp::ColRight, tx)),
+        cmd("Table: move row up", "writer.move-up", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::RowUp, tx)),
+        cmd("Table: move row down", "writer.move-down", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::RowDown, tx)),
+        cmd("Table: move column left", "table.column-left", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::ColMoveLeft, tx)),
+        cmd("Table: move column right", "table.column-right", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::ColMoveRight, tx)),
+        cmd("Table: align column left", "", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::Align(Align::Left), tx)),
+        cmd("Table: align column centre", "", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::Align(Align::Center), tx)),
+        cmd("Table: align column right", "", CmdIcon::Table, WORDS, |s, tx| s.table_op(TableOp::Align(Align::Right), tx)),
+        cmd_destructive("Table: delete row", "table.row-delete", CmdIcon::Trash, WORDS, |s, tx| s.table_op(TableOp::RowDelete, tx)),
+        cmd_destructive("Table: delete column", "", CmdIcon::Trash, WORDS, |s, tx| s.table_op(TableOp::ColDelete, tx)),
+        cmd_destructive("Table: delete table", "", CmdIcon::Trash, WORDS, |s, tx| s.table_op(TableOp::Delete, tx)),
+    ]
+}
+
 /// The names a command goes by both in the palette and on its button's tooltip, each the
 /// action a press performs in the state the app is in, so a user meets one vocabulary (TN).
 pub fn show_name(m: Mode) -> &'static str {
@@ -326,13 +349,17 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
             |s, tx| s.copy_selection_or_note_rich_html(tx),
         ));
         if s.writing() {
-            v.push(cmd(
-                "Insert table",
-                "",
-                CmdIcon::Table,
-                &["table", "gfm", "grid", "columns", "rows", "markdown"],
-                |s, tx| s.insert_table(tx),
-            ));
+            if s.target_cell().is_some() {
+                v.extend(table_commands());
+            } else {
+                v.push(cmd(
+                    "Insert table",
+                    "",
+                    CmdIcon::Table,
+                    &["table", "gfm", "grid", "columns", "rows", "markdown"],
+                    |s, tx| s.insert_table(tx),
+                ));
+            }
             v.push(cmd(
                 "Paste as plain text",
                 "",

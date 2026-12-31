@@ -69,7 +69,7 @@ pub use menu::{
 };
 pub use mini_bar::{
     MINI_BAR_GAP, MINI_BAR_H, MINI_BAR_PX, MINI_BAR_RADIUS, MINI_BTN, MINI_BTN_RADIUS,
-    TOOLBAR_H, TOOLBAR_RADIUS, mini_bar, mini_bar_w, mini_button,
+    TOOLBAR_H, TOOLBAR_RADIUS, mini_bar, mini_bar_at, mini_bar_w, mini_button, mini_button_at,
     selection_bar_pos, toolbar_bar, toolbar_bar_w, toolbar_row, toolbar_sep, toolbar_surface,
 };
 pub use mini_card::{MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard};

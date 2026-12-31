@@ -1,0 +1,22 @@
+Left at a cell's start goes to the end of the one before it, and Right at an end to the start of the next (WR-233).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:Home@0.5 key:Left@0.6 type:H@0.8 key:Right@1.0 type:K@1.2 key:s+cmd@1.8
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | CH   |
+| --- | :---: | ---: |
+| Ka1 | b1    | c1   |
+| a2  | b2    | c2   |
+
+End line

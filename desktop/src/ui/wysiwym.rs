@@ -137,7 +137,7 @@ pub fn wysiwym(v: V) -> El {
                 para_focus,
             );
             let raw_lay = raw_row_key.clone();
-            page_col = page_col.child(
+            page_col = page_col.child(over_neighbours(
                 el().key(v.key(&format!("wysiwym-row:{raw_row_key}")))
                     .w_full()
                     .pt(gap)
@@ -152,7 +152,8 @@ pub fn wysiwym(v: V) -> El {
                             s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx));
                         }
                     }),
-            );
+                std::slice::from_ref(bl),
+            ));
             continue;
         }
 
@@ -205,7 +206,7 @@ pub fn wysiwym(v: V) -> El {
             });
         }
         let raw_lay = raw_row_key.clone();
-        page_col = page_col.child(
+        page_col = page_col.child(over_neighbours(
             el().key(v.key(&format!("wysiwym-row:{raw_row_key}")))
                 .w_full()
                 .pt(gap)
@@ -220,7 +221,8 @@ pub fn wysiwym(v: V) -> El {
                         s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx));
                     }
                 }),
-        );
+            std::slice::from_ref(bl),
+        ));
     }
 
     // Trailing active block (e.g. brand-new empty paragraph after the last block).
@@ -391,7 +393,7 @@ fn wysiwym_list(
                     only_lines,
                     para_focus,
                 );
-                item_col = item_col.child(el().w_full().pt(child_gap).child(sub_el));
+                item_col = item_col.child(over_neighbours(el().w_full().pt(child_gap).child(sub_el), std::slice::from_ref(child)));
                 continue;
             }
 
@@ -489,11 +491,24 @@ fn wysiwym_list(
                     s.canvas_record_block_rect(&cid, iline, rect, tx);
                 });
             }
-            item_col = item_col.child(block_el);
+            item_col = item_col.child(over_neighbours(block_el, std::slice::from_ref(child)));
         }
-        out = out.child(item_col);
+        out = out.child(over_neighbours(item_col, &it.blocks));
     }
     out
+}
+
+/// `row` over the ones beside it where `blocks` has a table, whose handles stand half over them
+/// (WR-232).
+fn over_neighbours(row: El, blocks: &[Block]) -> El {
+    fn has_table(blocks: &[Block]) -> bool {
+        blocks.iter().any(|bl| match &bl.kind {
+            Kind::Table(_) => true,
+            Kind::List(l) => l.items.iter().any(|it| has_table(&it.blocks)),
+            _ => false,
+        })
+    }
+    if has_table(blocks) { row.paint_order(1) } else { row }
 }
 
 /// Whether this is the edit sheet's Edit view, which the sheet scrolls and frames.
@@ -645,6 +660,7 @@ fn wysiwym_block_styling(
     sel: (usize, usize),
     has_list_marker: bool,
     is_list_subblock: bool,
+    cell: bool,
     look: &Look,
     ink: &Ink,
     c: &Roles,
@@ -681,11 +697,12 @@ fn wysiwym_block_styling(
     for (i, &ln) in lines.iter().enumerate() {
         let line_end = at + ln.len();
         let in_fence_before = matches!(st.block, LineBlock::Fence(_, _));
-        let quote = writer::quote(ln).filter(|_| !in_fence_before);
+        let quote = writer::quote(ln).filter(|_| !in_fence_before && !cell);
         let line_ink = framed_ink.as_ref().filter(|_| quote.is_some()).unwrap_or(ink);
-        let (styled, next_st) = writer::line(ln, i == 0, st, b, line_ink, resolves);
+        let (styled, next_st) =
+            if cell { (writer::cell(ln, b, line_ink, resolves), st) } else { writer::line(ln, i == 0, st, b, line_ink, resolves) };
         let is_fence_line = in_fence_before || matches!(next_st.block, LineBlock::Fence(_, _));
-        let heading = writer::atx(ln);
+        let heading = writer::atx(ln).filter(|_| !cell);
         let is_quote = quote.is_some();
 
         // Match Preview's exact prose heading scale, weight, and line box (PAGE-14).
@@ -970,79 +987,10 @@ fn wysiwym_base_style(look: &Look, block_text: &str, active_block: Option<&Block
     }
 }
 
-/// Renders the active block's live prose `text_input` ("editor") in-place inside the reading column.
-#[allow(clippy::too_many_arguments)]
-fn active_block_row(
-    v: V,
-    cx: &Cx,
-    look: &Look,
-    width: f32,
-    room: f32,
-    gap: f32,
-    lines: Range<usize>,
-    active_block: Option<&Block>,
-    list_ctx: Option<ActiveListCtx>,
-) -> El {
-    let s = v.s;
-    let p = v.p;
-    let is_primary = v.is_primary();
-    let sc = v.scope();
-    let c = &look.c;
-    let ink = Ink::new(c);
-    let doc_text = v.text();
-    let fallback = TextEdit::new("");
-    let edit = s.wysiwym_active_edit_of(v.view).unwrap_or(&fallback);
-    let block_text = edit.text.as_str();
-    let sel = (
-        edit.anchor.min(edit.focus).min(block_text.len()),
-        edit.anchor.max(edit.focus).min(block_text.len()),
-    );
-    let head = sel.0 > block_text.find('\n').unwrap_or(block_text.len());
-    let (mut text_room, mut text_w, has_list_marker, is_list_subblock, marker_x, marker_el) = match list_ctx {
-        Some(lctx) => {
-            let total_indent = lctx.indent_acc + lctx.indent;
-            let has_m = lctx.marker.is_some();
-            (
-                room + total_indent,
-                (width - total_indent).max(40.0),
-                has_m,
-                !has_m,
-                room + lctx.indent_acc,
-                lctx.marker,
-            )
-        }
-        None => (room, width, false, false, room, None),
-    };
-    // The drawn block's own frame stands behind the text, and the text where it was drawn.
-    let frame = active_block.and_then(|bl| {
-        let look = look.with_width(text_w);
-        cx.with_look(&look).edit_frame(bl, Tone::top(look.c.text, look.b, look.lead), block_text, head)
-    });
-    let block_w = text_w;
-    if let Some(f) = &frame {
-        text_room += f.left;
-        text_w = (text_w - f.left - f.right).max(40.0);
-    }
-    let style = wysiwym_base_style(look, block_text, active_block, frame.as_ref());
-    let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(text_room) };
-    let resolves = |t: &str| s.names.resolve(t).is_some();
-    let (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker) =
-        wysiwym_block_styling(
-            block_text,
-            sel,
-            has_list_marker,
-            is_list_subblock,
-            look,
-            &ink,
-            c,
-            gutter,
-            style,
-            &resolves,
-            frame.as_ref(),
-        );
-    let input_h = measure_active_input_height(block_text, style, &spans, text_w);
-    let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
-
+/// The caret's place and the Find matches in a field whose text is at `block_bytes` of the note, so
+/// Find works alike across drawn and live text.
+fn field_marks(v: V, edit: &TextEdit, block_bytes: Range<usize>, c: &Roles) -> Vec<TextHighlight> {
+    let (s, block_text) = (v.s, edit.text.as_str());
     let mut marks = Vec::new();
     let caret = edit.focus.min(block_text.len());
     let at = if caret < block_text.len() {
@@ -1054,10 +1002,7 @@ fn active_block_row(
         marks.push(TextHighlight::new(r, Color::TRANSPARENT).key(v.key(crate::writer_app::CARET)));
     }
 
-    // Highlight Find matches falling inside this active block so Find works identically across
-    // rendered and live-edited blocks.
-    if is_primary && s.find_query().is_some() {
-        let block_bytes = line_bytes(doc_text, &lines);
+    if v.is_primary() && s.find_query().is_some() {
         let cur = s.reader.find.cur;
         for (k, r) in s.source_matches().into_iter().enumerate() {
             if r.start < block_bytes.start || r.end > block_bytes.end {
@@ -1079,12 +1024,19 @@ fn active_block_row(
             });
         }
     }
+    marks
+}
 
+/// The live field ("editor") on the active block's text, or on a table cell's.
+fn live_field(v: V, edit: &TextEdit, style: TextStyle, color: Color, c: &Roles, styling: BlockStyling, marks: Vec<TextHighlight>) -> El {
+    let (spans, strikes, line_fills, line_layouts, code_corners, tag_room, _) = styling;
+    let sc = v.scope();
     let sc_e = sc.clone();
     let sc_c = sc.clone();
     let sc_p = sc.clone();
     let sc_k = sc.clone();
     let sc_l = sc;
+    let s = v.s;
     let in_sheet = in_sheet(v);
     // A mark with no width takes no letter spacing either: the prose's would pull the words
     // after a long hidden address back over the space.
@@ -1097,9 +1049,8 @@ fn active_block_row(
     let input = text_input(edit, style)
         .key(v.key("editor"))
         .w_full()
-        .color(ink.text);
+        .color(color);
     let input = writer_caret(input, c)
-        .hint("Start writing…", c.ghost)
         .spellcheck(s.settings().spellcheck)
         .label(if in_sheet { "Edit the block" } else { "Note" })
         .spans(spans)
@@ -1133,13 +1084,124 @@ fn active_block_row(
         });
     let input = if in_sheet {
         with_edit_menu(input, crate::sheet::EDITOR)
-    } else if is_primary {
+    } else if v.is_primary() {
         with_edit_menu(input, "editor")
     } else {
         input
-    }
+    };
+    input
         .line_layouts(line_layouts)
-        .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.field_laid_out(r, tx)));
+        .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.field_laid_out(r, tx)))
+}
+
+/// A table with the caret in it: one cell is the field, and the rest stays drawn (WR-231).
+fn active_table(v: V, cx: &Cx, look: &Look, t: &crate::blocks::Table, line: usize, edit: &TextEdit, cell: &crate::wysiwym::Cell) -> El {
+    let c = &look.c;
+    let text = edit.text.as_str();
+    let sel = (edit.anchor.min(edit.focus).min(text.len()), edit.anchor.max(edit.focus).min(text.len()));
+    let resolves = |t: &str| v.s.names.resolve(t).is_some();
+    let field = |(style, align, color): (TextStyle, rune::Align, Color)| {
+        let ink = Ink { text: color, ..Ink::new(c) };
+        let styling = wysiwym_block_styling(text, sel, false, false, true, look, &ink, c, 0.0, style, &resolves, None);
+        let spans = styling.0.clone();
+        let (sample, width) = (text.to_string(), rune::text::measure(text, &spans, style, None).0);
+        let marks = field_marks(v, edit, cell.at.clone(), c);
+        Some(preview::table::Field {
+            cell: (cell.row, cell.col),
+            input: live_field(v, edit, style, color, c, styling, marks).align(align),
+            width,
+            height: Box::new(move |w| measure_active_input_height(&sample, style, &spans, w)),
+        })
+    };
+    let tone = Tone::top(c.text, look.b, look.lead);
+    preview::table::editable(cx, t, tone, line, field, Some((cell.row, cell.col)))
+}
+
+/// Renders the active block's live prose `text_input` ("editor") in-place inside the reading column.
+#[allow(clippy::too_many_arguments)]
+fn active_block_row(
+    v: V,
+    cx: &Cx,
+    look: &Look,
+    width: f32,
+    room: f32,
+    gap: f32,
+    lines: Range<usize>,
+    active_block: Option<&Block>,
+    list_ctx: Option<ActiveListCtx>,
+) -> El {
+    let s = v.s;
+    let p = v.p;
+    let is_primary = v.is_primary();
+    let c = &look.c;
+    let ink = Ink::new(c);
+    let doc_text = v.text();
+    let fallback = TextEdit::new("");
+    let edit = s.wysiwym_active_edit_of(v.view).unwrap_or(&fallback);
+    let block_text = edit.text.as_str();
+    let sel = (
+        edit.anchor.min(edit.focus).min(block_text.len()),
+        edit.anchor.max(edit.focus).min(block_text.len()),
+    );
+    let head = sel.0 > block_text.find('\n').unwrap_or(block_text.len());
+    let (mut text_room, mut text_w, has_list_marker, is_list_subblock, marker_x, marker_el) = match list_ctx {
+        Some(lctx) => {
+            let total_indent = lctx.indent_acc + lctx.indent;
+            let has_m = lctx.marker.is_some();
+            (
+                room + total_indent,
+                (width - total_indent).max(40.0),
+                has_m,
+                !has_m,
+                room + lctx.indent_acc,
+                lctx.marker,
+            )
+        }
+        None => (room, width, false, false, room, None),
+    };
+    let table = active_block.and_then(|bl| match &bl.kind {
+        Kind::Table(t) => {
+            let cell = s.wysiwym_of(v.view).active.as_ref()?.cell.as_ref()?;
+            let look = look.with_width(text_w);
+            Some(active_table(v, &cx.with_look(&look), &look, t, bl.lines.start, edit, cell))
+        }
+        _ => None,
+    });
+    // The drawn block's own frame stands behind the text, and the text where it was drawn.
+    let frame = active_block.filter(|_| table.is_none()).and_then(|bl| {
+        let look = look.with_width(text_w);
+        cx.with_look(&look).edit_frame(bl, Tone::top(look.c.text, look.b, look.lead), block_text, head)
+    });
+    let block_w = text_w;
+    if let Some(f) = &frame {
+        text_room += f.left;
+        text_w = (text_w - f.left - f.right).max(40.0);
+    }
+    let style = wysiwym_base_style(look, block_text, active_block, frame.as_ref());
+    let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(text_room) };
+    let resolves = |t: &str| s.names.resolve(t).is_some();
+    let (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker) =
+        wysiwym_block_styling(
+            block_text,
+            sel,
+            has_list_marker,
+            is_list_subblock,
+            false,
+            look,
+            &ink,
+            c,
+            gutter,
+            style,
+            &resolves,
+            frame.as_ref(),
+        );
+    let input_h = measure_active_input_height(block_text, style, &spans, text_w);
+    let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
+
+    let marks = field_marks(v, edit, line_bytes(doc_text, &lines), c);
+    let styling = (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker);
+    let input = live_field(v, edit, style, ink.text, c, styling, marks).hint("Start writing…", c.ghost);
+    let in_sheet = in_sheet(v);
 
     // Whisper-quiet 2 pt accent rail placed outside the full hanging gutter so it always sits
     // behind (left of) hanging heading marks, list dashes, checkboxes, and quote prefixes without
@@ -1153,6 +1215,17 @@ fn active_block_row(
         .radius(1.0)
         .fill(p.acc.alpha(0.35))
         .inert();
+
+    if let Some(table) = table {
+        let host = el().key(v.key("wysiwym-active")).ml(text_room).w(text_w);
+        return el()
+            .key(v.key(&format!("wysiwym-active-row:{}", lines.start)))
+            .w_full()
+            .pt(gap)
+            .paint_order(1)
+            .children((!in_sheet).then_some(rail))
+            .child(if is_primary { super::focus::note_box(host) } else { host }.child(table));
+    }
 
     // Less than none where a fence is taller than the room the drawn block has for it.
     let (top, bottom) = frame.as_ref().map_or((0.0, 0.0), |f| (f.top, f.bottom));
@@ -1247,6 +1320,10 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     // Up and Down keep to the column they started in; any other key starts a new one.
     if !matches!(ev.key, Key::Up | Key::Down) {
         s.wysiwym.goal_x = None;
+    }
+
+    if s.table_key(ev, tx) {
+        return true;
     }
 
     // Cross-block and cross-mode Undo / Redo (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`).

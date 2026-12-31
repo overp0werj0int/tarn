@@ -1,0 +1,22 @@
+Shift+Enter in a cell puts a line break the table can hold (WR-233).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:End@0.5 key:Enter+shift@0.6 type:q@0.8 key:s+cmd@1.4
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A       | B     | C    |
+| ------- | :---: | ---: |
+| a1<br>q | b1    | c1   |
+| a2      | b2    | c2   |
+
+End line

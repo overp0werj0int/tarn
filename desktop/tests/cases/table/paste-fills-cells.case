@@ -1,0 +1,23 @@
+Rows pasted in a cell fill the cells under and beside it, and the table grows for them (WR-236).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:2:1@0.3 key:a+cmd@0.5 paste:|x|y|\n|---|---|\n|p|q|@0.7 key:s+cmd@1.4
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| a2  | x     | y    |
+|     | p     | q    |
+
+End line

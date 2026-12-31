@@ -1,0 +1,22 @@
+Alt+Down swaps the caret's row with the one below, and the caret goes with it (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:Down+alt@0.5 key:End@0.6 type:!@0.8 key:s+cmd@1.5
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a2  | b2    | c2   |
+| a1! | b1    | c1   |
+
+End line

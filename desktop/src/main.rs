@@ -56,6 +56,7 @@ mod sheet;
 mod sidebar;
 mod store;
 mod sync;
+mod table_edit;
 mod tabs;
 mod theme;
 mod trash;

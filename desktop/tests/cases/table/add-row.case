@@ -1,0 +1,23 @@
+The button on the table's bottom edge adds a row and puts the caret in it (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: hover:table-cell:2:2:0@0.3 tap:table-add-row@0.8 type:New@1.3 key:s+cmd@2.0
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| a2  | b2    | c2   |
+| New |       |      |
+
+End line

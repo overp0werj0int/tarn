@@ -1,0 +1,26 @@
+Enter after a typed header row makes it a table with the caret in its first row (WR-235).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:7@0.3 key:End@0.5 key:Enter@0.6 key:Enter@0.7 type:|One|Two|@1.0 key:Enter@1.7 type:x@2.0 key:s+cmd@2.6
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+
+| One | Two |
+| --- | --- |
+| x   |     |

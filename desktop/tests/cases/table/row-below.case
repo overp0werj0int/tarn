@@ -1,0 +1,23 @@
+Alt+Enter puts a row under the caret's (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:Enter+alt@0.5 type:mid@0.8 key:s+cmd@1.5
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| mid |       |      |
+| a2  | b2    | c2   |
+
+End line

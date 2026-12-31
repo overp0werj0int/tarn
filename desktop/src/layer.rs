@@ -237,6 +237,10 @@ pub enum MenuOf {
     Tab(crate::app::Shelved),
     /// Copy-format picker for a Preview or expanded table (`Markdown`, `CSV`, `TSV`, `P-PRV-04`).
     TableCopy(usize),
+    /// A row of a table in Edit mode, by the table's first line. Row 0 is the header.
+    TableRow(usize, usize),
+    /// A column of a table in Edit mode.
+    TableColumn(usize, usize),
     /// Sidebar note sort order picker (`A–Z`, `Modified`, `Created`, `P-SIDE-03`).
     NoteSort,
     /// Attachments Gallery topbar filter dropdown (`All`, `Images`, `Files`, `Unlinked`).
@@ -279,6 +283,8 @@ impl MenuOf {
             Self::RecentVault(_) => "recent-menu",
             Self::Tab(_) => "tab-menu",
             Self::TableCopy(_) => "table-copy-menu",
+            Self::TableRow(..) => "table-row-menu",
+            Self::TableColumn(..) => "table-column-menu",
             Self::NoteSort => "sort-menu",
             Self::AttachmentFilter => "att-filter-menu",
             Self::AttachmentSort => "att-sort-menu",

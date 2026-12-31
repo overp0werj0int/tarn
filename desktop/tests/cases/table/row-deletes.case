@@ -1,0 +1,21 @@
+Ctrl+Shift+Backspace takes out the caret's row (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:Backspace+cmd+shift@0.5 key:s+cmd@1.4
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a2  | b2    | c2   |
+
+End line

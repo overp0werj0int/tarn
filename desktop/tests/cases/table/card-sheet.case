@@ -1,0 +1,28 @@
+A card's Edit view edits a table under it by the cell, and the save writes the table back lined up (WR-231).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.4 key:End@0.6 type:0@0.7 key:Tab@0.9 type:Screw@1.1 key:Enter+cmd@1.7
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Card with a table
+
+  | Name | Qty |
+  | --- | --- |
+  | Nut | 4 |
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Card with a table
+
+  | Name  | Qty |
+  | ----- | --- |
+  | Nut   | 40  |
+  | Screw |     |

@@ -188,6 +188,11 @@ pub const TABLE: &[Action] = &[
     a(172, "writer.toggle-checkbox", "Toggle task", W, Tarn, &["Ctrl+Shift+Enter"]),
     a(173, "writer.move-up", "Move line up", W, Tarn, &["Alt+Up"]),
     a(174, "writer.move-down", "Move line down", W, Tarn, &["Alt+Down"]),
+    // In a table's cell in Edit mode, beside Alt+Up and Alt+Down, which move its row.
+    a(264, "table.row-below", "Insert table row below", W, Tarn, &["Alt+Enter"]),
+    a(265, "table.row-delete", "Delete table row", W, Tarn, &["Ctrl+Shift+Backspace"]),
+    a(266, "table.column-left", "Move table column left", W, Tarn, &["Alt+Shift+Left"]),
+    a(267, "table.column-right", "Move table column right", W, Tarn, &["Alt+Shift+Right"]),
     a(55, "writer.heading-1", "Heading 1", W, Adapted, &["Ctrl+Alt+1"]),
     a(55, "writer.heading-2", "Heading 2", W, Adapted, &["Ctrl+Alt+2"]),
     a(55, "writer.heading-3", "Heading 3", W, Adapted, &["Ctrl+Alt+3"]),

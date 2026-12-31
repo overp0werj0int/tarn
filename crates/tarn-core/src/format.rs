@@ -18,6 +18,13 @@ pub enum Fmt {
     Table,
 }
 
+impl Fmt {
+    /// Whether it changes whole lines, which a table's cell has none of.
+    pub fn makes_block(self) -> bool {
+        matches!(self, Fmt::Heading | Fmt::Bullet | Fmt::Number | Fmt::Task | Fmt::Quote | Fmt::Table)
+    }
+}
+
 /// Replace `text[start..end]` with `insert`, then select `sel` (byte offsets in the new text).
 #[derive(Debug, PartialEq)]
 pub struct Edit {

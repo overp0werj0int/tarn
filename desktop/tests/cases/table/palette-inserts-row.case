@@ -1,0 +1,23 @@
+The palette has the table's commands while the caret is in one (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:k+cmd@0.6 type:insert_row_above@0.9 key:Enter@1.8 type:up@2.2 key:s+cmd@2.9
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| up  |       |      |
+| a1  | b1    | c1   |
+| a2  | b2    | c2   |
+
+End line

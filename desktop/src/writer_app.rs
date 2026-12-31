@@ -714,13 +714,17 @@ impl App {
         } else {
             None
         };
-        edit.is_some_and(|e| writer::in_table(&e.text, e.anchor.min(e.focus)))
+        self.target_cell().is_some() || edit.is_some_and(|e| writer::in_table(&e.text, e.anchor.min(e.focus)))
     }
 
     /// Inserts a clean 3×2 GFM table template at the caret and places the caret in the first
     /// header cell (P-MD-07).
     pub fn insert_table(&mut self, tx: &mut Tx) {
+        if self.target_cell().is_some() {
+            return;
+        }
         self.format(crate::format::Fmt::Table, tx);
+        self.table_land((0, 0), tx);
     }
 
     /// Handles auto-pairing, closing-delimiter skip-over, wrap-selection, and pair-backspace in
@@ -1013,21 +1017,16 @@ impl App {
                     .find(|b| b.lines.start <= line && line < b.lines.end)
                     .or_else(|| doc.blocks.iter().rfind(|b| b.lines.start <= line))
                     .map_or(0..1, |b| b.lines.clone());
-                let block_r = crate::sheet::line_bytes(&text, &lines);
-                let slice = text.get(block_r.clone()).unwrap_or("").to_string();
-                let mut edit = TextEdit::new(slice);
-                let lo = r.start.saturating_sub(block_r.start).min(edit.text.len());
-                let hi = r.end.saturating_sub(block_r.start).min(edit.text.len());
-                edit.set_selection(lo, hi);
-                self.wysiwym.remembered_line.insert(rel.clone(), lines.start);
-                self.wysiwym.active = Some(crate::wysiwym::ActiveBlock {
-                    rel,
-                    lines,
-                    edit,
-                    synced_text: text.clone(),
-                    base_text: text,
-                    dirty_in_block: false,
-                });
+                let start = crate::sheet::line_bytes(&text, &lines).start;
+                self.wysiwym_set_active_block(&rel, &text, lines, crate::wysiwym::CaretPos::LocalByte(r.start.saturating_sub(start)));
+                if let Some(ab) = self.wysiwym.active.as_mut() {
+                    let at = ab.start(&text);
+                    let local = |b: usize| b.saturating_sub(at).min(ab.edit.text.len());
+                    let (lo, hi) = (local(r.start), local(r.end));
+                    ab.edit.set_selection(lo, hi);
+                    // The find bar has the keyboard.
+                    ab.edit.focused = false;
+                }
             }
         } else if let Some(e) = self.cur_edit_opt() {
             e.set_selection(r.start, r.end);

@@ -811,9 +811,12 @@ pub(super) fn format_buttons(v: V, prefix: &str, doc: &str, caret: usize) -> Vec
             .size(IconButtonSize::Md)
             .on_press(move |s: &mut App, tx| s.format(f, tx))
     };
+    // A table's cell holds no block (WR-231).
+    let in_cell = v.s.target_cell().is_some();
     let toggle = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt, on: bool| {
         IconButton::new(p, &at(key), glyph, help)
             .size(IconButtonSize::Md)
+            .disabled(in_cell && f.makes_block())
             .toggle(ToggleKind::AccentSwitch(on))
             .on_press(move |s: &mut App, tx| s.format(f, tx))
     };

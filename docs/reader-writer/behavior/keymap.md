@@ -149,6 +149,10 @@ The editing actions also act in the sheet, because the sheet's editor is the wri
 - **KEY-72** [deferred] [verify: -] writer.rewrite (writer, sheet): `Ctrl+J`. Opens the rewrite line on the block or selection (WR-76, WR-167, SHEET-034).
 - **KEY-73** [deferred] [verify: -] writer.rewrite-section (writer, sheet): `Ctrl+Shift+J`. Opens the rewrite line on the section (WR-76, WR-167, SHEET-034).
 - **KEY-74** [dropped] [verify: -] writer.save-as (writer): unbound. Tarn has no Save As (WR-65).
+- **KEY-264** [tarn] [verify: -] table.row-below (writer, sheet): `Alt+Enter`. In a table's cell in the Edit view, inserts a row below the caret's (WR-232).
+- **KEY-265** [tarn] [verify: -] table.row-delete (writer, sheet): `Ctrl+Shift+Backspace`. In a table's cell in the Edit view, deletes the caret's row (WR-232).
+- **KEY-266** [tarn] [verify: -] table.column-left (writer, sheet): `Alt+Shift+Left`. In a table's cell in the Edit view, moves the caret's column left (WR-232).
+- **KEY-267** [tarn] [verify: -] table.column-right (writer, sheet): `Alt+Shift+Right`. In a table's cell in the Edit view, moves the caret's column right (WR-232).
 
 ## Sheet
 

@@ -14,12 +14,15 @@ use crate::blocks::{Align, Table};
 use crate::layer::{ExpandedTable, MenuOf};
 use crate::page::{self, line, r};
 use crate::roles::Roles;
+use crate::table_edit::{self, TableOp};
 use crate::ui::V;
-use crate::ui::components::{Control, IconButtonSize, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, mini_button};
+use crate::ui::components::{
+    Control, IconButtonSize, MINI_BAR_H, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, SelectionStyle, mini_bar_at, mini_button, mini_button_at,
+};
 use crate::ui::icons;
 use crate::ui::layer::Card;
 use crate::ui::styles::{self, sans};
-use crate::ui::tokens::space;
+use crate::ui::tokens::{Zone, border, radius, space};
 
 /// Maximum vertical height of an inline Preview table before it becomes internally scrollable with
 /// a sticky `thead` (`P-PRV-04`). Short/medium tables (≤ ~10 body rows) keep natural height.
@@ -43,6 +46,19 @@ pub(in crate::ui) struct Grid<'t> {
     pub(in crate::ui) widths: Vec<f32>,
     /// The columns are wider than the room at their narrowest.
     pub(in crate::ui) scrolls: bool,
+    /// Each column's natural width and minimum (BLK-63, BLK-64), and the room for them all.
+    sizes: (Vec<f32>, Vec<f32>, f32),
+    /// Edit mode: the table's first line, and the cell that is a field.
+    edit: Option<(usize, Option<Field>)>,
+}
+
+/// The cell that Edit mode types in, over the drawn one.
+pub(in crate::ui) struct Field {
+    pub cell: (usize, usize),
+    pub input: El,
+    /// Its text's width on one line, and its height in a column `w` wide.
+    pub width: f32,
+    pub height: Box<dyn Fn(f32) -> f32>,
 }
 
 impl<'t> Grid<'t> {
@@ -83,7 +99,7 @@ impl<'t> Grid<'t> {
             .enumerate()
             .map(|(ri, rw)| (0..n).map(|i| rw.get(i).map_or_else(Rich::default, |runs| cx.rich_at(runs, cell_tone, t.row_pids.get(ri).and_then(|p| p.get(i)).copied()))).collect())
             .collect();
-        let mut g = Grid { t, tone, cell_style, head_style, px, py, heads, body, widths: Vec::new(), scrolls: false };
+        let mut g = Grid { t, tone, cell_style, head_style, px, py, heads, body, widths: Vec::new(), scrolls: false, sizes: (Vec::new(), Vec::new(), avail), edit: None };
         // Each column's natural width and minimum (BLK-63, BLK-64), padding included.
         let mut natural = vec![0f32; n];
         let mut min = vec![0f32; n];
@@ -92,11 +108,48 @@ impl<'t> Grid<'t> {
             let word = g.heads[i].split_whitespace().map(|w| rune::text::advance(w, head_style)).fold(0.0, f32::max);
             // omarky pads each cell's measure by 2 % and a point, and each column by 2 points.
             let widest = g.body.iter().map(|rw| rw[i].measure(g.style_of(i), None).0 * 1.02 + 1.0).fold(head, f32::max);
+            // A column with nothing yet under or over its header has a word's room (WR-231).
+            let bare = g.heads[i].is_empty() || t.rows.iter().all(|rw| rw.get(i).is_none_or(|runs| crate::blocks::plain(runs).is_empty()));
+            let widest = if cx.edits && bare { widest.max(10.0 * avg) } else { widest };
             natural[i] = (widest.min(r(34.0 * avg)) + 2.0 * px + 2.0).ceil();
             min[i] = natural[i].min((word + 2.0 * px + 2.0).max(10.0 * avg + 2.0 * px)).ceil();
         }
-        (g.widths, g.scrolls) = page::table_widths(&natural, &min, avail, 24.0 * avg + 2.0 * px);
+        g.sizes = (natural, min, avail);
+        g.fit();
         g
+    }
+
+    fn avg(&self) -> f32 {
+        page::avg_char(self.cell_style.family) * self.cell_style.size
+    }
+
+    fn fit(&mut self) {
+        let (natural, min, avail) = &self.sizes;
+        (self.widths, self.scrolls) = page::table_widths(natural, min, *avail, 24.0 * self.avg() + 2.0 * self.px);
+    }
+
+    /// Puts `field` in its cell. Its column takes the marks that show at the caret, so they do not
+    /// wrap the text (WR-231).
+    fn with_field(mut self, line: usize, field: Option<Field>) -> Self {
+        if let Some(f) = &field {
+            let slack = if f.cell.0 == 0 { f.width } else { f.width * 1.02 + 1.0 };
+            let w = (slack.min(r(34.0 * self.avg())) + 2.0 * self.px + 2.0).ceil();
+            if let Some(n) = self.sizes.0.get_mut(f.cell.1) {
+                *n = n.max(w);
+            }
+            self.fit();
+        }
+        self.edit = Some((line, field));
+        self
+    }
+
+    /// The type, alignment and colour of a cell's text. Row 0 is the header.
+    fn cell_type(&self, cx: &Cx, (row, col): (usize, usize)) -> (TextStyle, RAlign, rune::Color) {
+        let c = &cx.look.c;
+        match row {
+            0 => (self.head_style, self.align(col), if cx.look.typeset { c.strong } else { c.dim }),
+            _ => (self.style_of(col), self.align(col), self.tone.color),
+        }
     }
 
     fn numeric(&self, i: usize) -> bool {
@@ -124,7 +177,13 @@ impl<'t> Grid<'t> {
         let head_h = |text: &str, w: f32| rune::text::measure_with(if text.is_empty() { " " } else { text }, &[], self.head_style, room(w), anywhere()).1;
         let head = self.widths.iter().enumerate().map(|(i, &w)| head_h(&self.heads[i], w)).fold(0.0, f32::max);
         let rows = self.body.iter().map(|rw| rw.iter().enumerate().map(|(i, c)| c.measure(self.style_of(i), room(self.widths[i])).1).fold(0.0, f32::max));
-        std::iter::once(head).chain(rows).map(|h| h + 2.0 * self.py).collect()
+        let mut all: Vec<f32> = std::iter::once(head).chain(rows).collect();
+        if let Some((_, Some(f))) = &self.edit
+            && let Some(h) = all.get_mut(f.cell.0)
+        {
+            *h = h.max((f.height)((self.widths[f.cell.1] - 2.0 * self.px).max(0.0)));
+        }
+        all.into_iter().map(|h| h + 2.0 * self.py).collect()
     }
 
     /// The unframed table grid (header + first `rows` body rows), so map cards can place a
@@ -136,7 +195,7 @@ impl<'t> Grid<'t> {
     /// The unframed table grid with configurable header key and optional sticky `thead`.
     /// When `sticky_head` is true, composites `c.raised` and `c.hairline` onto `c.bg` so scrolling
     /// body rows stay cleanly occluded behind the stuck header band.
-    fn inner_styled(self, cx: &Cx, rows: usize, head_key: String, sticky_head: bool) -> El {
+    fn inner_styled(mut self, cx: &Cx, rows: usize, head_key: String, sticky_head: bool) -> El {
         let look = cx.look;
         let c = &look.c;
         let booktabs = look.typeset;
@@ -161,6 +220,12 @@ impl<'t> Grid<'t> {
                 .sticky_top(0.0)
                 .stuck_shadow(Shadow { x: 0.0, y: 1.0, blur: 0.0, spread: 0.0, color: c.hairline, inset: false });
         }
+        let chosen = self.chosen(cx);
+        let mut edit = self.edit.take().map(|(line, field)| CellEdit { cx, line, field });
+        let mut in_cell = |at: (usize, usize), drawn: El, boxed: El| match edit.as_mut() {
+            Some(e) => e.cell(at, drawn, boxed),
+            None => boxed.key(format!("c-{}", at.1)).child(drawn),
+        };
         let head_pt = if booktabs { r(look.b * 0.48) } else { self.py };
         let head_pb = if booktabs { r(look.b * 0.36) } else { self.py };
         for (i, w) in self.widths.iter().enumerate() {
@@ -174,7 +239,7 @@ impl<'t> Grid<'t> {
                 h_el = h_el.text_case(TextCase::Uppercase);
             }
             let cell = cx.selectable_text(h_el.wrap_anywhere().align(self.align(i)).w_full().text_highlights(marks));
-            head = head.child(el().key(format!("c-{i}")).w(*w).px(self.px).pt(head_pt).pb(head_pb).child(cell));
+            head = head.child(in_cell((0, i), cell, el().w(*w).px(self.px).pt(head_pt).pb(head_pb)));
         }
         let zebra = c.text.alpha(look.ld(0.022, 0.018));
         let mut body = col().key("grid").child(head);
@@ -194,11 +259,26 @@ impl<'t> Grid<'t> {
                 // A word wider than its column (a URL, a long name) breaks inside, as Qt's wrap does
                 // in omarky, instead of running into the next column.
                 let e = cell.el(styles[i].0, self.tone.color, cx.sel()).wrap_anywhere().align(styles[i].1).w_full();
-                rw = rw.child(el().key(format!("c-{i}")).w(self.widths[i]).px(self.px).pt(row_pt).pb(row_pb).child(e));
+                rw = rw.child(in_cell((ri + 1, i), e, el().w(self.widths[i]).px(self.px).pt(row_pt).pb(row_pb)));
             }
             body = body.child(rw);
         }
-        body
+        body.children(chosen)
+    }
+
+    /// The row or column whose menu is open, marked as chosen.
+    fn chosen(&self, cx: &Cx) -> Option<El> {
+        let line = self.edit.as_ref()?.0;
+        let wash = || el().key("table-chosen").fill(cx.look.c.selection).border(border::ACTIVE, cx.look.c.accent).inert();
+        let start = |sizes: &[f32], i: usize| sizes.iter().take(i).sum::<f32>();
+        match cx.v.s.menu()?.of {
+            MenuOf::TableColumn(l, i) if l == line => Some(wash().pin(Some(start(&self.widths, i)), Some(0.0), None, Some(0.0)).w(*self.widths.get(i)?)),
+            MenuOf::TableRow(l, i) if l == line => {
+                let heights = self.heights();
+                Some(wash().pin(Some(0.0), Some(start(&heights, i)), Some(0.0), None).h(*heights.get(i)?))
+            }
+            _ => None,
+        }
     }
 }
 
@@ -216,6 +296,7 @@ fn framed_grid(
     frame_key: String,
     scroll_key: String,
     head_key: String,
+    scrolled: Option<Live<f32>>,
 ) -> FramedTable {
     let b = cx.look.b;
     let c = &cx.look.c;
@@ -253,6 +334,20 @@ fn framed_grid(
             .child(grid),
         (false, None) => grid,
     };
+    let inner = match scrolled {
+        // The column handle is drawn from the offset, so a move redraws the page.
+        Some(to) if scrolls_x => inner.on_scroll_offset_state(move |_: &mut App, at, tx| {
+            if to.get() == at.offset[0] {
+                tx.live_only();
+            }
+            to.set(at.offset[0]);
+        }),
+        Some(to) => {
+            to.set(0.0);
+            inner
+        }
+        None => inner,
+    };
 
     // Booktabs tables in Typeset layout use crisp 1.5 pt top & bottom rules with no side borders
     // or outer card rounding; default layout keeps the 1 px hairline rounded frame (BLK-62).
@@ -279,18 +374,149 @@ fn framed_grid(
     FramedTable { el: frame, width }
 }
 
+/// Draws a cell of a table in Edit mode.
+struct CellEdit<'a> {
+    cx: &'a Cx<'a>,
+    line: usize,
+    field: Option<Field>,
+}
+
+impl CellEdit<'_> {
+    fn cell(&mut self, at: (usize, usize), drawn: El, boxed: El) -> El {
+        let v = self.cx.v;
+        let line = self.line;
+        let (sc_p, sc_h) = (v.scope(), v.scope());
+        let boxed = boxed.key(v.key(&table_edit::cell_key(line, at))).cursor(rune::Cursor::Text).on_hover_change(move |s: &mut App, on, _| {
+            if on {
+                s.in_view(&sc_h, |s| s.wysiwym.table_hover = Some((line, at)));
+            }
+        });
+        if let Some(f) = self.field.take_if(|f| f.cell == at) {
+            let ring = SelectionStyle::input(v.p, Zone::Page);
+            return boxed.on_press(|_: &mut App| {}).child(f.input).child(
+                el().key("table-cell-ring")
+                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                    .border(ring.stroke_w, ring.stroke)
+                    .radius(radius::SMALL)
+                    .inert(),
+            );
+        }
+        boxed
+            .on_press(move |s: &mut App, tx: &mut rune::Tx| {
+                s.touch_activity();
+                s.in_view(&sc_p, |s| s.table_press(line, at, tx));
+            })
+            .child(drawn)
+    }
+}
+
+/// The scale of a table's handles: small enough to stand on the frame, clear of the cells' text.
+const HANDLE_K: f32 = 0.75;
+const HANDLE: f32 = MINI_BAR_H * HANDLE_K;
+
+/// A table in Edit mode (WR-231): the drawn grid with one cell a field, a handle on the frame at
+/// the row and the column of the cell in hand, and a button at each end to add another.
+pub(in crate::ui) fn editable(cx: &Cx, t: &Table, tone: Tone, line: usize, field: impl FnOnce((TextStyle, RAlign, rune::Color)) -> Option<Field>, at: Option<(usize, usize)>) -> El {
+    let v = cx.v;
+    let state = v.s.wysiwym_of(v.view);
+    let g = Grid::new(cx, t, tone, cx.look.width - 2.0);
+    let field = field(at.map_or((g.cell_style, RAlign::Start, tone.color), |at| g.cell_type(cx, at)));
+    let g = g.with_field(line, field);
+    let (widths, heights) = (g.widths.clone(), g.heights());
+    let (rect, scroll) = {
+        let mut tables = state.tables.borrow_mut();
+        let geo = tables.entry(line).or_default();
+        geo.widths.clone_from(&widths);
+        (geo.rect.clone(), geo.scroll.clone())
+    };
+    let scrolled = scroll.get();
+    let framed = framed_grid(cx, g, None, "frame".to_string(), v.key(&table_edit::scroll_key(line)), "head".to_string(), Some(scroll));
+    let tall = heights.iter().sum::<f32>() + 2.0;
+    let sc = v.scope();
+    let mut wrap = el()
+        .key(v.key(&format!("table-edit:{line}")))
+        .w(framed.width)
+        .drawn_rect_into(&rect)
+        .on_hover_change(move |s: &mut App, on, _| {
+            if !on {
+                s.in_view(&sc, |s| s.wysiwym.table_hover = None);
+            }
+        })
+        .child(framed.el);
+
+    let hover = state.table_hover;
+    let hand = hover.filter(|h| h.0 == line).map(|h| h.1);
+    if let Some((row, col)) = hand.or(at.filter(|_| hover.is_none())) {
+        let mid = |sizes: &[f32], i: usize| 1.0 + sizes[..i].iter().sum::<f32>() + sizes[i] * 0.5;
+        if let Some(x) = (col < widths.len()).then(|| mid(&widths, col) - scrolled).filter(|x| (0.0..=framed.width).contains(x)) {
+            wrap = wrap.child(handle(v, line, (row, col), x, 0.0, MenuOf::TableColumn, "Column"));
+        }
+        if row < heights.len() {
+            wrap = wrap.child(handle(v, line, (row, col), 0.0, mid(&heights, row), MenuOf::TableRow, "Row"));
+        }
+        if hand.is_some() && row + 1 == heights.len() {
+            wrap = wrap.child(add_button(v, line, (row, col), framed.width * 0.5, tall, TableOp::RowAdd, "Add row"));
+        }
+        if hand.is_some() && col + 1 == widths.len() {
+            wrap = wrap.child(add_button(v, line, (row, col), framed.width, tall * 0.5, TableOp::ColAdd, "Add column"));
+        }
+    }
+    row().w_full().child(wrap)
+}
+
+/// A one-button bar centred on `x`, `y` of the table.
+fn on_frame(v: V, key: &str, x: f32, y: f32, button: El) -> El {
+    mini_bar_at(v.p, key, HANDLE_K)
+        .pin(Some(x - HANDLE * 0.5), Some(y - HANDLE * 0.5), None, None)
+        .preserve_focus_on_press(true)
+        .child(button.tab_index(-1))
+}
+
+fn handle(v: V, line: usize, cell: (usize, usize), x: f32, y: f32, of: fn(usize, usize) -> MenuOf, what: &str) -> El {
+    let key = format!("table-{}", what.to_lowercase());
+    let below = what == "Column";
+    let i = if below { cell.1 } else { cell.0 };
+    let open = v.s.menu().is_some_and(|m| match m.of {
+        MenuOf::TableColumn(l, c) => below && (l, c) == (line, i),
+        MenuOf::TableRow(l, r) => !below && (l, r) == (line, i),
+        _ => false,
+    });
+    let rect = Live::new([0.0; 4]);
+    let (anchor, sc) = (rect.clone(), v.scope());
+    let button = mini_button_at(v.p, &v.key(&key), &icons::GRIP, &format!("{what} actions"), None, HANDLE_K)
+        .expanded(open)
+        .control(move |s: &mut App, tx| {
+            let [x, y, w, h] = anchor.get();
+            let at = if below { (x, y + h + space::PX_4) } else { (x + w + space::PX_4, y) };
+            s.in_view(&sc, |s| s.table_menu(line, cell, of(line, i), at, tx));
+        })
+        .drawn_rect_into(&rect);
+    on_frame(v, &format!("{key}-handle"), x, y, button)
+}
+
+fn add_button(v: V, line: usize, cell: (usize, usize), x: f32, y: f32, op: TableOp, what: &str) -> El {
+    let key = what.to_lowercase().replace(' ', "-");
+    let sc = v.scope();
+    let button = mini_button_at(v.p, &v.key(&format!("table-{key}")), &icons::PLUS, what, None, HANDLE_K)
+        .control(move |s: &mut App, tx| s.in_view(&sc, |s| s.table_op_at(line, cell, op, tx)));
+    on_frame(v, &format!("table-{key}-bar"), x, y, button)
+}
+
 /// How tall `table` draws `t` where the frame has no scroll cap.
 pub(super) fn height(cx: &Cx, t: &Table, tone: Tone) -> f32 {
     Grid::new(cx, t, tone, cx.look.width - 2.0).heights().iter().sum::<f32>() + 2.0
 }
 
 pub(super) fn table(cx: &Cx, t: &Table, tone: Tone, at: usize) -> El {
+    if cx.edits && cx.doc.is_some_and(|doc| table_edit::table_lines(doc, cx.v.text(), at).is_some()) {
+        return editable(cx, t, tone, at, |_| None, None);
+    }
     let b = cx.look.b;
     let g = Grid::new(cx, t, tone, cx.look.width - 2.0);
     if !cx.page_chrome {
         // Non-page contexts (Edit Sheet neighbour context, Kanban/Map Card Mini Window): preserve
         // clean un-capped table layout with horizontal scroll fade only when columns overflow.
-        let framed = framed_grid(cx, g, None, "frame".to_string(), "scroll".to_string(), "head".to_string());
+        let framed = framed_grid(cx, g, None, "frame".to_string(), "scroll".to_string(), "head".to_string(), None);
         return row().w_full().child(framed.el);
     }
 
@@ -302,6 +528,7 @@ pub(super) fn table(cx: &Cx, t: &Table, tone: Tone, at: usize) -> El {
         format!("table-frame:{at}"),
         format!("table-scroll:{at}"),
         format!("table-head:{at}"),
+        None,
     );
 
     let wrap_w = framed.width.min(cx.look.width);
@@ -349,6 +576,7 @@ pub(in crate::ui) fn expanded_card(v: V, et: &ExpandedTable) -> Card {
         "table-modal-frame".to_string(),
         "table-modal-scroll".to_string(),
         "table-modal-head".to_string(),
+        None,
     );
 
     let cols = tbl.col_count();

@@ -66,6 +66,8 @@ pub enum CaretPos {
     TextStart,
     EndOfFirstLine,
     LocalByte(usize),
+    /// All of the text, selected (a table's cell).
+    All,
 }
 
 /// Whether a block is drawn as one run of its own text, so that a place on it is a place in the
@@ -134,6 +136,25 @@ pub struct ActiveBlock {
     pub base_text: String,
     /// True after at least one edit inside this active block not yet committed to `App.edits[rel]`.
     pub dirty_in_block: bool,
+    /// In a table `edit` holds one cell's text, and the rest of the table stays drawn (WR-231).
+    pub cell: Option<Cell>,
+}
+
+/// The table cell an `ActiveBlock` edits.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cell {
+    /// Row 0 is the header.
+    pub row: usize,
+    pub col: usize,
+    /// Where its text is in the note.
+    pub at: Range<usize>,
+}
+
+impl ActiveBlock {
+    /// Where `edit`'s text starts in the note's `text`.
+    pub(crate) fn start(&self, text: &str) -> usize {
+        self.cell.as_ref().map_or_else(|| line_bytes(text, &self.lines).start, |c| c.at.start)
+    }
 }
 
 /// Controller state for `Mode::Edit`, owned by `App`.
@@ -156,6 +177,24 @@ pub struct WysiwymState {
     /// First line of the block just made active, until its caret lands where the drawn text was
     /// pointed at (`App::wysiwym_aim`).
     aim: Option<usize>,
+    /// The table cell under the pointer: the table's first line, the row and the column.
+    pub table_hover: Option<(usize, (usize, usize))>,
+    /// Where each table is drawn and its columns' widths, by its first line.
+    pub tables: std::cell::RefCell<HashMap<usize, TableGeo>>,
+}
+
+/// A table as last drawn in Edit mode.
+pub struct TableGeo {
+    pub rect: rune::Live<[f32; 4]>,
+    /// How far it is scrolled sideways.
+    pub scroll: rune::Live<f32>,
+    pub widths: Vec<f32>,
+}
+
+impl Default for TableGeo {
+    fn default() -> Self {
+        TableGeo { rect: rune::Live::new([0.0; 4]), scroll: rune::Live::new(0.0), widths: Vec::new() }
+    }
 }
 
 /// Computes a UTF-8-safe minimal diff `(start, old_end, new_end)` between `old` and `new`
@@ -185,7 +224,7 @@ fn clamp_caret(text: &str, pos: CaretPos) -> usize {
     match pos {
         CaretPos::Start => 0,
         CaretPos::TextStart => writer::text_start(text),
-        CaretPos::End => text.len(),
+        CaretPos::End | CaretPos::All => text.len(),
         CaretPos::EndOfFirstLine => text.find('\n').unwrap_or(text.len()),
         CaretPos::LocalByte(mut b) => {
             b = b.min(text.len());
@@ -272,7 +311,7 @@ impl App {
             return None;
         }
         let text = self.active_text();
-        let base = line_bytes(text, &ab.lines).start;
+        let base = ab.start(text);
         let a = (base + ab.edit.anchor.min(ab.edit.text.len())).min(text.len());
         let f = (base + ab.edit.focus.min(ab.edit.text.len())).min(text.len());
         Some((a, f))
@@ -288,11 +327,10 @@ impl App {
         let dirty = ab.dirty_in_block;
         let base_text = ab.base_text.clone();
         let synced_text = ab.synced_text.clone();
-        let lines = ab.lines.clone();
+        let block_start = ab.start(&synced_text);
         let local_anchor = ab.edit.anchor.min(ab.edit.text.len());
         let local_focus = ab.edit.focus.min(ab.edit.text.len());
         let text_len = synced_text.len();
-        let block_start = line_bytes(&synced_text, &lines).start;
         let global_anchor = (block_start + local_anchor).min(text_len);
         let global_focus = (block_start + local_focus).min(text_len);
         let caret_line = md::line_col(&synced_text, global_focus).0;
@@ -450,22 +488,27 @@ impl App {
         }
     }
 
-    fn wysiwym_set_active_block(&mut self, rel: &str, text: &str, lines: Range<usize>, caret: CaretPos) {
+    pub(crate) fn wysiwym_set_active_block(&mut self, rel: &str, text: &str, lines: Range<usize>, caret: CaretPos) {
         let slice = if text.is_empty() {
             String::new()
         } else {
             let r = line_bytes(text, &lines);
             text[r].to_string()
         };
-        let pos = clamp_caret(&slice, caret);
+        let mut pos = clamp_caret(&slice, caret);
+        let mut start = if text.is_empty() { 0 } else { line_bytes(text, &lines).start };
         let mut edit = TextEdit::new(slice);
+        let mut cell = None;
+        if self.wysiwym_is_table(&lines) {
+            let ((row, col), at) = writer::table_cell_at(&edit.text, pos);
+            pos = pos.clamp(at.start, at.end) - at.start;
+            edit = TextEdit::new(edit.text[at.clone()].to_string());
+            cell = Some(Cell { row, col, at: start + at.start..start + at.end });
+            start += at.start;
+        }
         edit.set_selection(pos, pos);
         edit.focused = true;
-        let global_pos = if text.is_empty() {
-            0
-        } else {
-            (line_bytes(text, &lines).start + pos).min(text.len())
-        };
+        let global_pos = (start + pos).min(text.len());
         let caret_line = md::line_col(text, global_pos).0;
         self.wysiwym.remembered_line.insert(rel.to_string(), caret_line);
         self.wysiwym.remembered_byte.insert(rel.to_string(), global_pos);
@@ -477,6 +520,7 @@ impl App {
             synced_text: text.to_string(),
             base_text: text.to_string(),
             dirty_in_block: false,
+            cell,
         });
     }
 
@@ -636,14 +680,16 @@ impl App {
         if ab.rel != rel {
             return;
         }
-        let new_note_text = if ab.synced_text.is_empty() {
+        let new_note_text = if ab.cell.is_some() {
+            ab.sync_cell()
+        } else if ab.synced_text.is_empty() {
             ab.edit.text.clone()
         } else {
             let r = line_bytes(&ab.synced_text, &ab.lines);
             format!("{}{}{}", &ab.synced_text[..r.start], ab.edit.text, &ab.synced_text[r.end..])
         };
         let old_len = ab.lines.end.saturating_sub(ab.lines.start);
-        let new_len = line_count_of_slice(&ab.edit.text);
+        let new_len = if ab.cell.is_some() { old_len } else { line_count_of_slice(&ab.edit.text) };
         ab.lines = ab.lines.start..(ab.lines.start + new_len);
         let delta = new_len as isize - old_len as isize;
         let changed = new_note_text != ab.synced_text;
@@ -681,7 +727,7 @@ impl App {
             }
         }
         if let Some(ab) = self.wysiwym.active.as_ref() {
-            let block_start = line_bytes(&ab.synced_text, &ab.lines).start;
+            let block_start = ab.start(&ab.synced_text);
             let gf = (block_start + ab.edit.focus.min(ab.edit.text.len())).min(ab.synced_text.len());
             let cl = md::line_col(&ab.synced_text, gf).0;
             let r = ab.rel.clone();
@@ -770,34 +816,63 @@ impl App {
         self.wysiwym_set_active_block(&rel, &text, lines, caret);
         self.ac_reset();
         self.focus_editor(tx);
+        let Some([x, ..]) = from else { return };
+        let x = *self.wysiwym.goal_x.insert(goal.unwrap_or(x));
+        let cell = self.wysiwym.active.as_ref().and_then(|ab| ab.cell.as_ref()).map(|c| c.row);
+        let drawn = match cell {
+            Some(row) => {
+                let col = self.table_col_at(line, x);
+                self.table_show(self.wysiwym.active.as_ref().map_or(line..line + 1, |ab| ab.lines.clone()), (row, col), caret, tx);
+                crate::table_edit::cell_key(line, (row, col))
+            }
+            None => format!("wysiwym-block:{line}"),
+        };
+        self.wysiwym_aim_past(line, drawn, from, down, tx);
+    }
+
+    /// `wysiwym_aim` for Up and Down, from the caret's box `from`: at the column they keep to, on
+    /// the near line of `drawn`.
+    pub(crate) fn wysiwym_aim_past(&mut self, line: usize, drawn: String, from: Option<[f32; 4]>, down: bool, tx: &mut Tx) {
         let Some([x, y, _, h]) = from else { return };
-        let x = goal.unwrap_or(x);
-        self.wysiwym.goal_x = Some(x);
+        let x = *self.wysiwym.goal_x.get_or_insert(x);
         // The next block's near line is at most a heading's gap away.
         let step = (h * 0.4).max(4.0);
         let ys = (0..24).map(|i| if down { y + h + step * i as f32 } else { y - step * i as f32 });
-        self.wysiwym_aim(line, x, ys, tx);
+        self.wysiwym_aim(line, drawn, x, ys, false, tx);
     }
 
-    /// Puts the caret of the block just made active, whose first line is `line`, where the block
-    /// as still drawn has text at window `x` and the first of `ys` that meets any. The answers
-    /// come before the block is drawn as a field, so the caret never shows anywhere else.
-    pub(crate) fn wysiwym_aim(&mut self, line: usize, x: f32, ys: impl Iterator<Item = f32>, tx: &mut Tx) {
+    /// Puts the caret of the block just made active, whose first line is `line`, where it has text
+    /// at window `x` and the first of `ys` that meets any, or the `nearest` text to there. `drawn`
+    /// is the key it is still drawn under. The answers come before the block is drawn as a field,
+    /// so the caret never shows anywhere else.
+    pub(crate) fn wysiwym_aim(&mut self, line: usize, drawn: String, x: f32, ys: impl Iterator<Item = f32>, nearest: bool, tx: &mut Tx) {
         let prose = self.wysiwym.active.as_ref().is_some_and(|ab| ab.lines.start == line && drawn_as_prose(&ab.edit.text));
         if !prose {
             return;
         }
         self.wysiwym.aim = Some(line);
-        let drawn = self.vk(&format!("wysiwym-block:{line}"));
+        let drawn = self.vk(&drawn);
         let scope = self.current_view_scope();
         for y in ys {
             let scope = scope.clone();
-            tx.text_at_in(drawn.clone(), x, y, false, move |s: &mut App, hit, _| {
+            tx.text_at_in(drawn.clone(), x, y, nearest, move |s: &mut App, hit, _| {
                 if let Some(hit) = hit {
                     s.in_view(&scope, |s| s.wysiwym_land(line, hit.offset()));
                 }
             });
         }
+    }
+
+    /// The column of the table at `line` that window `x` is in.
+    fn table_col_at(&self, line: usize, x: f32) -> usize {
+        let tables = self.wysiwym.tables.borrow();
+        let Some(geo) = tables.get(&line) else { return 0 };
+        let mut left = geo.rect.get()[0] - geo.scroll.get();
+        let past = geo.widths.iter().position(|w| {
+            left += w;
+            x < left
+        });
+        past.unwrap_or(geo.widths.len().saturating_sub(1))
     }
 
     fn wysiwym_land(&mut self, line: usize, drawn: usize) {
@@ -835,6 +910,16 @@ impl App {
             && focus == 0
             && block_lines.start <= lim.start
         {
+            return true;
+        }
+
+        // A typed header row becomes a table.
+        if anchor == focus
+            && focus == block_text.len()
+            && let Some(ed) = crate::writer::table_start(&block_text)
+        {
+            self.apply_edit(ed, tx);
+            self.table_land((1, 0), tx);
             return true;
         }
 
@@ -876,7 +961,7 @@ impl App {
         false
     }
 
-    fn wysiwym_split_after_block(&mut self, lines: Range<usize>, sep: &str, new_line_offset: usize, tx: &mut Tx) {
+    pub(crate) fn wysiwym_split_after_block(&mut self, lines: Range<usize>, sep: &str, new_line_offset: usize, tx: &mut Tx) {
         self.wysiwym_commit_active();
         let Some(rel) = self.active.clone() else { return };
         let text = self.active_text().to_string();

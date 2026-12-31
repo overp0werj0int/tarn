@@ -1,0 +1,22 @@
+Backspace at the start of a cell joins nothing, and takes out an empty row (WR-233).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:1@0.3 key:Home@0.5 key:Backspace@0.6 tap:table-cell:2:2:2@0.9 key:Tab@1.2 key:Backspace@1.5 type:z@1.8 key:s+cmd@2.4
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| a2  | b2    | c2z  |
+
+End line

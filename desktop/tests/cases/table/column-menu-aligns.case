@@ -1,0 +1,22 @@
+A column's handle opens its menu, which aligns it, and the choice it has already clears it (WR-232).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:2@0.3 tap:table-column@0.8 tap:table-align-right@1.4 tap:table-cell:2:1:0@1.9 tap:table-column@2.4 tap:table-align-center@3.0 key:s+cmd@3.6
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A     | B     | C   |
+| :---: | :---: | --- |
+| a1    | b1    | c1  |
+| a2    | b2    | c2  |
+
+End line

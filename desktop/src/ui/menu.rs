@@ -29,6 +29,7 @@ use crate::folders::MenuOn;
 use crate::keymap;
 use crate::layer::{Menu, MenuOf};
 use crate::md;
+use crate::table_edit::TableOp;
 
 fn submenu_item(key: &'static str, ic: &'static Icon, label: impl Into<Cow<'static, str>>, sub_key: &'static str, min_w: f32, entries: Vec<Entry>) -> Item {
     Item {
@@ -61,6 +62,8 @@ pub(super) fn menu(v: V, m: &Menu) -> Card {
         MenuOf::RecentVault(path) => list(v, key, m.at, 196.0, None, 0.0, recent_vault(path)),
         MenuOf::Tab(t) => list(v, key, m.at, 208.0, None, 0.0, tab_menu(v, t, m.at)),
         MenuOf::TableCopy(line) => list(v, key, m.at, 168.0, None, 0.0, table_copy(*line)),
+        MenuOf::TableRow(_, row) => list(v, key, m.at, 212.0, None, 0.0, table_row_menu(mv, *row)),
+        MenuOf::TableColumn(line, col) => list(v, key, m.at, 212.0, None, 0.0, table_column_menu(mv, *line, *col)),
         MenuOf::NoteSort => list(v, key, m.at, 168.0, None, 0.0, note_sort_menu(v)),
         MenuOf::AttachmentFilter => list(v, key, m.at, 188.0, None, 0.0, attachment_filter_menu(v)),
         MenuOf::AttachmentSort => list(v, key, m.at, 160.0, None, 0.0, attachment_sort_menu(v)),
@@ -1320,6 +1323,71 @@ fn table_copy(line: usize) -> Vec<Entry> {
             ..item(&icons::ROWS, "TSV", Box::new(move |s, tx| s.copy_table(line, TableFormat::Tsv, tx)))
         }),
     ]
+}
+
+/// One change to the table with the caret, with its chord where it has one.
+fn table_item(v: V, key: &'static str, ic: &'static Icon, label: &'static str, op: TableOp) -> Item {
+    let id = match op {
+        TableOp::RowBelow => "table.row-below",
+        TableOp::RowUp => "writer.move-up",
+        TableOp::RowDown => "writer.move-down",
+        TableOp::RowDelete => "table.row-delete",
+        TableOp::ColMoveLeft => "table.column-left",
+        TableOp::ColMoveRight => "table.column-right",
+        _ => "",
+    };
+    Item {
+        key: Some(key),
+        keys: Some(v.s.keymap.label(id)).filter(|k| !k.is_empty()),
+        destructive: matches!(op, TableOp::RowDelete | TableOp::ColDelete | TableOp::Delete),
+        ..item(ic, label, Box::new(move |s, tx| s.table_op(op, tx)))
+    }
+}
+
+/// A table row's menu in Edit mode (WR-232). The header stays the first row.
+fn table_row_menu(v: V, row: usize) -> Vec<Entry> {
+    let mut out = Vec::new();
+    if row > 0 {
+        out.push(entry(table_item(v, "table-row-above", &icons::PLUS, "Insert row above", TableOp::RowAbove)));
+    }
+    out.push(entry(table_item(v, "table-row-below", &icons::PLUS, "Insert row below", TableOp::RowBelow)));
+    push_sep(&mut out);
+    if row > 0 {
+        let last = v.s.table_size().is_some_and(|(rows, _)| row + 1 == rows);
+        out.push(entry(Item { enabled: row > 1, ..table_item(v, "table-row-up", &icons::ARROW_UP, "Move row up", TableOp::RowUp) }));
+        out.push(entry(Item { enabled: !last, ..table_item(v, "table-row-down", &icons::ARROW_DOWN, "Move row down", TableOp::RowDown) }));
+        push_sep(&mut out);
+        out.push(entry(table_item(v, "table-row-delete", &icons::TRASH, "Delete row", TableOp::RowDelete)));
+    }
+    out.push(entry(table_item(v, "table-delete", &icons::TRASH, "Delete table", TableOp::Delete)));
+    out
+}
+
+/// A table column's menu in Edit mode (WR-232).
+fn table_column_menu(v: V, line: usize, col: usize) -> Vec<Entry> {
+    use crate::blocks::Align;
+    let last = v.s.table_size().is_some_and(|(_, cols)| col + 1 == cols);
+    let doc = v.doc();
+    let align = crate::blocks::find_table_at(&doc.blocks, line).and_then(|(_, t, _)| t.aligns.get(col).copied());
+    let mut out = vec![
+        entry(table_item(v, "table-col-left", &icons::PLUS, "Insert column left", TableOp::ColLeft)),
+        entry(table_item(v, "table-col-right", &icons::PLUS, "Insert column right", TableOp::ColRight)),
+    ];
+    push_sep(&mut out);
+    out.push(entry(Item { enabled: col > 0, ..table_item(v, "table-col-move-left", &icons::CHEVRON_LEFT, "Move column left", TableOp::ColMoveLeft) }));
+    out.push(entry(Item { enabled: !last, ..table_item(v, "table-col-move-right", &icons::CHEVRON_RIGHT, "Move column right", TableOp::ColMoveRight) }));
+    push_sep(&mut out);
+    for (key, ic, label, a) in [
+        ("table-align-left", &icons::ALIGN_LEFT, "Align left", Align::Left),
+        ("table-align-center", &icons::ALIGN_CENTER, "Align centre", Align::Center),
+        ("table-align-right", &icons::ALIGN_RIGHT, "Align right", Align::Right),
+    ] {
+        out.push(entry(Item { check: Some(MenuCheck::Radio(align == Some(a))), ..table_item(v, key, ic, label, TableOp::Align(a)) }));
+    }
+    push_sep(&mut out);
+    out.push(entry(table_item(v, "table-col-delete", &icons::TRASH, "Delete column", TableOp::ColDelete)));
+    out.push(entry(table_item(v, "table-delete", &icons::TRASH, "Delete table", TableOp::Delete)));
+    out
 }
 
 /// The sidebar note tree sort menu (`P-SIDE-03`): Name, Modified, and Created plus Asc/Desc

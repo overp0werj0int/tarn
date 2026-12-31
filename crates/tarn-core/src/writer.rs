@@ -265,6 +265,14 @@ pub fn line(ln: &str, first: bool, st: State, e: f32, ink: &Ink, resolves: &dyn 
     (out, next)
 }
 
+/// Formats a table cell's text: the inline rules alone, since no block starts in a cell.
+pub fn cell(text: &str, e: f32, ink: &Ink, resolves: &dyn Fn(&str) -> bool) -> Styled {
+    let mut out = Styled::default();
+    inline(text, 0, text.len(), e, ink, resolves, &mut out);
+    out.spans = flatten_spans(out.spans);
+    out
+}
+
 fn same_span_style(a: &Span, b: &Span) -> bool {
     a.weight == b.weight
         && a.mono == b.mono
@@ -2405,13 +2413,7 @@ pub fn shift_tab(text: &str, a: usize, b: usize) -> Option<Edit> {
 
 // ---------- GFM Table Editing Helpers (P-MD-07) ----------
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ColAlign {
-    None,
-    Left,
-    Center,
-    Right,
-}
+use crate::blocks::Align as ColAlign;
 
 impl ColAlign {
     fn min_width(self) -> usize {
@@ -2433,23 +2435,59 @@ impl ColAlign {
     }
 }
 
-/// Byte offsets of unescaped `|` characters outside inline code spans on `ln`.
+/// Enter after `text`, a line with nothing but a table's header row: the table, with an empty row
+/// that has the caret.
+pub fn table_start(text: &str) -> Option<Edit> {
+    let ln = text.trim();
+    let pipes = table_pipes(ln);
+    let framed = pipes.first() == Some(&0) && pipes.last() == Some(&(ln.len() - 1));
+    if ln.contains('\n') || !framed || pipes.len() < 3 || ln.bytes().all(|b| b" \t|:-".contains(&b)) {
+        return None;
+    }
+    let mut table = TableText::parse(&format!("{ln}\n|{}", "---|".repeat(pipes.len() - 1)))?;
+    table.insert_row(1);
+    let (insert, at) = table.write((1, 0));
+    Some(Edit { start: 0, end: text.len(), insert, sel: (at.start, at.start) })
+}
+
+/// Byte offsets of the `|` characters of `ln` that part its cells. GFM parts cells before it reads
+/// code spans, so only a backslash keeps a pipe in its cell.
 fn table_pipes(ln: &str) -> Vec<usize> {
     let b = ln.as_bytes();
-    let in_code = inline_code_mask(ln);
     let mut pipes = Vec::new();
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'\\' && i + 1 < b.len() {
-            i += 2;
-            continue;
-        }
-        if b[i] == b'|' && !in_code[i] {
-            pipes.push(i);
+        match b[i] {
+            b'\\' => i += 1,
+            b'|' => pipes.push(i),
+            _ => {}
         }
         i += 1;
     }
     pipes
+}
+
+/// `text` as it is written in a table's cell: a pipe escaped, a line break as `<br>`.
+pub fn escape_cell(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                out.push(ch);
+                match chars.next() {
+                    Some('\n') => out.push_str("<br>"),
+                    Some(next) => out.push(next),
+                    None => {}
+                }
+            }
+            '|' => out.push_str("\\|"),
+            '\r' => {}
+            '\n' => out.push_str("<br>"),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 /// Splits a GFM table row into `(leading_indent_bytes, trimmed_cells, cell_ranges)` where each
@@ -2459,7 +2497,7 @@ fn parse_table_row(ln: &str) -> (usize, Vec<String>, Vec<(usize, usize)>) {
     let trim_end = ln.trim_end().len();
     let pipes = table_pipes(ln);
     if pipes.is_empty() {
-        return (lead, Vec::new(), Vec::new());
+        return (lead, vec![ln.trim().to_string()], vec![(lead, trim_end.max(lead))]);
     }
     let has_lead_pipe = pipes.first() == Some(&lead);
     let has_trail_pipe = pipes.last().is_some_and(|&p| p + 1 == trim_end) && !(has_lead_pipe && pipes.len() == 1);
@@ -2500,14 +2538,227 @@ fn parse_separator_aligns(ln: &str) -> Vec<ColAlign> {
         .collect()
 }
 
-struct TableBlock {
-    start: usize,
-    end: usize,
+/// The cells of a pasted `text` of several: tab-separated rows, as a spreadsheet copies them, or a
+/// Markdown table's. None for the text of one cell.
+pub fn table_grid(text: &str) -> Option<Vec<Vec<String>>> {
+    let text = text.trim_end_matches(['\n', '\r']);
+    if !text.contains(['\t', '\n']) {
+        return None;
+    }
+    let row = |ln: &str| match ln.trim_start().starts_with('|') {
+        true => parse_table_row(ln).1,
+        false => ln.split('\t').map(|c| escape_cell(c.trim())).collect(),
+    };
+    Some(text.lines().filter(|ln| !table_rule(ln)).map(row).collect())
+}
+
+/// A GFM table's cells as text. Row 0 is the header and the body's rows count from 1; the rule
+/// between them is written from `aligns`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TableText {
     indent: String,
     rows: Vec<Vec<String>>,
     aligns: Vec<ColAlign>,
-    caret_row: usize,
-    caret_col: usize,
+}
+
+impl TableText {
+    /// Reads `text`, a table's lines from its header to its last row.
+    pub fn parse(text: &str) -> Option<TableText> {
+        let text = text.strip_suffix('\n').unwrap_or(text);
+        let mut lines = text.split('\n');
+        let head = lines.next()?;
+        let rule = lines.next().filter(|ln| table_rule(ln))?;
+        let (lead, header, _) = parse_table_row(head);
+        let mut aligns = parse_separator_aligns(rule);
+        if aligns.is_empty() {
+            return None;
+        }
+        let mut rows = vec![header];
+        rows.extend(lines.map(|ln| parse_table_row(ln).1));
+        let cols = rows.iter().map(Vec::len).max().unwrap_or(0).max(aligns.len());
+        aligns.resize(cols, ColAlign::None);
+        for row in &mut rows {
+            row.resize(cols, String::new());
+        }
+        Some(TableText { indent: head[..lead].to_string(), rows, aligns })
+    }
+
+    pub fn rows(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn cols(&self) -> usize {
+        self.aligns.len()
+    }
+
+    pub fn cell(&self, row: usize, col: usize) -> &str {
+        self.rows.get(row).and_then(|r| r.get(col)).map_or("", String::as_str)
+    }
+
+    /// Sets a cell to `text`, which `escape_cell` has been over.
+    pub fn set(&mut self, row: usize, col: usize, text: &str) {
+        if let Some(c) = self.rows.get_mut(row).and_then(|r| r.get_mut(col)) {
+            *c = text.to_string();
+        }
+    }
+
+    pub fn row_is_empty(&self, row: usize) -> bool {
+        self.rows.get(row).is_some_and(|r| r.iter().all(|c| c.trim().is_empty()))
+    }
+
+    pub fn align(&self, col: usize) -> ColAlign {
+        self.aligns.get(col).copied().unwrap_or(ColAlign::None)
+    }
+
+    pub fn set_align(&mut self, col: usize, to: ColAlign) {
+        if let Some(a) = self.aligns.get_mut(col) {
+            *a = to;
+        }
+    }
+
+    /// A new empty row that becomes row `at`. The header stays the first.
+    pub fn insert_row(&mut self, at: usize) {
+        let at = at.clamp(1, self.rows.len());
+        self.rows.insert(at, vec![String::new(); self.cols()]);
+    }
+
+    pub fn remove_row(&mut self, row: usize) {
+        if (1..self.rows.len()).contains(&row) {
+            self.rows.remove(row);
+        }
+    }
+
+    /// Swaps two rows of the body. Whether it did.
+    pub fn swap_rows(&mut self, a: usize, b: usize) -> bool {
+        let body = 1..self.rows.len();
+        let both = body.contains(&a) && body.contains(&b);
+        if both {
+            self.rows.swap(a, b);
+        }
+        both
+    }
+
+    pub fn insert_col(&mut self, at: usize) {
+        let at = at.min(self.cols());
+        self.aligns.insert(at, ColAlign::None);
+        for row in &mut self.rows {
+            row.insert(at, String::new());
+        }
+    }
+
+    pub fn remove_col(&mut self, col: usize) {
+        if col < self.cols() {
+            self.aligns.remove(col);
+            for row in &mut self.rows {
+                row.remove(col);
+            }
+        }
+    }
+
+    /// Swaps two columns, their alignment with them. Whether it did.
+    pub fn swap_cols(&mut self, a: usize, b: usize) -> bool {
+        let both = a.max(b) < self.cols();
+        if both {
+            self.aligns.swap(a, b);
+            for row in &mut self.rows {
+                row.swap(a, b);
+            }
+        }
+        both
+    }
+
+    /// The cell Tab goes to from `(row, col)`, or Shift+Tab when `back`. Past the last one a new row
+    /// starts, and the first stays where it is.
+    pub fn next_cell(&mut self, (row, col): (usize, usize), back: bool) -> (usize, usize) {
+        let last = self.cols() - 1;
+        match (back, row, col) {
+            (true, 0, 0) => (0, 0),
+            (true, _, 0) => (row - 1, last),
+            (true, ..) => (row, col - 1),
+            (false, ..) if col < last => (row, col + 1),
+            (false, ..) => {
+                if row + 1 == self.rows() {
+                    self.insert_row(row + 1);
+                }
+                (row + 1, 0)
+            }
+        }
+    }
+
+    /// The table's lines with the pipes lined up, and where the text of `cell` is in them.
+    pub fn write(&self, cell: (usize, usize)) -> (String, std::ops::Range<usize>) {
+        let mut widths: Vec<usize> = self.aligns.iter().map(|a| a.min_width()).collect();
+        for row in &self.rows {
+            for (w, cell) in widths.iter_mut().zip(row) {
+                *w = (*w).max(cell.chars().count());
+            }
+        }
+        let mut out = String::new();
+        let mut at = 0..0;
+        for (r, row) in self.rows.iter().enumerate() {
+            if r > 0 {
+                out.push('\n');
+            }
+            out.push_str(&self.indent);
+            out.push('|');
+            for (c, (text, &w)) in row.iter().zip(&widths).enumerate() {
+                out.push(' ');
+                if (r, c) == cell {
+                    at = out.len()..out.len() + text.len();
+                }
+                out.push_str(text);
+                out.extend(std::iter::repeat_n(' ', w - text.chars().count()));
+                out.push_str(" |");
+            }
+            if r == 0 {
+                out.push('\n');
+                out.push_str(&self.indent);
+                out.push('|');
+                for (a, &w) in self.aligns.iter().zip(&widths) {
+                    out.push(' ');
+                    out.push_str(&a.format_sep(w));
+                    out.push_str(" |");
+                }
+            }
+        }
+        (out, at)
+    }
+}
+
+/// The cell of a table's lines `text` at byte `pos`, and where its text is in them. The rule
+/// counts as the header's last cell, so what comes next is the body.
+pub fn table_cell_at(text: &str, pos: usize) -> ((usize, usize), std::ops::Range<usize>) {
+    let pos = pos.min(text.len());
+    let line = text[..pos].matches('\n').count();
+    let row = line.saturating_sub(1);
+    let pos = if line == 1 { usize::MAX } else { pos - text[..pos].rfind('\n').map_or(0, |i| i + 1) };
+    let ln = table_row_line(text, row);
+    let (_, _, bounds) = parse_table_row(ln);
+    let col = bounds.iter().position(|b| pos <= b.1).unwrap_or(bounds.len().saturating_sub(1));
+    ((row, col), table_cell_range(text, (row, col)).unwrap_or(0..0))
+}
+
+/// Where the text of a cell is in a table's lines `text`; None where its row is too short for it.
+pub fn table_cell_range(text: &str, (row, col): (usize, usize)) -> Option<std::ops::Range<usize>> {
+    let ln = table_row_line(text, row);
+    let start = ln.as_ptr() as usize - text.as_ptr() as usize;
+    let &(a, z) = parse_table_row(ln).2.get(col)?;
+    let cell = &ln[a..z];
+    let lead = if cell.trim().is_empty() { cell.len().min(1) } else { cell.len() - cell.trim_start().len() };
+    Some(start + a + lead..start + a + lead + cell.trim().len())
+}
+
+fn table_row_line(text: &str, row: usize) -> &str {
+    text.split('\n').nth(if row == 0 { 0 } else { row + 1 }).unwrap_or("")
+}
+
+/// A table in a note's text and the cell the caret is in.
+struct TableBlock {
+    start: usize,
+    end: usize,
+    table: TableText,
+    row: usize,
+    col: usize,
 }
 
 fn looks_like_table_line(ln: &str) -> bool {
@@ -2567,110 +2818,10 @@ fn find_table_at(text: &str, pos: usize) -> Option<TableBlock> {
         return None;
     }
 
-    let aligns_raw = parse_separator_aligns(sep_ln);
-    if aligns_raw.is_empty() {
-        return None;
-    }
-    let (head_lead, _, _) = parse_table_row(&text[block[0].0..block[0].1]);
-    let indent = text[block[0].0..block[0].0 + head_lead].to_string();
-
-    let mut rows: Vec<Vec<String>> = Vec::with_capacity(block.len());
-    let mut cur_bounds: Vec<(usize, usize)> = Vec::new();
-    let mut ncols = aligns_raw.len();
-    for (idx, &(a, z)) in block.iter().enumerate() {
-        if idx == 1 {
-            rows.push(Vec::new());
-            continue;
-        }
-        let (_, cells, bounds) = parse_table_row(&text[a..z]);
-        ncols = ncols.max(cells.len());
-        if top + idx == cur_idx {
-            cur_bounds = bounds;
-        }
-        rows.push(cells);
-    }
-    for (idx, r) in rows.iter_mut().enumerate() {
-        if idx != 1 {
-            r.resize(ncols, String::new());
-        }
-    }
-    let mut aligns = aligns_raw;
-    aligns.resize(ncols, ColAlign::None);
-
-    let caret_row = cur_idx - top;
-    let col_in_line = pos.saturating_sub(ls);
-    let caret_col = if cur_bounds.is_empty() {
-        0
-    } else {
-        let mut found = cur_bounds.len().saturating_sub(1);
-        for (ci, &(ca, cz)) in cur_bounds.iter().enumerate() {
-            if col_in_line <= cz || (ci == 0 && col_in_line < ca) {
-                found = ci;
-                break;
-            }
-        }
-        found.min(ncols - 1)
-    };
-
-    Some(TableBlock {
-        start: block[0].0,
-        end: block[block.len() - 1].1,
-        indent,
-        rows,
-        aligns,
-        caret_row,
-        caret_col,
-    })
-}
-
-/// Formats `rows` (with row 1 as separator) into aligned GFM pipes and returns `(formatted, sel)`
-/// with byte selection offsets relative to the formatted string for `target = Some((row, col))`.
-fn format_table_block(
-    indent: &str,
-    rows: &[Vec<String>],
-    aligns: &[ColAlign],
-    target: Option<(usize, usize)>,
-) -> (String, (usize, usize)) {
-    let ncols = aligns.len();
-    let mut widths: Vec<usize> = aligns.iter().map(|a| a.min_width()).collect();
-    for (r_idx, row) in rows.iter().enumerate() {
-        if r_idx == 1 {
-            continue;
-        }
-        for (c, cell) in row.iter().enumerate().take(ncols) {
-            widths[c] = widths[c].max(cell.chars().count());
-        }
-    }
-
-    let mut out = String::new();
-    let mut sel = (0usize, 0usize);
-    for (r_idx, row) in rows.iter().enumerate() {
-        if r_idx > 0 {
-            out.push('\n');
-        }
-        out.push_str(indent);
-        out.push('|');
-        for c in 0..ncols {
-            out.push(' ');
-            if r_idx == 1 {
-                out.push_str(&aligns[c].format_sep(widths[c]));
-            } else {
-                let cell = row.get(c).map_or("", String::as_str);
-                let cell_start = out.len();
-                out.push_str(cell);
-                let cell_end = out.len();
-                let pad = widths[c].saturating_sub(cell.chars().count());
-                for _ in 0..pad {
-                    out.push(' ');
-                }
-                if target == Some((r_idx, c)) {
-                    sel = if cell.is_empty() { (cell_start, cell_start) } else { (cell_start, cell_end) };
-                }
-            }
-            out.push_str(" |");
-        }
-    }
-    (out, sel)
+    let (start, end) = (block[0].0, block[block.len() - 1].1);
+    let table = TableText::parse(&text[start..end])?;
+    let ((row, col), _) = table_cell_at(&text[start..end], pos - start);
+    Some(TableBlock { start, end, table, row, col })
 }
 
 /// True when `caret` lies inside a valid GFM table (header + separator + optional body rows).
@@ -2686,51 +2837,8 @@ pub fn table_tab(text: &str, a: usize, b: usize, backwards: bool) -> Option<Edit
         return None;
     }
     let mut tbl = find_table_at(text, lo)?;
-    let ncols = tbl.aligns.len();
-    let (r, c) = (tbl.caret_row, tbl.caret_col);
-
-    let target = if !backwards {
-        if r == 0 {
-            if c + 1 < ncols {
-                (0, c + 1)
-            } else {
-                if tbl.rows.len() <= 2 {
-                    tbl.rows.push(vec![String::new(); ncols]);
-                }
-                (2, 0)
-            }
-        } else if r == 1 {
-            if tbl.rows.len() <= 2 {
-                tbl.rows.push(vec![String::new(); ncols]);
-            }
-            (2, 0)
-        } else if c + 1 < ncols {
-            (r, c + 1)
-        } else if r + 1 < tbl.rows.len() {
-            (r + 1, 0)
-        } else {
-            tbl.rows.push(vec![String::new(); ncols]);
-            (tbl.rows.len() - 1, 0)
-        }
-    } else if r == 0 {
-        if c > 0 { (0, c - 1) } else { (0, 0) }
-    } else if r == 1 {
-        (0, ncols - 1)
-    } else if c > 0 {
-        (r, c - 1)
-    } else if r == 2 {
-        (0, ncols - 1)
-    } else {
-        (r - 1, ncols - 1)
-    };
-
-    let (formatted, (s0, s1)) = format_table_block(&tbl.indent, &tbl.rows, &tbl.aligns, Some(target));
-    Some(Edit {
-        start: tbl.start,
-        end: tbl.end,
-        insert: formatted,
-        sel: (tbl.start + s0, tbl.start + s1),
-    })
+    let cell = tbl.table.next_cell((tbl.row, tbl.col), backwards);
+    Some(tbl.edit(cell))
 }
 
 /// `Enter` inside a GFM table: inserts a properly aligned empty row below the current row, or
@@ -2740,26 +2848,23 @@ pub fn table_enter(text: &str, a: usize, b: usize) -> Option<Edit> {
         return None;
     }
     let mut tbl = find_table_at(text, a)?;
-    let ncols = tbl.aligns.len();
-    let r = tbl.caret_row;
-
-    if r >= 2 && r == tbl.rows.len() - 1 && tbl.rows[r].iter().all(|cell| cell.trim().is_empty()) {
-        tbl.rows.pop();
-        let (mut formatted, _) = format_table_block(&tbl.indent, &tbl.rows, &tbl.aligns, None);
+    if tbl.row > 0 && tbl.row + 1 == tbl.table.rows() && tbl.table.row_is_empty(tbl.row) {
+        tbl.table.remove_row(tbl.row);
+        let (mut formatted, _) = tbl.table.write((0, 0));
         formatted.push('\n');
         let at = tbl.start + formatted.len();
         return Some(Edit { start: tbl.start, end: tbl.end, insert: formatted, sel: caret(at) });
     }
+    tbl.table.insert_row(tbl.row + 1);
+    Some(tbl.edit((tbl.row + 1, 0)))
+}
 
-    let insert_at = if r <= 1 { 2 } else { r + 1 };
-    tbl.rows.insert(insert_at, vec![String::new(); ncols]);
-    let (formatted, (s0, s1)) = format_table_block(&tbl.indent, &tbl.rows, &tbl.aligns, Some((insert_at, 0)));
-    Some(Edit {
-        start: tbl.start,
-        end: tbl.end,
-        insert: formatted,
-        sel: (tbl.start + s0, tbl.start + s1),
-    })
+impl TableBlock {
+    /// Writes the table back with the text of `cell` selected.
+    fn edit(&self, cell: (usize, usize)) -> Edit {
+        let (insert, at) = self.table.write(cell);
+        Edit { start: self.start, end: self.end, insert, sel: (self.start + at.start, self.start + at.end) }
+    }
 }
 
 // ---------- Auto-pair, Wrap-selection & Pair-backspace (P-MD-07) ----------

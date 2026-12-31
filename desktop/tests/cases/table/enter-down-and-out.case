@@ -1,0 +1,25 @@
+Enter goes down the column, starts a row under the last, and in an empty last row leaves the table (WR-233).
+note: Table.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:table-cell:2:1:0@0.3 key:Enter@0.5 key:Enter@0.7 type:n@0.9 key:Enter@1.2 key:Enter@1.5 type:after@1.8 key:s+cmd@2.5
+--- before
+Top line
+
+|A|B|C|
+|---|:-:|--:|
+|a1|b1|c1|
+|a2|b2|c2|
+
+End line
+--- after
+Top line
+
+| A   | B     | C    |
+| --- | :---: | ---: |
+| a1  | b1    | c1   |
+| a2  | b2    | c2   |
+| n   |       |      |
+
+after
+
+End line
