@@ -1,0 +1,15 @@
+A note whose lines are all indented saves its untouched lines byte for byte, spaces on blank lines included (SHEET-045).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,140@0.2 key:e@0.6 key:End@1.0 type:!@1.1 key:Enter+cmd@1.6
+--- before
+  First.
+  
+  Middle.
+  
+  Last.
+--- after
+  First.
+  
+  Middle.!
+  
+  Last.

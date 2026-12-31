@@ -1,0 +1,35 @@
+A save refused because the file changed says so in the notice pill, and the card keeps its keys and its text (SHEET-044, SHEET-047).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 type:Now_@1.0 write:Note.md@1.6 key:Enter+cmd@4.0
+expect: text:notice: 'The file changed while you were editing. Copy your text and open it again. Dismiss'
+expect: rect:sheet-btn-copy: present
+expect: rect:sheet-keys: present
+expect: text:sheet-editor: 'Now The middle one.'
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+--- outside Note.md
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+
+New.
+--- after
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+
+New.

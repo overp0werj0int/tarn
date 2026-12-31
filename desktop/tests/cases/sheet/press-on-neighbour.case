@@ -1,0 +1,19 @@
+A press on a faint block puts the caret in it (SHEET-008).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 tap:sheet-wysiwym-block:4@1.2 key:End@1.5 type:_More.@1.6 key:s+cmd@2.2
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+Last.
+--- after
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+Last. More.

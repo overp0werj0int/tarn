@@ -1,0 +1,14 @@
+The card's header holds the formatting mini-bar at its left, and neither the note's name nor the lines (SHEET-020, SHEET-052).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6
+expect: rect:sheet-title: None
+expect: rect:sheet-span: None
+expect: rect:sheet-toolbar: ~[307.0, 290.0, 331.0, 28.0] +-24
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last

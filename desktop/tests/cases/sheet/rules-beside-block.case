@@ -1,0 +1,27 @@
+A block between two rules opens with the text past them, and the rules are not read as front matter (SHEET-008).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,257@0.2 key:e@0.6 type:Now_@1.0 key:Up@1.5 key:Up@1.6 key:Home@1.7 type:My_@1.8 key:Enter+cmd@2.4
+--- before
+# Plan
+
+First.
+
+---
+
+The middle one.
+
+---
+
+Last.
+--- after
+# Plan
+
+My First.
+
+---
+
+Now The middle one.
+
+---
+
+Last.

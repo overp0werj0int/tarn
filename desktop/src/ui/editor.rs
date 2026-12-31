@@ -797,8 +797,8 @@ fn lock_button(v: V) -> El {
 }
 
 /// The formatting buttons, from bold to image, with those in force at `caret` lit. `prefix` keeps
-/// the edit sheet's keys apart from the page's under it.
-pub(super) fn format_buttons(v: V, prefix: &str, doc: &str, caret: usize) -> Vec<El> {
+/// the edit sheet's keys apart from the page's under it, and `mini` sizes them for a `mini_bar`.
+pub(super) fn format_buttons(v: V, prefix: &str, mini: bool, doc: &str, caret: usize) -> Vec<El> {
     use super::components::{IconButton, IconButtonSize, ToggleKind};
     use super::icons::{BOLD, BULLETS, CODE, HEADING, IMAGE, ITALIC, LINK, NUMBERS, QUOTE, STRIKE, TASK, WIKI};
     use crate::format::Fmt;
@@ -806,16 +806,18 @@ pub(super) fn format_buttons(v: V, prefix: &str, doc: &str, caret: usize) -> Vec
     let at = |key: &str| format!("{prefix}{key}");
     let tip = |name: &str, id: &str| v.s.keymap.tip(name, id);
     let active = crate::writer::active_formats(doc, caret.min(doc.len()));
+    let icon = |key: &str, glyph: &'static rune::Icon, help: String| {
+        let b = IconButton::new(p, at(key), glyph, help);
+        if mini { b.size(IconButtonSize::Sm).zone(super::tokens::Zone::Page).inner_radius() } else { b.size(IconButtonSize::Md) }
+    };
     let btn = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt| {
-        IconButton::new(p, &at(key), glyph, help)
-            .size(IconButtonSize::Md)
+        icon(key, glyph, help)
             .on_press(move |s: &mut App, tx| s.format(f, tx))
     };
     // A table's cell holds no block (WR-231).
     let in_cell = v.s.target_cell().is_some();
     let toggle = |key: &str, glyph: &'static rune::Icon, help: String, f: Fmt, on: bool| {
-        IconButton::new(p, &at(key), glyph, help)
-            .size(IconButtonSize::Md)
+        icon(key, glyph, help)
             .disabled(in_cell && f.makes_block())
             .toggle(ToggleKind::AccentSwitch(on))
             .on_press(move |s: &mut App, tx| s.format(f, tx))
@@ -836,8 +838,7 @@ pub(super) fn format_buttons(v: V, prefix: &str, doc: &str, caret: usize) -> Vec
         toggle("fmt-quote", &QUOTE, tip("Quote", "writer.blockquote"), Fmt::Quote, active.quote),
         toggle("fmt-code", &CODE, tip("Inline code", "writer.inline-code"), Fmt::Code, active.code),
         sep("sep-3"),
-        IconButton::new(p, &at("fmt-image"), &IMAGE, tip(crate::commands::INSERT_IMAGE, "app.insert-image"))
-            .size(IconButtonSize::Md)
+        icon("fmt-image", &IMAGE, tip(crate::commands::INSERT_IMAGE, "app.insert-image"))
             .on_press(|s: &mut App, tx| s.pick_image(tx)),
     ]
 }
@@ -909,7 +910,7 @@ fn toolbar(v: V) -> El {
             .keeps_text_selection()
             .children(band)
             .child(back)
-            .children(format_buttons(v, "", doc, caret))
+            .children(format_buttons(v, "", false, doc, caret))
             .child(super::components::toolbar_sep(p, "sep-4"))
             .child(lock_button(v)),
         v,

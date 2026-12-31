@@ -1,0 +1,20 @@
+Ctrl+A in the card's Markdown source selects the block it was opened on and not its neighbours (SHEET-051).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:e+cmd@0.9 key:a+cmd@1.2 type:New@1.5 key:Enter+cmd@2.1
+--- before
+# Plan
+
+Before.
+
+- one
+- two
+
+After.
+--- after
+# Plan
+
+Before.
+
+New
+
+After.

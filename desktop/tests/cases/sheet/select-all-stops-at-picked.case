@@ -1,0 +1,20 @@
+Ctrl+A twice in the card selects the block it was opened on and not its neighbours, so typing replaces only that (SHEET-051).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:a+cmd@1.0 key:a+cmd@1.2 key:a+cmd@1.4 type:New@1.7 key:Enter+cmd@2.3
+--- before
+# Plan
+
+Before.
+
+- one
+- two
+
+After.
+--- after
+# Plan
+
+Before.
+
+New
+
+After.

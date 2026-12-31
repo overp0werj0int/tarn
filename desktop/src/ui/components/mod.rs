@@ -72,7 +72,7 @@ pub use mini_bar::{
     TOOLBAR_H, TOOLBAR_RADIUS, mini_bar, mini_bar_at, mini_bar_w, mini_button, mini_button_at,
     selection_bar_pos, toolbar_bar, toolbar_bar_w, toolbar_row, toolbar_sep, toolbar_surface,
 };
-pub use mini_card::{MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard};
+pub use mini_card::{MINI_CARD_BAR_INSET, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard};
 pub use panel_card::{
     CARD_BORDER, active_bar, branch_bar, panel_card, panel_scroll, section_header,
 };

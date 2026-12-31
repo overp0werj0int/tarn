@@ -95,6 +95,13 @@ pub fn wysiwym(v: V) -> El {
     }
 
     let only_lines = v.view.and_then(|sp| sp.only_lines.as_ref());
+    // The sheet's neighbours stand back until the caret is in them (SHEET-026).
+    let sheet_focus = in_sheet.then(|| s.sheet()?.focus_lines()).flatten();
+    let stands_back = |bl: &Block| {
+        let apart = |r: &Range<usize>| bl.lines.end <= r.start || r.end <= bl.lines.start;
+        sheet_focus.as_ref().is_some_and(apart) && active_lines.as_ref().is_none_or(apart)
+    };
+    let (mut focus_top, mut focus_end) = (sheet_focus.is_none(), sheet_focus.is_none());
     let mut active_rendered = false;
     let mut shown_idx = 0usize;
     for (i, bl) in doc.blocks.iter().enumerate() {
@@ -105,6 +112,10 @@ pub fn wysiwym(v: V) -> El {
         }
         let gap = if !is_primary && shown_idx == 0 { 0.0 } else { gaps.get(i).copied().unwrap_or(0.0) };
         shown_idx += 1;
+        if !focus_top && sheet_focus.as_ref().is_some_and(|f| bl.lines.end > f.start) {
+            page_col = page_col.child(super::sheet::focus_top(gap));
+            focus_top = true;
+        }
 
         // If an empty/newly-split active block sits in the blank gap *before* this block, mount
         // it right here in source-line order so typing after Enter never jumps to the bottom.
@@ -116,6 +127,11 @@ pub fn wysiwym(v: V) -> El {
             page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al.clone(), None, None));
             active_rendered = true;
         }
+        if !focus_end && sheet_focus.as_ref().is_some_and(|f| bl.lines.start >= f.end) {
+            page_col = page_col.child(super::sheet::focus_end());
+            focus_end = true;
+        }
+        let back = stands_back(bl);
 
         if let Kind::List(ref l) = bl.kind {
             let line = bl.lines.start;
@@ -141,7 +157,7 @@ pub fn wysiwym(v: V) -> El {
                 el().key(v.key(&format!("wysiwym-row:{raw_row_key}")))
                     .w_full()
                     .pt(gap)
-                    .child(list_el)
+                    .child(if back { list_el.opacity(super::sheet::NEIGHBOUR) } else { list_el })
                     .on_layout_tx(move |s: &mut App, rect, tx| {
                         s.in_view(&sc_l, |s| {
                             s.row_laid_out(&raw_lay, [rect[0] + col_geom.gutter, rect[1], col_geom.width, rect[3]], tx)
@@ -195,6 +211,9 @@ pub fn wysiwym(v: V) -> El {
         if para_focus && active_lines.is_some() {
             block_el = block_el.opacity(0.32);
         }
+        if back {
+            block_el = block_el.opacity(super::sheet::NEIGHBOUR);
+        }
         if let crate::note_view::ViewScope::Mounted {
             id: crate::note_view::ViewId::Card(ref cid),
             ..
@@ -231,6 +250,12 @@ pub fn wysiwym(v: V) -> El {
     {
         let split_gap = page::r(look.b * 0.9);
         page_col = page_col.child(active_block_row(v, &cx, &look, col_geom.width, col_geom.gutter, split_gap, al, None, None));
+    }
+    if !focus_top {
+        page_col = page_col.child(super::sheet::focus_top(0.0));
+    }
+    if !focus_end {
+        page_col = page_col.child(super::sheet::focus_end());
     }
 
     wrap_wysiwym(v, &look, page_col)

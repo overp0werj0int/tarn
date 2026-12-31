@@ -365,7 +365,10 @@ through `ui/components/mini_card.rs` (`MiniCard`):
   so reading and typing keep chrome invisible), and **footer** (hover area).
 - Header and footer share one `hover_group_shared` group; hovering anywhere in either band (or the
   bar itself) reveals a single top-right `mini_bar` on `motion::hover_reveal()`. The bar stays pinned
-  visible when discard is armed or an error/conflict line is shown.
+  visible when discard is armed or a refused save's notice is shown.
+- The edit sheet's header holds one more `mini_bar`, at the left with the same `14 pt` inset: the
+  formatting buttons (`IconButtonSize::Sm`), always visible. A card's mini window has it under its
+  row of properties in Edit mode. Messages go to the toast and notice pills, never into the card.
 - All actions in the mini-bar are icon-only `mini_button`s (`24 × 24`, `12 pt` icons, plain action
   tooltips) — never text `Button`s and never a permanently visible standalone close `×`.
 - **`×` (Close / Cancel / Discard) is always the rightmost button** (`MiniCard::close` appends it

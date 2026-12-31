@@ -1,0 +1,34 @@
+The notice of a refused save goes when the card is closed (SHEET-047).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 type:Now_@1.0 write:Note.md@1.6 key:Enter+cmd@4.0 key:Escape@4.4 key:Escape@4.8
+expect: rect:sheet-card: None
+expect: rect:notice: None
+expect: rect:toast: None
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+--- outside Note.md
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+
+New.
+--- after
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+
+New.

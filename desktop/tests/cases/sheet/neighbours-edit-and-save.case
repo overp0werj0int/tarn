@@ -1,0 +1,19 @@
+The blocks before and after the one `e` opened edit in the same card, and one save writes all three with the untouched text byte for byte (SHEET-008, SHEET-045).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 type:Now_@1.0 key:Up@1.5 key:Home@1.6 type:My_@1.7 key:End+cmd@2.2 type:_item@2.4 key:Enter+cmd@3.0
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+--- after
+# Plan
+
+My First  words,	tabbed.
+
+Now The middle one.
+
+*   last item

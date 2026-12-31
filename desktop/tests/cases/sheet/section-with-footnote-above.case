@@ -1,0 +1,16 @@
+`E` on the last section opens all of it when the note's footnote is written above it (SHEET-009).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,262@0.2 key:E@0.6 key:e+cmd@1.0
+expect: text:sheet-editor: 'Text[^1].\n\n## Next\n\nMore.\n\nEnd.'
+--- before
+[^1]: A footnote.
+
+# Plan
+
+Text[^1].
+
+## Next
+
+More.
+
+End.

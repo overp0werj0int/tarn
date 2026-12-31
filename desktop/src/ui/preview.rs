@@ -1677,16 +1677,6 @@ pub fn preview(v: V) -> El {
     }
 }
 
-/// Top-level block `i` of `doc` drawn by the page's renderer in the dim tier, for the edit
-/// sheet's context (SHEET-022).
-pub fn context(v: V, doc: &Doc, i: usize) -> El {
-    let look = look(v);
-    let Some(bl) = doc.blocks.get(i) else { return el() };
-    let cx = Cx { v, look: &look, doc: Some(doc), find: None, selectable: false, page_chrome: false, link_line: false, diagrams: true, edits: false, tags: None, sidenotes_active: false, fm_in_rail: false, note_path: None };
-    let tone = Tone { color: look.c.dim, size: look.b, lead: look.lead, contained: false, quote_depth: 0 };
-    cx.block(bl, tone).w_full()
-}
-
 /// Renders `blocks` at `width` in Inter Variable (`look_ui_at`) for Board header notes and the
 /// Card Mini Window.
 pub fn render_blocks_ui(v: V, doc: &Doc, blocks: &[Block], width: f32) -> El {

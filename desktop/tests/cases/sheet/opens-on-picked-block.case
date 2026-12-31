@@ -1,0 +1,15 @@
+The card opens with the caret at the start of the block it was opened on, and the blocks beside it stand back (SHEET-013, SHEET-026).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6
+expect: focus: sheet-editor (no ring)
+expect: text:sheet-editor: 'The middle one.'
+expect: opacity:sheet-wysiwym-block:0: 0.55{any}
+expect: opacity:sheet-wysiwym-block:4: 0.55{any}
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+Last.

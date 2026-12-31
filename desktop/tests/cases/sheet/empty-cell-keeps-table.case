@@ -1,0 +1,23 @@
+A save with the caret in a table cell that was just emptied keeps the table (SHEET-045).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:End@0.9 type:!@1.0 key:Down@1.3 key:a+cmd@1.6 key:Backspace@1.8 key:Enter+cmd@2.4
+--- before
+# Plan
+
+First.
+
+Middle.
+
+| a | b |
+| - | - |
+| 1 | 2 |
+--- after
+# Plan
+
+First.
+
+Middle.!
+
+| a   |     |
+| --- | --- |
+| 1   | 2   |

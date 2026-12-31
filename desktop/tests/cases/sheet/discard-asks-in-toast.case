@@ -1,0 +1,14 @@
+Esc on a changed card asks in the toast pill, and the card keeps its keys (SHEET-038).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 type:Now_@1.0 key:Escape@1.6
+at: 3.4
+expect: text:toast: 'Press again to discard your edit'
+expect: rect:sheet-keys: present
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last

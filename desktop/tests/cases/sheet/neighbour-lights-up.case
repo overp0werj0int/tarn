@@ -1,0 +1,14 @@
+A block beside the picked one comes forward while the caret is in it, and the picked one keeps its weight (SHEET-026).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:Up@1.0
+expect: text:sheet-editor: 'First  words,\ttabbed.'
+expect: opacity:sheet-wysiwym-block:2: 1.0
+expect: opacity:sheet-wysiwym-block:4: 0.55{any}
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+Last.

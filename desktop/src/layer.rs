@@ -814,6 +814,9 @@ impl App {
             Layer::TagPicker(_) if self.layer_is(Kind::Sheet) => Vec::new(),
             _ => std::mem::take(&mut self.layers),
         };
+        if replaced.iter().any(|o| matches!(o.layer, Layer::Sheet(_))) {
+            self.sheet_settle_notice();
+        }
         if replaced.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }
@@ -1100,6 +1103,9 @@ impl App {
                 self.sys_font_query = rune::TextEdit::new("");
                 self.attachments.disarm_clean();
             }
+            if matches!(open.layer, Layer::Sheet(_)) {
+                self.sheet_settle_notice();
+            }
             if matches!(open.layer, Layer::Lock(_)) {
                 self.cancel_lock_job();
             }
@@ -1149,6 +1155,9 @@ impl App {
     /// than a stop in the drawer.
     pub(crate) fn field_opened(&mut self, field: Field) {
         if !self.layers.is_empty() && field.drawer() != self.drawer() {
+            if self.sheet().is_some() {
+                self.sheet_settle_notice();
+            }
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
             }
@@ -1227,6 +1236,9 @@ impl App {
             self.sys_font_picker = None;
             self.sys_font_query = rune::TextEdit::new("");
             self.attachments.disarm_clean();
+            if self.sheet().is_some() {
+                self.sheet_settle_notice();
+            }
             if self.layers.iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
                 self.cancel_lock_job();
             }
@@ -1285,6 +1297,9 @@ impl App {
         };
         let stale = |o: &Open| o.over.screen != now.screen || o.over.folder != now.folder || (o.layer.kind().light() && o.over != now) || gone(o);
         let Some(i) = self.layers.iter().position(stale) else { return false };
+        if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Sheet(_))) {
+            self.sheet_settle_notice();
+        }
         if self.layers[i..].iter().any(|o| matches!(o.layer, Layer::Lock(_))) {
             self.cancel_lock_job();
         }

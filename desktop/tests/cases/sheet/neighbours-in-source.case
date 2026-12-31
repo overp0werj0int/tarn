@@ -1,0 +1,12 @@
+The card's Markdown source holds the same three blocks, with the caret where it was (SHEET-051).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:e+cmd@1.0 type:Now_@1.4
+expect: text:sheet-editor: 'First  words,\ttabbed.\n\nNow The middle one.\n\n*   last'
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last

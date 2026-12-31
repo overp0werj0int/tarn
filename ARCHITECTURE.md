@@ -596,12 +596,16 @@ flowchart LR
 
 The edit sheet (`sheet.rs`, `e` and `E` in the reader, and on cards, branches and the
 Properties badge in the map) is the other way text changes outside Source mode. It holds the
-block's source lines in its own `TextEdit`, the draft. `App` reads and writes the draft like a
-note, by a path no file can have (`sheet::draft_path`, in the note's own folder so links and
-images resolve; `App::note_text`, `App::set_text` and `App::set_draft` know it). So the sheet's
+source lines of a block or section, and of the blocks just before and after it, in its own
+`TextEdit`, the draft. `Pick::focus` is the part it was opened for: `Sheet::focus` follows it
+through edits, `ui::wysiwym` draws the rest at `ui::sheet::NEIGHBOUR`, and `App::sheet_placed`
+gives the card its height and scroll from where that part was laid out. What the sheet has to say
+(a refused save, an armed discard) goes to the window's notice and toast. `App` reads and writes
+the draft like a note, by a path no file can have (`sheet::draft_path`, in the note's own folder
+so links and images resolve; `App::note_text`, `App::set_text` and `App::set_draft` know it). So the sheet's
 Edit view is the real one: `ui::wysiwym` in a mounted view of its own (`ViewId::Sheet`), and
 nothing reaches the vault before the sheet saves. Ctrl+E swaps it for the draft as Markdown
-source (`Sheet::source`, SHEET-051). Over both sits the page's formatting toolbar
+source (`Sheet::source`, SHEET-051). The header holds the page's formatting buttons as a mini-bar
 (`ui::editor::format_buttons`, SHEET-052), since `App::format` acts on whichever field has the
 edit. Both faces share Source's inline autocomplete engine
 (`writer::ac_trigger`, `writer::extract_urls`, `ui::editor::ac_popover_for` for

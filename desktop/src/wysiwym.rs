@@ -458,33 +458,33 @@ impl App {
         self.wysiwym_set_active_block(&rel, &text, lines, CaretPos::LocalByte(at.saturating_sub(start)));
     }
 
-    /// Ctrl+A with the block already selected: the whole text as one block, all of it selected.
-    pub(crate) fn wysiwym_select_text(&mut self) -> bool {
+    /// Ctrl+A with the block already selected: `lines` as one block, all of it selected.
+    pub(crate) fn wysiwym_select_text(&mut self, lines: Range<usize>) -> bool {
         let Some(rel) = self.active.clone() else { return false };
         let Some(ab) = self.wysiwym.active.as_ref() else { return false };
         let e = &ab.edit;
-        if (e.anchor.min(e.focus), e.anchor.max(e.focus)) != (0, e.text.len()) || self.wysiwym_holds_text() {
+        if (e.anchor.min(e.focus), e.anchor.max(e.focus)) != (0, e.text.len()) || self.wysiwym_holds(&lines) {
             return false;
         }
         self.wysiwym_commit_active();
         let text = self.active_text().to_string();
-        self.wysiwym_set_active_block(&rel, &text, 0..line_count_of_slice(&text), CaretPos::End);
+        self.wysiwym_set_active_block(&rel, &text, lines, CaretPos::End);
         if let Some(ab) = self.wysiwym.active.as_mut() {
             ab.edit.set_selection(0, ab.edit.text.len());
         }
         true
     }
 
-    /// Whether the active block is the whole of a text of several blocks.
-    fn wysiwym_holds_text(&self) -> bool {
-        self.wysiwym.active.as_ref().is_some_and(|ab| ab.edit.text == ab.synced_text)
-            && editable_ranges(&self.doc().blocks).len() > 1
+    /// Whether the active block is the whole of `lines`, and they are several blocks.
+    fn wysiwym_holds(&self, lines: &Range<usize>) -> bool {
+        self.wysiwym.active.as_ref().is_some_and(|ab| ab.cell.is_none() && ab.lines == *lines)
+            && editable_ranges(&self.doc().blocks).iter().filter(|r| r.start < lines.end && lines.start < r.end).count() > 1
     }
 
     /// Once nothing is selected, a block that `wysiwym_select_text` made gives way to the one
     /// under the caret.
-    pub(crate) fn wysiwym_settle(&mut self) {
-        let caret = self.wysiwym_caret_global().filter(|(a, f)| a == f && self.wysiwym_holds_text());
+    pub(crate) fn wysiwym_settle(&mut self, lines: &Range<usize>) {
+        let caret = self.wysiwym_caret_global().filter(|(a, f)| a == f && self.wysiwym_holds(lines));
         if let Some((_, at)) = caret {
             self.wysiwym_commit_active();
             self.wysiwym_place(at);

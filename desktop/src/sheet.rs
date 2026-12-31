@@ -6,6 +6,7 @@
 //! it does a note, so Tarn's Edit view (`ViewId::Sheet`) runs on it unchanged and no file is
 //! touched until the sheet saves. Ctrl+E shows the same draft as Markdown source.
 
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -13,7 +14,7 @@ use rune::{TextEdit, Tx};
 
 use crate::app::{App, Mode};
 use crate::layer::Layer;
-use crate::blocks::Doc;
+use crate::blocks::{Doc, Kind};
 use crate::note_view::{NoteViewSpec, ViewId, ViewSlot};
 
 /// The editor's element key.
@@ -22,6 +23,9 @@ pub const EDITOR: &str = "sheet-editor";
 pub const DISCARD: f64 = 2.0;
 pub const CHANGED: &str = "The file changed while you were editing. Copy your text and open it again.";
 pub const GONE: &str = "The note was deleted or moved. Copy your text.";
+const DISCARD_ASK: &str = "Press again to discard your edit";
+/// The Edit view's mark over the blocks the sheet was opened for.
+pub const FOCUS_TOP: &str = "sheet-focus-top";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Scope {
@@ -29,58 +33,68 @@ pub enum Scope {
     Section,
 }
 
-/// What a sheet edits: source lines, and the blocks shown faint on either side, by index.
+/// What a sheet edits: source lines, and those of them it was opened for. The rest are the
+/// blocks on either side, which edit too but stand back (SHEET-008).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pick {
     pub lines: Range<usize>,
-    pub before: Option<usize>,
-    pub after: Option<usize>,
+    pub focus: Range<usize>,
+}
+
+impl Pick {
+    /// `lines` with nothing on either side.
+    fn alone(lines: Range<usize>) -> Self {
+        Pick { focus: lines.clone(), lines }
+    }
+
+    /// `focus` with the block before it and the block after it. A rule has no text to edit, so
+    /// the block past it comes too; that also keeps a draft from starting with a `---` that would
+    /// read as front matter. With no block before, the draft starts where the note does.
+    fn with_neighbours(doc: &Doc, focus: Range<usize>) -> Self {
+        let text = |b: &&crate::blocks::Block| !matches!(b.kind, Kind::Rule);
+        let above = doc.blocks.iter().filter(|b| b.lines.end <= focus.start);
+        let below = doc.blocks.iter().filter(|b| b.lines.start >= focus.end);
+        // By line, as the footnotes block comes last wherever its lines are.
+        let start = above.filter(text).max_by_key(|b| b.lines.end).map_or(0, |b| b.lines.start);
+        let end = below
+            .clone()
+            .filter(text)
+            .min_by_key(|b| b.lines.start)
+            .or_else(|| below.max_by_key(|b| b.lines.end))
+            .map_or(focus.end, |b| b.lines.end);
+        Pick { lines: start..end, focus }
+    }
 }
 
 /// The range for blocks `first..=last` (SHEET-007 to SHEET-011). When a text selection spans
-/// multiple blocks, `Scope::Block` edits every block from `first` through `last` (with the
-/// neighbours outside that span as context), and `Scope::Section` covers from `first`'s section
-/// through the end of `last`'s section.
+/// multiple blocks, `Scope::Block` covers every block from `first` through `last`, and
+/// `Scope::Section` from `first`'s section through the end of `last`'s section.
 pub fn pick_range(doc: &Doc, first: usize, last: usize, scope: Scope) -> Option<Pick> {
     let (first, last) = (first.min(last), first.max(last));
     let a = doc.blocks.get(first)?;
     let z = doc.blocks.get(last)?;
     if scope == Scope::Block {
-        return Some(Pick {
-            lines: a.lines.start..z.lines.end,
-            before: first.checked_sub(1),
-            after: (last + 1 < doc.blocks.len()).then_some(last + 1),
-        });
+        return Some(Pick::with_neighbours(doc, a.lines.start..z.lines.end));
     }
-    let section_of = |i: usize| -> Option<Pick> {
+    let section_of = |i: usize| -> Option<Range<usize>> {
         let b = doc.blocks.get(i)?;
-        let end_all = doc.blocks.last().map_or(0, |b| b.lines.end);
+        // Not the last block's: footnotes are drawn last wherever their lines are.
+        let end_all = doc.blocks.iter().map(|b| b.lines.end).max().unwrap_or(0);
         let hs = &doc.headings;
         // The nearest heading at or above the block's first line.
         let Some(h) = hs.iter().rposition(|h| h.line <= b.lines.start) else {
             // Before the first heading, or no headings at all (SHEET-010).
-            return Some(match hs.first() {
-                Some(head) => Pick { lines: 0..head.line, before: None, after: Some(head.index) },
-                None => Pick { lines: 0..end_all, before: None, after: None },
-            });
+            return Some(0..hs.first().map_or(end_all, |head| head.line));
         };
         let level = hs[h].level;
         let next = hs[h + 1..].iter().find(|n| n.level <= level);
-        Some(Pick {
-            lines: hs[h].line..next.map_or(end_all, |n| n.line),
-            before: h.checked_sub(1).map(|p| hs[p].index),
-            after: next.map(|n| n.index),
-        })
+        Some(hs[h].line..next.map_or(end_all, |n| n.line))
     };
-    let mut p = section_of(first)?;
+    let mut lines = section_of(first)?;
     if last > first {
-        let tail = section_of(last)?;
-        if tail.lines.end > p.lines.end {
-            p.lines.end = tail.lines.end;
-            p.after = tail.after;
-        }
+        lines.end = lines.end.max(section_of(last)?.end);
     }
-    Some(p)
+    Some(Pick::with_neighbours(doc, lines))
 }
 
 /// The bytes of `text` that lines `lines` occupy, without the newline after the last.
@@ -106,15 +120,50 @@ pub struct CardView {
     pub new_in_column: Option<crate::map::NodeId>,
 }
 
+/// Where the blocks a sheet was opened for are in its draft, as `text` had them.
+struct Focus {
+    text: String,
+    at: Range<usize>,
+}
+
+impl Focus {
+    /// Moves along with the edit that made the draft `now`: what is typed at either end of the
+    /// blocks is part of them.
+    fn follow(&mut self, now: &str) {
+        if self.text == now {
+            return;
+        }
+        let (a, old, new) = crate::wysiwym::utf8_diff(&self.text, now);
+        let moved = |at: usize| at + new - old;
+        let start = if self.at.start <= a { self.at.start } else if self.at.start >= old { moved(self.at.start) } else { a };
+        let end = if self.at.end < a { self.at.end } else if self.at.end >= old { moved(self.at.end) } else { new };
+        self.at = start..end.max(start);
+        self.text = now.to_string();
+    }
+}
+
+/// Where the blocks a sheet was opened for are drawn, from `top` to `end`, in a text that is
+/// `all` tall from `start`, so the card is as tall as they need and opens on them (SHEET-019).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Place {
+    pub start: f32,
+    pub top: f32,
+    pub end: f32,
+    pub all: f32,
+}
+
 /// An open sheet.
 pub struct Sheet {
     /// The note it edits.
     pub rel: String,
     pub scope: Scope,
     pub pick: Pick,
-    /// The note's blocks when the sheet opened, which the context boxes draw from, so a change
-    /// underneath does not swap the neighbours shown (SHEET-008).
-    pub doc: Rc<Doc>,
+    /// The part of the draft the sheet was opened for, when blocks around it are in it too.
+    focus: Option<RefCell<Focus>>,
+    pub place: Cell<Place>,
+    /// When it opened. Until the reader does something after that, the scroll area holds the
+    /// place it opened at (`App::sheet_placed`); a scroll by hand clears it.
+    pub opened: Rc<Cell<Option<f64>>>,
     /// The note's text when the sheet opened; a save checks it is still the same (SHEET-044).
     pub base: String,
     /// What the editor opened with, so Esc knows whether anything changed (SHEET-037).
@@ -128,14 +177,12 @@ pub struct Sheet {
     pub indent: String,
     /// Counts the draft's changes, for the caches keyed by a note's text.
     ver: u64,
-    /// Why the last save was refused, shown in place of the key row (SHEET-047).
-    pub problem: Option<&'static str>,
     /// When Esc armed a discard, paired with the text snapshot at arm time (SHEET-038).
     pub armed: Option<(f64, String)>,
     /// Present when opened from a Board task card: supports Preview <-> Edit toggle in the header.
     pub card: Option<CardView>,
     /// Live scroll state of `sheet-scroll` / `card-sheet-preview` for smooth keyboard paging.
-    pub scroll: Rc<std::cell::Cell<crate::reader::HelpScroll>>,
+    pub scroll: Rc<Cell<crate::reader::HelpScroll>>,
     /// Where the card mini window's column pill is drawn, which its Move to picker hangs under.
     pub pill: rune::Live<[f32; 4]>,
     /// Mounted view scope active when this sheet opened (`Primary` for the main window).
@@ -161,22 +208,23 @@ fn shared_indent(text: &str) -> &str {
 }
 
 impl Sheet {
-    fn new(rel: String, scope: Scope, pick: Pick, doc: Rc<Doc>, base: String, text: &str, view_scope: crate::note_view::ViewScope) -> Self {
+    fn new(rel: String, scope: Scope, pick: Pick, base: String, text: &str, view_scope: crate::note_view::ViewScope) -> Self {
         let mut sh = Sheet {
             rel,
             scope,
             pick,
-            doc,
+            focus: None,
+            place: Cell::default(),
+            opened: Rc::default(),
             base,
             orig: String::new(),
             edit: TextEdit::new(""),
             source: false,
             indent: String::new(),
             ver: 0,
-            problem: None,
             armed: None,
             card: None,
-            scroll: Rc::new(std::cell::Cell::new(crate::reader::HelpScroll::default())),
+            scroll: Rc::new(Cell::new(crate::reader::HelpScroll::default())),
             pill: rune::Live::new([0.0; 4]),
             view_scope,
         };
@@ -186,14 +234,58 @@ impl Sheet {
 
     /// Takes `text`, source lines of the note, as the draft it opens with.
     fn load(&mut self, text: &str) {
-        let indent = shared_indent(text);
+        // Only an item on its own can read as code for its indent.
+        let indent = if self.pick.lines == self.pick.focus { shared_indent(text) } else { "" };
         self.orig = text.split('\n').map(|ln| ln.strip_prefix(indent).unwrap_or(ln)).collect::<Vec<_>>().join("\n");
         self.indent = indent.to_string();
         self.edit = TextEdit::new(self.orig.clone());
         self.ver += 1;
         self.source = false;
-        self.problem = None;
         self.armed = None;
+        let Pick { lines, focus } = &self.pick;
+        self.focus = (lines != focus).then(|| {
+            let at = line_bytes(&self.orig, &(focus.start - lines.start..focus.end - lines.start));
+            RefCell::new(Focus { text: self.orig.clone(), at })
+        });
+    }
+
+    /// The bytes of the draft the sheet was opened for, wherever edits have moved them; None when
+    /// that is all of it.
+    pub fn focus(&self) -> Option<Range<usize>> {
+        let mut focus = self.focus.as_ref()?.borrow_mut();
+        focus.follow(&self.edit.text);
+        Some(focus.at.clone())
+    }
+
+    /// `focus` as lines of the draft.
+    pub fn focus_lines(&self) -> Option<Range<usize>> {
+        let at = self.focus()?;
+        let line = |b: usize| crate::md::line_col(&self.edit.text, b).0;
+        Some(line(at.start)..line(at.end) + 1)
+    }
+
+    /// The bytes Ctrl+A stops at with the caret at byte `at`: the blocks the sheet was opened for,
+    /// or the neighbour the caret is in, so typing over them never takes a block along that the
+    /// reader did not mean.
+    fn part(&self, at: usize) -> Range<usize> {
+        let text = self.edit.text.as_str();
+        match self.focus() {
+            Some(f) if at < f.start => 0..text[..f.start].trim_end_matches('\n').len(),
+            Some(f) if at > f.end => text.len() - text[f.end..].trim_start_matches('\n').len()..text.len(),
+            Some(f) => f,
+            None => 0..text.len(),
+        }
+    }
+
+    /// What Copy takes when a save is refused: the blocks the sheet was opened for, or the whole
+    /// draft once a block beside them has changed too.
+    fn copy_text(&self) -> &str {
+        let text = self.edit.text.as_str();
+        let Some(at) = self.focus() else { return text };
+        let lines = self.pick.focus.start - self.pick.lines.start..self.pick.focus.end - self.pick.lines.start;
+        let was = line_bytes(&self.orig, &lines);
+        let same = text[..at.start] == self.orig[..was.start] && text[at.end..] == self.orig[was.end..];
+        if same { &text[at] } else { text }
     }
 
     /// The draft as source lines of the note. The Edit view leaves blank lines after a block it
@@ -318,9 +410,9 @@ impl App {
                 .iter()
                 .position(|b| b.lines.start == lines.start)
                 .and_then(|i| pick_range(&doc, i, i, scope))
-                .unwrap_or(Pick { lines, before: None, after: None })
+                .unwrap_or_else(|| Pick::alone(lines))
         } else {
-            Pick { lines, before: None, after: None }
+            Pick::alone(lines)
         };
         self.show_sheet(pick, scope, tx);
     }
@@ -337,11 +429,10 @@ impl App {
             return;
         }
         let Some(rel) = self.active.clone() else { return };
-        let doc = self.doc();
         let base = self.active_text().to_string();
-        let pick = Pick { lines, before: None, after: None };
+        let pick = Pick::alone(lines);
         let text = base[line_bytes(&base, &pick.lines)].to_string();
-        let mut sh = Sheet::new(rel, Scope::Block, pick, doc, base, &text, self.current_view_scope());
+        let mut sh = Sheet::new(rel, Scope::Block, pick, base, &text, self.current_view_scope());
         sh.card = Some(CardView { node, editing, return_to_preview: false, new_in_column: None });
         self.reader.pending = None;
         self.ac_reset();
@@ -382,11 +473,10 @@ impl App {
             return;
         }
         const SEED: &str = "- [ ] ";
-        let doc = self.doc();
         let base = self.active_text().to_string();
         let at = t.nodes[hi].own.end;
-        let pick = Pick { lines: at..at, before: None, after: None };
-        let mut sh = Sheet::new(rel, Scope::Block, pick, doc, base, SEED, self.current_view_scope());
+        let pick = Pick::alone(at..at);
+        let mut sh = Sheet::new(rel, Scope::Block, pick, base, SEED, self.current_view_scope());
         sh.card = Some(CardView { node: col_heading, editing: true, return_to_preview: false, new_in_column: Some(col_heading) });
         self.reader.pending = None;
         self.ac_reset();
@@ -415,10 +505,8 @@ impl App {
         let lines = t.nodes[i].span.clone();
         let base = self.active_text().to_string();
         let text = base[line_bytes(&base, &lines)].to_string();
-        let doc = self.doc();
         if let Some(sh) = self.sheet_mut() {
-            sh.pick.lines = lines;
-            sh.doc = doc;
+            sh.pick = Pick::alone(lines);
             sh.base = base;
             sh.load(&text);
             sh.scroll.set(crate::reader::HelpScroll::default());
@@ -438,18 +526,16 @@ impl App {
         let Some(id) = self.sheet().and_then(|sh| sh.card).filter(|c| !c.editing).map(|c| c.node) else { return };
         let Some(id) = crate::map::follow(old, t, s, id) else { return };
         let text = self.active_text().to_string();
-        let doc = self.doc();
         let Some(sh) = self.sheet_mut() else { return };
         if let Some(c) = sh.card.as_mut() {
             c.node = id;
         }
         if let Some(i) = t.find(id) {
-            sh.pick.lines = t.nodes[i].span.clone();
+            sh.pick = Pick::alone(t.nodes[i].span.clone());
             let lines = line_bytes(&text, &sh.pick.lines);
             sh.load(&text[lines]);
         }
         sh.base = text;
-        sh.doc = doc;
     }
 
     /// The task card or task node a card mini window in Preview shows: what its column pill,
@@ -499,11 +585,12 @@ impl App {
 
     fn show_sheet(&mut self, pick: Pick, scope: Scope, tx: &mut Tx) {
         let Some(rel) = self.active.clone() else { return };
-        let doc = self.doc();
         let base = self.active_text().to_string();
         let text = base[line_bytes(&base, &pick.lines)].to_string();
-        let sh = Sheet::new(rel, scope, pick, doc, base, &text, self.current_view_scope());
-        let at = crate::writer::text_start(&sh.orig);
+        let sh = Sheet::new(rel, scope, pick, base, &text, self.current_view_scope());
+        sh.opened.set(Some(self.now.get()));
+        let start = sh.focus().map_or(0, |at| at.start);
+        let at = start + crate::writer::text_start(&sh.orig[start..]);
         self.reader.pending = None;
         self.ac_reset();
         self.open_layer(Layer::Sheet(Box::new(sh)), tx);
@@ -543,14 +630,15 @@ impl App {
             || (self.active_view == crate::note_view::ViewId::Primary && !self.tabs.contains(&rel));
         let now = self.note_text(&rel).map(str::to_string);
         let Some(sh) = self.sheet_mut() else { return };
-        if gone {
-            sh.problem = Some(GONE);
+        let changed = now.as_deref() != Some(sh.base.as_str());
+        if gone || changed {
+            self.notice = Some(if gone { GONE } else { CHANGED }.into());
+            self.notice_open = None;
             return;
         }
-        if now.as_deref() != Some(sh.base.as_str()) {
-            sh.problem = Some(CHANGED);
-            return;
-        }
+        self.sheet_settle_notice();
+        self.sheet_drop_empty(tx);
+        let Some(sh) = self.sheet_mut() else { return };
         let (lines, r) = (sh.pick.lines.clone(), line_bytes(&sh.base, &sh.pick.lines));
         let unchanged = sh.edit.text == sh.orig;
         let with = sh.source_text();
@@ -558,7 +646,6 @@ impl App {
             if card.new_in_column.is_none() && unchanged {
                 if card.return_to_preview {
                     sh.card = Some(CardView { editing: false, ..card });
-                    sh.problem = None;
                     sh.armed = None;
                     tx.focus("card-sheet-focus", false);
                 } else {
@@ -648,10 +735,8 @@ impl App {
                 if card.return_to_preview {
                     let next_lines = new_tree.nodes[ni].span.clone();
                     let next_text = new_text[line_bytes(&new_text, &next_lines)].to_string();
-                    let doc = self.doc();
                     if let Some(sh) = self.sheet_mut() {
-                        sh.pick.lines = next_lines;
-                        sh.doc = doc;
+                        sh.pick = Pick::alone(next_lines);
                         sh.base = new_text;
                         sh.load(&next_text);
                         sh.card = Some(CardView { node: next_id, editing: false, return_to_preview: false, new_in_column: None });
@@ -755,8 +840,8 @@ impl App {
                 if card.return_to_preview {
                     sh.edit = TextEdit::new(sh.orig.clone());
                     sh.armed = None;
-                    sh.problem = None;
                     sh.card = Some(CardView { node: card.node, editing: false, return_to_preview: false, new_in_column: None });
+                    self.sheet_settle_notice();
                     tx.focus("card-sheet-focus", false);
                 } else {
                     self.close_layer(tx);
@@ -765,8 +850,7 @@ impl App {
                     }
                 }
             } else {
-                sh.armed = Some((now, sh.edit.text.clone()));
-                tx.wake_after(std::time::Duration::from_secs_f64(DISCARD + 0.05));
+                self.sheet_arm(tx);
             }
             return;
         }
@@ -777,14 +861,68 @@ impl App {
                 tx.blur();
             }
         } else {
-            sh.armed = Some((now, sh.edit.text.clone()));
-            tx.wake_after(std::time::Duration::from_secs_f64(DISCARD + 0.05));
+            self.sheet_arm(tx);
         }
     }
 
-    /// Copies the sheet's current text to the clipboard (used from the conflict/deleted error row).
+    /// The first Esc on a changed sheet: the next one discards, and the toast says so for as long
+    /// as it would (SHEET-038).
+    fn sheet_arm(&mut self, tx: &mut Tx) {
+        let now = self.now.get();
+        let Some(sh) = self.sheet_mut() else { return };
+        sh.armed = Some((now, sh.edit.text.clone()));
+        self.toast(DISCARD_ASK, tx);
+        if let Some((_, at)) = self.reader.toast.as_mut() {
+            *at += DISCARD - crate::reader::TOAST;
+        }
+        tx.wake_after(std::time::Duration::from_secs_f64(DISCARD + 0.05));
+    }
+
+    /// The last save was refused, and the notice still says why (SHEET-047).
+    pub(crate) fn sheet_refused(&self) -> bool {
+        self.notice.as_deref().is_some_and(|n| n == CHANGED || n == GONE)
+    }
+
+    /// Takes down what the pills say of a sheet that saved, closed or gave way to another.
+    pub(crate) fn sheet_settle_notice(&mut self) {
+        if self.sheet_refused() {
+            self.dismiss_notice();
+        }
+        self.reader.toast.take_if(|(msg, _)| msg == DISCARD_ASK);
+    }
+
+    /// A block the Edit view opened with Enter and nothing was typed in is not the note's.
+    fn sheet_drop_empty(&mut self, tx: &mut Tx) {
+        if self.sheet().is_some_and(|sh| !sh.source && sh.edit.text != sh.orig)
+            && self.target_cell().is_none()
+            && self.sheet_field_ref().is_some_and(|e| e.text.is_empty())
+        {
+            self.in_sheet(|s| s.wysiwym_backspace_at_start(tx));
+        }
+    }
+
+    /// The sheet's blocks were laid out. The card takes its height from them, and until the
+    /// reader moves, the scroll area keeps the picked one where it opened.
+    pub(crate) fn sheet_placed(&mut self, set: impl FnOnce(&mut Place), tx: &mut Tx) {
+        let peek = self.sheet_peek();
+        let Some(sh) = self.sheet() else { return };
+        let mut place = sh.place.get();
+        set(&mut place);
+        if place == sh.place.replace(place) {
+            tx.live_only();
+        } else if sh.opened.get().is_some_and(|at| self.last_activity.get() <= at) {
+            tx.scroll_key_to(FOCUS_TOP, peek);
+        }
+    }
+
+    /// How much of a neighbour shows beside the picked blocks: about three lines (SHEET-023).
+    pub(crate) fn sheet_peek(&self) -> f32 {
+        crate::page::r(self.settings().size as f32 * 1.6 * 3.0)
+    }
+
+    /// Copies the sheet's text to the clipboard, when a save was refused.
     pub fn sheet_copy(&mut self, tx: &mut Tx) {
-        let Some(txt) = self.sheet().map(|sh| sh.edit.text.clone()) else { return };
+        let Some(txt) = self.sheet().map(|sh| sh.copy_text().to_string()) else { return };
         tx.copy(txt);
         self.toast("Copied", tx);
     }
@@ -864,9 +1002,32 @@ impl App {
         tx.focus(EDITOR, false);
     }
 
-    /// Ctrl+A in the Edit view: Rune selects the block, and the second press the whole draft.
+    /// `Sheet::part` at the caret of the Edit view, as lines.
+    fn sheet_part_lines(&mut self) -> Option<Range<usize>> {
+        let (_, at) = self.in_sheet(|s| s.wysiwym_caret_global()).flatten()?;
+        let sh = self.sheet()?;
+        let part = sh.part(at);
+        let line = |b: usize| crate::md::line_col(&sh.edit.text, b).0;
+        Some(line(part.start)..line(part.end) + 1)
+    }
+
+    /// Once nothing is selected, the blocks a second Ctrl+A made one are apart again.
+    pub(crate) fn sheet_settle_selection(&mut self) {
+        if let Some(lines) = self.sheet_part_lines() {
+            self.in_sheet(|s| s.wysiwym_settle(&lines));
+        }
+    }
+
+    /// Ctrl+A: in the Edit view Rune selects the block, and the second press all of the part it is
+    /// in; in the source the part at once (SHEET-051).
     pub(crate) fn sheet_select_all(&mut self, tx: &mut Tx) -> bool {
-        let all = self.in_sheet(|s| s.wysiwym_select_text()).unwrap_or(false);
+        if let Some(sh) = self.sheet_mut().filter(|sh| sh.source) {
+            let part = sh.part(sh.edit.focus);
+            sh.edit.set_selection(part.start, part.end);
+            return true;
+        }
+        let Some(lines) = self.sheet_part_lines() else { return false };
+        let all = self.in_sheet(|s| s.wysiwym_select_text(lines)).unwrap_or(false);
         if all {
             self.ac_reset();
             tx.focus(EDITOR, false);

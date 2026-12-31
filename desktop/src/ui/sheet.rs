@@ -1,27 +1,32 @@
 //! The edit sheet (`behavior/edit-sheet.md`, SHEET-015 to SHEET-031) and Board card mini window:
 //! one shared modal layer (`Layer::Sheet`) built with `components::MiniCard`.
 //!
-//! - Standard Edit Sheet (`sh.card.is_none()`): opens directly in editing mode with optional faint
-//!   neighbour context blocks and a hover-revealed top-right icon mini-bar (header & footer hover).
+//! - Standard Edit Sheet (`sh.card.is_none()`): opens directly in editing mode on one block, with
+//!   the blocks before and after it faint until the caret is in them, and a hover-revealed
+//!   top-right icon mini-bar (header & footer hover).
 //! - Board Card Mini Window (`sh.card.is_some()`): opens on a card click / `Enter` in Preview mode
 //!   showing the rendered content under the task node (`ui::preview::render_blocks`), or directly in
 //!   Edit mode via `e`/`F2`, sharing the exact same `MiniCard` chrome, editor, and save pipeline.
 //!
-//! Both edit in Tarn's Edit view (`super::wysiwym`) and show Markdown source on Ctrl+E (SHEET-051).
+//! Both edit in Tarn's Edit view (`super::wysiwym`) and show Markdown source on Ctrl+E (SHEET-051),
+//! with the formatting mini-bar at the header's left (SHEET-052).
 
-use rune::{El, Key, KeyEvent, ScrollFade, ScrollSpec, TextHighlight, Tx, col, el, icon, row, text, text_input};
+use std::ops::Range;
+
+use rune::text::Span;
+use rune::{Color, El, Key, KeyEvent, ScrollFade, ScrollSpec, TextHighlight, Tx, col, el, icon, row, text, text_input};
 
 use super::V;
 use super::components::{
-    Button, Control, MAX_SUBTASK_DOTS, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard,
-    ProgressRailSize, TagBadge, branch_bar, dots, error_line, key_hint, mini_button, progress_summary, status_toggle,
+    Button, Control, MAX_SUBTASK_DOTS, MINI_BAR_GAP, MINI_BAR_PX, MINI_CARD_BAR_INSET, MINI_CARD_FOOTER_H,
+    MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, ProgressRailSize, TagBadge, branch_bar, dots, key_hint, mini_bar, mini_button, progress_summary, status_toggle,
     subtask_progress, task_progress_color,
 };
 use super::icons;
 use super::layer::Card;
 use super::map as ui_map;
 use super::preview::{Cx, look_ui_at};
-use super::styles::{self, sans};
+use super::styles;
 use super::tokens::{size, space};
 use crate::app::App;
 use crate::blocks::Task;
@@ -31,13 +36,16 @@ use crate::layer::MenuOf;
 use crate::map_app::{self, Tier};
 use crate::page::r;
 use crate::roles::Roles;
-use crate::sheet::{CardView, EDITOR, Scope, Sheet};
+use crate::sheet::{CardView, EDITOR, FOCUS_TOP, Scope, Sheet};
 use crate::theme;
 
 const PAD_X: f32 = MINI_CARD_PAD;
 const HEADER_H: f32 = MINI_CARD_HEADER_H;
-const BODY_PY: f32 = space::PX_20;
-const BODY_GAP: f32 = space::GAP_SECTION;
+const BODY_PY: f32 = space::PX_4;
+/// How faint the blocks beside the one the sheet was opened for are (SHEET-026).
+pub(super) const NEIGHBOUR: f32 = 0.55;
+/// The room over and under the text inside the scroll area.
+const TEXT_PY: f32 = space::PX_12;
 const FOOTER_H: f32 = MINI_CARD_FOOTER_H;
 const FADE: f32 = space::SCROLL_FADE_DIALOG;
 /// Matches the 20 pt height of the footer's `kbd` key caps.
@@ -54,14 +62,14 @@ pub(super) fn sheet(v: V, sh: &Sheet) -> Card {
 /// The editor of the edit sheet and the card window, in its scroll area: Tarn's Edit view on the
 /// draft, or the draft's Markdown source (SHEET-051).
 fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
-    let bar = v.s.settings().toolbar.then(|| format_bar(v));
-    let limit = if bar.is_some() { (limit - super::components::TOOLBAR_H).max(90.0) } else { limit };
+    let limit = limit.min(focus_height(v, sh)).max(90.0);
     let input = if sh.source {
         source_field(v, sh, measure, gutter)
     } else {
         super::wysiwym::wysiwym(v.with_view(&sh.edit_view([measure, limit]))).w(measure).max_w_full()
     };
     let scroll_state = sh.scroll.clone();
+    let opened = sh.opened.clone();
     let mut area = col()
         .key("sheet-scroll")
         // A table's handles stand half outside the text (WR-232), and the scroll area clips.
@@ -74,6 +82,9 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
         .scroll_margin(FADE)
         .on_scroll_offset(move |at| {
             let (by_hand, _, t) = rune::scroll_watch_state();
+            if by_hand {
+                opened.set(None);
+            }
             let mut st = scroll_state.get();
             st.on_offset([at.offset[1], at.max[1], at.viewport[1], at.viewport[0]], by_hand, t);
             scroll_state.set(st);
@@ -81,29 +92,73 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
     if !sh.source {
         area = area.on_press(|s: &mut App, tx: &mut Tx| s.sheet_press_below(tx));
     }
-    let area = area.child(el().key("sheet-pad").w_full().py(space::PX_12).child(input));
-    match bar {
-        Some(bar) => col().key("sheet-writer").w_full().child(bar).child(area),
-        None => area,
+    let mut pad = el().key("sheet-pad").w_full().py(TEXT_PY).child(input);
+    if sh.focus().is_some() {
+        pad = pad.on_layout_tx(|s: &mut App, [_, y, _, h], tx| {
+            s.sheet_placed(|p| (p.start, p.all) = (y, h), tx);
+        });
     }
+    area.child(pad)
 }
 
-/// The page's formatting toolbar over the sheet's text, in both of its views (SHEET-052). It
-/// stays put while the text scrolls, and scrolls sideways in a card too narrow for it.
-fn format_bar(v: V) -> El {
+/// The tallest the scroll area gets: room for the blocks the sheet was opened for and about three
+/// lines of the ones beside them, which scroll (SHEET-019, SHEET-023).
+fn focus_height(v: V, sh: &Sheet) -> f32 {
+    let p = sh.place.get();
+    if sh.source || sh.focus().is_none() || p.all <= 0.0 || p.end <= p.top {
+        return f32::INFINITY;
+    }
+    let peek = v.s.sheet_peek();
+    // One that would lose only a line shows whole.
+    let room = |h: f32| if h <= 1.4 * peek { h } else { peek };
+    r(room(p.top - p.start) + (p.end - p.top) + room(p.start + p.all - p.end))
+}
+
+/// Marks where the blocks the sheet was opened for start in its Edit view, `gap` above their text.
+pub(super) fn focus_top(gap: f32) -> El {
+    el().w_full().h(0.0).child(
+        el().key(FOCUS_TOP)
+            .pin(Some(0.0), Some(gap), Some(0.0), None)
+            .h(0.0)
+            .inert()
+            .on_layout_tx(|s: &mut App, [_, y, ..], tx| s.sheet_placed(|p| p.top = y, tx)),
+    )
+}
+
+/// Marks where they end.
+pub(super) fn focus_end() -> El {
+    el().key("sheet-focus-end")
+        .w_full()
+        .h(0.0)
+        .inert()
+        .on_layout_tx(|s: &mut App, [_, y, ..], tx| s.sheet_placed(|p| p.end = y, tx))
+}
+
+/// The page's formatting toolbar as a mini-bar at the left of the header, for both of the sheet's
+/// views (SHEET-052). Its buttons scroll sideways in a card too narrow for them.
+fn format_bar(v: V) -> Option<El> {
+    if !v.s.settings().toolbar {
+        return None;
+    }
     let (doc, caret) = v.s.sheet_field_ref().map_or(("", 0), |e| (e.text.as_str(), e.focus));
-    let bar = super::focus::stop(super::components::toolbar_row("sheet-toolbar"))
-        .on_press(|_: &mut App| {})
-        .label("Formatting")
-        .keeps_text_selection()
-        .children(super::editor::format_buttons(v, "sheet-", doc, caret));
-    row()
+    let buttons = row()
         .key("sheet-toolbar-room")
-        .ml(super::editor::TOOLBAR_X)
-        .mr(super::editor::TOOLBAR_X)
+        .shrink()
+        .min_w(0.0)
+        .gap(MINI_BAR_GAP)
+        .center_y()
         .scroll_x()
         .scroll_fade(ScrollFade::strength(FADE).full_at(0.5).linear())
-        .child(bar)
+        .children(super::editor::format_buttons(v, "sheet-", true, doc, caret));
+    Some(
+        super::focus::stop(mini_bar(v.p, "sheet-toolbar"))
+            .on_press(|_: &mut App| {})
+            .label("Formatting")
+            .keeps_text_selection()
+            .shrink()
+            .min_w(0.0)
+            .child(buttons),
+    )
 }
 
 /// The draft as Markdown source, styled as the writer's Source mode.
@@ -115,6 +170,10 @@ fn source_field(v: V, sh: &Sheet, measure: f32, gutter: f32) -> El {
     let ink = crate::writer::Ink::new(&c);
     let (spans, strikes, hangs) = s.sheet_spans(&sh.edit.text, e, &ink);
     let layouts = super::editor::line_layouts(&sh.edit.text, &hangs, gutter, style, &spans);
+    let spans = match sh.focus() {
+        Some(at) => stand_back(spans, &sh.edit.text, &[at, caret_block(&sh.edit)], ink.text),
+        None => spans,
+    };
     let input = text_input(&sh.edit, style)
         .key(EDITOR)
         .w(measure + gutter)
@@ -132,64 +191,75 @@ fn source_field(v: V, sh: &Sheet, measure: f32, gutter: f32) -> El {
     super::editor::with_edit_menu(input, EDITOR).line_layouts(layouts)
 }
 
-/// Shared edit-mode footer (problem error line or Save key hint with right-aligned Modified state).
-fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool) -> El {
+/// The bytes between the blank lines around the caret: the block it is in, near enough, so the
+/// words being typed are never the faint ones.
+fn caret_block(edit: &rune::TextEdit) -> Range<usize> {
+    let (text, at) = (edit.text.as_str(), edit.focus.min(edit.text.len()));
+    text[..at].rfind("\n\n").map_or(0, |i| i + 2)..text[at..].find("\n\n").map_or(text.len(), |i| at + i)
+}
+
+/// `spans` with the text outside `keep` as faint as a neighbour in the Edit view (SHEET-026).
+fn stand_back(spans: Vec<Span>, text: &str, keep: &[Range<usize>], ink: Color) -> Vec<Span> {
+    let faint = |c: Color| c.alpha(c.a * NEIGHBOUR);
+    let mut cuts: Vec<usize> = keep.iter().flat_map(|k| [k.start, k.end]).collect();
+    cuts.sort_unstable();
+    let mut out = Vec::with_capacity(spans.len() * 2);
+    let mut put = |sp: Span| {
+        let (mut a, end) = (sp.start as usize, sp.end as usize);
+        while a < end {
+            let b = cuts.iter().copied().find(|&c| c > a).map_or(end, |c| c.min(end));
+            let mut part = Span { start: a as u32, end: b as u32, ..sp.clone() };
+            if !keep.iter().any(|k| k.start <= a && b <= k.end) {
+                part.color = Some(faint(part.color.unwrap_or(ink)));
+            }
+            out.push(part);
+            a = b;
+        }
+    };
+    let mut at = 0;
+    for sp in spans {
+        put(Span::new(at, (sp.start as usize).max(at)));
+        at = at.max(sp.end as usize);
+        put(sp);
+    }
+    put(Span::new(at, text.len()));
+    out
+}
+
+/// Shared edit-mode footer: the keys, and Modified at the right.
+fn edit_footer(v: V, sh: &Sheet, dirty: bool) -> El {
     let c = Roles::new(v.p);
     let key_of = |id: &str| v.s.keymap.label(id);
-    match sh.problem {
-        Some(p) => row()
-            .key("sheet-problem")
-            .min_h(KEY_ROW)
-            .w_full()
-            .center_y()
-            .child(error_line(v.p, p).grow(1.0)),
-        None => {
-            let mut hints = row()
-                .key("sheet-keys")
-                .min_h(KEY_ROW)
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .gap(space::PX_12)
-                .center_y();
-            if armed {
-                hints = hints.child(
-                    text("Press again to discard your edit")
-                        .key("sheet-cancel")
-                        .font(styles::small())
-                        .color(c.text)
-                        .truncate()
-                        .shrink()
-                        .min_w(0.0),
-                );
-            } else {
-                let (id, name) = if sh.source { ("app.mode-edit", "Edit") } else { ("app.mode-source", "Source") };
-                hints = hints
-                    .child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint))
-                    .child(super::components::key_hint(v.p, key_of(id), name, c.faint));
-            }
-            if dirty {
-                hints = hints
-                    .child(el().grow(1.0))
-                    .child(
-                        text("Modified")
-                            .key("sheet-dirty")
-                            .font(styles::sans(styles::scale::SMALL, styles::weight::MEDIUM))
-                            .color(c.accent),
-                    );
-            }
-            hints
-        }
+    let (id, name) = if sh.source { ("app.mode-edit", "Edit") } else { ("app.mode-source", "Source") };
+    let mut hints = row()
+        .key("sheet-keys")
+        .min_h(KEY_ROW)
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .gap(space::PX_12)
+        .center_y()
+        .child(key_hint(v.p, key_of("sheet.save"), "Save", c.faint))
+        .child(key_hint(v.p, key_of(id), name, c.faint));
+    if dirty {
+        hints = hints.child(el().grow(1.0)).child(
+            text("Modified")
+                .key("sheet-dirty")
+                .font(styles::sans(styles::scale::SMALL, styles::weight::MEDIUM))
+                .color(c.accent),
+        );
     }
+    hints
 }
 
 /// Shared icon-only mini-bar actions for edit mode: `(leading, close)` so `×` is always rightmost
 /// (`[✓ Save] [× Cancel/Discard]` normally, `[Copy] [× Close]` on conflict).
-fn edit_actions(v: V, sh: &Sheet, dirty: bool, armed: bool) -> (El, El) {
+fn edit_actions(v: V, dirty: bool, armed: bool) -> (El, El) {
     let c = Roles::new(v.p);
+    let refused = v.s.sheet_refused();
     let cancel_lbl = if armed {
         "Discard"
-    } else if sh.problem.is_some() {
+    } else if refused {
         "Close"
     } else {
         "Cancel"
@@ -197,18 +267,16 @@ fn edit_actions(v: V, sh: &Sheet, dirty: bool, armed: bool) -> (El, El) {
     let cancel_tint = armed.then_some((c.readable_err(), c.readable_err()));
     let close_btn = mini_button(v.p, "sheet-btn-cancel", &icons::CLOSE, cancel_lbl, cancel_tint)
         .control(|s, tx| s.sheet_escape(tx));
-    let leading_btn = match sh.problem {
-        Some(_) => mini_button(v.p, "sheet-btn-copy", &icons::COPY, "Copy text", None)
-            .control(|s, tx| s.sheet_copy(tx)),
-        None => {
-            let save_tint = dirty.then_some((c.accent, c.accent));
-            let mut save_btn = mini_button(v.p, "sheet-btn-save", &icons::CHECK, "Save", save_tint)
-                .control(|s, tx| s.sheet_save(tx));
-            if !dirty {
-                save_btn = save_btn.opacity(super::tokens::state::DISABLED_CONTENT);
-            }
-            save_btn
+    let leading_btn = if refused {
+        mini_button(v.p, "sheet-btn-copy", &icons::COPY, "Copy text", None).control(|s, tx| s.sheet_copy(tx))
+    } else {
+        let save_tint = dirty.then_some((c.accent, c.accent));
+        let mut save_btn = mini_button(v.p, "sheet-btn-save", &icons::CHECK, "Save", save_tint)
+            .control(|s, tx| s.sheet_save(tx));
+        if !dirty {
+            save_btn = save_btn.opacity(super::tokens::state::DISABLED_CONTENT);
         }
+        save_btn
     };
     (leading_btn, close_btn)
 }
@@ -438,7 +506,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
             .control(|s: &mut App, tx| s.close_layer(tx));
         (edit_btn, close_btn)
     } else {
-        edit_actions(v, sh, dirty, armed)
+        edit_actions(v, dirty, armed)
     };
 
     // A task's properties are live (BRD-027): its column (on the map, where it sits) is a pill
@@ -576,6 +644,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
         .pb(space::PX_8)
         .gap(space::PX_12)
         .child(meta)
+        .children(card.editing.then(|| format_bar(v)).flatten().map(|bar| row().ml(-MINI_BAR_PX).child(bar)))
         .children(show_header_title.then_some(title_el))
         .children(show_header_title.then_some(body_el).flatten());
 
@@ -643,8 +712,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
             .child(sheet_editor(v, sh, measure, gutter, limit))
     };
 
-    let show_subtask_rail = subtask_dots.len() > MAX_SUBTASK_DOTS
-        && (!card.editing || (sh.problem.is_none() && !armed));
+    let show_subtask_rail = subtask_dots.len() > MAX_SUBTASK_DOTS;
     let subtask_footer = show_subtask_rail.then(|| {
         let done_n = subtask_dots.iter().filter(|&&d| d).count();
         let total_n = subtask_dots.len();
@@ -681,7 +749,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
         }
         r
     } else {
-        edit_footer(v, sh, dirty, armed)
+        edit_footer(v, sh, dirty)
     };
 
     let footer = row()
@@ -705,7 +773,7 @@ fn card_sheet(v: V, sh: &Sheet, card: CardView) -> Card {
     let mut frame = MiniCard::new(v.p, "sheet-pop", "sheet-chrome", aria)
         .card_key("card-sheet")
         .width(w)
-        .pin_actions(card.editing && (armed || sh.problem.is_some()))
+        .pin_actions(card.editing && (armed || s.sheet_refused()))
         .anchor(focus_anchor)
         .action(leading_btn)
         .close(close_btn)
@@ -741,78 +809,37 @@ fn sheet_drag(v: V) -> El {
 /// Standard Edit Sheet over the reader, map, or board column heading (`SHEET-015` to `SHEET-031`).
 fn edit_sheet(v: V, sh: &Sheet) -> Card {
     let s = v.s;
-    let c = Roles::new(v.p);
-    let b = s.settings().size as f32;
     let style = super::editor::ed_style(v);
     let e = style.size;
-    // Align editor text and neighbour context directly on the MiniCard's PAD_X axis so header,
-    // body, and footer share one clean left/right vertical edge.
+    // Align the text directly on the MiniCard's PAD_X axis so header, body, and footer share one
+    // clean left/right vertical edge.
     let gutter = 0.0;
     let colw = super::preview::column(v).width;
     let w = (v.vw - space::DIALOG_MARGIN_BOTH).min(colw + 2.0 * PAD_X);
     let inner = w - 2.0 * PAD_X;
     let avg = crate::page::avg_char(theme::resolve_editor_font(&s.settings().font).family);
     let measure = inner.min(r(avg * e * 66.0)).max(0.0);
-    let ctx_w = inner.min(colw).max(0.0);
-    let ctx_h = r(b * 1.6 * 3.0);
-
-    // SHEET-020: the note's name and the line span, counted from 1.
-    let (a, z) = (sh.pick.lines.start + 1, sh.pick.lines.end.max(sh.pick.lines.start + 1));
-    let span = if a == z { format!("line {a}") } else { format!("lines {a} to {z}") };
     let dirty = sh.edit.text != sh.orig;
-    let title = row()
-        .key("sheet-title")
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .gap(space::PX_8)
-        .pr(MiniCard::actions_reserve(2))
-        .center_y()
-        .child(text(crate::md::base(&sh.rel).to_string()).font(sans(styles::scale::CONTROL, styles::weight::SEMIBOLD)).color(c.text).truncate().shrink().min_w(0.0))
-        .child(text(span).key("sheet-span").font(styles::control()).color(c.faint));
-
-    // SHEET-022 to SHEET-026: a neighbour, clipped to three reading lines, fading at the edge
-    // where it is cut.
-    let context = |key: &str, i: usize, before: bool| {
-        let fade = ScrollFade::strength(FADE).full_at(0.5).linear();
-        col()
-            .key(key)
-            .w(ctx_w)
-            .max_h(ctx_h)
-            .min_h(0.0)
-            .scroll(ScrollSpec { stick_bottom: before })
-            .scroll_fade(fade)
-            .opacity(0.55)
-            .child(super::preview::context(v, &sh.doc, i))
-    };
-    let shown = sh.pick.before.is_some() as u8 + sh.pick.after.is_some() as u8;
-
     // SHEET-019: the card grows with its text to 70% of the window, then the editor scrolls.
-    let chrome = HEADER_H + FOOTER_H + 2.0 * BODY_PY + shown as f32 * (ctx_h + BODY_GAP);
+    let chrome = HEADER_H + FOOTER_H + 2.0 * BODY_PY;
     let limit = (r(0.7 * v.vh) - chrome).max(90.0);
     let editor = sheet_editor(v, sh, measure, gutter, limit);
 
-    // SHEET-030, SHEET-038, SHEET-047: keyboard hints in the footer; icon mini-bar floats
+    // SHEET-030: keyboard hints in the footer; icon mini-bar floats
     // top-right on header or footer hover (`[✓ Save] [× Cancel/Discard]`, `×` rightmost).
     let armed = sh.armed.as_ref().is_some_and(|(_, txt)| *txt == sh.edit.text);
-    let (leading_btn, close_btn) = edit_actions(v, sh, dirty, armed);
-    let foot = edit_footer(v, sh, dirty, armed);
+    let (leading_btn, close_btn) = edit_actions(v, dirty, armed);
+    let foot = edit_footer(v, sh, dirty);
 
     let header = row()
         .key("sheet-header")
         .w_full()
         .h(HEADER_H)
-        .px(PAD_X)
+        .pl(MINI_CARD_BAR_INSET)
+        .pr(PAD_X + MiniCard::actions_reserve(2))
         .center_y()
-        .child(title);
-    let mut body = col().key("sheet-body").w_full().px(PAD_X).py(BODY_PY).gap(BODY_GAP);
-    if let Some(i) = sh.pick.before {
-        body = body.child(context("sheet-before", i, true));
-    }
-    body = body.child(editor);
-    if let Some(i) = sh.pick.after {
-        body = body.child(context("sheet-after", i, false));
-    }
+        .children(format_bar(v));
+    let body = col().key("sheet-body").w_full().px(PAD_X).py(BODY_PY).child(editor);
     let footer = row()
         .key("sheet-footer")
         .w_full()
@@ -826,7 +853,7 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
     let card = MiniCard::new(v.p, "sheet-pop", "sheet-chrome", label)
         .card_key("sheet-card")
         .width(w)
-        .pin_actions(armed || sh.problem.is_some())
+        .pin_actions(armed || s.sheet_refused())
         .action(leading_btn)
         .close(close_btn)
         .build(header, body, footer)
@@ -904,12 +931,12 @@ pub(super) fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         run(s, tx);
         return true;
     }
+    if (m.cmd || m.ctrl) && !m.alt && !m.shift && !m.logo && ev.key == Key::Command('a') {
+        return s.sheet_select_all(tx);
+    }
     if s.sheet().is_some_and(|sh| !sh.source) {
-        if (m.cmd || m.ctrl) && !m.alt && !m.shift && !m.logo && ev.key == Key::Command('a') {
-            return s.sheet_select_all(tx);
-        }
         if !matches!(ev.key, Key::Text(_)) {
-            s.in_sheet(|s| s.wysiwym_settle());
+            s.sheet_settle_selection();
         }
         return false;
     }

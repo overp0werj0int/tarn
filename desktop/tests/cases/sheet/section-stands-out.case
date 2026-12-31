@@ -1,0 +1,21 @@
+`E` keeps the whole section in front, and the blocks just outside it stand back but edit too (SHEET-009, SHEET-011).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,248@0.2 key:E@0.6
+expect: opacity:sheet-wysiwym-block:0: 0.55{any}
+expect: opacity:sheet-wysiwym-block:4: 1.0
+expect: opacity:sheet-wysiwym-block:6: 1.0
+expect: opacity:sheet-wysiwym-block:8: 0.55{any}
+--- before
+# Plan
+
+Before.
+
+## Next
+
+More.
+
+### Sub
+
+## End
+
+Bye.

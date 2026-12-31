@@ -1,0 +1,19 @@
+A paragraph opened under the block with Enter and left empty adds nothing to the note (SHEET-045).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: hover:640,190@0.2 key:e@0.6 key:End@1.0 type:!@1.1 key:Enter@1.4 key:Enter@1.6 key:Enter+cmd@2.2
+--- before
+# Plan
+
+First  words,	tabbed.
+
+The middle one.
+
+*   last
+--- after
+# Plan
+
+First  words,	tabbed.
+
+The middle one.!
+
+*   last
