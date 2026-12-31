@@ -251,6 +251,8 @@ pub struct TabBarState {
     /// True while the hidden-tabs rail pill shows its `×` close-all button (zero hover-in delay;
     /// waits [`TAB_COLLAPSE_DELAY_SECS`] after pointer exit before folding back).
     pub rail_hovered: bool,
+    /// True while the pointer is on the rail pill itself.
+    pub rail_inside: bool,
     /// Pending timestamp (`App::now`) when `rail_hovered` should fold back if pointer stays away.
     pub rail_collapse_at: Option<f64>,
 }
@@ -265,6 +267,7 @@ impl TabBarState {
         }
         if shelf.len() <= MAX_BAR_TABS {
             self.rail_hovered = false;
+            self.rail_inside = false;
             self.rail_collapse_at = None;
         }
     }
@@ -305,6 +308,7 @@ impl TabBarState {
     /// Immediately expands the hidden-tabs rail pill on hover-in; schedules a delayed fold-back
     /// on hover-out unless the hidden-tabs dropdown is open.
     pub fn on_rail_hover(&mut self, inside: bool, menu_open: bool, now: f64) -> Option<f64> {
+        self.rail_inside = inside;
         if inside {
             self.rail_hovered = true;
             self.rail_collapse_at = None;
@@ -403,7 +407,7 @@ impl TabBarState {
         self.reconcile(shelf, active);
 
         if !menu_open {
-            let rail_active = self.rail_hovered && self.rail_collapse_at.is_none();
+            let rail_active = self.rail_inside;
             if let Some(due) = self.tab_collapse_at {
                 if self.strip_hovered || rail_active {
                     self.tab_collapse_at = None;
@@ -428,6 +432,10 @@ impl TabBarState {
                     let rem = (due - now).max(0.01);
                     wake = Some(wake.map_or(rem, |w| w.min(rem)));
                 }
+            } else if self.rail_hovered && !self.rail_inside {
+                // The pointer left while the dropdown was open, which schedules no fold-back.
+                self.rail_hovered = false;
+                changed = true;
             }
             if self.dropdown_hover != DropdownPreviewState::Idle || self.dropdown_rect != [0.0; 4] {
                 self.clear_dropdown();
