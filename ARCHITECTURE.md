@@ -357,8 +357,10 @@ Every other element that mounts names its entrance with a `motion::Presence`, or
   at `tokens::space::FLOAT_EDGE` (`12 pt`) from the top-left and top-right corners (`zen-left-bar`
   reusing the normal-mode pill tab strip + `tabs-menu-btn` hidden-tabs rail, and `zen-actions` holding the
   3-section mode/global actions, with the centered `focus-hint-pill` aligned to the same `12..44 pt`
-  row). Each corner bar reveals on corner hover via `hover_group_shared` and stays pinned visible
-  while its own menu or inline rename is open. Floating HUDs, toolbars, zoom pills, find bars,
+  row). Views hold no room for these bars, so page content keeps its own inset up to the window's
+  corner. A hidden bar takes the pointer only on the top `16 pt` (`ui::titlebar::zen_zone`,
+  `App::zen_bars`), opens to its whole area while the pointer or the keyboard is on it, and stays
+  pinned visible while its own menu or inline rename is open. Floating HUDs, toolbars, zoom pills, find bars,
   selection bars across all modes share `space::FLOAT_EDGE` (`12 pt`) corner
   and edge padding.
 - Selection-anchored floating mini-bars (`sel-minibar`, `P-ZEN-03`) appear in Preview

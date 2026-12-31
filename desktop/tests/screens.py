@@ -101,7 +101,7 @@ shot(g, "board-drag-card", "Dragging a card", "drag:board-card:{card:Pricing~pag
 shot(g, "board-drag-column", "Dragging a column", "drag:board-head:{col:Next~up}>360,20,1.5@0.4", "board-col-slot", at=1.5)
 shot(g, "board-drag-stack", "Dragging several cards", "key:Down+shift@0.3 drag:board-card:{card:Offline~queue}>420,80,1.5@0.6", "board-drag-stack-badge", at=1.7)
 shot(g, "board-zen", "Zen mode on the board", "key:.+cmd@0.3", "focus-hint !sidebar", at=1.2)
-shot(g, "board-zen-pill", "Zen mode tool pill", "key:.+cmd@0.3 hover:720,16@0.9", "zen-actions", at=1.9)
+shot(g, "board-zen-pill", "Zen mode tool pill", "key:.+cmd@0.3 hover:720,8@0.9", "zen-actions", at=1.9)
 shot(g, "board-zen-edge", "Zen mode left edge panel", "key:.+cmd@0.3 hover:4,200@0.9", "zen-tabs-card", at=1.8)
 shot(g, "board-empty", "Empty board", expect="board-empty board-empty-add", open="Empty.md")
 shot(g, "board-help", "Shortcuts sheet", "key:F1@0.3", "help-card", at=1.2)
@@ -144,7 +144,7 @@ shot(g, "map-branch-sheet", "Edit Sheet on a branch", "tap:map-node:{line:##~Bac
 shot(g, "map-properties", "Front-matter properties sheet", "tap:map-props@0.8", "sheet-card", mode="map", at=2.0)
 shot(g, "map-drag", "Dragging a node", "drag:map-node:{line:##~Next~up}>40,160,1.5@0.8", "map-ghost", mode="map", at=1.9)
 shot(g, "map-zen", "Zen mode on the map", "key:.+cmd@0.8", "focus-hint !sidebar", mode="map", at=1.8)
-shot(g, "map-zen-pill", "Zen tool pill on the map", "key:.+cmd@0.8 hover:720,16@1.4", "zen-actions", mode="map", at=2.4)
+shot(g, "map-zen-pill", "Zen tool pill on the map", "key:.+cmd@0.8 hover:720,8@1.4", "zen-actions", mode="map", at=2.4)
 
 METRICS = "Notes/Metrics.md"
 shot(g, "map-rich", "Map of a note with an image, table, diagram and code", "tap:zoom-fit@0.8", "map-canvas", mode="map", open=METRICS, at=2.6)

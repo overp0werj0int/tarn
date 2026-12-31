@@ -109,7 +109,7 @@ pub(super) fn gallery(v: V) -> El {
     let inv = s.attachments_inventory();
     let vis = filter_and_sort(&inv.items, s.attachments.filter, s.attachments.sort);
     let avail_w = super::editor::doc_width(v);
-    let pad_x = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
+    let pad_x = GRID_PAD;
     let cols = grid_cols(avail_w, pad_x, CARD_W, GRID_GAP);
     s.attachments.grid_cols.set(cols);
 

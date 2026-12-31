@@ -669,7 +669,7 @@ def inv_long_names_rename_zen_and_tree_depth(binary: str) -> None:
 
     # Zen mode: at 520x500 (no clear room) hint hides; at 720x500 fallback shows clear of corner pills (B046 + live fix).
     for sz, hx, want_hint in (("520x500", 260, False), ("720x500", 360, True)):
-        els_z, _, _ = run_probe(binary, f"key:.+cmd@0.2 hover:{hx},20@0.4", size=sz)
+        els_z, _, _ = run_probe(binary, f"key:.+cmd@0.2 hover:{hx},8@0.4", size=sz)
         r_hint = rect_of(els_z, "focus-hint-pill") or rect_of(els_z, "focus-hint")
         r_zl = rect_of(els_z, "zen-left-bar")
         r_zr = rect_of(els_z, "zen-actions")
@@ -849,7 +849,7 @@ def inv_reduced_motion_and_top_landing(binary: str) -> None:
         f"Source->Preview cross-faded both texts simultaneously: editor={ed_sw and ed_sw.get('opacity')} preview={pr_sw.get('opacity')}"
     )
 
-    els_zn, _, _ = run_probe(binary, "key:.+cmd@0.15 hover:640,20@0.16", size="1280x800", at=0.18)
+    els_zn, _, _ = run_probe(binary, "key:.+cmd@0.15 hover:640,8@0.16", size="1280x800", at=0.18)
     zl = el_by_key(els_zn, "zen-left-bar")
     assert zl is not None and zl.get("rect") and zl["rect"][0] <= 24.0, (
         f"zen-left-bar slid horizontally on Zen enter instead of staying pinned at window root: {zl and zl.get('rect')}"

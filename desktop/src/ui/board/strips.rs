@@ -88,13 +88,7 @@ pub(super) fn strips_board(
     let board = rc.v.board();
     let max_w = strips_max_w(rc.cx.look.b);
     let header_el = board_header_el(rc, doc, model, col_w, col_gap, outer_pad);
-    let top_pad = if header_el.is_some() {
-        space::MAIN_EDGE_FADE
-    } else if rc.v.is_primary() && rc.v.focus() {
-        super::super::titlebar::BAR_H + space::MAIN_EDGE_FADE
-    } else {
-        space::MAIN_EDGE_FADE
-    };
+    let top_pad = space::MAIN_EDGE_FADE;
 
     let body = if !model.has_headings() && board.new_column.is_none() {
         empty_board(rc)

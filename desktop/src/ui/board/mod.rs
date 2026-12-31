@@ -331,8 +331,6 @@ pub(super) fn board(v: V) -> El {
     let header_el = board_header_el(&rc, &doc, &model, col_w, col_gap, outer_pad);
     let top_pad = if header_el.is_some() {
         space::PX_8
-    } else if v.is_primary() && v.focus() {
-        super::titlebar::BAR_H + space::PX_8
     } else {
         outer_pad
     };

@@ -11,11 +11,6 @@ pub(super) fn board_header_el(
     col_gap: f32,
     outer_pad: f32,
 ) -> Option<El> {
-    let header_top = if rc.v.is_primary() && rc.v.focus() {
-        super::super::titlebar::BAR_H + space::PX_8
-    } else {
-        outer_pad
-    };
     let layout = rc.v.s.board_layout_of(rc.v.view);
     let header_cap = match layout {
         board::Layout::Strips => Some(strips_max_w(rc.cx.look.b)),
@@ -32,8 +27,8 @@ pub(super) fn board_header_el(
             col().key(rc.key("board-header"))
                 .w_full()
                 .items_center()
-                .pt(header_top)
                 .px(outer_pad)
+                .pt(outer_pad)
                 .pb(space::PX_8)
                 .child(inner)
         });
@@ -186,7 +181,7 @@ pub(super) fn board_header_el(
             .key(rc.key("board-header"))
             .w_full()
             .items_center()
-            .pt(header_top)
+            .pt(outer_pad)
             .px(outer_pad)
             .pb(space::PX_8)
             .child_exit(Transition::none())

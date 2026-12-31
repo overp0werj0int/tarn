@@ -2,7 +2,7 @@ With reduced motion the Zen title bar's view controls show whole on the frame th
 note: Note.md
 state: {"mode": "source"}
 env: TARN_REDUCED_MOTION=1
-events: key:.+cmd@0.1 hover:1100,16@0.5
+events: key:.+cmd@0.1 hover:1100,8@0.5
 at: 0.534
 expect: opacity:zen-actions: 1.0
 expect: opacity:focus-hint-pill: 1.0

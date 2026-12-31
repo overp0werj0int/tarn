@@ -38,7 +38,7 @@ pub const CARD_W: f32 = 220.0;
 pub const PREVIEW_H: f32 = 165.0;
 /// Gap between adjacent cards horizontally and vertically (`24 pt`).
 pub const GRID_GAP: f32 = space::PX_24;
-/// Outer padding around the grid (`24 pt`; Zen mode adds `BAR_H`).
+/// Outer padding around the grid (`24 pt`, in Zen mode too).
 pub const GRID_PAD: f32 = space::PX_24;
 /// Vertical gap between preview card and title pill (`6 pt`).
 pub const LABEL_GAP: f32 = space::PX_6;
@@ -178,13 +178,12 @@ pub(super) fn canvas_card_grid_scroll(
         .child(rows_col)
         .child(sel_layer);
 
-    let pad_t = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
     let content = col()
         .key(gallery_key)
         .w_full()
         .items_center()
         .px(pad_x)
-        .pt(pad_t)
+        .pt(GRID_PAD)
         .pb(pad_x + 48.0)
         .child(grid_inner);
 
@@ -260,7 +259,7 @@ pub(super) fn gallery(v: V) -> El {
     let c = Roles::new(p);
     let entries = &s.trash_entries;
     let avail_w = super::editor::doc_width(v);
-    let pad_x = if v.focus() { super::titlebar::BAR_H + GRID_PAD } else { GRID_PAD };
+    let pad_x = GRID_PAD;
     let cols = grid_cols(avail_w, pad_x, CARD_W, GRID_GAP);
     s.trash.grid_cols.set(cols);
 

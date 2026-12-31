@@ -559,6 +559,15 @@ fn actions(v: V, mut r: El) -> El {
 /// their gaps and its padding.
 const PILL_ROOM: f32 = 6.0 * (BUTTON + 4.0) + 160.0 + 2.0 * (1.0 + 4.0) + 8.0;
 
+/// The area that shows one of Zen mode's floating bars. The views reach the window's corners, so
+/// a hidden bar takes the pointer only on the strip above them, and its whole area while it shows.
+fn zen_zone(s: &App, bar: crate::app::ZenBar, pinned: bool, zone: El) -> El {
+    let zone = zone
+        .on_hover_change(move |s: &mut App, on, _| s.zen_bars[bar as usize].0 = on)
+        .on_focus_within_change(move |s: &mut App, on, _| s.zen_bars[bar as usize].1 = on);
+    if pinned || s.zen_bar_shows(bar) { zone } else { zone.pb(0.0).h(space::PX_16).clip_rounded(0.0) }
+}
+
 /// Zen mode's corner-aligned floating bar grid:
 /// - Top-left corner (`zen-left-zone` -> `zen-left-bar`): floating pill inset `FLOAT_EDGE`
 ///   (`12 pt`) from the top-left corner holding the exact same breadcrumb + `tabs-menu-btn`
@@ -570,8 +579,9 @@ const PILL_ROOM: f32 = 6.0 * (BUTTON + 4.0) + 160.0 + 2.0 * (1.0 + 4.0) + 8.0;
 ///   (`12 pt`) from the top-right corner holding the 3-section view controls.
 ///
 /// Mirrors bottom-right `map-zoom-hud-zone`: no full-width 40 pt normal-mode top bar occupies
-/// the top strip, so clicks outside the corner zones reach the content beneath.
+/// the top strip, and a bar that is hidden leaves clicks to the content beneath (`zen_zone`).
 fn focus_bar(v: V) -> El {
+    use crate::app::ZenBar;
     let p = v.p;
     let s = v.s;
     let edge = super::tokens::space::FLOAT_EDGE;
@@ -612,6 +622,7 @@ fn focus_bar(v: V) -> El {
         .hover_group()
         .hover_motion(hover, hover)
         .child(left_pill);
+    let left_zone = zen_zone(s, ZenBar::Left, left_pinned, left_zone);
 
     // Top-right floating bar: 3-section view controls (`zen-actions`).
     let right_pinned = s.menu().is_some_and(|m| {
@@ -656,6 +667,7 @@ fn focus_bar(v: V) -> El {
         .hover_group_shared("zen-top-right")
         .hover_motion(hover, hover)
         .child(right_pill);
+    let right_zone = zen_zone(s, ZenBar::Right, right_pinned, right_zone);
 
     // Top-center word count / exit hint pill aligned with the top corner bars.
     let show_words = v.layout().is_some_and(|l| l.spec().zen_word_count);
@@ -711,7 +723,7 @@ fn focus_bar(v: V) -> El {
         .child(label(words, sans(12.0, 400.0), p.mute))
         .group_opacity(0.0, pill_shown);
         Some(
-            row()
+            zen_zone(s, ZenBar::Hint, false, row()
                 .key("focus-hint")
                 .pin(Some(zone_x), Some(0.0), None, None)
                 .w(zone_w)
@@ -720,7 +732,7 @@ fn focus_bar(v: V) -> El {
                 .justify_center()
                 .hover_group_shared("zen-top-right")
                 .hover_motion(hover, hover)
-                .child(pill),
+                .child(pill)),
         )
     }).flatten();
 

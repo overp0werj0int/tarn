@@ -1,7 +1,7 @@
 Zen mode mounts corner-aligned floating bars inset 12 pt from the corners (zen-left-bar with the active pill tab and rail tabs-menu-btn on top-left, zen-actions on top-right) and clicking tabs-menu-btn opens the hidden-tabs dropdown directly below it.
 note: Note.md
 state: {"mode": "source", "left_open": true}
-events: tap:file:Second.md@0.15 key:.+cmd@0.35 hover:24,24@0.6 tap:tabs-menu-btn@0.9
+events: tap:file:Second.md@0.15 key:.+cmd@0.35 hover:24,8@0.6 tap:tabs-menu-btn@0.9
 at: 1.2
 expect: rect:zen-left-bar: [12.0, 12.0, {any}, 32.0]
 expect: rect:zen-actions: [{any}, 12.0, {any}, 32.0]

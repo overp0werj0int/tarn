@@ -1,8 +1,9 @@
-In Zen mode, the kanban board's top H1 expansion chevron sits clear of the floating Zen title bar and unfolds the preamble when clicked.
+In Zen mode a board's title keeps the same inset from the top as from the left, with no room held for the floating bars, and its chevron unfolds the preamble when clicked.
 state: {"mode": "board", "left_open": false, "right_open": false}
 events: key:.+cmd@0.2 tap:board-title-fold@0.6
 at: 1.2
-expect: rect:board-title-fold: [10.0, 52.0, 24.0, 24.0]
+expect: rect:board-title-fold: [10.0, 20.0, 24.0, 24.0]
+expect: rect:board-title-row: [10.0, 16.0, {any}, {any}]
 expect: rect:board-title-body: [{any}]
 --- before
 ---

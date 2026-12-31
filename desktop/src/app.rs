@@ -408,6 +408,14 @@ pub fn project_outline_rows(
     out
 }
 
+/// Zen mode's floating bars. The hint and the right bar show together.
+#[derive(Clone, Copy, PartialEq)]
+pub enum ZenBar {
+    Left,
+    Right,
+    Hint,
+}
+
 /// Finite state machine governing opacity-only chrome recession while typing (`P-ZEN-04`):
 /// - Arms when typing begins in an eligible context (Zen mode or Paragraph Focus with
 ///   `settings.quiet_while_typing` enabled, editor focused, no modal/menu layer open).
@@ -590,6 +598,8 @@ pub struct App {
     /// Vertical slide direction for settings section switches (`+1` down, `-1` up, `0` none).
     pub(crate) set_slide: i8,
     pub focus: bool,
+    /// Whether the pointer, and the keyboard, is on each of Zen mode's floating bars.
+    pub zen_bars: [(bool, bool); 3],
     /// Opacity-only chrome recession while typing state machine (`P-ZEN-04`).
     pub quiet_typing: QuietTyping,
     pub renaming: Option<TextEdit>,
@@ -952,6 +962,7 @@ pub fn init() -> App {
         set_gen: 0,
         set_slide: 0,
         focus: false,
+        zen_bars: Default::default(),
         quiet_typing: QuietTyping::default(),
         renaming: None,
         creating: None,
@@ -4211,6 +4222,12 @@ impl App {
             && self.layer().is_none()
     }
 
+    /// Whether the pointer or the keyboard holds Zen mode's `bar` open.
+    pub fn zen_bar_shows(&self, bar: ZenBar) -> bool {
+        let on = |b: ZenBar| self.zen_bars[b as usize].0 || self.zen_bars[b as usize].1;
+        if bar == ZenBar::Left { on(bar) } else { on(ZenBar::Right) || on(ZenBar::Hint) }
+    }
+
     /// Target opacity (`0.0` when receded, `1.0` otherwise) for non-focused chrome (`P-ZEN-04`).
     pub fn chrome_opacity(&self) -> f32 {
         if self.chrome_receded() { 0.0 } else { 1.0 }
@@ -4268,6 +4285,7 @@ impl App {
         }
         crate::motion::slide_panels(tx);
         self.focus = !self.focus;
+        self.zen_bars = Default::default();
         if !self.quiet_typing_enabled() {
             self.quiet_typing.wake(false);
         }

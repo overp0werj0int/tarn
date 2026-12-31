@@ -682,7 +682,7 @@ def fsm_diff_view_and_panel_card(tmp, fast, bin_path):
     # 2. Zen mode top-left corner floating bar (`zen-left-bar` + `tabs-menu-btn` -> `tabs-menu`)
     #    at consistent 12 pt corner padding (`FLOAT_EDGE`).
     r2, _ = run_probe(
-        "tap:file:second.md@0.15 tap:focus@0.35 hover:24,24@0.6 tap:tabs-menu-btn@0.9",
+        "tap:file:second.md@0.15 tap:focus@0.35 hover:24,8@0.6 tap:tabs-menu-btn@0.9",
         ["rect:zen-left-bar", "rect:zen-actions", "rect:tabs-menu"],
         ["--folder", folder, "--open", "diff.md", "--state", '{"left_open":true}', "--at", "1.2"],
         fast=fast,
