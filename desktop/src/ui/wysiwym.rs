@@ -9,12 +9,13 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Color, El, Key, KeyEvent, LineFill, LineLayout, Span, TextEdit, TextHighlight, Tx, col, el, text_input};
+use rune::{Color, El, Key, KeyEvent, LineFill, LineLayout, Span, TextEdit, TextHighlight, TextStyle, Tx, col, el, text_input};
 
 use super::V;
-use super::components::Hint;
+use super::components::{Hint, TAG_PILL_SIDES, tag_hue_color};
 use super::editor::{hang_gutter, with_edit_menu, writer_caret};
-use super::preview::{self, Cx, Hl, Look, Tone};
+use super::preview::{self, Cx, EditFrame, EditLines, Hl, Look, Tone};
+use super::styles;
 use crate::app::App;
 use crate::blocks::{Block, Kind, List, Task};
 use crate::keymap::Ctx;
@@ -30,8 +31,15 @@ pub fn wysiwym(v: V) -> El {
     let is_primary = v.is_primary();
     let sc = v.scope();
     let doc = v.doc();
-    let look = Rc::new(preview::look(v));
     let col_geom = preview::column(v);
+    let in_sheet = in_sheet(v);
+    // A card's window keeps the type it reads in.
+    let look = if in_sheet && s.sheet().is_some_and(|sh| sh.card.is_some()) {
+        preview::look_ui_at(v, col_geom.width)
+    } else {
+        preview::look(v)
+    };
+    let look = Rc::new(look.as_source());
     let gaps = page::gaps(look.b, &doc.blocks);
     let find = if is_primary {
         match s.find_matcher() {
@@ -54,6 +62,8 @@ pub fn wysiwym(v: V) -> El {
     let para_focus = is_primary && s.settings().paragraph_focus;
     let pad_top = if is_primary && s.settings().typewriter_scroll {
         v.vh * 0.5
+    } else if in_sheet {
+        0.0
     } else if !is_primary {
         if v.view.is_some_and(|sp| sp.only_lines.is_some()) {
             super::tokens::space::PX_12
@@ -67,11 +77,16 @@ pub fn wysiwym(v: V) -> El {
     let mut page_col = col()
         .key(v.key("wysiwym"))
         .w_full()
+        // The field and the drawn block it stands for swap as the caret moves; a fade would dim
+        // both at every step (WR-230).
+        .instant_changes()
         .pt(pad_top)
-        .pb(if is_primary { 0.0 } else { 16.0 });
+        .pb(if is_primary || in_sheet { 0.0 } else { 16.0 });
 
     let cx = Cx::wysiwym(v, &look, &doc, find.as_ref());
+    // The sheet has no margin for a top-level list's marks to hang in.
     let tone = Tone::top(look.c.text, look.b, look.lead);
+    let tone = if in_sheet { tone.in_box() } else { tone };
 
     if doc.blocks.is_empty() {
         let lines = active_lines.unwrap_or(0..1);
@@ -133,7 +148,9 @@ pub fn wysiwym(v: V) -> El {
                         })
                     })
                     .on_secondary_press(move |s: &mut App, at, tx| {
-                        s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx))
+                        if !in_sheet {
+                            s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx));
+                        }
                     }),
             );
             continue;
@@ -199,7 +216,9 @@ pub fn wysiwym(v: V) -> El {
                     })
                 })
                 .on_secondary_press(move |s: &mut App, at, tx| {
-                    s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx))
+                    if !in_sheet {
+                        s.in_view(&sc_s, |s| s.open_menu(crate::layer::MenuOf::Block(line), (at.x, at.y), tx));
+                    }
                 }),
         );
     }
@@ -289,13 +308,13 @@ fn wysiwym_list(
                     let lctx = ActiveListCtx {
                         indent_acc,
                         indent,
-                        marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                        marker: Some(preview::list::item_marker(cx, l, it, tone, true).key("marker")),
                     };
                     out = out.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None, Some(lctx)));
                     *active_rendered = true;
                 }
             } else {
-                let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                let marker = preview::list::item_marker(cx, l, it, tone, true).key("marker");
                 let sc_p = sc.clone();
                 let mut item_el = el()
                     .key(v.key(&format!("wysiwym-block:{}", it.line)))
@@ -333,13 +352,13 @@ fn wysiwym_list(
                             let lctx = ActiveListCtx {
                                 indent_acc,
                                 indent,
-                                marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                                marker: Some(preview::list::item_marker(cx, l, it, tone, true).key("marker")),
                             };
                             item_col = item_col.child(active_block_row(v, cx, look, col_width, col_gutter, 0.0, al, None, Some(lctx)));
                             *active_rendered = true;
                         }
                     } else {
-                        let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                        let marker = preview::list::item_marker(cx, l, it, tone, true).key("marker");
                         let sc_p = sc.clone();
                         let mut head_el = el()
                             .key(v.key(&format!("wysiwym-block:{}", it.line)))
@@ -412,7 +431,7 @@ fn wysiwym_list(
                         ActiveListCtx {
                             indent_acc,
                             indent,
-                            marker: Some(preview::list::item_marker(cx, l, it, tone).key("marker")),
+                            marker: Some(preview::list::item_marker(cx, l, it, tone, true).key("marker")),
                         }
                     } else {
                         ActiveListCtx { indent_acc: inner_indent, indent: 0.0, marker: None }
@@ -427,7 +446,7 @@ fn wysiwym_list(
             let sc_p = sc.clone();
             let rendered_child = inner_cx.block(child, inner_tone).w(inner_w);
             let mut block_el = if ci == 0 {
-                let marker = preview::list::item_marker(cx, l, it, tone).key("marker");
+                let marker = preview::list::item_marker(cx, l, it, tone, true).key("marker");
                 let click_body = el()
                     .key(v.key(&format!("wysiwym-block:{line}")))
                     .w_full()
@@ -477,8 +496,13 @@ fn wysiwym_list(
     out
 }
 
+/// Whether this is the edit sheet's Edit view, which the sheet scrolls and frames.
+fn in_sheet(v: V) -> bool {
+    v.view.is_some_and(|sp| sp.id == crate::note_view::ViewId::Sheet)
+}
+
 fn wrap_wysiwym(v: V, look: &Look, page_col: El) -> El {
-    if v.is_primary() {
+    if v.is_primary() || in_sheet(v) {
         page_col
     } else {
         let sc = v.scope();
@@ -505,7 +529,7 @@ fn wrap_wysiwym(v: V, look: &Look, page_col: El) -> El {
 /// Tiny logical font size (`1e-4 pt`) that stays strictly inside Rune's `HIDDEN_SIZE` (`<= 2e-3 px`)
 /// at every display scale (`1x`–`4x`), concealing inactive inline Markdown syntax marks in `Mode::Edit`
 /// with zero visual advance while keeping the underlying source bytes intact for copy, undo, and editing.
-const CONCEAL_PT: f32 = 1e-4;
+pub(super) const CONCEAL_PT: f32 = 1e-4;
 
 /// Layout context when an active WYSIWYM block sits inside a list item (`ci == 0` with live bullet/
 /// checkbox marker, or `ci > 0` indented continuation sub-block), ensuring 0.0 pt horizontal shift.
@@ -521,6 +545,7 @@ type BlockStyling = (
     Vec<LineFill>,
     Vec<LineLayout>,
     Vec<rune::SpanCorner>,
+    Vec<rune::SpanStyle>,
     bool,
 );
 
@@ -586,6 +611,30 @@ fn apply_conceal_ranges(spans: Vec<Span>, mut conceal: Vec<(usize, usize)>) -> V
     out
 }
 
+/// `spans` with every other byte of `text`'s worded lines at `size`; a bare `>` keeps the field's.
+fn sized(spans: Vec<Span>, text: &str, size: f32) -> Vec<Span> {
+    let mut out = Vec::with_capacity(spans.len() * 2);
+    let mut spans = spans.into_iter().peekable();
+    let mut at = 0usize;
+    for ln in text.split('\n') {
+        let end = at + ln.len();
+        let bare = writer::quote(ln) == Some(ln.len());
+        let mut from = at as u32;
+        while let Some(sp) = spans.next_if(|sp| (sp.start as usize) < end) {
+            if from < sp.start && !bare {
+                out.push(Span { size: Some(size), ..Span::new(from as usize, sp.start as usize) });
+            }
+            from = sp.end;
+            out.push(Span { size: sp.size.or((!bare).then_some(size)), ..sp });
+        }
+        if (from as usize) < end && !bare {
+            out.push(Span { size: Some(size), ..Span::new(from as usize, end) });
+        }
+        at = end + 1;
+    }
+    out
+}
+
 /// Unified styling, Typora-level inline syntax concealment, and hanging-mark layout for active
 /// WYSIWYM blocks, matching Preview (`page.rs` + `ui/preview.rs`) across headings, paragraphs,
 /// lists, quotes, code fences, and horizontal rules so flipping between rendered and live-editing
@@ -600,8 +649,9 @@ fn wysiwym_block_styling(
     ink: &Ink,
     c: &Roles,
     gutter: f32,
-    base_style: rune::TextStyle,
+    base_style: TextStyle,
     resolves: &dyn Fn(&str) -> bool,
+    frame: Option<&EditFrame>,
 ) -> BlockStyling {
     let b = look.b;
     let q_size = page::quote_size(b);
@@ -613,19 +663,30 @@ fn wysiwym_block_styling(
     let mut line_fills = Vec::new();
     let mut line_layouts = Vec::new();
     let mut code_corners = Vec::new();
+    let mut code_room: Vec<(usize, usize, f32)> = Vec::new();
+    let mut tag_room = Vec::new();
     let mut conceal = Vec::new();
     let mut show_preview_marker = false;
 
+    // A framed quote's or alert's words are upright in the drawn block's ink.
+    let framed_ink = frame.map(|f| Ink { dim: f.color, ..ink.clone() });
     let mut st = LineState::default();
     let mut at = 0usize;
     let lines: Vec<&str> = text.split('\n').collect();
+    let kind = frame.map_or(EditLines::Prose, |f| f.lines);
+    // The indent that is no part of the code: a list item's, which the fence has too, or the
+    // four spaces that make it code.
+    let first_indent = lines[0].len() - lines[0].trim_start().len();
+    let code_indent = if kind == EditLines::Indented { first_indent.min(4) } else { first_indent };
     for (i, &ln) in lines.iter().enumerate() {
         let line_end = at + ln.len();
         let in_fence_before = matches!(st.block, LineBlock::Fence(_, _));
-        let (styled, next_st) = writer::line(ln, i == 0, st, b, ink, resolves);
+        let quote = writer::quote(ln).filter(|_| !in_fence_before);
+        let line_ink = framed_ink.as_ref().filter(|_| quote.is_some()).unwrap_or(ink);
+        let (styled, next_st) = writer::line(ln, i == 0, st, b, line_ink, resolves);
         let is_fence_line = in_fence_before || matches!(next_st.block, LineBlock::Fence(_, _));
         let heading = writer::atx(ln);
-        let is_quote = writer::quote(ln).is_some();
+        let is_quote = quote.is_some();
 
         // Match Preview's exact prose heading scale, weight, and line box (PAGE-14).
         let heading_override = heading.map(|(level, _, _)| {
@@ -660,15 +721,31 @@ fn wysiwym_block_styling(
         // prefix in the gutter only when the caret moves into the prefix itself.
         let mut line_hang = styled.hang;
         if i == 0 && has_list_marker && styled.hang.1 > 0 && !is_fence_line {
-            let pref_end = at + styled.hang.1;
+            let task_end = crate::md::list_line(ln).and_then(|l| l.task).map_or(0, |t| t.end);
+            let pref_end = at + styled.hang.1.max(task_end).min(ln.len());
             if sel.0 >= pref_end {
                 conceal.push((at, pref_end));
                 line_hang = (0, 0);
                 show_preview_marker = true;
             }
-        } else if is_list_subblock && !is_fence_line {
+        } else if let (Some(q), Some(_)) = (quote, frame) {
+            // Likewise a quote's `> `, which hangs beside the bar while a caret stands in it.
+            let marks = at..at + q;
+            if !marks.contains(&sel.0) && !marks.contains(&sel.1) {
+                conceal.push((at, at + q));
+                line_hang = (0, 0);
+            }
+        } else if (is_fence_line || kind == EditLines::Indented) && code_indent > 0 {
+            let lead = ln.bytes().take(code_indent).take_while(|&ch| ch == b' ').count();
+            let indent = at..at + lead;
+            if !indent.contains(&sel.0) && !indent.contains(&sel.1) {
+                conceal.push((at, at + lead));
+            }
+        } else if (is_list_subblock || (has_list_marker && crate::md::list_line(ln).is_none())) && !is_fence_line {
             let lead_ws = ln.bytes().take_while(|&ch| ch == b' ' || ch == b'\t').count();
-            if lead_ws > 0 && sel.0 >= at + lead_ws {
+            // Shown again only while a caret stands in the indent itself.
+            let indent = at..at + lead_ws;
+            if lead_ws > 0 && !indent.contains(&sel.0) && !indent.contains(&sel.1) {
                 conceal.push((at, at + lead_ws));
                 if line_hang.1 > 0 {
                     line_hang = (line_hang.0.saturating_sub(lead_ws), line_hang.1.saturating_sub(lead_ws));
@@ -683,15 +760,27 @@ fn wysiwym_block_styling(
             let local_end = sp.end as usize;
             sp.start += at as u32;
             sp.end += at as u32;
-            if !is_fence_line
-                && sp.mono
-                && code_ranges.iter().any(|&(cs, ce)| local_start >= cs && local_end <= ce)
-            {
+            let in_code = code_ranges.iter().any(|&(cs, ce)| local_start >= cs && local_end <= ce);
+            if !is_fence_line && sp.mono && in_code {
                 sp.bg = None;
                 sp.bg_pad = 0.0;
             }
+            if !is_fence_line {
+                // A note link that leads nowhere has a faint line under it, as drawn.
+                let astray = styled.inline_tokens.iter().any(|t| {
+                    let inside = t.open.1 <= local_start && local_end <= t.close.0 && ln[t.open.0..].starts_with("[[");
+                    inside && {
+                        let (name, _) = crate::md::wiki_parts(&ln[t.open.0 + 2..t.close.0]);
+                        !name.is_empty() && !resolves(&name)
+                    }
+                });
+                if astray {
+                    sp.underline = Some(c.faint);
+                }
+            }
             if let Some((h_size, _, h_w)) = heading_override {
-                sp.size = Some(h_size);
+                // Inline code keeps the body's code size in a heading (PAGE-75).
+                sp.size = Some(if in_code { writer::code_size(b) } else { h_size });
                 if sp.weight.is_some() {
                     sp.weight = Some(h_w);
                 }
@@ -699,33 +788,67 @@ fn wysiwym_block_styling(
                 sp.size = Some(c_size);
                 sp.mono = true;
             } else if is_quote && sp.size.is_none() {
-                sp.size = Some(q_size);
+                sp.size = Some(frame.map_or(q_size, |f| f.size));
+            }
+            if is_quote && frame.is_some() {
+                sp.italic = styled.inline_tokens.iter().any(|t| {
+                    let mark = &ln[t.open.0..t.open.1];
+                    t.full.0 <= local_start && local_end <= t.full.1 && matches!(mark, "*" | "_" | "***" | "___")
+                });
             }
             spans.push(sp);
         }
-        if !is_fence_line && look.inline_code_marks {
-            let corner_sz = heading_override.map_or_else(|| writer::code_size(b), |(h_size, _, _)| h_size);
-            for &(cs, ce) in code_ranges {
-                let (a, b) = if let Some(tok) = styled
-                    .inline_tokens
-                    .iter()
-                    .find(|t| t.is_code && t.full == (cs, ce))
-                    && concealed_code.contains(&(cs, ce))
-                {
-                    (tok.open.1, tok.close.0)
-                } else {
-                    (cs, ce)
-                };
-                if a < b {
-                    code_corners.push(preview::inline_code_corner(c, at + a, at + b, corner_sz, 0.0));
+        if !is_fence_line {
+            let line_px = heading_override.map_or(frame.map_or(base_style.line_height, |f| f.line), |(_, lh, _)| lh);
+            for &(a, z) in styled.tags.iter().filter(|t| sel.1 < at + t.0 || at + t.1 < sel.0) {
+                spans.retain(|sp| (sp.start as usize, sp.end as usize) != (at + a, at + z));
+                seat_tag(at + a, &ln[a..z], look.tag_scale(false, line_px), c, &mut spans, &mut tag_room);
+            }
+            spans[line_span_start..].sort_by_key(|sp| sp.start);
+        }
+        if let Some(f) = frame {
+            let fence = kind == EditLines::Fenced && (i == 0 || (in_fence_before && matches!(next_st.block, LineBlock::None)));
+            if kind != EditLines::Prose && !fence {
+                spans.truncate(line_span_start);
+                let (a, z) = (at as u32, line_end as u32);
+                spans.extend(f.code.iter().filter(|sp| sp.start < z && a < sp.end).map(|sp| Span {
+                    start: sp.start.max(a),
+                    end: sp.end.min(z),
+                    ..*sp
+                }));
+            }
+            // An alert's first line is drawn as its title, and a fence as a rule, unless the
+            // caret is there.
+            if (fence || (i == 0 && is_quote && ln.contains("[!"))) && !(sel.0 <= line_end && at <= sel.1) {
+                for sp in &mut spans[line_span_start..] {
+                    sp.color = Some(Color::TRANSPARENT);
                 }
+            }
+            // A bare `>` between two paragraphs is the gap between them.
+            if f.gap && quote == Some(ln.len()) {
+                conceal.push((at, line_end));
+                line_hang = (0, 0);
+            }
+        }
+        if !is_fence_line && look.inline_code_marks {
+            let around = heading_override.map_or(frame.map_or(b, |f| f.size), |(h_size, _, _)| h_size);
+            let corner_sz = writer::code_size(b);
+            for &(cs, ce) in code_ranges {
+                let tok = styled.inline_tokens.iter().find(|t| t.is_code && t.full == (cs, ce));
+                let tok = tok.filter(|_| concealed_code.contains(&(cs, ce)));
+                if let Some(tok) = tok {
+                    code_room.extend([tok.open, tok.close].map(|(a, z)| (at + a, at + z, look.code_side(around))));
+                }
+                // As `Rich::code_corners` insets them over the room at each side.
+                let pad = if tok.is_some() { -0.5 } else { 0.0 };
+                code_corners.push(preview::inline_code_corner(c, at + cs, at + ce, corner_sz, pad));
             }
         }
         for (sa, sb, col) in styled.strikes {
             strikes.push((sa + at, sb + at, Some(col)));
         }
 
-        if is_quote && line_end > at {
+        if is_quote && frame.is_none() && line_end > at {
             line_fills.push(LineFill::new(at, line_end).left_bar(2.5, crate::roles::mix(c.accent, c.bg, 0.35)));
         }
 
@@ -743,15 +866,52 @@ fn wysiwym_block_styling(
         at = line_end + 1;
     }
 
-    let spans = apply_conceal_ranges(spans, conceal);
-    (spans, strikes, line_fills, line_layouts, code_corners, show_preview_marker)
+    let mut spans = apply_conceal_ranges(spans, conceal);
+    // Hidden backticks keep the room the drawn code has at its sides.
+    for sp in &mut spans {
+        if let Some((a, z, size)) = code_room.iter().find(|r| (r.0, r.1) == (sp.start as usize, sp.end as usize)) {
+            sp.mono = true;
+            sp.size = Some(size / (z - a) as f32);
+        }
+    }
+    if let Some(f) = frame.filter(|f| f.gap) {
+        spans = sized(spans, text, f.size);
+    }
+    (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker)
+}
+
+/// Sets the `#tag` at byte `at` where its badge puts it in the drawn block: the name's letters in
+/// the badge's type and place, the `#` in the dot's, so none of them move when the caret leaves
+/// the block. A field holds no elements, so the pill itself is only drawn there.
+fn seat_tag(at: usize, tag: &str, k: f32, c: &Roles, spans: &mut Vec<Span>, room: &mut Vec<rune::SpanStyle>) {
+    let Some((last, _)) = tag.char_indices().next_back() else { return };
+    let style = styles::sans(styles::scale::SMALL * k, styles::weight::REGULAR);
+    let width = |t: &str| rune::text::measure(t, &[], style, None).0;
+    let (before, after) = TAG_PILL_SIDES;
+    let span = |a: usize, z: usize, color: Color| Span {
+        size: Some(style.size),
+        weight: Some(style.weight),
+        color: Some(color),
+        ..Span::new(at + a, at + z)
+    };
+    spans.push(span(0, 1, tag_hue_color(c, tag, c.bg)));
+    spans.push(span(1, tag.len(), c.readable_dim()));
+    let name = width(&tag[1..]);
+    let mut set = |a: usize, z: usize, spacing: f32| {
+        if a < z {
+            room.push(rune::SpanStyle::new(at + a, at + z).family(style.family).letter_spacing(spacing));
+        }
+    };
+    set(0, 1, before * k - width("#") + style.tracking);
+    set(1, last, style.tracking);
+    set(last, tag.len(), after * k + name.ceil() - name + style.tracking);
 }
 
 /// Estimates the height of the active `text_input` at `width` using the same unified `style`
 /// passed to Rune, so image companion frames reserve the exact remaining height.
 fn measure_active_input_height(
     text: &str,
-    style: rune::TextStyle,
+    style: TextStyle,
     spans: &[Span],
     width: f32,
 ) -> f32 {
@@ -782,7 +942,7 @@ fn measure_active_input_height(
 /// Unified base `TextStyle` for the active WYSIWYM block, matching Preview (`ui/preview.rs`) so
 /// Rune's text input starts with the exact font size, weight, tracking, OpenType features, and
 /// line height of the rendered block it replaces.
-fn wysiwym_base_style(look: &Look, block_text: &str, active_block: Option<&Block>) -> rune::TextStyle {
+fn wysiwym_base_style(look: &Look, block_text: &str, active_block: Option<&Block>, frame: Option<&EditFrame>) -> TextStyle {
     let b = look.b;
     let first_line = block_text.split('\n').next().unwrap_or("");
     if !block_text.contains('\n')
@@ -793,9 +953,20 @@ fn wysiwym_base_style(look: &Look, block_text: &str, active_block: Option<&Block
     }
     match active_block.map(|bl| &bl.kind) {
         Some(Kind::Rule) if !block_text.contains('\n') => look.prose(b, look.lead).lh(page::r(b * 1.2)),
-        Some(Kind::Quote { .. }) => look.prose(page::quote_size(b), look.lead),
-        Some(Kind::Code { .. } | Kind::Diff { .. }) => look.mono_at(page::code_size(b), 1.5),
-        _ => look.prose(b, look.lead),
+        Some(Kind::Code { .. }) => preview::code::type_style(look),
+        Some(Kind::Diff { .. }) => look.mono_at(page::code_size(b), 1.5),
+        _ => match frame {
+            // No line is shorter than the field's own, so the field takes the gap's height and
+            // the text its size from its spans.
+            Some(f) if f.gap => {
+                let style = look.prose(f.size, look.lead);
+                let k = f.gap_h / style.line_height;
+                // A hair over, so a full line does not come out a hair short and round down.
+                TextStyle { size: style.size * k, line_height: f.gap_h + 0.002, ..style }
+            }
+            Some(f) => look.prose(f.size, look.lead).lh(f.line),
+            None => look.prose(b, look.lead),
+        },
     }
 }
 
@@ -822,8 +993,12 @@ fn active_block_row(
     let fallback = TextEdit::new("");
     let edit = s.wysiwym_active_edit_of(v.view).unwrap_or(&fallback);
     let block_text = edit.text.as_str();
-    let style = wysiwym_base_style(look, block_text, active_block);
-    let (text_room, text_w, has_list_marker, is_list_subblock, marker_x, marker_el) = match list_ctx {
+    let sel = (
+        edit.anchor.min(edit.focus).min(block_text.len()),
+        edit.anchor.max(edit.focus).min(block_text.len()),
+    );
+    let head = sel.0 > block_text.find('\n').unwrap_or(block_text.len());
+    let (mut text_room, mut text_w, has_list_marker, is_list_subblock, marker_x, marker_el) = match list_ctx {
         Some(lctx) => {
             let total_indent = lctx.indent_acc + lctx.indent;
             let has_m = lctx.marker.is_some();
@@ -838,13 +1013,20 @@ fn active_block_row(
         }
         None => (room, width, false, false, room, None),
     };
+    // The drawn block's own frame stands behind the text, and the text where it was drawn.
+    let frame = active_block.and_then(|bl| {
+        let look = look.with_width(text_w);
+        cx.with_look(&look).edit_frame(bl, Tone::top(look.c.text, look.b, look.lead), block_text, head)
+    });
+    let block_w = text_w;
+    if let Some(f) = &frame {
+        text_room += f.left;
+        text_w = (text_w - f.left - f.right).max(40.0);
+    }
+    let style = wysiwym_base_style(look, block_text, active_block, frame.as_ref());
     let gutter = if block_text.is_empty() { 0.0 } else { hang_gutter(look.b).min(text_room) };
-    let sel = (
-        edit.anchor.min(edit.focus).min(block_text.len()),
-        edit.anchor.max(edit.focus).min(block_text.len()),
-    );
     let resolves = |t: &str| s.names.resolve(t).is_some();
-    let (spans, strikes, line_fills, line_layouts, code_corners, show_preview_marker) =
+    let (spans, strikes, line_fills, line_layouts, code_corners, tag_room, show_preview_marker) =
         wysiwym_block_styling(
             block_text,
             sel,
@@ -856,6 +1038,7 @@ fn active_block_row(
             gutter,
             style,
             &resolves,
+            frame.as_ref(),
         );
     let input_h = measure_active_input_height(block_text, style, &spans, text_w);
     let image_companion = active_block.and_then(|bl| cx.wysiwym_image_companion(bl, input_h));
@@ -902,6 +1085,15 @@ fn active_block_row(
     let sc_p = sc.clone();
     let sc_k = sc.clone();
     let sc_l = sc;
+    let in_sheet = in_sheet(v);
+    // A mark with no width takes no letter spacing either: the prose's would pull the words
+    // after a long hidden address back over the space.
+    let unspaced: Vec<_> = spans
+        .iter()
+        .filter(|sp| sp.size == Some(CONCEAL_PT))
+        .map(|sp| rune::text::SpanStyle::new(sp.start as usize, sp.end as usize).letter_spacing(0.0))
+        .chain(tag_room)
+        .collect();
     let input = text_input(edit, style)
         .key(v.key("editor"))
         .w_full()
@@ -909,8 +1101,9 @@ fn active_block_row(
     let input = writer_caret(input, c)
         .hint("Start writing…", c.ghost)
         .spellcheck(s.settings().spellcheck)
-        .label("Note")
+        .label(if in_sheet { "Edit the block" } else { "Note" })
         .spans(spans)
+        .span_styles(unspaced)
         .strikes(strikes)
         .span_corners(code_corners)
         .line_fills(line_fills)
@@ -932,9 +1125,19 @@ fn active_block_row(
                 s.wake_quiet_typing(false);
             }
         })
-        .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_p, |s| s.paste_content(content, tx)))
-        .on_input_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| s.in_view(&sc_k, |s| on_wysiwym_key(s, ev, tx)));
-    let input = if is_primary { with_edit_menu(input, "editor") } else { input }
+        .on_input_paste(move |s: &mut App, content, tx| {
+            if in_sheet { s.sheet_paste(content, tx) } else { s.in_view(&sc_p, |s| s.paste_content(content, tx)) }
+        })
+        .on_input_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+            (in_sheet && super::sheet::on_sheet_key(s, ev, tx)) || s.in_view(&sc_k, |s| on_wysiwym_key(s, ev, tx))
+        });
+    let input = if in_sheet {
+        with_edit_menu(input, crate::sheet::EDITOR)
+    } else if is_primary {
+        with_edit_menu(input, "editor")
+    } else {
+        input
+    }
         .line_layouts(line_layouts)
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_l, |s| s.field_laid_out(r, tx)));
 
@@ -951,15 +1154,19 @@ fn active_block_row(
         .fill(p.acc.alpha(0.35))
         .inert();
 
-    let mut host = el()
+    // Less than none where a fence is taller than the room the drawn block has for it.
+    let (top, bottom) = frame.as_ref().map_or((0.0, 0.0), |f| (f.top, f.bottom));
+    let mut host = col()
         .key(v.key("wysiwym-active"))
         .ml(text_room - gutter)
         .w(text_w + gutter)
+        .min_h(frame.as_ref().map_or(0.0, |f| f.min_h))
         .on_press(|_: &mut App| {})
+        .children(frame.map(|f| f.back.key("frame").pin(Some(gutter - f.left), Some(0.0), None, Some(0.0)).w(block_w).inert()))
         .child(if is_primary {
-            super::focus::note_box(el().w_full()).child(input)
+            super::focus::note_box(el().w_full().mt(top).mb(bottom)).child(input)
         } else {
-            el().w_full().child(input)
+            el().w_full().mt(top).mb(bottom).child(input)
         });
 
     if let Some((companion, target_h)) = image_companion {
@@ -974,7 +1181,7 @@ fn active_block_row(
         .key(v.key(&format!("wysiwym-active-row:{}", lines.start)))
         .w_full()
         .pt(gap)
-        .child(rail)
+        .children((!in_sheet).then_some(rail))
         .child(host);
     if show_preview_marker
         && let Some(m) = marker_el
@@ -1033,27 +1240,13 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
 
     // Inline autocomplete popover navigation (`[[`, `#tag`, URLs).
-    if s.ac_active() {
-        if ev.mods == rune::Mods::default() {
-            match ev.key {
-                Key::Down => {
-                    s.ac_step(true);
-                    return true;
-                }
-                Key::Up => {
-                    s.ac_step(false);
-                    return true;
-                }
-                Key::Enter | Key::Tab => {
-                    s.ac_accept(None, tx);
-                    return true;
-                }
-                _ => {}
-            }
-        } else if ev.mods == (rune::Mods { shift: true, ..Default::default() }) && ev.key == Key::Tab {
-            s.ac_step(false);
-            return true;
-        }
+    if s.ac_key(ev, tx) {
+        return true;
+    }
+
+    // Up and Down keep to the column they started in; any other key starts a new one.
+    if !matches!(ev.key, Key::Up | Key::Down) {
+        s.wysiwym.goal_x = None;
     }
 
     // Cross-block and cross-mode Undo / Redo (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`).
@@ -1129,7 +1322,7 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                     && tx
                         .input_at_visual_edge(&editor_key, true)
                         .unwrap_or_else(|| caret_on_first_line(&ed.text, ed.focus))
-                    && s.wysiwym_step_block(false, tx)
+                    && s.wysiwym_step_block(false, true, tx)
                 {
                     return true;
                 }
@@ -1141,7 +1334,7 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                     && tx
                         .input_at_visual_edge(&editor_key, false)
                         .unwrap_or_else(|| caret_on_last_line(&ed.text, ed.focus))
-                    && s.wysiwym_step_block(true, tx)
+                    && s.wysiwym_step_block(true, true, tx)
                 {
                     return true;
                 }
@@ -1150,7 +1343,7 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 if let Some(ed) = s.wysiwym_active_edit()
                     && ed.anchor == 0
                     && ed.focus == 0
-                    && s.wysiwym_step_block(false, tx)
+                    && s.wysiwym_step_block(false, false, tx)
                 {
                     return true;
                 }
@@ -1159,7 +1352,7 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 if let Some(ed) = s.wysiwym_active_edit()
                     && ed.anchor == ed.text.len()
                     && ed.focus == ed.text.len()
-                    && s.wysiwym_step_block(true, tx)
+                    && s.wysiwym_step_block(true, false, tx)
                 {
                     return true;
                 }
@@ -1194,7 +1387,8 @@ fn on_wysiwym_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
 
     // Standard writer formatting shortcuts (`Ctrl+B`, `Ctrl+I`, `Ctrl+L`, `Ctrl+Alt+1..6`, etc.).
-    match s.keymap.lookup(Ctx::Writer, ev).iter().find_map(|a| crate::keys::handler(a.id)) {
+    let ctx = if s.active_view == crate::note_view::ViewId::Sheet { Ctx::Sheet } else { Ctx::Writer };
+    match s.keymap.lookup(ctx, ev).iter().find_map(|a| crate::keys::handler(a.id)) {
         Some(run) => {
             run(s, tx);
             true

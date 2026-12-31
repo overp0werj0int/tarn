@@ -1156,7 +1156,7 @@ fn build_source(v: V, width: f32, room: f32, preparing: bool) -> El {
         .on_input_change(move |s: &mut App, tx: &mut Tx| {
             s.in_view(&sc_c, |s| {
                 s.after_edit();
-                s.ac_after_edit();
+                s.ac_after_edit(true);
                 s.quiet_record_typing(tx);
             });
         })
@@ -1234,7 +1234,6 @@ fn ac_popover(v: V) -> Option<El> {
 pub fn selection_mini_bar(v: V) -> Option<El> {
     use super::components::{mini_bar, mini_bar_w, mini_button, selection_bar_pos};
     use super::icons::{BOLD, CODE, ITALIC, LINK};
-    use super::tokens::motion;
     use crate::format::Fmt;
 
     if v.s.selection_bar_mode() != Some(crate::reader::SelBarMode::ZenSource) {
@@ -1266,25 +1265,24 @@ pub fn selection_mini_bar(v: V) -> Option<El> {
         .control(|s: &mut App, tx| s.format(Fmt::Code, tx));
     let link = mini_button(p, "sel-bar-link", &LINK, &tip("Insert link", "writer.link"), None)
         .control(|s: &mut App, tx| s.format(Fmt::Link, tx));
-    Some(
+    Some(place.presence().on(
         super::focus::stop(mini_bar(p, "sel-minibar"))
             .pin(Some(place.x), Some(place.y), None, None)
             .paint_order(46)
             .keeps_text_selection()
             .on_press(|_: &mut App| {})
             .label("Formatting actions")
-            .transition(motion::modal_fade(motion::InputSource::Pointer))
             .child(bold)
             .child(italic)
             .child(code)
             .child(link),
-    )
+    ))
 }
 
 /// Shared floating inline autocomplete popover rendered over Source (`doc-main`), Edit Sheet /
 /// Card Mini-Editor (`sheet-scrim`), and Map inline editing (`map-canvas`).
 pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Option<[f32; 2]>) -> Option<El> {
-    let (trig, items, active_idx, total) = v.s.ac_state_for(target)?;
+    let crate::writer_app::AcView { trig, items, idx: active_idx, total, enter } = v.s.ac_view(target)?;
     let p = v.p;
     let quiet = Roles::panel(p);
     const POP_W: f32 = 272.0;
@@ -1345,7 +1343,7 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
                     row()
                         .gap(super::tokens::space::PX_6)
                         .center_y()
-                        .child(super::components::key_hint(p, "Tab Enter", "Insert", quiet.faint)),
+                        .child(super::components::key_hint(p, if enter { "Tab Enter" } else { "Tab" }, "Insert", quiet.faint)),
                 ),
         );
     for (i, item) in items.iter().enumerate() {
@@ -1366,7 +1364,7 @@ pub(super) fn ac_popover_for(v: V, target: crate::writer::AcTarget, fallback: Op
                     .label(item.label.clone()),
             )
             .on_hover(move |s: &mut App| {
-                s.wstate.ac_idx = i;
+                s.ac_point(i, false);
             })
             .on_press(move |s: &mut App, tx: &mut Tx| {
                 s.ac_accept(Some(i), tx);
@@ -1432,6 +1430,9 @@ fn on_editor_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return s.writer_escape(tx);
     }
+    if s.ac_key(ev, tx) {
+        return true;
+    }
     // F3: Inside a mounted Source editor (card, Peek, or Open beside), handle Ctrl+Z / Ctrl+Shift+Z
     // / Ctrl+Y so undo seamlessly falls through to canvas/note history when another view edited
     // the note or Peek was freshly opened.
@@ -1448,28 +1449,6 @@ fn on_editor_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if is_z || is_y {
             let redo = is_y || ev.mods.shift;
             return s.canvas_source_undo_in_view(redo);
-        }
-    }
-    if s.ac_active() {
-        if ev.mods == rune::Mods::default() {
-            match ev.key {
-                Key::Down => {
-                    s.ac_step(true);
-                    return true;
-                }
-                Key::Up => {
-                    s.ac_step(false);
-                    return true;
-                }
-                Key::Enter | Key::Tab => {
-                    s.ac_accept(None, tx);
-                    return true;
-                }
-                _ => {}
-            }
-        } else if ev.mods == (rune::Mods { shift: true, ..Default::default() }) && ev.key == Key::Tab {
-            s.ac_step(false);
-            return true;
         }
     }
     if ev.mods == rune::Mods::default() && matches!(ev.key, Key::PageUp | Key::PageDown) {

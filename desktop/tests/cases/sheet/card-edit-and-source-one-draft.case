@@ -1,0 +1,35 @@
+What is typed in a card's Edit view shows in its source and the other way round, and one save writes both (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 type:_twice@0.8 key:e+cmd@1.2 key:Home+cmd@1.4 key:End@1.5 type:!@1.6 key:e+cmd+shift@1.9 key:Enter+cmd@2.4
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor!
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so twice
+
+- [ ] Another card

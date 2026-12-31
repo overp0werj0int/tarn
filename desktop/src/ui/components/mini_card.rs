@@ -6,7 +6,7 @@
 //! - Three borderless bands: **header** (hover area), **body** (not a hover area, so reading and
 //!   typing keep chrome invisible), and **footer** (hover area).
 //! - Header and footer share one `hover_group_shared` group; hovering anywhere in either band (or
-//!   over the bar itself) reveals the single floating top-right `mini_bar` on `motion::zen_spring()`.
+//!   over the bar itself) reveals the single floating top-right `mini_bar` on `motion::hover_reveal()`.
 //!   Callers may set `pin_actions(true)` while a destructive discard is armed or an error is shown.
 //! - Every action is an icon-only `mini_button` (`24 × 24`, `12 pt` icon, `"Action · Key"` tooltip);
 //!   text `Button`s and permanently visible standalone close buttons are never used.
@@ -133,7 +133,7 @@ impl<'a> MiniCard<'a> {
     /// Both `header` and `footer` are automatically wired into the shared hover group so hovering
     /// anywhere in either band reveals the top-right `mini_bar`; `body` stays outside the group.
     pub fn build(self, header: El, body: El, footer: El) -> El {
-        let hover = motion::hover(motion::zen_spring());
+        let hover = motion::hover_reveal();
         let header = header.hover_group_shared(self.hover_group.clone()).hover_motion(hover, hover);
         let footer = footer.hover_group_shared(self.hover_group.clone()).hover_motion(hover, hover);
 

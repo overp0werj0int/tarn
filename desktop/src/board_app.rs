@@ -2124,28 +2124,8 @@ impl App {
         if ev.key == rune::Key::Escape && !ev.mods.logo && self.ac_dismiss() {
             return true;
         }
-        let plain = ev.mods == rune::Mods::default();
-        let shift_only = ev.mods == rune::Mods { shift: true, ..Default::default() };
-        if self.ac_active() {
-            match ev.key {
-                rune::Key::Down if plain => {
-                    self.ac_step(true);
-                    return true;
-                }
-                rune::Key::Up if plain => {
-                    self.ac_step(false);
-                    return true;
-                }
-                rune::Key::Enter | rune::Key::Tab if plain => {
-                    self.ac_accept(None, tx);
-                    return true;
-                }
-                rune::Key::Tab if shift_only => {
-                    self.ac_step(false);
-                    return true;
-                }
-                _ => {}
-            }
+        if self.ac_key(ev, tx) {
+            return true;
         }
         for a in self.keymap.lookup(crate::keymap::Ctx::Field, ev) {
             match a.id {
@@ -3266,7 +3246,7 @@ impl App {
                     tx.scroll_to_instant(key, 0.0, to);
                 } else {
                     self.board.col_glide.insert(cid, (to, now));
-                    tx.scroll_to_with(key, 0.0, to, rune::Spring::new(0.16, 0.0));
+                    tx.scroll_to_with(key, 0.0, to, crate::motion::SCROLL_STEP);
                 }
                 tx.live_only();
                 return;
@@ -3287,7 +3267,7 @@ impl App {
                 tx.scroll_to_instant(sk, to, 0.0);
             } else {
                 self.board.row_glide = Some((to, now));
-                tx.scroll_to_with(sk, to, 0.0, rune::Spring::new(0.16, 0.0));
+                tx.scroll_to_with(sk, to, 0.0, crate::motion::SCROLL_STEP);
             }
             tx.live_only();
         }

@@ -1,4 +1,4 @@
-In Edit (WYSIWYM) mode, unmodified Up and Down move the caret across rendered soft-wrapped visual lines inside a block and only step to the previous or next block from the first or last visual line.
+In Edit (WYSIWYM) mode, unmodified Up and Down move the caret across rendered soft-wrapped visual lines inside a block and only step to the previous or next block from the first or last visual line, where the caret keeps its column (WR-230).
 note: Wrap.md
 size: 900x700
 state: {"mode": "edit", "left_open": false, "right_open": false}
@@ -13,6 +13,6 @@ Second paragraph below.
 --- after
 # HeadingZ
 
-First long paragraph that definitely wrapPs across several rendered visual lines Xinside the reading column when openeQd in Edit mode so pressing Down mYoves visually across wrapped lines.
+First long paragrapPh that definitely wraps across several rendered visual lines inside the readXinQg column when opened in Edit mode so pressing Down moves visually Yacross wrapped lines.
 
-WSecond paragraph below.
+Second paragrapWh below.

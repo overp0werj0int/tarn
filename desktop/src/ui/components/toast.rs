@@ -8,7 +8,7 @@ use rune::{El, row};
 
 use super::toolbar_surface;
 use crate::theme::Pal;
-use crate::ui::tokens::space;
+use crate::ui::tokens::{motion, space};
 
 /// Bottom-pinned floating pill row used by toasts, undo toasts, and outside-change notices.
 ///
@@ -40,12 +40,12 @@ pub fn toast_bar(
     )
     .shrink()
     .min_w(0.0);
-    row()
+    motion::toast().on(row()
         .key(row_key)
         .modal_exempt(true)
         .pin(Some(left_inset), None, Some(right_inset), Some(bottom_px))
         .px(space::PX_16)
         .justify_center()
         .raise()
-        .child(pill)
+        .child(pill))
 }

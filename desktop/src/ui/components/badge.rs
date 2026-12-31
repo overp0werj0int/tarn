@@ -1,11 +1,11 @@
 //! Unified badges, tags, count pills, status/progress dots, and error lines (`SZ-09`, `LK-09`).
 //!
 //! `TagBadge` is the single canonical tag/chip component across the entire application (Board
-//! cards, swimlanes, Board Tags dropdown, map node labels (`TagBadge::inline`), Tag Picker
+//! cards, swimlanes, Board Tags dropdown, map node labels and prose (`TagBadge::slot`), Tag Picker
 //! removable chips, Palette mode chip, Preview tag lines and YAML frontmatter, and Settings
 //! capability/custom badges).
 
-use rune::{Color, Cursor, El, Icon, Tx, el, icon, row, text};
+use rune::{Color, Cursor, El, Icon, InlineAlign, InlineBox, Tx, el, icon, row, text};
 
 use super::{Control, Highlight, label};
 use crate::app::App;
@@ -83,18 +83,6 @@ pub fn tag_hue_color(c: &Roles, tag: &str, bg: Color) -> Color {
     Roles::readable_on(raw, bg, 3.2)
 }
 
-/// A [`TagBadge`] drawn as a span of text (`TagBadge::inline`).
-pub struct InlineTag {
-    pub fill: Color,
-    pub ink: Color,
-    pub dot: Option<Color>,
-    pub border: Option<Color>,
-    pub pill: bool,
-    pub text: String,
-    pub size: f32,
-    pub weight: f32,
-}
-
 /// Canonical height of a [`TagBadge`] pill/chip (`20 pt`, matching `Keycap` and `drag_stack_badge`
 /// on Tarn's 4 pt grid so static, clickable, and removable chips share identical height).
 pub const TAG_PILL_H: f32 = 20.0;
@@ -117,6 +105,7 @@ pub struct TagBadge<'a> {
     dimmed: bool,
     find_match: bool,
     focusable: bool,
+    max_w: Option<f32>,
 }
 
 impl<'a> TagBadge<'a> {
@@ -135,6 +124,7 @@ impl<'a> TagBadge<'a> {
             dimmed: false,
             find_match: false,
             focusable: true,
+            max_w: None,
         }
     }
 
@@ -157,6 +147,7 @@ impl<'a> TagBadge<'a> {
             dimmed: false,
             find_match: false,
             focusable: true,
+            max_w: None,
         }
     }
 
@@ -215,6 +206,12 @@ impl<'a> TagBadge<'a> {
     #[allow(dead_code)]
     pub fn focusable(mut self, focusable: bool) -> Self {
         self.focusable = focusable;
+        self
+    }
+
+    /// Ends a longer `#tag`'s name in `…` where it is set in a line of text (`Self::slot`).
+    pub fn max_w(mut self, w: Option<f32>) -> Self {
+        self.max_w = w;
         self
     }
 
@@ -279,35 +276,16 @@ impl<'a> TagBadge<'a> {
         (fill, Roles::readable_on(col, fill, 4.8))
     }
 
-    /// The chip as a run inside a line of text, where it has to wrap with the words around it
-    /// (a map node's label, MAP-053, or inline preview `#tag`): the same fill, ink, dot, border,
-    /// font and padding as [`Self::el`].
-    pub fn inline(&self) -> InlineTag {
+    /// The room a `#tag` pill takes inside a line of text (`El::inline`), where it wraps whole
+    /// with the words around it (a map node's label, MAP-053, or Preview's prose, PAGE-76),
+    /// centred on their small letters. `less` is the width something else in the line takes.
+    pub fn slot(&self, less: f32) -> InlineBox {
         let k = self.scale;
-        if self.tone == TagTone::Tag {
-            let (fill, ink, dot_col, border_col, _) = self.tag_pill_colors();
-            return InlineTag {
-                fill,
-                ink,
-                dot: Some(dot_col),
-                border: Some(border_col),
-                pill: true,
-                text: self.display_text(),
-                size: styles::scale::SMALL * k,
-                weight: styles::weight::REGULAR,
-            };
-        }
-        let (fill, ink) = self.colors();
-        InlineTag {
-            fill,
-            ink,
-            dot: None,
-            border: None,
-            pill: false,
-            text: self.display_text(),
-            size: styles::scale::CONTROL * k,
-            weight: styles::weight::REGULAR,
-        }
+        let border_w = if self.find_match { border::CONTROL } else { border::HAIRLINE };
+        let w = tag_pill_w(&self.label, k, border_w);
+        InlineBox::new(self.max_w.map_or(w, |max| w.min(max)) - less, TAG_PILL_H * k)
+            .align(InlineAlign::Middle)
+            .keep_with_next(true)
     }
 
     fn display_text(&self) -> String {
@@ -463,8 +441,10 @@ impl<'a> TagBadge<'a> {
                 .cursor(Cursor::Pointer)
                 .role(role)
                 .label(a11y)
-                .child(dot)
-                .child(label(text_str, style, ink).pb(2.0 * k));
+                .child(dot);
+            let long = self.max_w.is_some_and(|max| tag_pill_w(&text_str, k, border_w) > max);
+            let name = label(text_str, style, ink).pb(2.0 * k);
+            r = r.child(if long { name.truncate().shrink().min_w(0.0) } else { name });
             if let Some(tip) = self.help {
                 r = r.help(tip);
             }
@@ -617,11 +597,19 @@ pub fn tag_pill(p: &Pal, tag: impl Into<String>) -> El {
 
 /// Accurate width of a [`TagBadge::tag`] pill for single-line `+N` overflow fitting:
 /// `PX_6` left pad + `PX_6` dot + `PX_4` gap + text width + `PX_8` right pad + `1.0` (`2 * 0.5 pt` borders).
-#[allow(dead_code)]
 pub fn tag_pill_measure_w(tag: &str) -> f32 {
+    tag_pill_w(tag, 1.0, border::HAIRLINE)
+}
+
+/// What a [`TagBadge::tag`] pill has before its name (border, pad, dot and gap) and after it.
+pub const TAG_PILL_SIDES: (f32, f32) =
+    (border::HAIRLINE + space::PX_6 + space::PX_6 + space::PX_4, space::PX_8 + border::HAIRLINE);
+
+fn tag_pill_w(tag: &str, k: f32, border_w: f32) -> f32 {
     let clean = tag.trim_start_matches('#');
-    let text_w = rune::text::measure(clean, &[], styles::small(), None).0.ceil();
-    space::PX_6 + space::PX_8 + space::PX_6 + space::PX_4 + text_w + 2.0 * border::HAIRLINE
+    let style = styles::sans(styles::scale::SMALL * k, styles::weight::REGULAR);
+    let text_w = rune::text::measure(clean, &[], style, None).0.ceil();
+    (TAG_PILL_SIDES.0 + TAG_PILL_SIDES.1 + 2.0 * (border_w - border::HAIRLINE)) * k + text_w
 }
 
 /// Compact stage progress pips: passed stages filled in `c.faint`, current stage filled in
@@ -715,7 +703,7 @@ pub fn segmented_progress_rail(
         for i in 0..total {
             let fill = if i < done { done_col } else { pending_col };
             rail = rail.child(
-                el().key(format!("{key_str}-seg:{i}"))
+                el().key(format!("{key_str}-seg:{i}")).mount_whole().transition(rune::Transition::none())
                     .grow(1.0)
                     .min_w(1.0)
                     .h(PROGRESS_RAIL_H)
@@ -731,7 +719,7 @@ pub fn segmented_progress_rail(
     let mut track = el().key(key_str.clone()).size(w, PROGRESS_RAIL_H).radius(radius::PILL).fill(pending_col);
     if fill_w > 0.0 {
         track = track.child(
-            el().key(format!("{key_str}-fill"))
+            el().key(format!("{key_str}-fill")).mount_whole().transition(rune::Transition::none())
                 .size(fill_w, PROGRESS_RAIL_H)
                 .radius(radius::PILL)
                 .fill(done_col),
@@ -773,7 +761,7 @@ pub fn segmented_progress_rail_full(
         for i in 0..total {
             let fill = if i < done { done_col } else { pending_col };
             rail = rail.child(
-                el().key(format!("{key_str}-seg:{i}"))
+                el().key(format!("{key_str}-seg:{i}")).mount_whole().transition(rune::Transition::none())
                     .grow(1.0)
                     .min_w(1.0)
                     .h(PROGRESS_RAIL_H)
@@ -795,7 +783,7 @@ pub fn segmented_progress_rail_full(
         .fill(pending_col);
     if fill_w > 0.0 {
         track = track.child(
-            el().key(format!("{key_str}-fill"))
+            el().key(format!("{key_str}-fill")).mount_whole().transition(rune::Transition::none())
                 .size(fill_w, PROGRESS_RAIL_H)
                 .radius(radius::PILL)
                 .fill(done_col),

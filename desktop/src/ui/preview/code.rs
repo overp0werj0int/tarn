@@ -2,7 +2,7 @@
 
 use rune::{El, Span, TextStyle, col, el, icon, row, text};
 
-use super::Cx;
+use super::{Cx, EditFrame, EditLines};
 use crate::blocks::{DiffKind, DiffLine};
 use crate::page::{line, r};
 use crate::reader::CODE_COLLAPSE_LINES;
@@ -144,6 +144,114 @@ pub(in crate::ui) fn slice_spans(spans: &[Span], lo: usize, hi: usize) -> Vec<Sp
         .collect()
 }
 
+/// The type of a code block's text.
+pub(in crate::ui) fn type_style(look: &crate::ui::preview::Look) -> TextStyle {
+    let b = look.b;
+    if look.typeset { look.mono_at(r(b * 0.88), 1.38) } else { look.mono_at(crate::page::code_size(b), 1.5) }
+}
+
+fn num_features(look: &crate::ui::preview::Look) -> &'static str {
+    if look.mono == crate::ui::styles::ui_mono_family() { crate::ui::styles::MONO_CODE_TNUM } else { "'tnum' 1" }
+}
+
+/// The side padding of a code block's text, the inset of its floating label, and the room above
+/// and below the text.
+fn pads(cx: &Cx, lang: &str) -> (f32, f32, f32, f32) {
+    let b = cx.look.b;
+    let pad_v = r(b * 0.85);
+    if cx.look.typeset {
+        let (top, pad_top) = top_clearance(b);
+        return (r(b * 1.1), top, pad_top, pad_v);
+    }
+    // Keep exact vertical symmetry (`pad_v`) from the top hairline to line 1 and from the
+    // last line to the bottom hairline whether or not a language label sits on the top rule.
+    let pad_top = if lang.is_empty() { pad_v } else { (pad_v - header_label_style(cx).line_height * 0.5).max(crate::ui::tokens::space::PX_4) };
+    (0.0, 0.0, pad_top, pad_v)
+}
+
+/// The hairline above the text, with the language at its end.
+fn top_rule(cx: &Cx, lang: &str) -> El {
+    let c = &cx.look.c;
+    if lang.is_empty() {
+        return el().w_full().h(1.0).fill(c.hairline);
+    }
+    row()
+        .w_full()
+        .center_y()
+        .gap(crate::ui::tokens::space::PX_12)
+        .child(el().grow(1.0).min_w(0.0).h(1.0).fill(c.hairline))
+        .child(header_badge(cx, lang))
+}
+
+/// The frame of the drawn block for its source `text` (`Cx::edit_frame`): the text stands on the
+/// lines it is drawn on, and the fences in the room above and below it.
+pub(super) fn edit_frame(cx: &Cx, lang: &str, text_src: &str, head: bool, base: EditFrame) -> EditFrame {
+    let look = cx.look;
+    let c = &look.c;
+    let style = type_style(look);
+    let lh = style.line_height;
+    let (_, _, pad_top, pad_b) = pads(cx, lang);
+    let label_h = if lang.is_empty() { 1.0 } else { header_label_style(cx).line_height };
+    let (above, below) = (label_h + pad_top, pad_b + 1.0);
+
+    let fenced = crate::wysiwym::is_fenced_block(text_src);
+    let (from, to) = if fenced {
+        let from = text_src.find('\n').map_or(text_src.len(), |i| i + 1);
+        // A fence still being written has no closing line.
+        let last = text_src.rfind('\n').map_or(0, |i| i + 1);
+        let closed = last >= from && text_src[last..].trim_start().starts_with(['`', '~']);
+        (from, if closed { last } else { text_src.len() })
+    } else {
+        (0, text_src.len())
+    };
+    let body = text_src[from..to].strip_suffix('\n').unwrap_or(&text_src[from..to]);
+    let n = body.split('\n').count();
+
+    // An indented block has no line of its own that says what the rule above does.
+    let head = head || !fenced;
+    let mut left = 0.0;
+    let mut back = el()
+        .children(head.then(|| top_rule(cx, lang).key("top-rule").pin(Some(0.0), Some(0.0), Some(0.0), None)))
+        .child(el().key("rule").h(1.0).fill(c.hairline).pin(Some(0.0), None, Some(0.0), Some(0.0)));
+    if n > 8 {
+        let numw = rune::text::advance(&n.to_string(), style).ceil();
+        let gap = r(style.size * 1.4);
+        left = numw + gap;
+        // The field wraps a long line, so its number stands over as many empty ones.
+        let w = (look.width - left).max(1.0);
+        let mut nums = String::new();
+        for (i, ln) in body.split('\n').enumerate() {
+            let rows = (rune::text::measure(if ln.is_empty() { " " } else { ln }, &[], style, Some(w)).1 / lh).round().max(1.0);
+            nums.push_str(&(i + 1).to_string());
+            nums.extend(std::iter::repeat_n('\n', rows as usize));
+        }
+        back = back.child(
+            text(nums.trim_end().to_string())
+                .key("nums")
+                .font(style.features(num_features(look)))
+                .color(c.ghost)
+                .align(rune::Align::End)
+                .w(numw)
+                .pin(Some(0.0), Some(above), None, None),
+        );
+    }
+    let fence = if fenced { lh } else { 0.0 };
+    EditFrame {
+        back,
+        left,
+        top: above - fence,
+        bottom: below - fence,
+        size: style.size,
+        line: lh,
+        lines: if fenced { EditLines::Fenced } else { EditLines::Indented },
+        code: highlight(cx, lang, body)
+            .into_iter()
+            .map(|sp| Span { start: sp.start + from as u32, end: sp.end + from as u32, ..sp })
+            .collect(),
+        ..base
+    }
+}
+
 pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: usize) -> El {
     use crate::ui::components::Button;
     use crate::ui::tokens::{Zone, space};
@@ -151,8 +259,8 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
     let look = cx.look;
     let c = &look.c;
     let b = look.b;
-    let size = if look.typeset { r(b * 0.88) } else { crate::page::code_size(b) };
-    let style = look.mono_at(size, if look.typeset { 1.38 } else { 1.5 });
+    let style = type_style(look);
+    let size = style.size;
     let full_src = expand_tabs(src);
     let full_spans = highlight(cx, lang, &full_src);
     let n = full_src.split('\n').count();
@@ -165,18 +273,9 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
     let shown_n = if collapsed { CODE_COLLAPSE_LINES } else { n };
     let shown_spans = if collapsed { slice_spans(&full_spans, 0, shown_str.len()) } else { full_spans };
 
-    let pad_v = r(b * 0.85);
-    let (pad_x, top, pad_top, pad_b) = if look.typeset {
-        let (top, pad_top) = top_clearance(b);
-        (r(b * 1.1), top, pad_top, if collapsed { r(b * 0.5) } else { pad_v })
-    } else {
-        let label_lh = header_label_style(cx).line_height;
-        // Keep exact vertical symmetry (`pad_v`) from the top hairline to line 1 and from the
-        // last line to the bottom hairline whether or not a language label sits on the top rule.
-        let pad_top = if lang.is_empty() { pad_v } else { (pad_v - label_lh * 0.5).max(space::PX_4) };
-        (0.0, 0.0, pad_top, if collapsed { r(b * 0.5) } else { pad_v })
-    };
-    let num_feats = if look.mono == crate::ui::styles::ui_mono_family() { crate::ui::styles::MONO_CODE_TNUM } else { "'tnum' 1" };
+    let (pad_x, top, pad_top, pad_v) = pads(cx, lang);
+    let pad_b = if collapsed { r(b * 0.5) } else { pad_v };
+    let num_feats = num_features(look);
 
     // Default: code never wraps — long lines run on and the area scrolls sideways with a right-edge
     // fade (BLK-46 to BLK-48). When Wrap is enabled (`P-PRV-07`), lines soft-wrap inside the panel
@@ -267,17 +366,7 @@ pub(super) fn code_raw(cx: &Cx, lang: &str, src: &str, pid: Option<usize>, at: u
 
     let mut content = col().w_full();
     if !look.typeset {
-        let top_rule = if lang.is_empty() {
-            el().w_full().h(1.0).fill(c.hairline)
-        } else {
-            row()
-                .w_full()
-                .center_y()
-                .gap(space::PX_12)
-                .child(el().grow(1.0).min_w(0.0).h(1.0).fill(c.hairline))
-                .child(header_badge(cx, lang))
-        };
-        content = content.child(top_rule);
+        content = content.child(top_rule(cx, lang));
     }
     content = content.child(code_area);
     if collapsible {

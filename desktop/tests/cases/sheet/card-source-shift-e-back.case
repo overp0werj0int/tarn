@@ -1,0 +1,21 @@
+Ctrl+Shift+E in a card's Markdown source goes back to the Edit view with the caret in the block it was in (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 key:e+cmd@1.0 key:Home+cmd@1.2 key:e+cmd+shift@1.4
+expect: focus: sheet-editor (no ring)
+expect: text:sheet-editor: '- [ ] Ship the **new** editor\n  See [the plan](https://example.com) here.'
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card

@@ -1,0 +1,54 @@
+In Lens, a card moved with M to a distant column, which shows only ticks, leaves the board at once instead of staying drawn over it until the next key, and the outline goes to the card after it.
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:M+shift@0.4 key:3@0.8
+at: 1.9
+expect: selected: board-card:13760631762899849252
+expect: rect:board-card:7660411568101267317: None
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Ship it
+- [ ] Test it
+
+## Doing
+
+- [ ] Write
+
+## Review
+
+- [ ] Read
+
+## Done
+
+- [x] Plan
+--- after
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Sprint
+
+## Todo
+
+- [ ] Test it
+
+## Doing
+
+- [ ] Write
+
+## Review
+
+- [ ] Read
+
+## Done
+
+- [x] Plan
+- [ ] Ship it

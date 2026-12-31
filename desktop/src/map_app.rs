@@ -3489,7 +3489,7 @@ impl App {
         if let Some(e) = &mut self.map.inline {
             e.armed_esc = None;
         }
-        self.ac_after_edit();
+        self.ac_after_edit(true);
     }
 
     /// After an edit that wrote nothing: the selection is where it was before a new node, and
@@ -3508,28 +3508,10 @@ impl App {
         }
         let plain = ev.mods == rune::Mods::default();
         let shift_only = ev.mods == rune::Mods { shift: true, ..Default::default() };
-        if self.ac_active() {
-            if plain {
-                match ev.key {
-                    rune::Key::Down => {
-                        self.ac_step(true);
-                        return true;
-                    }
-                    rune::Key::Up => {
-                        self.ac_step(false);
-                        return true;
-                    }
-                    rune::Key::Enter | rune::Key::Tab => {
-                        self.ac_accept(None, tx);
-                        return true;
-                    }
-                    _ => {}
-                }
-            } else if shift_only && ev.key == rune::Key::Tab {
-                self.ac_step(false);
-                return true;
-            }
-        } else if (plain || shift_only)
+        if self.ac_key(ev, tx) {
+            return true;
+        }
+        if (plain || shift_only)
             && ev.key == rune::Key::Tab
             && self.ac_tab_slot(crate::writer::AcTarget::MapInline, shift_only, tx)
         {
@@ -3539,7 +3521,7 @@ impl App {
         for a in self.keymap.lookup(crate::keymap::Ctx::MapEdit, ev) {
             match a.id {
                 "mapedit.newline" if multi => {
-                    self.map_inline_changed();
+                    self.map_disarm_esc();
                     return false;
                 }
                 "mapedit.commit" | "mapedit.newline" => {
@@ -3597,7 +3579,7 @@ impl App {
             }
             return true;
         }
-        self.map_inline_changed();
+        self.map_disarm_esc();
         false
     }
 
@@ -3611,7 +3593,7 @@ impl App {
             e.set_selection(ed.sel.0, ed.sel.1);
         });
         e.armed_esc = None;
-        self.ac_after_edit();
+        self.ac_after_edit(false);
         true
     }
 

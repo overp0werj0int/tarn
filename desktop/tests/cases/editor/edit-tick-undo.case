@@ -1,0 +1,19 @@
+In Edit mode one Ctrl+Z after a click on a checkbox clears the tick alone, and the words typed before it stay (WR-229).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: type:x@0.3 tap:293,181@0.6 key:z+cmd@0.9 key:s+cmd@1.2
+--- before
+Intro
+
+- [ ] One
+  - [ ] First
+  - [x] Second
+
+End.
+--- after
+Introx
+
+- [ ] One
+  - [ ] First
+  - [x] Second
+
+End.

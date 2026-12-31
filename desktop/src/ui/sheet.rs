@@ -6,6 +6,8 @@
 //! - Board Card Mini Window (`sh.card.is_some()`): opens on a card click / `Enter` in Preview mode
 //!   showing the rendered content under the task node (`ui::preview::render_blocks`), or directly in
 //!   Edit mode via `e`/`F2`, sharing the exact same `MiniCard` chrome, editor, and save pipeline.
+//!
+//! Both edit in Tarn's Edit view (`super::wysiwym`) and show Markdown source on Ctrl+E (SHEET-051).
 
 use rune::{El, Key, KeyEvent, ScrollFade, ScrollSpec, TextHighlight, Tx, col, el, icon, row, text, text_input};
 
@@ -49,34 +51,16 @@ pub(super) fn sheet(v: V, sh: &Sheet) -> Card {
     edit_sheet(v, sh)
 }
 
-/// Shared writer-styled editor scroll area used by both standard Edit Sheet and Card Mini Window
-/// Edit mode.
+/// The editor of the edit sheet and the card window, in its scroll area: Tarn's Edit view on the
+/// draft, or the draft's Markdown source (SHEET-051).
 fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
-    let s = v.s;
-    let c = Roles::new(v.p);
-    let style = super::editor::ed_style(v);
-    let e = style.size;
-    let ink = crate::writer::Ink::new(&c);
-    let (spans, strikes, hangs) = s.sheet_spans(&sh.edit.text, e, &ink);
-    let layouts = super::editor::line_layouts(&sh.edit.text, &hangs, gutter, style, &spans);
-    let input = text_input(&sh.edit, style)
-        .key(EDITOR)
-        .w(measure + gutter)
-        .color(ink.text);
-    let sc_paste = v.scope();
-    let input = super::editor::writer_caret(input, &c)
-        .label("Edit the block")
-        .spellcheck(s.settings().spellcheck)
-        .spans(spans)
-        .strikes(strikes)
-        .text_highlights(Vec::<TextHighlight>::new())
-        .on_edit(|s: &mut App| s.sheet_field())
-        .on_input_change(|s: &mut App, _| s.ac_after_edit())
-        .on_input_paste(move |s: &mut App, content, tx| s.in_view(&sc_paste, |s| s.paste_content(content, tx)))
-        .on_input_key(on_sheet_key);
-    let input = super::editor::with_edit_menu(input, EDITOR).line_layouts(layouts);
+    let input = if sh.source {
+        source_field(v, sh, measure, gutter)
+    } else {
+        super::wysiwym::wysiwym(v.with_view(&sh.edit_view([measure, limit]))).w(measure).max_w_full()
+    };
     let scroll_state = sh.scroll.clone();
-    col()
+    let mut area = col()
         .key("sheet-scroll")
         .w_full()
         .min_h(90.0)
@@ -89,8 +73,37 @@ fn sheet_editor(v: V, sh: &Sheet, measure: f32, gutter: f32, limit: f32) -> El {
             let mut st = scroll_state.get();
             st.on_offset([at.offset[1], at.max[1], at.viewport[1], at.viewport[0]], by_hand, t);
             scroll_state.set(st);
-        })
-        .child(el().key("sheet-pad").w_full().py(space::PX_6).child(input))
+        });
+    if !sh.source {
+        area = area.on_press(|s: &mut App, tx: &mut Tx| s.sheet_press_below(tx));
+    }
+    area.child(el().key("sheet-pad").w_full().py(space::PX_6).child(input))
+}
+
+/// The draft as Markdown source, styled as the writer's Source mode.
+fn source_field(v: V, sh: &Sheet, measure: f32, gutter: f32) -> El {
+    let s = v.s;
+    let c = Roles::new(v.p);
+    let style = super::editor::ed_style(v);
+    let e = style.size;
+    let ink = crate::writer::Ink::new(&c);
+    let (spans, strikes, hangs) = s.sheet_spans(&sh.edit.text, e, &ink);
+    let layouts = super::editor::line_layouts(&sh.edit.text, &hangs, gutter, style, &spans);
+    let input = text_input(&sh.edit, style)
+        .key(EDITOR)
+        .w(measure + gutter)
+        .color(ink.text);
+    let input = super::editor::writer_caret(input, &c)
+        .label("Edit the block")
+        .spellcheck(s.settings().spellcheck)
+        .spans(spans)
+        .strikes(strikes)
+        .text_highlights(Vec::<TextHighlight>::new())
+        .on_edit(|s: &mut App| s.sheet_field())
+        .on_input_change(|s: &mut App, _| s.ac_after_edit(true))
+        .on_input_paste(|s: &mut App, content, tx| s.sheet_paste(content, tx))
+        .on_input_key(on_sheet_key);
+    super::editor::with_edit_menu(input, EDITOR).line_layouts(layouts)
 }
 
 /// Shared edit-mode footer (problem error line or Save key hint with right-aligned Modified state).
@@ -124,7 +137,10 @@ fn edit_footer(v: V, sh: &Sheet, dirty: bool, armed: bool) -> El {
                         .min_w(0.0),
                 );
             } else {
-                hints = hints.child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint));
+                let (id, name) = if sh.source { ("app.mode-edit", "Edit") } else { ("app.mode-source", "Source") };
+                hints = hints
+                    .child(super::components::key_hint(v.p, key_of("sheet.save"), "Save", c.faint))
+                    .child(super::components::key_hint(v.p, key_of(id), name, c.faint));
             }
             if dirty {
                 hints = hints
@@ -800,8 +816,9 @@ fn edit_sheet(v: V, sh: &Sheet) -> Card {
 }
 
 /// Keys in the sheet's editor (SHEET-033 to SHEET-037): autocomplete first, then the sheet's own,
-/// then the writer's editing keys; every other key is the field's.
-fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+/// then the writer's editing keys; every other key is the field's. The Edit view takes what the
+/// sheet leaves.
+pub(super) fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if crate::keys::esc_again(ev, tx) {
         return true;
     }
@@ -821,31 +838,16 @@ fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.paste_plain(tx);
         return true;
     }
+    if s.sheet_mode_key(ev, tx) {
+        return true;
+    }
     let m = ev.mods;
     let plain = m == rune::Mods::default();
     let shift_only = m == rune::Mods { shift: true, ..Default::default() };
-    if s.ac_active() {
-        if plain {
-            match ev.key {
-                Key::Down => {
-                    s.ac_step(true);
-                    return true;
-                }
-                Key::Up => {
-                    s.ac_step(false);
-                    return true;
-                }
-                Key::Enter | Key::Tab => {
-                    s.ac_accept(None, tx);
-                    return true;
-                }
-                _ => {}
-            }
-        } else if shift_only && ev.key == Key::Tab {
-            s.ac_step(false);
-            return true;
-        }
-    } else if (plain || shift_only)
+    if s.ac_key(ev, tx) {
+        return true;
+    }
+    if (plain || shift_only)
         && ev.key == Key::Tab
         && !s.target_in_table()
         && s.ac_tab_slot(crate::writer::AcTarget::Sheet, shift_only, tx)
@@ -863,16 +865,27 @@ fn on_sheet_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     if (m.cmd || m.ctrl) && !m.alt && !m.shift && !m.logo && matches!(ev.key, Key::Home | Key::End) {
-        if let Some(sh) = s.sheet_mut() {
-            let pos = if matches!(ev.key, Key::End) { sh.edit.text.len() } else { 0 };
-            sh.edit.set_selection(pos, pos);
-        }
+        s.sheet_caret_to_end(matches!(ev.key, Key::End), tx);
         s.scroll_sheet(ev.key.clone(), false, tx);
         return true;
     }
     if s.keymap.lookup(Ctx::Global, ev).iter().any(|a| a.id == "app.insert-image") {
         s.pick_image(tx);
         return true;
+    }
+    let own = s.keymap.lookup(Ctx::Sheet, ev).iter().find(|a| a.id.starts_with("sheet.")).and_then(|a| crate::keys::handler(a.id));
+    if let Some(run) = own {
+        run(s, tx);
+        return true;
+    }
+    if s.sheet().is_some_and(|sh| !sh.source) {
+        if (m.cmd || m.ctrl) && !m.alt && !m.shift && !m.logo && ev.key == Key::Command('a') {
+            return s.sheet_select_all(tx);
+        }
+        if !matches!(ev.key, Key::Text(_)) {
+            s.in_sheet(|s| s.wysiwym_settle());
+        }
+        return false;
     }
     if shift_only && ev.key == Key::Enter {
         s.writer_shift_enter(tx);

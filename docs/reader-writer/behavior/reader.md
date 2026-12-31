@@ -160,7 +160,7 @@ reading them:
 
 ## 15. Toasts and banners
 
-- **RD-98** [in] [verify: geometry, script] A toast is a pill at the bottom centre, 28 px above the bottom edge, opaque page background, 1 px `Pal::line` border, toolbar shadow, corner radius 999, padded 14 px sideways and 7 px vertically (28 px and 14 px in total), 13 pt Instrument Sans (`styles::popup()`). It rises 8 px over 160 ms ease-out-cubic, fades over 140 ms, and hides after 1600 ms. Errors still go to Tarn's notice panel (omarky: popup background, 1 px hairline, UI text) (`components/Toast.qml:18-40`).
+- **RD-98** [in] [verify: geometry, script] A toast is a pill at the bottom centre, 28 px above the bottom edge, opaque page background, 1 px `Pal::line` border, toolbar shadow, corner radius 999, padded 14 px sideways and 7 px vertically (28 px and 14 px in total), 13 pt Instrument Sans (`styles::popup()`). It rises 8 px and fades in over 160 ms on a strong ease-out (`motion::toast()`), hides after 1600 ms, and sinks back the same way over 140 ms. Errors still go to Tarn's notice panel (omarky: popup background, 1 px hairline, UI text) (`components/Toast.qml:18-40`).
 - **RD-99** [tarn] [verify: -] omarky's banner only told of a missing file. Tarn closes the tab of a deleted note (RD-16) and reports other problems in its notice panel. omarky's banner was 34 px tall under the header, tinted by its tone (`components/Banner.qml:10-23`, `reader/ui/app/ReaderWindow.qml:535-545`).
 
 ## 16. Hover and pointer

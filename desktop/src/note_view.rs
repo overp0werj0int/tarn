@@ -33,6 +33,9 @@ pub enum ViewId {
     Peek,
     /// Open-beside side pane (`Ctrl+Enter` on a canvas card, Stage 5).
     Beside,
+    /// The edit sheet or card window's Edit view, on the sheet's draft (`crate::sheet`). Its
+    /// field takes the key of the sheet's source field, `crate::sheet::EDITOR`.
+    Sheet,
 }
 
 impl ViewId {
@@ -43,6 +46,7 @@ impl ViewId {
             ViewId::Card(id) => format!("cv:{id}:{base}"),
             ViewId::Peek => format!("peek:{base}"),
             ViewId::Beside => format!("beside:{base}"),
+            ViewId::Sheet => format!("sheet-{base}"),
         }
     }
 
@@ -52,6 +56,7 @@ impl ViewId {
             ViewId::Card(id) => Some(format!("cv:{id}:")),
             ViewId::Peek => Some("peek:".into()),
             ViewId::Beside => Some("beside:".into()),
+            ViewId::Sheet => Some("sheet-".into()),
         }
     }
 }
@@ -251,6 +256,11 @@ impl NoteViewSpec {
         }
     }
 
+    /// The edit sheet's Edit view on its `draft`.
+    pub fn sheet(draft: impl Into<String>, size: [f32; 2]) -> Self {
+        Self { id: ViewId::Sheet, ..Self::peek(draft, Mode::Edit, None, size) }
+    }
+
     pub fn scope(&self) -> ViewScope {
         match &self.id {
             ViewId::Primary => ViewScope::Primary,
@@ -410,6 +420,10 @@ impl App {
         std::mem::swap(&mut self.wysiwym, &mut slot.wysiwym);
         std::mem::swap(&mut self.reader, &mut slot.reader);
         std::mem::swap(&mut self.wstate, &mut slot.wstate);
+        // The window draws the sheet's autocomplete, so both share one session.
+        if *id == ViewId::Sheet {
+            self.wstate.share_ac(&mut slot.wstate);
+        }
         let prev_primary_edit = self.edits.remove(note);
         if let Some((path, ed)) = slot.source_edit.take()
             && path == *note
@@ -433,6 +447,7 @@ impl App {
         );
         let capture_undo = self.canvas.loaded_path.is_some()
             && self.canvas.suppress_auto_undo == 0
+            && *id != ViewId::Sheet
             && !matches!(id, ViewId::Card(cid) if cid.starts_with("__lift_write:"))
             && !self.is_note_locked_file(note);
         let before_note_text = capture_undo.then(|| self.note_text_for(note).to_string());
@@ -490,6 +505,9 @@ impl App {
         std::mem::swap(&mut self.map, &mut slot.map);
         std::mem::swap(&mut self.wysiwym, &mut slot.wysiwym);
         std::mem::swap(&mut self.reader, &mut slot.reader);
+        if *id == ViewId::Sheet {
+            self.wstate.share_ac(&mut slot.wstate);
+        }
         std::mem::swap(&mut self.wstate, &mut slot.wstate);
         // Hoist any toast raised inside the mounted view onto the window's toast bar so it shows.
         if let Some(t) = slot.reader.toast.take() {
@@ -823,6 +841,9 @@ impl App {
     /// Returns the readable text of `rel` (unlocked plaintext if unlocked, empty string if locked,
     /// else vault file text). Never returns ciphertext for a locked note.
     pub fn note_text_for<'a>(&'a self, rel: &str) -> &'a str {
+        if let Some((text, _)) = self.draft_text(rel) {
+            return text;
+        }
         if let Some(u) = self.unlocked.get(rel) {
             return &u.text;
         }

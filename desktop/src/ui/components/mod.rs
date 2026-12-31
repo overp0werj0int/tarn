@@ -37,7 +37,7 @@ pub mod undo_row;
 
 pub use action_card::action_card;
 pub use badge::{
-    COMPACT_PROGRESS_W, MAX_SUBTASK_DOTS, ProgressRailSize, RailTick, RailTicksSize, TAG_PILL_H, TagBadge, TagTone,
+    COMPACT_PROGRESS_W, MAX_SUBTASK_DOTS, ProgressRailSize, RailTick, RailTicksSize, TAG_PILL_H, TAG_PILL_SIDES, TagBadge, TagTone,
     card_hairline_border, compact_progress_bar, compact_progress_bar_with_key, compact_progress_inline,
     count_pill, count_pill_on, drag_stack_badge, error_line, note_status_icons, progress_dot, progress_summary,
     rail_ticks, segmented_progress_rail, segmented_progress_rail_full, stage_pips, status_dot,

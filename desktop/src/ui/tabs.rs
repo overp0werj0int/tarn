@@ -298,6 +298,8 @@ pub(super) fn tab_bar(v: V) -> El {
 
     let mut strip = row()
         .key("tab-bar")
+        .mount_whole().transition(rune::Transition::none())
+        .child_exit(rune::Transition::none())
         .h(TAB_H)
         .gap(space::PX_4)
         .center_y()
@@ -440,7 +442,8 @@ fn active_tab_pill(
         tab_fit(&meta.tab_folder, &meta.name, avail, folder_style, name_style)
     };
 
-    let mut inner = row()
+    let mut inner = motion::arrive()
+        .on(row())
         .key(format!("tab-pill:{}", tab.key()))
         .w(width)
         .h(TAB_H)
@@ -585,9 +588,8 @@ fn active_tab_pill(
                 s.close_shelved(&close_tab);
                 s.reconcile_tab_bar();
             })
-            .radius(radius::PILL)
-            .transition(motion::modal_fade(motion::InputSource::Pointer));
-        inner = inner.child(close_btn);
+            .radius(radius::PILL);
+        inner = inner.child(motion::hover_mount().on(close_btn));
     }
 
     inner
@@ -790,7 +792,6 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
         .frame_motion(expand_anim)
         .no_window_drag()
         .keeps_text_selection()
-        .transition(motion::modal_fade(motion::InputSource::Pointer))
         .on_hover_change(|s: &mut App, inside, tx| s.tab_bar_rail_hover(inside, tx))
         .drawn_rect_into(&rail_rect)
         .child(trigger);
@@ -820,7 +821,7 @@ fn rail_pill(v: V, model: &TabBarModel) -> El {
         pill = pill.child(close_hidden);
     }
 
-    pill
+    motion::hover_mount().on(pill)
 }
 
 /// Hidden-tabs dropdown (`MenuOf::OpenTabs`) anchored 6 pt below the rail button.

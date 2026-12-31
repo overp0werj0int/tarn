@@ -5,7 +5,7 @@
 
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Elevation, radius, space};
+use crate::ui::tokens::{Elevation, motion, radius, space};
 
 /// Builds Tarn's `HelpLook` for the active palette `p`, reading its hairline border and shadow
 /// directly from `Elevation::Toolbar`.
@@ -19,5 +19,8 @@ pub fn tooltip_look(p: &Pal) -> rune::HelpLook {
         .padding(space::PX_8, space::PX_4)
         .font(styles::tooltip())
         .max_width(Some(super::chrome::TIP_WRAP))
+        // The first one eases in; along a toolbar the next shows at once.
+        .fade(motion::TIP_IN, motion::TIP_OUT, motion::POP_SCALE)
+        .skip_delay(motion::TIP_SKIP)
         .shadows(Elevation::Toolbar.shadows(p, 1.0))
 }

@@ -46,6 +46,9 @@ pub(super) struct Look {
     pub(super) typeset: bool,
     /// Frame inline code with diagonal opposing corner marks (`Settings::inline_code_marks`).
     pub(super) inline_code_marks: bool,
+    /// Edit mode: a drawn block holds the text its source shows once the caret is in it, with the
+    /// same line breaks, so nothing moves when it becomes the field (WR-230).
+    as_source: bool,
 }
 
 impl Look {
@@ -68,6 +71,20 @@ impl Look {
     /// Optical heading weight matching [`Cx::heading`] for `level` 1..=6.
     pub(super) fn with_width(&self, width: f32) -> Look {
         Look { width, ..*self }
+    }
+    /// The scale of a `#tag`'s badge in lines `line_px` tall: the app's own size, no taller than
+    /// the line, or the zoom's on a `canvas`.
+    pub(super) fn tag_scale(&self, canvas: bool, line_px: f32) -> f32 {
+        let k = if canvas { self.b / super::styles::scale::BODY } else { 1.0 };
+        k.min(line_px / super::components::TAG_PILL_H)
+    }
+    /// The type size of the space at each side of inline code in text set at `around`.
+    pub(super) fn code_side(&self, around: f32) -> f32 {
+        0.32 * around / self.mono_w
+    }
+
+    pub(super) fn as_source(self) -> Look {
+        Look { as_source: true, ..self }
     }
 
     pub(super) fn heading_weight(&self, level: usize) -> f32 {
@@ -123,6 +140,11 @@ impl Tone {
         Tone { color, size, lead, contained: false, quote_depth: 0 }
     }
 
+    /// Without a margin beside the text: a top-level list's marks take room of their own.
+    pub(super) fn in_box(self) -> Tone {
+        Tone { contained: true, ..self }
+    }
+
     pub(super) fn with_color(self, color: Color) -> Tone {
         Tone { color, ..self }
     }
@@ -168,6 +190,9 @@ const TYPESET_SN_EDGE: f32 = 24.0;
 ///   the column stays dead-centered and footnotes fall back to classic LaTeX `\footnoterule`.
 pub fn column(v: V) -> page::Column {
     if let Some(sp) = v.view {
+        if sp.id == crate::note_view::ViewId::Sheet {
+            return page::Column { width: sp.size[0], gutter: 0.0 };
+        }
         let set = v.s.settings();
         let b = sp.size_override.unwrap_or(set.preview_size as f32);
         let prose = theme::resolve_prose_font(&set.preview_font);
@@ -234,6 +259,23 @@ pub(super) fn inline_code_corner(c: &Roles, start: usize, end: usize, size: f32,
         .height(height)
 }
 
+/// The widest `#tag` badge inside a map node's or a board card's words.
+const CANVAS_TAG_W: f32 = 200.0;
+
+/// A `#tag` set in the line as its badge.
+struct LineTag {
+    /// Its hidden source in the text.
+    range: std::ops::Range<usize>,
+    /// It follows a word or a bracket with no space between, and wraps with it.
+    joined: bool,
+    tag: String,
+    scale: f32,
+    dimmed: bool,
+    /// On a map node or a board card, which Tab does not stop inside.
+    canvas: bool,
+    pal: crate::theme::Pal,
+}
+
 /// Rich text for one block: its string, spans, struck ranges and links.
 #[derive(Default)]
 pub(super) struct Rich {
@@ -243,11 +285,12 @@ pub(super) struct Rich {
     span_styles: Vec<rune::text::SpanStyle>,
     strikes: Vec<(usize, usize, Option<Color>)>,
     links: Vec<(std::ops::Range<usize>, String, Color)>,
+    tags: Vec<LineTag>,
     /// The ring round the link the keyboard is on.
     focus_ring: Option<Color>,
     /// Find matches painted over the text (RD-59).
     pub(super) marks: Vec<TextHighlight>,
-    /// Inline-code, kbd, and inline tag pill chips with hairline borders `(start, end, color, width)`.
+    /// `<kbd>` chips with hairline borders `(start, end, color, width)`.
     chips: Vec<(usize, usize, Color, f32)>,
     /// Inline-code diagonal opposing corners (`┌` top-left, `┘` bottom-right), no background fill.
     corners: Vec<rune::SpanCorner>,
@@ -299,7 +342,7 @@ impl Rich {
         let mut lead_done = !opening_lead;
         for run in runs {
             let a = self.text.len();
-            if run.br {
+            if run.br || (run.soft && look.as_source) {
                 self.text.push('\n');
                 prev_char = '\n';
                 continue;
@@ -443,37 +486,22 @@ impl Rich {
             };
             let plain_prose = run.link.is_none() && run.img.is_none() && !run.b && !run.sup && !run.sub;
             match &run.link {
-                Some(Link::Tag(tag)) => {
-                    let ink = match cx.tags {
-                        Some(t) => self.tag_badge(
-                            tag.as_str(),
-                            &super::components::TagBadge::tag(cx.v.p, tag.as_str())
-                                .dimmed(matches!(t, super::components::TagTone::Neutral))
-                                .scale(look.b / super::styles::scale::BODY),
-                            look,
-                        ),
-                        None if look.typeset => {
-                            let ink = c.readable_dim();
-                            let start = self.text.len();
-                            self.push(&run.t, Span { color: Some(ink), underline: Some(c.faint), ..base });
-                            let end = self.text.len();
-                            if start < end {
-                                self.span_styles.push(
-                                    rune::SpanStyle::new(start, end)
-                                        .family(theme::LATIN_MODERN_CAPS)
-                                        .letter_spacing(0.4),
-                                );
-                            }
-                            ink
-                        }
-                        None => self.tag_badge(
-                            tag.as_str(),
-                            &super::components::TagBadge::tag(cx.v.p, tag.as_str())
-                                .scale(look.b / super::styles::scale::BODY),
-                            look,
-                        ),
-                    };
+                Some(Link::Tag(tag)) if look.typeset && cx.tags.is_none() => {
+                    let ink = c.readable_dim();
+                    self.push(&run.t, Span { color: Some(ink), underline: Some(c.faint), ..base });
+                    if a < self.text.len() {
+                        self.span_styles.push(
+                            rune::SpanStyle::new(a, self.text.len())
+                                .family(theme::LATIN_MODERN_CAPS)
+                                .letter_spacing(0.4),
+                        );
+                    }
                     self.links.push((a..self.text.len(), format!("tag:{tag}"), ink));
+                    lead_done = true;
+                    continue;
+                }
+                Some(Link::Tag(tag)) => {
+                    self.tag_badge(&run.t, tag, cx, tone);
                     lead_done = true;
                     continue;
                 }
@@ -662,7 +690,7 @@ impl Rich {
         // Reserve symmetric horizontal room on both sides with no-break spaces (skipping copy),
         // keeping a subtle outer inset (`pad_x = -0.5`) so trailing punctuation (`.` / `,`)
         // clears the closing corner cleanly while inner clearance stays symmetric on all 4 sides.
-        let side = 0.32 * around / look.mono_w;
+        let side = look.code_side(around);
         let a = self.text.len();
         self.text.push('\u{a0}');
         let b = self.text.len();
@@ -679,63 +707,66 @@ impl Rich {
         (b, c)
     }
 
-    /// A `#tag` as a [`TagBadge`](super::components::TagBadge) set in the line (MAP-053 and
-    /// non-typeset Preview prose): rounded pill with `0.5 pt` border, deterministic color dot,
-    /// clean tag name without `#`, and uncopied padding/dot spans. Returns the ink.
-    ///
-    /// All sub-spans share the same baseline and `mono: false` with `bg_pad: 0.0` so Rune merges
-    /// them into one continuous pill background and single hairline ring (`decorations.rs`).
-    fn tag_badge(&mut self, t: &str, badge: &super::components::TagBadge, _look: &Look) -> Color {
-        let tag = badge.inline();
-        let shown = if tag.pill { tag.text.as_str() } else { t };
+    /// A `#tag` as the app's [`TagBadge`](super::components::TagBadge), set in the line as one
+    /// piece (MAP-053, PAGE-76). Its source `t` stays in the text with no width, so copying,
+    /// Find and the caret of Edit mode read the note's own words.
+    fn tag_badge(&mut self, t: &str, tag: &str, cx: &Cx, tone: Tone) {
         let a = self.text.len();
-        self.text.push('\u{a0}');
-        let b = self.text.len();
-        let edge = Span { size: Some(tag.size), bg: Some(tag.fill), bg_pad: 0.0, ..Span::default() };
-        self.spans.push(Span { start: a as u32, end: b as u32, ..edge });
-        let text_a = if let Some(dot_col) = tag.dot {
-            let dot_a = self.text.len();
-            self.text.push('\u{25CF}');
-            let dot_b = self.text.len();
-            self.text.push('\u{a0}');
-            let after = self.text.len();
-            self.spans.push(Span {
-                size: Some(tag.size),
-                color: Some(dot_col),
-                bg: Some(tag.fill),
-                bg_pad: 0.0,
-                ..Span::new(dot_a, dot_b)
-            });
-            self.spans.push(Span {
-                size: Some(tag.size),
-                bg: Some(tag.fill),
-                bg_pad: 0.0,
-                ..Span::new(dot_b, after)
-            });
-            self.uncopied.push(dot_a..after);
-            after
-        } else {
-            b
-        };
-        self.text.push_str(shown);
-        let c = self.text.len();
-        self.text.push('\u{a0}');
-        let d = self.text.len();
-        self.spans.push(Span {
-            size: Some(tag.size),
-            weight: Some(tag.weight),
-            color: Some(tag.ink),
-            bg: Some(tag.fill),
-            bg_pad: 0.0,
-            ..Span::new(text_a, c)
+        self.push(t, Span { size: Some(super::wysiwym::CONCEAL_PT), color: Some(Color::TRANSPARENT), ..Span::default() });
+        let range = a..self.text.len();
+        self.span_styles.push(rune::SpanStyle::new(range.start, range.end).letter_spacing(0.0));
+        self.tags.push(LineTag {
+            joined: self.text[..a].chars().next_back().is_some_and(|ch| !ch.is_whitespace()),
+            range,
+            tag: tag.to_string(),
+            scale: cx.look.tag_scale(cx.tags.is_some(), line(tone.size, tone.lead)),
+            dimmed: cx.tags == Some(super::components::TagTone::Neutral),
+            canvas: cx.tags.is_some(),
+            pal: *cx.v.p,
         });
-        self.spans.push(Span { start: c as u32, end: d as u32, ..edge });
-        if let Some(border_col) = tag.border {
-            self.chips.push((a, d, border_col, super::tokens::border::HAIRLINE));
-        }
-        self.uncopied.push(a..b);
-        self.uncopied.push(c..d);
-        tag.ink
+    }
+
+    /// The badge of `t`, lit when Find matches inside it.
+    fn line_tag<'t>(&self, t: &'t LineTag) -> super::components::TagBadge<'t> {
+        let hit = self.marks.iter().any(|m| m.range().start < t.range.end && t.range.start < m.range().end);
+        super::components::TagBadge::tag(&t.pal, t.tag.as_str())
+            .scale(t.scale)
+            .dimmed(t.dimmed)
+            .focusable(!t.canvas)
+            .max_w(t.canvas.then_some(CANVAS_TAG_W * t.scale))
+            .find_match(hit)
+    }
+
+    /// The text's size in `style`, wrapped at `max_w` as `el` sets it.
+    pub(super) fn measure(&self, style: TextStyle, max_w: Option<f32>) -> (f32, f32) {
+        self.measure_to(self.text.len(), style, max_w)
+    }
+
+    /// The same, of its first `end` bytes.
+    pub(super) fn measure_to(&self, end: usize, style: TextStyle, max_w: Option<f32>) -> (f32, f32) {
+        let text = &self.text[..end];
+        let spans: Vec<Span> = self
+            .spans
+            .iter()
+            .filter(|sp| (sp.start as usize) < end)
+            .map(|sp| Span { end: sp.end.min(end as u32), ..*sp })
+            .collect();
+        // The measure gives a tag's hidden source the text's tracking, which `el` takes off it.
+        // Tight tracking then ends the badge past the text, so a tag's width is rounded out by it.
+        let mut past = 0f32;
+        let slots: Vec<_> = self
+            .tags
+            .iter()
+            .filter(|t| t.range.start < end)
+            .map(|t| {
+                let tracked = style.tracking * self.text[t.range.clone()].chars().count() as f32;
+                past = past.max(-tracked);
+                (t.range.start, self.line_tag(t).slot(tracked).keep_with_prev(t.joined))
+            })
+            .collect();
+        let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
+        let (w, h) = rune::text::measure_inline_with(if text.is_empty() { " " } else { text }, &spans, &slots, style, max_w, anywhere);
+        (w + past, h)
     }
 
     /// Inline `<kbd>` keycap badge (`P-MD-06`): raised surface fill, crisp 1 pt hairline border,
@@ -763,6 +794,20 @@ impl Rich {
     }
 
     pub(super) fn el(self, style: TextStyle, color: Color, sel: Option<Color>) -> El {
+        let tags: Vec<_> = self
+            .tags
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let (badge, sc, id) = (self.line_tag(t), self.scope.clone(), format!("tag:{}", t.tag));
+                let slot = badge.slot(0.0).keep_with_prev(t.joined);
+                let chip = badge.key(format!("tag-{i}")).aria_label(t.tag.clone()).on_press("link", move |s: &mut App, tx| {
+                    s.in_view(&sc, |s| on_link(s, &id, tx));
+                    s.flush_pending_view_nav(tx);
+                });
+                (t.range.start, slot, chip)
+            })
+            .collect();
         let mut e = rich(if self.text.is_empty() { " ".to_string() } else { self.text }, self.spans).font(style).color(color).wrap().span_radius(4.0);
         for (a, b, c) in self.strikes {
             e = e.strike(a, b, c);
@@ -789,6 +834,9 @@ impl Rich {
                 link = link.focused(LinkPaint::new().ring(ring, super::tokens::border::FOCUS));
             }
             e = e.link(link);
+        }
+        for (at, slot, chip) in tags {
+            e = e.inline(at, slot, chip);
         }
         if let Some(bg) = sel {
             e = e.selectable(true).selection_color(bg);
@@ -871,6 +919,7 @@ pub(super) fn look_ui_at(v: V, width: f32) -> Look {
         c: Roles::new(v.p),
         typeset: false,
         inline_code_marks: set.inline_code_marks,
+        as_source: false,
     }
 }
 
@@ -933,6 +982,7 @@ pub(super) fn look_for(v: V, width: f32, layout: crate::front_matter::PreviewLay
         c,
         typeset,
         inline_code_marks: set.inline_code_marks,
+        as_source: false,
     }
 }
 
@@ -1726,6 +1776,43 @@ pub(super) struct Cx<'a> {
     pub(super) note_path: Option<&'a str>,
 }
 
+/// What the source lines of an `EditFrame` are.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum EditLines {
+    Prose,
+    /// Code between two fences, or without a closing one.
+    Fenced,
+    /// Code by its four spaces.
+    Indented,
+}
+
+/// The room, type and frame of a drawn block, for the block being edited (`Cx::edit_frame`).
+pub(super) struct EditFrame {
+    /// The frame itself, drawn behind the text at the block's full size.
+    pub(super) back: El,
+    pub(super) left: f32,
+    pub(super) right: f32,
+    pub(super) top: f32,
+    pub(super) bottom: f32,
+    pub(super) size: f32,
+    pub(super) color: Color,
+    /// The height of a source line.
+    pub(super) line: f32,
+    /// Bare `>` lines stand between its paragraphs, as tall as the gap drawn there.
+    pub(super) gap: bool,
+    pub(super) gap_h: f32,
+    /// The least the whole block takes.
+    pub(super) min_h: f32,
+    pub(super) lines: EditLines,
+    /// A code block's syntax colours, by byte of the source.
+    pub(super) code: Vec<Span>,
+}
+
+/// The bar beside a quote (BLK-33).
+fn quote_bar(c: &Roles, w: f32) -> El {
+    el().w(w).radius(w / 2.0).fill(mix(c.accent, c.bg, 0.35))
+}
+
 impl Hl {
     /// Compiled `matcher`, with `cur` the current match as (piece, match in the piece).
     pub(super) fn with_matcher(matcher: Rc<crate::md::FindMatcher>, cur: Option<(usize, usize)>) -> Hl {
@@ -2010,7 +2097,7 @@ impl Cx<'_> {
                 }
             }
             Kind::Heading { level, runs, text: t, .. } => self.heading(*level, runs, t, bl.pid, tone),
-            Kind::Paragraph { runs } if is_tag_line(runs) => tag_line(self, runs, tone),
+            Kind::Paragraph { runs } if self.look.typeset && is_tag_line(runs) => tag_line(self, runs, tone),
             Kind::Paragraph { runs } if self.doc.is_some() && runs.iter().any(|r| r.img.is_some()) => {
                 self.paragraph_with_images(runs, bl.lines.clone(), bl.pid, tone)
             }
@@ -2210,13 +2297,11 @@ impl Cx<'_> {
         if self.look.typeset {
             return self.typeset_quote(blocks, tone, false);
         }
-        let look = self.look;
         let (bar, inset, inner) = self.quote_parts(tone);
-        let bar_color = mix(look.c.accent, look.c.bg, 0.35);
         row()
             .w_full()
             .items_stretch()
-            .child(el().key("bar").w(bar).radius(bar / 2.0).fill(bar_color))
+            .child(quote_bar(&self.look.c, bar).key("bar"))
             .child(self.stack(blocks, inner, false).key("body").grow(1.0).min_w(0.0).ml(inset - bar))
     }
 
@@ -2369,6 +2454,71 @@ impl Cx<'_> {
         (isz, TextStyle::new(ts, 700.0).family(look.mono).lh(line(ts, 1.3)).tracking(r(b * 0.08)), (isz * 1.32).ceil())
     }
 
+    /// What the drawn `bl` puts around its text, for the block being edited to stand in its place
+    /// (WR-230). `text` is the source, and `head` whether its first line is hidden, so that the
+    /// title or the language it names is drawn. Edit mode has no typeset layout.
+    pub(super) fn edit_frame(&self, bl: &Block, tone: Tone, text: &str, head: bool) -> Option<EditFrame> {
+        let look = self.look;
+        let c = &look.c;
+        let b = look.b;
+        let base = EditFrame {
+            back: el(),
+            left: 0.0,
+            right: 0.0,
+            top: 0.0,
+            bottom: 0.0,
+            size: b,
+            color: c.text,
+            line: line(b, look.lead),
+            // A line with no `>` has no gap's height to take.
+            gap: text.contains('\n')
+                && text.split('\n').all(|ln| crate::writer::quote(ln).is_some())
+                && text.split('\n').any(|ln| crate::writer::quote(ln) == Some(ln.len())),
+            gap_h: page::inner_gap(b, Some(page::Rk::Other), page::Rk::Other, false),
+            min_h: 0.0,
+            lines: EditLines::Prose,
+            code: Vec::new(),
+        };
+        // A list or a quote inside is drawn taller than its source, which counts for the whole.
+        let inside = |blocks: &[Block], inner: Tone, w: f32| {
+            let plain = blocks.iter().all(|bl| matches!(bl.kind, Kind::Paragraph { .. }));
+            if plain { 0.0 } else { self.stack_h(blocks, inner, w) }
+        };
+        match &bl.kind {
+            Kind::Quote { blocks } => {
+                let (bar, left, inner) = self.quote_parts(tone);
+                let min_h = inside(blocks, inner, look.width - left);
+                let back = el().child(quote_bar(c, bar).key("bar").pin(Some(0.0), Some(0.0), None, Some(0.0)));
+                Some(EditFrame { back, left, min_h, size: inner.size, color: inner.color, line: line(inner.size, look.lead), ..base })
+            }
+            Kind::Alert { kind, blocks } => {
+                let (title, pad, gap, title_h, fill, border, _, inner) = self.alert_chrome(*kind, tone);
+                let body = inside(blocks, inner, look.width - 2.0 * pad);
+                Some(EditFrame {
+                    back: el()
+                        .radius(4.0)
+                        .fill(fill)
+                        .border(1.0, border)
+                        .children(head.then(|| title.pin(Some(pad), Some(pad), None, None))),
+                    left: pad,
+                    right: pad,
+                    top: (pad + title_h + gap - base.line).max(0.0),
+                    bottom: pad,
+                    min_h: 2.0 * pad + title_h + gap + body,
+                    ..base
+                })
+            }
+            Kind::Code { lang, .. } => Some(code::edit_frame(self, lang, text, head, base)),
+            Kind::Table(t) => {
+                let h: f32 = table::height(self, t, tone);
+                // The source has a line the table has not, the rule under its header.
+                let n = text.split('\n').count().max(1) as f32;
+                Some(EditFrame { line: (h / n).clamp(line(b, 1.35), line(b, 2.4)), ..base })
+            }
+            _ => None,
+        }
+    }
+
     /// Safe `<details><summary>...</summary>...</details>` collapsible disclosure block (`P-MD-06`).
     /// Reuses canonical `IconButton::disclosure` and `tokens::motion::slide_reversible(Travel::Down)`
     /// with per-block open state in `Reader::details_open`.
@@ -2486,12 +2636,12 @@ impl Cx<'_> {
         let body_py = r(b * 0.8);
         let summary_style = self.look.prose_weighted(b, 510.0, 1.5);
         let summary_rich = self.rich(summary, Tone { size: b, lead: 1.5, ..tone });
-        let head_nat = 2.0 * pad_x + 18.0 + rune::text::measure(&summary_rich.text, &summary_rich.spans, summary_style, None).0;
+        let head_nat = 2.0 * pad_x + 18.0 + summary_rich.measure(summary_style, None).0;
         let inner = Tone { size: b, contained: true, ..tone };
         let w = self
             .stack_w(blocks, inner)
             .map_or(max_w, |bw| (2.0 * body_px + bw).max(head_nat).ceil().min(max_w));
-        let head_h = 2.0 * pad_y + rune::text::measure(&summary_rich.text, &summary_rich.spans, summary_style, Some((w - 2.0 * pad_x - 18.0).max(40.0))).1;
+        let head_h = 2.0 * pad_y + summary_rich.measure(summary_style, Some((w - 2.0 * pad_x - 18.0).max(40.0))).1;
         let body_h = if blocks.is_empty() {
             0.0
         } else {
@@ -2521,7 +2671,7 @@ impl Cx<'_> {
     fn stack_w(&self, blocks: &[Block], tone: Tone) -> Option<f32> {
         blocks.iter().try_fold(0f32, |w, bl| {
             let (rich, style) = self.text_block(bl, tone)?;
-            Some(w.max(rune::text::measure(&rich.text, &rich.spans, style, None).0))
+            Some(w.max(rich.measure(style, None).0))
         })
     }
 
@@ -2533,7 +2683,6 @@ impl Cx<'_> {
 
     fn stack_h_in(&self, blocks: &[Block], tone: Tone, w: f32, tight: bool) -> f32 {
         let b = self.look.b;
-        let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
         let mut prev = None;
         let mut h = 0.0;
         for bl in blocks {
@@ -2552,7 +2701,7 @@ impl Cx<'_> {
                 }
                 Kind::Details { summary, blocks, .. } => self.details_size(summary, blocks, tone, w)[1],
                 _ => match self.text_block(bl, tone) {
-                    Some((rich, style)) => rune::text::measure_with(if rich.text.is_empty() { " " } else { &rich.text }, &rich.spans, style, Some(w), anywhere).1,
+                    Some((rich, style)) => rich.measure(style, Some(w)).1,
                     None => bl.lines.len() as f32 * line(tone.size, tone.lead),
                 },
             };
@@ -3403,22 +3552,20 @@ fn is_tag_line(runs: &[Run]) -> bool {
     runs.iter().any(|r| matches!(r.link, Some(Link::Tag(_)))) && runs.iter().all(|r| matches!(r.link, Some(Link::Tag(_))) || (r.link.is_none() && r.t.trim().is_empty()))
 }
 
-/// Tags drawn as canonical [`super::components::TagBadge`] chips (BLK-101, PAGE-76), or as
-/// borderless Latin Modern small-caps keywords separated by middots in `Typeset` layout.
+/// A `Typeset` page's line of tags: borderless Latin Modern small-caps keywords separated by
+/// middots (BLK-101, PAGE-76).
 fn tag_line(cx: &Cx, runs: &[Run], tone: Tone) -> El {
-    let lh = line(tone.size, tone.lead);
-    let typeset = cx.look.typeset;
     let ts = r(tone.size * 0.78);
     let mut out = row()
         .w_full()
-        .min_h(lh)
+        .min_h(line(tone.size, tone.lead))
         .flex_wrap()
-        .gap(if typeset { super::tokens::space::PX_4 } else { r(tone.size * 0.35) })
+        .gap(super::tokens::space::PX_4)
         .center_y();
     let mut shown = 0usize;
     for (i, run) in runs.iter().enumerate() {
         let Some(Link::Tag(tag)) = &run.link else { continue };
-        if typeset && shown > 0 {
+        if shown > 0 {
             out = out.child(
                 text("\u{00b7}")
                     .font(TextStyle::new(ts, 400.0).family(theme::LATIN_MODERN).lh(line(ts, 1.35)))
@@ -3426,16 +3573,10 @@ fn tag_line(cx: &Cx, runs: &[Run], tone: Tone) -> El {
             );
         }
         let tag = tag.clone();
-        let badge = if typeset {
-            super::components::TagBadge::new(cx.v.p, run.t.clone())
-                .key(format!("tag-{i}"))
-                .aria_label(run.t.clone())
-                .typeset(ts)
-        } else {
-            super::components::TagBadge::tag(cx.v.p, tag.clone())
-                .key(format!("tag-{i}"))
-                .aria_label(tag.clone())
-        };
+        let badge = super::components::TagBadge::new(cx.v.p, run.t.clone())
+            .key(format!("tag-{i}"))
+            .aria_label(run.t.clone())
+            .typeset(ts);
         out = out.child(badge.on_press("link", move |s: &mut App, tx| s.search_tag(&tag, tx)));
         shown += 1;
     }
@@ -3444,7 +3585,7 @@ fn tag_line(cx: &Cx, runs: &[Run], tone: Tone) -> El {
 
 /// In-place hover / `Space` bloom card for Preview footnote citations `[^1]` and `[[wikilink]]`s
 /// (`P-PRV-05`). Reuses canonical `popup_frame` (`12 pt` padding, `max_w = 360 pt`), `TagBadge`,
-/// `Button`, `IconButton`, and `tokens::motion::bloom_transition`.
+/// `Button`, `IconButton`, and `tokens::motion::popup`.
 pub fn bloom_card(v: V) -> Option<El> {
     use super::components::{
         BLOOM_MAX_W, BLOOM_PAD, Button, IconButton, IconButtonSize, TagBadge, TagTone, bloom_pos, popup_frame,
@@ -3591,11 +3732,12 @@ pub fn bloom_card(v: V) -> Option<El> {
         .paint_order(45)
         .role("region")
         .label("Preview card")
-        .transition(motion::bloom_transition(open.source, place.flipped_left, place.flipped_up))
         .on_hover_change(|s: &mut App, inside, tx| s.bloom_card_hover(inside, tx))
         .child(col().w_full().gap(space::PX_8).child(head).child(excerpt_body));
 
-    Some(card)
+    // The corner nearest the word it opened from.
+    let corner = [if place.flipped_left { 1.0 } else { 0.0 }, if place.flipped_up { 1.0 } else { 0.0 }];
+    Some(motion::popup(open.source, corner).on(card))
 }
 
 /// Selection-anchored floating mini-bar for Preview reading (`P-ZEN-03`).
@@ -3604,7 +3746,6 @@ pub fn bloom_card(v: V) -> Option<El> {
 /// near the top edge).
 pub fn selection_mini_bar(v: V) -> Option<El> {
     use super::components::{Control, mini_bar, mini_bar_w, mini_button, selection_bar_pos};
-    use super::tokens::motion;
 
     match v.s.selection_bar_mode() {
         Some(crate::reader::SelBarMode::CanvasCard(cid)) => {
@@ -3619,17 +3760,16 @@ pub fn selection_mini_bar(v: V) -> Option<El> {
                 });
             let copy_md = mini_button(p, "sel-bar-copy-md", &icons::COPY, "Copy Markdown", None)
                 .control(|s: &mut App, tx| s.sel_copy_markdown(tx));
-            return Some(
+            return Some(place.presence().on(
                 super::focus::stop(mini_bar(p, "sel-minibar"))
                     .pin(Some(place.x), Some(place.y), None, None)
                     .paint_order(46)
                     .keeps_text_selection()
                     .on_press(|_: &mut App| {})
                     .label("Selection actions")
-                    .transition(motion::modal_fade(motion::InputSource::Pointer))
-                    .child(lift_btn)
+                            .child(lift_btn)
                     .child(copy_md),
-            );
+            ));
         }
         Some(crate::reader::SelBarMode::Preview) => {}
         _ => return None,
@@ -3646,17 +3786,16 @@ pub fn selection_mini_bar(v: V) -> Option<El> {
         .control(|s: &mut App, tx| s.sel_highlight(tx));
     let new_task = mini_button(p, "sel-bar-task", &icons::TASK, "New task", None)
         .control(|s: &mut App, tx| s.sel_new_task(tx));
-    Some(
+    Some(place.presence().on(
         super::focus::stop(mini_bar(p, "sel-minibar"))
             .pin(Some(place.x), Some(place.y), None, None)
             .paint_order(46)
             .keeps_text_selection()
             .on_press(|_: &mut App| {})
             .label("Selection actions")
-            .transition(motion::modal_fade(motion::InputSource::Pointer))
             .child(copy_md)
             .child(copy_quote)
             .child(highlight)
             .child(new_task),
-    )
+    ))
 }

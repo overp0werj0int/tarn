@@ -1,0 +1,35 @@
+A click on a checkbox drawn in a card's Edit view ticks it in the draft, and typing goes on in the block with the caret (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 tap:354,386@1.0 type:!@1.4 key:Enter+cmd@1.8
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [x] First step
+  - [x] Second step
+
+  > Said so!
+
+- [ ] Another card

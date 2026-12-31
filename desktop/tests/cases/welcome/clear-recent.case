@@ -1,0 +1,10 @@
+The cross at the right of the Recent heading empties the list and takes the heading with it, writes nothing to the folders, and gives the keyboard to Create a new folder.
+scene: welcome
+events: tap:recent-clear@0.5
+expect: rect:recent-0: None
+expect: rect:recent: None
+expect: rect:create: present
+expect: focus: create (no ring)
+expect: state:vaults: []
+--- before
+# Note

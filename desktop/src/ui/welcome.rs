@@ -3,9 +3,10 @@
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
 use super::components::{
-    Hint, Button, Control, Highlight, MARK, MARK_ON_INK, TagBadge, TagTone, action_card, choice_card, dots, label,
+    Hint, Button, Control, Highlight, IconButton, IconButtonSize, MARK, MARK_ON_INK, TagBadge, TagTone, action_card, choice_card, dots, label,
     section_header,
 };
+use super::icons::CLOSE;
 use super::tokens::{Zone, space};
 use super::{V, baseline_shift};
 use crate::app::App;
@@ -34,11 +35,6 @@ pub fn welcome(v: V) -> El {
         .label("Tarn")
         .child(rune::icon(if p.dark { &MARK_ON_INK } else { &MARK }, 48.0).a11y_hidden())
         .child(label("tarn", sans(scale::DISPLAY_SM, weight::SEMIBOLD).lh(scale::DISPLAY_SM), p.ink).a11y_hidden());
-    let title = col()
-        .key("brand")
-        .gap(12.0)
-        .child(lockup)
-        .child(label("A plain editor for folders of Markdown files.", sans(scale::ROW_TITLE, weight::REGULAR).lh(20.0), p.mute));
 
     let actions = match &s.creating {
         None => col()
@@ -107,7 +103,15 @@ pub fn welcome(v: V) -> El {
         }
     };
 
-    let mut recent = col().key("recent").gap(2.0).child(caption("recent", false, p).pb(8.0));
+    // The cross sits past the column's edge by its own margin, so its strokes end where the note
+    // counts under it do.
+    let clear = IconButton::new(p, "recent-clear", &CLOSE, "Clear recent folders")
+        .size(IconButtonSize::Sm)
+        .focus_stop()
+        .on_press(|s: &mut App, tx| s.forget_all_vaults(tx))
+        .mr(-space::PX_6);
+    let recent_head = row().w_full().center_y().justify_between().pb(space::PX_4).child(caption("recent", false, p)).child(clear);
+    let mut recent = col().key("recent").gap(2.0).child(recent_head);
     let name_style = sans(scale::ROW_TITLE, weight::MEDIUM);
     let small = literal(scale::SMALL);
     let shift = baseline_shift(name_style, small);
@@ -138,7 +142,7 @@ pub fn welcome(v: V) -> El {
         );
     }
 
-    let mut inner = col().key("welcome-inner").w_full().max_w(440.0).gap(40.0).child(title).child(actions);
+    let mut inner = col().key("welcome-inner").w_full().max_w(440.0).gap(40.0).child(lockup).child(actions);
     if !s.detected_vaults.is_empty() {
         const SUBTITLE: &str = "Open in place — keeps plain Markdown untouched";
         let mut detected = col()
@@ -170,7 +174,7 @@ pub fn welcome(v: V) -> El {
         }
         inner = inner.child(detected);
     }
-    let inner = inner.child(recent);
+    let inner = if s.persist.vaults.is_empty() { inner } else { inner.child(recent) };
     let content = col().key("welcome-content").w_full().min_h((v.vh - super::titlebar::BAR_H).max(0.0)).pt(24.0).px(24.0).pb(72.0).center().child(inner);
     col()
         .key("welcome")

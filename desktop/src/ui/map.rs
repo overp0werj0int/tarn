@@ -155,8 +155,7 @@ impl<'a> Sizer<'a> {
         if rich.text.is_empty() {
             return [0.0, lh];
         }
-        let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
-        let (w, h) = rune::text::measure_with(&rich.text, &rich.spans, st, Some(max_w), anywhere);
+        let (w, h) = rich.measure(st, Some(max_w));
         let cap = text_max_h(self.look.b, lh);
         [w.min(max_w).ceil(), h.max(lh).min(cap).ceil()]
     }
@@ -1042,8 +1041,7 @@ fn node(cx: &Cx, t: &Tree, l: &Laid, i: usize, st: State) -> El {
                     r.marks = label_marks(c, &r.text, f);
                 }
                 let inner_w = p.w - 2.0 * pad_x - room;
-                let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
-                let (_, nat_h) = rune::text::measure_with(&r.text, &r.spans, st, Some(inner_w), anywhere);
+                let (_, nat_h) = r.measure(st, Some(inner_w));
                 let text_el = r.el(st, color, None).wrap_anywhere().w(inner_w);
                 if nat_h > content_h + 1.0 {
                     let clip_h = (((content_h - super::components::OVERFLOW_DOTS_H).max(st.line_height) / st.line_height)
@@ -1549,7 +1547,7 @@ pub(super) fn zoom_hud(v: V) -> Option<El> {
     if v.focus() {
         // In zen mode, bottom controls reveal on hover (and keyboard focus), matching the top
         // zen floating bars in `titlebar::focus_bar`.
-        let hover = motion::hover(motion::zen_spring());
+        let hover = motion::hover_reveal();
         return Some(
             rune::row()
                 .key("map-zoom-hud-zone")

@@ -15,7 +15,7 @@ use super::super::components::{
     Hint, Button, EmptyState, Highlight, IconButton, IconButtonSize, UndoRow, drain_remaining, input_focus_ring,
     label, name_tip, note_status_icons, popup_frame,
 };
-use super::super::tokens::{Zone, border, space};
+use super::super::tokens::{Zone, border, motion, space};
 use super::parts::{COL, END_TEXT, GAP, ICON_IN, INNER_RADIUS, INSET, RADIUS, ROW_H, ROW_PX, ROW_TEXT, TEXT_X};
 use super::ICON;
 use crate::app::App;
@@ -86,7 +86,7 @@ fn build_tree(v: V, keyed: bool) -> El {
     append_trash(v, &mut rows);
     let rows = guides(v, rows);
     let base = if keyed { col().key("tree") } else { col() };
-    let mut c = lists::list(base.w_full().gap(GAP), "tree")
+    let mut c = lists::list(base.w_full().gap(GAP).motion(motion::layout_glide_spring()), "tree")
         .on_secondary_press(|s: &mut App, at, tx| s.open_menu(MenuOf::Tree(MenuOn::Root), (at.x, at.y), tx));
     if root.count == 0 && root.folders.is_empty() && s.new_folder.is_none() && s.sidebar_inline_undo().is_none() {
         let new_btn = Button::outline(p, "empty-new-note", "New note")
@@ -149,8 +149,8 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                 let path = f.path.clone();
                 let menu_path = f.path.clone();
                 let branch = Branch::Folder { path: f.path.clone(), open, first, special: true };
-                let r = lists::item(canvases_folder_row(v, f, depth, open), v.p, false, move |s: &mut App, _| {
-                    s.toggle_folder(&path);
+                let r = lists::item(canvases_folder_row(v, f, depth, open), v.p, false, move |s: &mut App, tx| {
+                    s.toggle_folder(&path, tx);
                 });
                 rows.push(TreeRow {
                     depth,
@@ -223,7 +223,7 @@ fn walk(v: V, n: &Folder, depth: usize, ancestors: &mut Vec<String>, rows: &mut 
                     let drag_path = f.path.clone();
                     let menu_path = f.path.clone();
                     let branch = Branch::Folder { path: f.path.clone(), open, first: first_row(f), special: false };
-                    let r = lists::item(folder_row(v, f, depth, open), v.p, false, move |s: &mut App, _| s.toggle_folder(&path));
+                    let r = lists::item(folder_row(v, f, depth, open), v.p, false, move |s: &mut App, tx| s.toggle_folder(&path, tx));
                     rows.push(TreeRow {
                         depth,
                         ancestors: ancestors.clone(),
@@ -449,8 +449,9 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
         .enumerate()
         .map(|(i, row)| {
             let vis_depth = depths[i];
+            let row_el = motion::arrive().on(row.el);
             if vis_depth == 0 {
-                return row.el.children(row.overlay);
+                return row_el.children(row.overlay);
             }
             let first_child = i > 0 && depths[i - 1] < vis_depth;
             let mid_y = ROW_H * 0.5;
@@ -492,7 +493,7 @@ fn guides(v: V, rows: Vec<TreeRow>) -> Vec<El> {
                 .pin(Some(0.0), Some(0.0), None, Some(-GAP))
                 .w(guide_w)
                 .inert();
-            row.el.child(canvas).children(row.overlay)
+            row_el.child(canvas).children(row.overlay)
         })
         .collect()
 }
@@ -525,8 +526,9 @@ fn folder_row(v: V, f: &Folder, depth: usize, open: bool) -> El {
         .h_full()
         .center_y()
         .clip_rounded(0.0)
+        .child_exit(rune::Transition::none())
         .child(el().w(lead(depth) - ICON_IN - INSET))
-        .child(icon(glyph, ICON).key(icon_key).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
+        .child(icon(glyph, ICON).key(icon_key).mount_whole().transition(rune::Transition::none()).color(folder_theme_ink(p, p.side, glyph, if open { c.dim } else { c.faint }, open)))
         .child(name(f.name(), &f.path, medium(ROW_TEXT), c.text).ml(ICON_GAP));
     let trailing = if is_journal {
         add_on_hover(

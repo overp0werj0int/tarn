@@ -1,0 +1,19 @@
+Down in Edit mode lands in a task's words, not on its marks, and keeps its column over a short block (WR-230).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: key:Home+cmd@0.2 key:Down@0.4 type:x@0.6 key:Home+cmd@0.8 key:End@0.9 key:Down@1.1 key:Down@1.3 key:Down@1.5 type:y@1.7 key:s+cmd@1.9
+--- before
+A line of words
+
+- [ ] One task to do here
+
+Ab
+
+Another line with words
+--- after
+A line of words
+
+- [ ] xOne task to do here
+
+Ab
+
+Another line wiyth words

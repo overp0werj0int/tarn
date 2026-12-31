@@ -21,7 +21,7 @@ use super::panel;
 use super::styles::{medium, nav};
 use super::icons::{CHEVRON_DOWN, CIRCLE_DASHED, GEAR, PLUS, SEARCH};
 use super::components::{Hint, Button, ButtonVariant, IconButton, IconButtonSize, InputSize, SearchField, ToggleKind, panel_scroll, status_dot};
-use super::tokens::{Zone, border};
+use super::tokens::{Zone, border, motion};
 use crate::app::App;
 use crate::roles::Roles;
 
@@ -49,6 +49,7 @@ pub fn sidebar(v: V) -> El {
     // (`main` carries the inset frame border); in narrow drawer mode it keeps its trailing hairline.
     let mut side = super::focus::pane(col(), crate::focus::Pane::Sidebar)
         .key("sidebar")
+        .motion(motion::layout_glide_spring())
         .w(W)
         .h_full()
         .min_h(0.0)
@@ -222,13 +223,13 @@ pub(super) fn head_arrows(v: V, bar: El) -> El {
 /// row: a row that takes focus scrolls in far enough to show it, and the list leaves that room
 /// at its ends (RING).
 pub(super) fn scroll(key: &str, body: El) -> El {
-    panel_scroll(key, col().w_full().pt(panel::RING_ROOM).pb(12.0).child(body)).grow(1.0)
+    panel_scroll(key, col().w_full().motion(motion::layout_glide_spring()).pt(panel::RING_ROOM).pb(12.0).child(body)).grow(1.0)
 }
 
 /// The collapsible search bar directly below the 40 pt header when expanded (SB-01, SB-09):
 /// spans full sidebar width, framing results below with a subtle 1 pt bottom hairline when active.
 fn search_bar(v: V) -> El {
-    let mut bar = row()
+    let mut bar = motion::arrive().on(row())
         .key("side-top")
         .w_full()
         .px(BAR_PAD)

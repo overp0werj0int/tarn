@@ -525,15 +525,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             // spans the window from the frame it shows, so its pill never rides the page's widening
             // as the sidebar goes.
             let slide = tokens::motion::drawer_spring();
-            let side = v.left_visible().then(|| {
-                quiet_chrome(sidebar::sidebar(v), v)
-                    .transition(tokens::motion::slide_reversible(tokens::motion::Travel::Right, slide, false))
-            });
-            let right = v.right_visible().then(|| {
-                quiet_chrome(outline::outline(v), v)
-                    .transition(tokens::motion::slide_reversible(tokens::motion::Travel::Left, slide, false).hold_layout())
-            });
-            let mut main = col().key("main").grow(1.0).w_full().min_w(0.0).min_h(0.0).fill(p.bg);
+            let side = v.left_visible().then(|| tokens::motion::panel(quiet_chrome(sidebar::sidebar(v), v), tokens::motion::Travel::Right));
+            let right = v.right_visible().then(|| tokens::motion::panel(quiet_chrome(outline::outline(v), v), tokens::motion::Travel::Left));
+            // One shape in both states: `main` in `main-shell` between two edges, which close to
+            // nothing when no panel frames the page. A frame that wrapped `main` only while a panel
+            // shows would remount the page, title bar and all, each time one opened or closed.
+            let mut main = col().key("main").grow(1.0).w_full().min_w(0.0).min_h(0.0).fill(p.bg).motion(slide);
             if shell.framed {
                 main = main
                     .corners(shell.corners)
@@ -548,39 +545,35 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             // Paint the framed main surface's 0.5 pt rounded border in an inert sibling overlay
             // above `main` so opaque child surfaces (`sheet`, `tab-page`, canvas/map/board) clipped
             // by `main`'s `clip_corners` never overwrite the bottom-left and bottom-right arcs.
-            let main_surface = if shell.framed {
-                col()
-                    .key("main-shell")
-                    .grow(1.0)
-                    .w_full()
-                    .min_w(0.0)
-                    .min_h(0.0)
-                    .child(main)
-                    .child(
-                        el().key("main-frame")
-                            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                            .corners(shell.corners)
-                            .border(tokens::border::HAIRLINE, tokens::border::panel(p))
-                            .paint_order(1)
-                            .inert(),
-                    )
-            } else {
-                main
-            };
-            let mut main_wrap = col().key("main-wrap").grow(1.0).min_w(0.0).h_full().motion(slide);
-            if shell.left > 0.0 {
-                main_wrap = main_wrap.pl(shell.left);
-            }
-            if shell.right > 0.0 {
-                main_wrap = main_wrap.pr(shell.right);
-            }
-            if shell.top > 0.0 {
-                main_wrap = main_wrap.child(el().key("main-top-edge").w_full().h(shell.top).window_drag());
-            }
-            main_wrap = main_wrap.child(main_surface);
-            if shell.bottom > 0.0 {
-                main_wrap = main_wrap.child(el().key("main-bottom-edge").w_full().h(shell.bottom));
-            }
+            let main_frame = shell.framed.then(|| {
+                el().key("main-frame")
+                    .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                    .corners(shell.corners)
+                    .border(tokens::border::HAIRLINE, tokens::border::panel(p))
+                    .paint_order(1)
+                    .inert()
+                    .mount_whole().transition(rune::Transition::none())
+            });
+            let main_shell = col()
+                .key("main-shell")
+                .grow(1.0)
+                .w_full()
+                .min_w(0.0)
+                .min_h(0.0)
+                .motion(slide)
+                .child(main)
+                .children(main_frame);
+            let main_wrap = col()
+                .key("main-wrap")
+                .grow(1.0)
+                .min_w(0.0)
+                .h_full()
+                .motion(slide)
+                .pl(shell.left)
+                .pr(shell.right)
+                .child(el().key("main-top-edge").w_full().h(shell.top).window_drag())
+                .child(main_shell)
+                .child(el().key("main-bottom-edge").w_full().h(shell.bottom));
             let frame = row().key("frame").w_full().h_full().children(side).child(main_wrap).children(right);
             if focus {
                 root.child(frame)
@@ -608,7 +601,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if s.layer_swap {
         s.layer_swap_shown.set(true);
         // Replacing a layer or dismissing via keyboard (`Esc`) unmounts immediately (`P-MOT-01`).
-        root = root.child_exit(tokens::motion::modal_fade(tokens::motion::InputSource::Keyboard));
+        root = tokens::motion::drop_at_once(root);
     }
     // Under reduced motion Rune still fades what opens, closes and changes opacity, for 180 ms
     // (Apple's reduced motion). PAGE-84 wants none: everything in the window lands at once.
@@ -644,7 +637,6 @@ pub(crate) fn prepare_cold(s: &App, cx: &mut Cx<App>) -> El {
 /// to the pointer: their buttons close the drawer and act (`titlebar`), so both drawers answer
 /// them by one rule.
 fn drawer(v: V, source: tokens::motion::InputSource) -> Option<layer::Card> {
-    let slide = tokens::motion::drawer_spring();
     let shadow = |x: f32| tokens::drawer_shadow(v.p, x);
     let (panel, travel) = if v.left_over() {
         let panel = el().key("sidebar-over").pin(Some(0.0), Some(0.0), None, Some(0.0)).fill(v.p.side).box_shadow(shadow(6.0)).label("Sidebar").child(sidebar::sidebar(v));
@@ -663,7 +655,8 @@ fn drawer(v: V, source: tokens::motion::InputSource) -> Option<layer::Card> {
     } else {
         return None;
     };
-    let panel = panel.role("dialog").transition(tokens::motion::overlay_slide(travel, slide, false, source));
+    let panel = panel.role("dialog");
+    let panel = if source.is_keyboard() { tokens::motion::Presence::none().on(panel) } else { tokens::motion::panel(panel, travel) };
     Some(layer::Card { el: panel, plane: None })
 }
 

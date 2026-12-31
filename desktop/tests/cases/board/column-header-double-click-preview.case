@@ -1,6 +1,6 @@
-Double-clicking an open column header opens the whole column preview miniwindow, and Tab + arrows navigate its top-right mini-bar before Enter switches to full-column editing.
+Double-clicking an open column header opens the whole column preview miniwindow, and Tab + arrows navigate its top-right mini-bar before Enter switches to full-column editing, whose source Ctrl+E shows.
 state: {"mode": "board", "right_open": false}
-events: tap:board-head:10856064137881781609@0.2 tap:board-head:10856064137881781609@0.3 key:Tab+shift@0.6 key:Right@0.8 key:Left@1.0 key:Enter@1.2
+events: tap:board-head:10856064137881781609@0.2 tap:board-head:10856064137881781609@0.3 key:Tab+shift@0.6 key:Right@0.8 key:Left@1.0 key:Enter@1.2 key:e+cmd@1.6
 expect: rect:card-sheet-editor: [{any}]
 expect: text:sheet-editor: '## Doing\n\n- [ ] Fix folded column dock dropzone #ui\n- [ ] Wire sliding palette mode selector #ux'
 --- before

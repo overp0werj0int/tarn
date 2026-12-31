@@ -207,12 +207,41 @@ pub mod motion {
 
     pub use crate::motion::InputSource;
 
+    /// Strong ease-out for everything that arrives or leaves: most of the travel happens in the
+    /// first frames, so a press is answered at once.
+    pub const EASE_OUT: rune::Easing = rune::Easing::cubic(0.23, 1.0, 0.32, 1.0);
+    /// Menus, popovers and floating bars growing from what opened them (150 ms in, 100 ms out).
+    pub const POPUP_IN: f32 = 0.15;
+    pub const POPUP_OUT: f32 = 0.10;
+    /// A tooltip's fade (125 ms in, 80 ms out), and how long after one hides the next shows at
+    /// once, with no wait, as the pointer goes along a toolbar.
+    pub const TIP_IN: f64 = 0.125;
+    pub const TIP_OUT: f64 = 0.08;
+    pub const TIP_SKIP: f64 = 0.3;
+    /// Dialogs and the scrim behind them (200 ms in, 140 ms out).
+    pub const DIALOG_IN: f32 = 0.20;
+    pub const DIALOG_OUT: f32 = 0.14;
+    /// Toasts and notices rising into the foot of the page (160 ms in, 140 ms out, RD-98).
+    pub const TOAST_IN: f32 = 0.16;
+    pub const TOAST_OUT: f32 = 0.14;
+    /// How far a toast rises, in points: a nudge, since copying shows one many times a day.
+    pub const TOAST_RISE: f32 = 8.0;
+    /// The scale a popup or dialog grows from.
+    pub const POP_SCALE: f32 = 0.97;
+    /// The scale a held button shrinks to. A small icon button goes further, since 3 % of 28 pt
+    /// would not show, and a card less, since 3 % of its width is a lurch.
+    pub const PRESS_SCALE: f32 = 0.97;
+    pub const PRESS_SCALE_ICON: f32 = 0.95;
+    pub const PRESS_SCALE_CARD: f32 = 0.985;
+    /// A press sinks in 100 ms and comes back in 160 ms.
+    pub const PRESS_DOWN: f32 = 0.10;
+    pub const PRESS_UP: f32 = 0.16;
     /// Hover colour fade duration in seconds (100 ms).
     pub const HOVER_FADE: f32 = 0.1;
     /// Hover-revealed block and map-card controls fade-in duration in seconds (120 ms).
     pub const HOVER_REVEAL: f32 = 0.12;
-    /// Modal dialog and scrim fade spring.
-    pub const MODAL_SPRING: f32 = 0.08;
+    /// Board drop-slot fade spring.
+    pub const SLOT_SPRING: f32 = 0.08;
     /// Held board card/column tilt spring (120 ms, BRD-015).
     pub const TILT_SPRING: f32 = 0.12;
     /// In-place swap transition spring (160 ms).
@@ -225,8 +254,8 @@ pub mod motion {
     pub const TAB_SLIDE_SPRING: f32 = 0.18;
     /// Board card/column layout glide and settle duration (180 ms, BRD-016, BRD-019).
     pub const LAYOUT_GLIDE_SPRING: f32 = crate::motion::LAYOUT_GLIDE_SPRING_SECS;
-    /// Zen bar and HUD reveal spring (250 ms).
-    pub const ZEN_REVEAL_SPRING: f32 = 0.25;
+    /// Chrome recession while typing (250 ms).
+    pub const QUIET_CHROME_SPRING: f32 = 0.25;
     /// Active typing duration before non-focused chrome fades to `0%` opacity (800 ms, `P-ZEN-04`).
     pub const QUIET_TYPING_DELAY_SECS: f64 = 0.80;
     /// Cumulative pointer travel in points required to wake receded chrome (`> 12 px`, `P-ZEN-04`).
@@ -234,26 +263,30 @@ pub mod motion {
     /// Draining hairline duration for inline no-hole `UndoRow` list deletions (4 s, `P-MOT-05`).
     pub const INLINE_UNDO_SECS: f64 = crate::motion::INLINE_UNDO_SECS;
 
-    /// Emil Kowalski strong ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`, 200 ms) with proportional
-    /// mid-flight reversal (`Curve::tween_proportional`) for responsive, interruptible tab pill
-    /// and rail expansion; snaps instantaneously under reduced motion.
+    /// A tween on [`EASE_OUT`] that turns back from where it is when reversed mid-flight.
+    fn ease_out(secs: f32) -> Anim {
+        Curve::tween_proportional(secs, EASE_OUT)
+    }
+
+    /// Tab pill and rail expansion under the pointer (200 ms [`EASE_OUT`]), interruptible, and
+    /// instant under reduced motion.
     pub fn tab_expand_anim() -> Anim {
         if crate::motion::reduced() {
             Anim::INSTANT
         } else {
-            Curve::tween_proportional(TAB_EXPAND_DURATION, rune::Easing::cubic(0.23, 1.0, 0.32, 1.0))
+            ease_out(TAB_EXPAND_DURATION)
         }
     }
 
     /// Hover colour fade duration helper, gated by [`hover`].
     pub fn hover_fade() -> Anim {
-        hover(Curve::linear(HOVER_FADE))
+        hover(Curve::tween(HOVER_FADE, rune::Easing::EASE))
     }
 
-    /// The fade of controls a hover reveals (block actions, code and table bars, map cards),
-    /// gated by [`hover`].
+    /// The fade of controls a hover reveals (block actions, code and table bars, map cards, the
+    /// zen bars), gated by [`hover`].
     pub fn hover_reveal() -> Anim {
-        hover(Curve::linear(HOVER_REVEAL))
+        hover(Curve::tween(HOVER_REVEAL, rune::Easing::EASE))
     }
 
     /// Curve for a hover group's `hover_motion` (`P-MOT-01`): `anim`, or `Anim::INSTANT` under
@@ -263,8 +296,8 @@ pub mod motion {
         if crate::motion::reduced() { Anim::INSTANT } else { anim.into() }
     }
 
-    pub fn modal_spring() -> Spring {
-        Spring::new(MODAL_SPRING, 0.0)
+    pub fn slot_spring() -> Spring {
+        Spring::new(SLOT_SPRING, 0.0)
     }
 
     pub fn tilt_spring() -> Spring {
@@ -287,8 +320,99 @@ pub mod motion {
         Spring::new(LAYOUT_GLIDE_SPRING, 0.0)
     }
 
-    pub fn zen_spring() -> Spring {
-        Spring::new(ZEN_REVEAL_SPRING, 0.0)
+    pub fn quiet_chrome_spring() -> Spring {
+        Spring::new(QUIET_CHROME_SPRING, 0.0)
+    }
+
+    /// How an element arrives and leaves: the shape it comes from and goes back to, and the curve
+    /// of each way. Set it with [`Presence::on`]: an element with no presence of its own takes
+    /// Rune's 300 ms fade, which nothing in Tarn wants.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Presence {
+        shape: Transition,
+        curves: Option<(Anim, Anim)>,
+    }
+
+    impl Presence {
+        /// Shows whole and goes in one frame.
+        pub fn none() -> Self {
+            Self { shape: Transition::none(), curves: None }
+        }
+
+        fn new(shape: Transition, enter: f32, exit: f32) -> Self {
+            let leave = if exit > 0.0 { ease_out(exit) } else { Anim::INSTANT };
+            Self { shape, curves: Some((ease_out(enter), leave)) }
+        }
+
+        fn gated(self, source: InputSource) -> Self {
+            if source.is_keyboard() || crate::motion::reduced() { Self::none() } else { self }
+        }
+
+        pub fn on(self, e: El) -> El {
+            let e = e.transition(self.shape);
+            match self.curves {
+                Some((enter, exit)) => e.transition_motion(enter, exit),
+                // What it holds would still fade in on its own.
+                None => e.mount_whole(),
+            }
+        }
+    }
+
+    /// A menu, popover or floating bar: it grows from `anchor`, the point of its own box (`0..1`
+    /// each way) nearest what opened it, and shrinks back there. Instant from the keyboard
+    /// (`P-MOT-01`) and under reduced motion, as are [`dialog`] and [`scrim`].
+    pub fn popup(source: InputSource, anchor: [f32; 2]) -> Presence {
+        let anchor = rune::Vec2::new(anchor[0], anchor[1]);
+        Presence::new(Transition::scale_anchor(POP_SCALE, anchor), POPUP_IN, POPUP_OUT).gated(source)
+    }
+
+    /// The point of a popup's box `[x, y, w, h]` nearest `at`, for [`popup`].
+    pub fn anchor_in(at: (f32, f32), [x, y, w, h]: [f32; 4]) -> [f32; 2] {
+        let near = |at: f32, from: f32, len: f32| if len > 0.0 { ((at - from) / len).clamp(0.0, 1.0) } else { 0.0 };
+        [near(at.0, x, w), near(at.1, y, h)]
+    }
+
+    /// A dialog, which belongs to no one place, so it grows about its middle.
+    pub fn dialog(source: InputSource) -> Presence {
+        Presence::new(Transition::scale(POP_SCALE), DIALOG_IN, DIALOG_OUT).gated(source)
+    }
+
+    /// The dim behind a dialog, in step with it.
+    pub fn scrim(source: InputSource) -> Presence {
+        Presence::new(fade_shape(), DIALOG_IN, DIALOG_OUT).gated(source)
+    }
+
+    /// A toast or notice: it rises into place and sinks back.
+    pub fn toast() -> Presence {
+        let rise = Transition::offset(0.0, TOAST_RISE).combined(fade_shape());
+        Presence::new(rise, TOAST_IN, TOAST_OUT).gated(InputSource::Pointer)
+    }
+
+    /// A row or card joining a list its neighbours are making room in: it fades in on their glide.
+    /// One that leaves goes at once, so its neighbours close over an empty place, not over it.
+    pub fn arrive() -> Presence {
+        Presence::new(fade_shape(), SWAP_SPRING, 0.0).gated(InputSource::Pointer)
+    }
+
+    /// A control that mounts under the pointer, such as a tab's close button.
+    pub fn hover_mount() -> Presence {
+        Presence::new(fade_shape(), HOVER_REVEAL, HOVER_FADE).gated(InputSource::Pointer)
+    }
+
+    /// Opacity alone. [`Presence`] brings the curves, so the springs here never run.
+    fn fade_shape() -> Transition {
+        Transition::opacity().springs(SpringPair::NONE)
+    }
+
+    /// Whatever `parent` loses in this change goes at once. The curve has to be overridden as well
+    /// as the shape: a child keeps its own [`Presence`] curve otherwise and lingers for its length.
+    pub fn drop_at_once(parent: El) -> El {
+        parent.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT)
+    }
+
+    /// Press feedback: `e` sinks to `scale` while held. Rune keeps it off under reduced motion.
+    pub fn pressable(e: El, scale: f32) -> El {
+        e.press_scale(scale).press_motion(Curve::tween(PRESS_DOWN, EASE_OUT), Curve::tween(PRESS_UP, EASE_OUT))
     }
 
     /// Physical direction an element travels on screen during a sliding transition.
@@ -327,6 +451,10 @@ pub mod motion {
         }
     }
 
+    /// The last share of a slide over which it may fade. Rune fades every exit across its whole
+    /// travel otherwise, so a panel or page would dissolve while it slides away.
+    const OPAQUE_EXIT: f32 = 0.01;
+
     /// Reversible directional slide: enters moving in `enter_travel`, and exits moving back in
     /// `enter_travel.opposite()` (for drawers, disclosures, and items moving between two regions).
     pub fn slide_reversible(enter_travel: Travel, spring: Spring, fade: bool) -> Transition {
@@ -336,9 +464,20 @@ pub mod motion {
         let mut t = Transition::move_edge(enter_travel.enter_edge()).springs(SpringPair::new(spring, spring));
         if fade {
             t.insertion.opacity = 0.0;
-            t.removal.opacity = 0.0;
+            t
+        } else {
+            t.fade_last(OPAQUE_EXIT)
         }
-        t
+    }
+
+    /// A side panel's slide in from its edge, moving in `enter_travel`, and back out the same way.
+    /// `App`'s toggles put the page on the same curve (`crate::motion::slide_panels`).
+    pub fn panel(e: El, enter_travel: Travel) -> El {
+        if crate::motion::reduced() {
+            return Presence::none().on(e);
+        }
+        let slide = slide_reversible(enter_travel, drawer_spring(), false);
+        e.transition(slide).transition_motion(crate::motion::PANEL_SLIDE, crate::motion::PANEL_SLIDE)
     }
 
     /// Continuous directional swap pair: the incoming view enters moving in `travel` while the
@@ -354,34 +493,19 @@ pub mod motion {
         let mut enter = Transition::move_edge(enter_edge).springs(springs);
         enter.removal = Effect { offset_fraction: exit_edge.direction(), ..Effect::IDENTITY };
         let exit = Transition::move_edge(exit_edge).springs(springs);
-        (enter, exit)
+        (enter.fade_last(OPAQUE_EXIT), exit.fade_last(OPAQUE_EXIT))
     }
 
     /// Overlay opacity transition gated by input source and reduced motion (`P-MOT-01`).
     ///
     /// Keyboard-triggered opens and dismissals (`Ctrl+K`, quick-move pickers, `Shift+F10`, `Esc`)
     /// and reduced-motion frames resolve to `Transition::none()`. Pointer-triggered overlays fade
-    /// with `spring` (for example `modal_spring()` or `drawer_spring()`).
+    /// with `spring` (for example `drawer_spring()`).
     pub fn overlay_fade(spring: Spring, source: InputSource) -> Transition {
         if source.is_keyboard() || crate::motion::reduced() || spring == Spring::NONE {
             return Transition::none();
         }
         Transition::opacity().springs(SpringPair::new(spring, spring))
-    }
-
-    /// Modal dialog and popup fade gated by `source` (`modal_spring()` on pointer, instant on
-    /// keyboard or reduced motion).
-    pub fn modal_fade(source: InputSource) -> Transition {
-        overlay_fade(modal_spring(), source)
-    }
-
-    /// Reversible directional overlay slide gated by `source` (`slide_reversible` on pointer,
-    /// instant on keyboard or reduced motion), preserving directional continuity (`Travel`).
-    pub fn overlay_slide(enter_travel: Travel, spring: Spring, fade: bool, source: InputSource) -> Transition {
-        if source.is_keyboard() || crate::motion::reduced() {
-            return Transition::none();
-        }
-        slide_reversible(enter_travel, spring, fade)
     }
 
     /// Continuous directional overlay swap pair gated by `source` (`slide_pair` on pointer,
@@ -405,25 +529,14 @@ pub mod motion {
     }
 
     /// Opacity-only animation for chrome recession while typing (`P-ZEN-04`):
-    /// smooth `zen_spring()` (250 ms) under normal motion, `Anim::INSTANT` under reduced motion
+    /// smooth `quiet_chrome_spring()` (250 ms) under normal motion, `Anim::INSTANT` under reduced motion
     /// or keyboard (`Esc`) wake (`P-MOT-01`).
     pub fn quiet_chrome_anim(instant: bool) -> Anim {
         if instant || crate::motion::reduced() {
             Anim::INSTANT
         } else {
-            zen_spring().into()
+            quiet_chrome_spring().into()
         }
-    }
-
-    /// Anchored scale + fade transition for Preview footnote and wikilink bloom cards (`P-PRV-05`,
-    /// `P-MOT-01`): keyboard (`Space`) opens and reduced-motion frames resolve to
-    /// `Transition::none()`, while pointer hover blooms smoothly out of the anchored corner.
-    pub fn bloom_transition(source: InputSource, flipped_left: bool, flipped_up: bool) -> Transition {
-        if source.is_keyboard() || crate::motion::reduced() {
-            return Transition::none();
-        }
-        let anchor = rune::Vec2::new(if flipped_left { 1.0 } else { 0.0 }, if flipped_up { 1.0 } else { 0.0 });
-        Transition::scale_anchor(0.94, anchor).springs(SpringPair::new(tilt_spring(), modal_spring()))
     }
 }
 

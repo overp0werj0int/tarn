@@ -1,0 +1,16 @@
+Renaming a map node whose text ends in a URL does not open the completion list, so Enter commits the name at once (WR-228).
+note: Plan.md
+events: key:m+cmd@0.3 key:Right@0.8 key:F2@1.1 key:End@1.5 key:Home@1.7 type:X@1.9 key:End@2.2 key:Enter@2.4 key:s+cmd@2.8
+expect: rect:ac-pop: None
+--- before
+# Plan
+
+- See https://tarn.example
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+# Plan
+
+- XSee https://tarn.example

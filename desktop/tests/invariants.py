@@ -1631,7 +1631,7 @@ def inv_mode_toggle_and_layer_matrix(binary: str) -> None:
         folder=True,
         state={"left_open": True},
         size="1000x700",
-        at=0.75,
+        at=1.0,
     )
     assert rect_of(e_cv_sb, "sidebar") is None, "canvas: Cmd+Shift+B failed to close sidebar"
     e_cv_f, _, _ = run_probe(
@@ -1949,6 +1949,64 @@ def inv_attachments_and_rich_preview_universal_invariants(binary: str) -> None:
     r_dc = rect_of(els_rp, "doc-col")
     assert_in_viewport(r_ds, 520, 600, "rich preview doc-scroll@520x600")
     assert r_dc is not None and r_dc[2] <= r_ds[2] + 2.0, f"rich preview doc-col overflowed doc-scroll horizontally: {r_dc} > {r_ds}"
+
+
+def inv_edit_steps_between_blocks_move_nothing(binary: str) -> None:
+    """Down through every kind of block in Edit mode moves no block and fades none in (WR-230)."""
+    note = (
+        "Text with `code`, **bold** and #tag here.\n\nHard wrapped\nin two lines.\n\n## Heading with `code`\n\n"
+        "> A quote with `code`\n>\n> of two paragraphs.\n\n> [!NOTE]\n> An alert\n> of two lines.\n\n"
+        "- [ ] A task\n- An item\n\n  ```sh\n  ls -la\n  ```\n\n"
+        "```rust\nfn main() {}\n```\n\n```\nplain\n```\n\n    by its indent\n\n"
+        "> - a quoted\n> - list\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n\nLast.\n"
+    )
+    steps = 26
+    down = " ".join(f"key:Down@{0.4 + 0.2 * i:.3f}" for i in range(steps))
+
+    def at_step(k: int, late: bool) -> tuple[dict[int, float], str | None, bytes]:
+        work = tempfile.mkdtemp(prefix="tarn-inv-step-")
+        try:
+            path, png = os.path.join(work, "Note.md"), os.path.join(work, "frame.png")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(note)
+            els, _ = probe.replay(
+                binary,
+                probe.parse_events("key:Home+cmd@0.2 " + down),
+                0.4 + 0.2 * k + (0.19 if late else 0.014),
+                "900x1200",
+                1,
+                None,
+                work,
+                snap=png,
+                note=path,
+                state=json.dumps({"mode": "edit", "left_open": False, "right_open": False}),
+            )
+            ends: dict[int, float] = {}
+            active = None
+            for e in els:
+                key = e.get("key") or ""
+                if key.startswith(("wysiwym-block:", "wysiwym-active-row:")) and e.get("rect"):
+                    ends[int(key.rsplit(":", 1)[1])] = e["rect"][1] + e["rect"][3]
+                    active = key if key.startswith("wysiwym-active-row:") else active
+            w, _, px = _decode_png_rgb(png)
+            # The page only: the toolbar above it lights its buttons in its own time.
+            return ends, active, px[w * 3 * 100 :]
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        settled = list(ex.map(lambda k: at_step(k, late=True), range(steps)))
+        # The first frame of each step onto another block.
+        onto = [k for k in range(1, steps) if settled[k][1] != settled[k - 1][1]]
+        firsts = dict(zip(onto, ex.map(lambda k: at_step(k, late=False), onto)))
+    seen = {active for _, active, _ in settled}
+    for k in range(1, steps):
+        (before, _, _), (ends, active, px) = settled[k - 1], settled[k]
+        moved = {n: (before[n], y) for n, y in ends.items() if n in before and abs(before[n] - y) > 0.6}
+        assert not moved, f"Down {k + 1}, onto {active}, moved the blocks at lines {moved}"
+        if k in firsts:
+            assert (firsts[k][0], firsts[k][2]) == (ends, px), f"Down {k + 1}, onto {active}, was not drawn whole at once"
+    assert len(seen) >= 12, f"Down reached only {sorted(filter(None, seen))}"
 
 
 def _decode_png_rgb(path: str, max_y: int | None = None) -> tuple[int, int, bytes]:
@@ -2345,7 +2403,88 @@ def inv_focus_ring_drawn_whole_and_once(binary: str) -> None:
     assert len(rings) == 2, f"3 selected cards should draw 2 group outlines and the cursor's: {rings}"
 
 
+def inv_motion_settles_and_keys_land_at_once(binary: str) -> None:
+    """What a key does shows whole on its frame, bar the side panels, which slide; what the pointer
+    opens plays and is done in 0.3 s; the page keeps to a sliding panel's edge (DESIGN.md, Motion)."""
+    extra = {"Sub/Inner.md": "# Inner\n", "Other.md": "# Other\n\nBody.\n"}
+
+    def at(events: str, t: float, **kw) -> list[dict]:
+        return run_probe(binary, events, extra=extra, at=t, **kw)[0]
+
+    def opacity(els: list[dict], key: str) -> float | None:
+        e = el_by_key(els, key)
+        return e.get("opacity") if e else None
+
+    def part_way(els: list[dict]) -> dict[str, float]:
+        """Every keyed element drawn neither whole nor hidden, bar the ones that rest dimmed."""
+        return {e["key"]: e["opacity"] for e in els if e.get("key") and 0.0 < e.get("opacity", 1.0) < 1.0}
+
+    # Two frames after the key nothing is fading and no panel is still on its way.
+    keyed = [
+        ("find", "key:f+cmd@0.6", {}),
+        ("find closing", "key:f+cmd@0.2 key:Escape@0.6", {}),
+        ("mode", "key:e+cmd@0.6", {"state": {"mode": "preview"}}),
+        ("menu dismissed", "tap:mode-menu-btn@0.2 key:Escape@0.6", {"state": {"mode": "preview"}}),
+        ("settings dismissed", "tap:foot-settings@0.2 key:Escape@0.6", {}),
+    ]
+    for what, events, kw in keyed:
+        now, rest = at(events, 0.64, **kw), at(events, 1.6, **kw)
+        dim = part_way(rest)
+        fading = [(k, o) for k, o in part_way(now).items() if dim.get(k) != o][:6]
+        assert not fading, f"{what}: still fading 40 ms after the key: {fading}"
+        a, b = rect_of(now, "main-wrap"), rect_of(rest, "main-wrap")
+        assert a and b and all(abs(x - y) <= 1.0 for x, y in zip(a, b)), f"{what}: the page still moves after the key: {a} then {b}"
+
+    # The pointer's version plays, then is over: 0.4 s covers the poll that opens it and 0.3 s of
+    # motion. Rune's own fade for an element that names no entrance runs longer.
+    pointed = [
+        ("folder", "tap:dir:Sub@0.6", {}, None),
+        ("mode menu", "tap:mode-menu-btn@0.6", {"state": {"mode": "preview"}}, "layouts"),
+        ("row menu", "rtap:file:Other.md@0.6", {}, None),
+        ("settings", "tap:foot-settings@0.6", {}, "set-layer"),
+        ("tab", "tap:file:Other.md@0.6", {"state": {"mode": "preview"}}, None),
+    ]
+    for what, events, kw, grows in pointed:
+        done, rest = at(events, 1.0, **kw), at(events, 1.8, **kw)
+        dim = part_way(rest)
+        fading = [(k, o) for k, o in part_way(done).items() if dim.get(k) != o][:6]
+        assert not fading, f"{what}: still fading 0.4 s after the click, so something names no entrance: {fading}"
+        if grows:
+            mid = [opacity(at(events, 0.6 + d, **kw), grows) for d in (0.10, 0.12, 0.14)]
+            assert any(o is not None and 0.0 < o < 1.0 for o in mid), f"{what}: {grows} does not play in for the pointer: {mid}"
+
+    # A side panel slides whole, from a key or the pointer, with the page's edge on the panel's
+    # edge all the way, and is still well within half a second.
+    prev = {"mode": "preview"}
+    left, right, both = ("sidebar",), ("outline",), ("sidebar", "outline")
+    for what, events, state, panels in [
+        ("sidebar closing by key", "key:b+cmd+shift@0.6", prev, left),
+        ("sidebar opening by key", "key:b+cmd+shift@0.6", {**prev, "left_open": False}, left),
+        ("sidebar by click", "tap:toggle-left@0.6", prev, left),
+        ("outline closing by key", "key:o+cmd@0.6", {**prev, "right_open": True}, right),
+        ("outline opening by key", "key:o+cmd@0.6", {**prev, "right_open": False}, right),
+        ("zen", "key:.+cmd@0.6", {**prev, "right_open": True}, both),
+        ("zen left with Esc", "key:.+cmd@0.1 key:Escape@0.6", {**prev, "right_open": True}, both),
+    ]:
+        moving = 0
+        for t in (0.64, 0.68, 0.72, 0.76):
+            els = at(events, t, state=state, size="1440x900")
+            page = rect_of(els, "main-wrap")
+            assert page and opacity(els, "main") == 1.0, f"{what}: the page fades at {t}: {opacity(els, 'main')}"
+            for k in panels:
+                r = rect_of(els, k)
+                assert r and opacity(els, k) == 1.0, f"{what}: {k} is gone or fades at {t}: {r} {opacity(els, k)}"
+                gap = page[0] - (r[0] + r[2]) if k == "sidebar" else r[0] - (page[0] + page[2])
+                assert abs(gap) <= 1.0, f"{what}: {gap:.1f} pt between {k} and the page at {t}"
+                moving += r[0] < -2.0 if k == "sidebar" else r[0] + r[2] > 1442.0
+        assert moving >= 2 * len(panels), f"{what}: the panel jumps instead of sliding"
+        done, rest = (rect_of(at(events, t, state=state, size="1440x900"), "main-wrap") for t in (1.15, 1.8))
+        assert done and rest and all(abs(x - y) <= 0.5 for x, y in zip(done, rest)), f"{what}: still moving after 0.5 s: {done} then {rest}"
+
+
 INVARIANTS = [
+    ("inv_edit_steps_between_blocks_move_nothing", inv_edit_steps_between_blocks_move_nothing),
+    ("inv_motion_settles_and_keys_land_at_once", inv_motion_settles_and_keys_land_at_once),
     ("inv_focus_ring_drawn_whole_and_once", inv_focus_ring_drawn_whole_and_once),
     ("inv_theme_text_contrast_matrix", inv_theme_text_contrast_matrix),
     ("inv_rotated_text_sharpness_across_scales", inv_rotated_text_sharpness_across_scales),

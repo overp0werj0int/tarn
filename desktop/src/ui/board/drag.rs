@@ -66,10 +66,11 @@ fn pin_held(rc: &RenderCtx, mut item: El, pos: [f32; 2], rad: f32, refused: Opti
             .pin(Some(pos[0]), Some(pos[1]), None, None)
             .paint_order(40)
             .inert()
+            .mount_whole().transition(Transition::none())
             .child(item)
             .child(cue);
     }
-    item.pin(Some(pos[0]), Some(pos[1]), None, None).paint_order(40).inert()
+    item.pin(Some(pos[0]), Some(pos[1]), None, None).paint_order(40).inert().mount_whole().transition(Transition::none())
 }
 
 /// The lifted copy of a card or a subtask row, padded and rounded as it sits on the board. A
@@ -184,7 +185,9 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
             } else {
                 Elevation::Toolbar.apply(card, v.p, 1.0 - k)
             };
-            Some(card)
+            // The card itself, on its way to its place: shown whole from the first frame, over the
+            // seat that waits for it. A fade would dim it against its own old copy.
+            Some(card.mount_whole().transition(Transition::none()))
         }
         Hold::Held { what: Held::Column(id), grab, at, size: sz, refused, lean, .. } => {
             let h = t.find(id)?;
@@ -220,7 +223,7 @@ pub(super) fn hold_overlay(rc: &RenderCtx, model: &board::Board, hold: &Hold) ->
                 .paint_order(40)
                 .inert();
             lifted = Elevation::Dialog.apply(lifted, v.p, 1.0 - k);
-            Some(lifted)
+            Some(lifted.mount_whole().transition(Transition::none()))
         }
         _ => None,
     }

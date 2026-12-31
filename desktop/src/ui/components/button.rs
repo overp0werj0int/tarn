@@ -12,7 +12,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
 use crate::ui::styles::{self, error_ink};
-use crate::ui::tokens::{Elevation, Zone, border, radius, size, space, state};
+use crate::ui::tokens::{Elevation, Zone, border, motion, radius, size, space, state};
 
 /// Visual intent of a text button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -377,6 +377,7 @@ impl<'a> Button<'a> {
         };
         let mut e = base
             .key(key.clone())
+            .transition(rune::Transition::none())
             .h(self.size.height())
             .px(px_val)
             .gap(space::GAP_CONTROL)
@@ -509,13 +510,13 @@ impl<'a> Button<'a> {
 
         let has_lead = self.leading.is_some();
         if let Some(lead) = self.leading {
-            e = e.child(lead);
+            e = e.child(lead.mount_whole());
         }
         if has_text || !has_lead {
-            e = e.child(text_el);
+            e = e.child(text_el.mount_whole());
         }
         if let Some(tail) = self.trailing {
-            e = e.child(tail);
+            e = e.child(tail.mount_whole());
         }
         (e, interactive)
     }
@@ -523,7 +524,7 @@ impl<'a> Button<'a> {
     /// Finishes an interactive button with its click/Space/Enter handler.
     pub fn on_press(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
         let (e, interactive) = self.build_shell(true);
-        if interactive { e.control(run) } else { e }
+        if interactive { motion::pressable(e, motion::PRESS_SCALE).control(run) } else { e }
     }
 
     /// Finishes a non-interactive (disabled or busy) button.

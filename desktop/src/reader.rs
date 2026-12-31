@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use rune::{Color, KeyEvent, Live, Spring, TextEdit, Tx};
+use rune::{Color, KeyEvent, Live, TextEdit, Tx};
 
 use crate::app::{App, Mode};
 use crate::blocks::{self, Doc, Match};
@@ -1322,7 +1322,7 @@ impl App {
         if crate::motion::reduced() {
             tx.scroll_to_instant(sk, 0.0, to);
         } else {
-            tx.scroll_to_with(sk, 0.0, to, Spring::new(0.16, 0.0));
+            tx.scroll_to_with(sk, 0.0, to, crate::motion::SCROLL_STEP);
         }
         tx.live_only();
     }
@@ -1358,7 +1358,7 @@ impl App {
             if (to - offset).abs() > 1.5 * vh {
                 tx.scroll_to_instant(sk.clone(), 0.0, if to > offset { to - 0.8 * vh } else { to + 0.8 * vh });
             }
-            tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0));
+            tx.scroll_to_with(sk, 0.0, to, crate::motion::SCROLL_JUMP);
         }
         if live_only {
             tx.live_only();
@@ -1502,7 +1502,7 @@ impl App {
         if far {
             tx.scroll_to_instant(sk.clone(), 0.0, if to > offset { to - 0.8 * vh } else { to + 0.8 * vh });
         }
-        tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0));
+        tx.scroll_to_with(sk, 0.0, to, crate::motion::SCROLL_JUMP);
         if !near {
             map.wait(key, if far { Arrive::Cut { gap } } else { Arrive::Glide { to } }, now);
         }
@@ -1671,9 +1671,9 @@ impl App {
             Some(Arrival::Key(at)) => tx.scroll_key_to(self.vk(key), at),
             Some(Arrival::CutKey(at, to)) => {
                 tx.scroll_key_to(self.vk(key), at);
-                tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0));
+                tx.scroll_to_with(sk, 0.0, to, crate::motion::SCROLL_JUMP);
             }
-            Some(Arrival::Glide(to)) => tx.scroll_to_with(sk, 0.0, to, Spring::new(0.24, 0.0)),
+            Some(Arrival::Glide(to)) => tx.scroll_to_with(sk, 0.0, to, crate::motion::SCROLL_JUMP),
             None => tx.live_only(),
         }
     }
@@ -1698,6 +1698,7 @@ impl App {
             crate::note_view::ViewId::Card(cid) => Some(format!("cv:{cid}:")),
             crate::note_view::ViewId::Peek => Some("peek:".to_string()),
             crate::note_view::ViewId::Beside => Some("beside:".to_string()),
+            crate::note_view::ViewId::Sheet => None,
         });
         let mut first: Option<usize> = None;
         let mut last: Option<usize> = None;
@@ -2064,10 +2065,12 @@ impl App {
     }
 
     /// Clears a toast or mark whose time is up. True when something went.
-    pub(crate) fn expire_reader(&mut self, t: f64) -> bool {
+    pub(crate) fn expire_reader(&mut self, t: f64, tx: &mut Tx) -> bool {
         let mut changed = false;
         if self.reader.toast.as_ref().is_some_and(|(_, at)| t - at >= TOAST) {
             self.reader.toast = None;
+            // Time took it, not a press: without this Rune drops it in one frame.
+            tx.animated();
             changed = true;
         }
         if self.reader.copied.is_some_and(|(_, at)| t - at >= COPIED) {
@@ -2221,6 +2224,7 @@ impl App {
 
     /// Ctrl+F or `/` (RD-52): open the bar, or select its text when it is open.
     pub fn open_find(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.active.is_none() || self.active_locked() {
             return;
         }
@@ -2263,6 +2267,7 @@ impl App {
 
     /// Closes find and clears its query. Its field goes away, so the note gets the keys.
     pub fn close_find(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.reader.find.open {
             let h = self.find_slot_h();
             self.drop_find();
@@ -2597,7 +2602,7 @@ impl App {
         if crate::motion::reduced() {
             tx.scroll_to_instant(HELP_SCROLL, 0.0, to);
         } else {
-            let spring = if matches!(key, Key::Home | Key::End) { Spring::new(0.24, 0.0) } else { Spring::new(0.16, 0.0) };
+            let spring = if matches!(key, Key::Home | Key::End) { crate::motion::SCROLL_JUMP } else { crate::motion::SCROLL_STEP };
             tx.scroll_to_with(HELP_SCROLL, 0.0, to, spring);
         }
         tx.live_only();

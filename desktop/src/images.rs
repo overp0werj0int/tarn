@@ -387,6 +387,7 @@ impl App {
     /// clipboard content converts it to clean Markdown via `html5ever` (`P-MD-05`). Other pastes
     /// go to the field as plain text.
     pub fn paste_content(&mut self, content: &rune::ClipboardContent, tx: &mut Tx) -> bool {
+        self.ac_pasting();
         if content.files().iter().any(|f| md::is_image(&f.to_string_lossy())) {
             return self.insert_images(content.files(), tx);
         }

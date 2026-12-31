@@ -18,7 +18,7 @@ pub(super) fn board_undo_row_el(rc: &RenderCtx, undo: &crate::board_app::BoardIn
     .aria_label(format!("Undo: {}", undo.message))
     .help("Undo delete")
     .on_undo(move |s: &mut App, tx| s.in_view(&sc, |s| s.board_undo_inline(tx)));
-    el().key(rc.key("board-undo-host")).w_full().child(row_el)
+    motion::arrive().on(el()).key(rc.key("board-undo-host")).w_full().child(row_el)
 }
 
 /// Counts heading columns in `t` using the exact same H1/H2 preamble rule as `board::build`.
@@ -202,6 +202,7 @@ pub(super) fn column_el(rc: &RenderCtx, ci: usize, col_data: &Column, col_w: f32
     let sc_cl = rc.scope();
     let bounds_marker = el()
         .key(c_key)
+        .mount_whole().transition(Transition::none())
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .inert()
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_cl, |s| s.board_col_laid_out(key_id, r, tx)));
@@ -344,7 +345,7 @@ pub(super) fn composer_el(rc: &RenderCtx, edit: &rune::TextEdit) -> El {
         .spellcheck(rc.v.s.settings().spellcheck)
         .reveal_caret_on_focus(true)
         .on_edit(move |s: &mut App| s.board_composer_edit_of(&sc_ed))
-        .on_input_change(move |s: &mut App, _| s.in_view(&sc_ch, |s| s.ac_after_edit()))
+        .on_input_change(move |s: &mut App, _| s.in_view(&sc_ch, |s| s.ac_after_edit(true)))
         .on_input_key(move |s: &mut App, ev: &rune::KeyEvent, tx| s.in_view(&sc_k, |s| s.board_composer_key(ev, tx)));
     let keys = row()
         .key(rc.key("board-composer-keys"))
@@ -425,7 +426,7 @@ pub(super) fn rail_face(rc: &RenderCtx, ci: usize, col_count: usize, col_data: &
         rich.marks = find_marks(c, &rich.text, f, col_data.heading);
     }
     let lh = if st.line_height > 0.0 { st.line_height } else { st.size * 1.25 };
-    let len = (rune::text::measure(&rich.text, &rich.spans, st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
+    let len = (rich.measure(st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
     // Laid out upright as a `len × lh` line, then turned about its middle into the `lh × len`
     // box that holds its place in the rail.
     let name = rich
@@ -476,6 +477,7 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
     let sc_dr = rc.scope();
     let mut rail = rail_face(rc, ci, col_count, col_data)
         .key(rc.key(&format!("board-folded-col:{id}")))
+        .mount_whole().transition(Transition::none())
         .radius(radius::CONTROL)
         .focus_selected(selected || multi_selected)
         .role("button")
@@ -486,6 +488,7 @@ pub(super) fn rail_el(rc: &RenderCtx, ci: usize, col_data: &Column, settling: bo
     }
     let bounds_marker = el()
         .key(rc.key(&if settling { format!("board-col-seat:{id}") } else { col_key(id) }))
+        .mount_whole().transition(Transition::none())
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .inert()
         .on_layout_tx(move |s: &mut App, r, tx| s.in_view(&sc_cl, |s| s.board_col_laid_out(id, r, tx)));
@@ -985,7 +988,8 @@ fn card_el(rc: &RenderCtx, card_data: &Card, view: CardView, checklist: Option<E
     let sc_dp = rc.scope();
     let sc_sp = rc.scope();
     let sc_dr = rc.scope();
-    el().key(host_key)
+    motion::arrive().on(el())
+        .key(host_key)
         .w_full()
         .cursor(rune::Cursor::Pointer)
         .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_p, |s| s.board_click(id, false, false, tx)))
@@ -1029,11 +1033,10 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, _col_branch: usize, is
         rich.marks = find_marks(c, &rich.text, f, i);
     }
     let title_hits = rc.find.map_or(0, |f| f.matcher.find_ranges(&rich.text).len());
-    let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
     let full_h = if rich.text.is_empty() {
         st.line_height
     } else {
-        rune::text::measure_with(&rich.text, &rich.spans, st, Some(title_w), anywhere).1.max(st.line_height)
+        rich.measure(st, Some(title_w)).1.max(st.line_height)
     };
     let max_label_h = (st.line_height * CARD_MAX_LINES).ceil();
     let overflows = full_h > max_label_h + 1.0;
@@ -1047,19 +1050,10 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, _col_branch: usize, is
         && let Some(r) = f.matcher.find_ranges(&rich.text).get(cur.k).cloned()
     {
         let end = r.end.min(rich.text.len());
-        let pre_spans: Vec<rune::Span> = rich
-            .spans
-            .iter()
-            .filter_map(|sp| {
-                let s = sp.start as usize;
-                let e = (sp.end as usize).min(end);
-                (s < e).then_some(rune::Span { start: s as u32, end: e as u32, ..*sp })
-            })
-            .collect();
         let pre_h = if end == 0 {
             st.line_height
         } else {
-            rune::text::measure_with(&rich.text[..end], &pre_spans, st, Some(title_w), anywhere).1.max(st.line_height)
+            rich.measure_to(end, st, Some(title_w)).1.max(st.line_height)
         };
         let target_y = (pre_h - st.line_height * 2.0).clamp(0.0, (full_h - max_label_h).max(0.0));
         Some((cur.k, f.q.to_string(), target_y))
@@ -1125,7 +1119,7 @@ pub(super) fn card_body(rc: &RenderCtx, card_data: &Card, _col_branch: usize, is
             body.marks = find_marks_from(c, &body.text, f, i, title_hits);
         }
         let rule_w = if face.quote { space::PX_2 + space::PX_8 } else { 0.0 };
-        let body_h = rune::text::measure_with(&body.text, &body.spans, bst, Some(inner_w - rule_w), anywhere)
+        let body_h = body.measure(bst, Some(inner_w - rule_w))
             .1
             .max(bst.line_height);
         let max_body_h = (bst.line_height * CARD_BODY_LINES).ceil();

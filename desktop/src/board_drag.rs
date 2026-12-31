@@ -26,6 +26,8 @@ pub const MAX_SPEED: f32 = 1200.0;
 pub const SIGN_EPS: f32 = 4.0;
 /// Settle glide duration in seconds (180 ms, BRD-019, from `ui::tokens::motion`).
 pub const SETTLE_SECS: f64 = crate::motion::LAYOUT_GLIDE_SPRING_SECS as f64;
+/// How long a card moved by the keyboard waits for its new place to be laid out: two frames.
+const TARGET_WAIT_SECS: f64 = 0.03;
 /// Edge auto-scroll band width in points (BRD-018).
 pub const EDGE: f32 = 36.0;
 /// Maximum edge auto-scroll speed in points per second (BRD-018).
@@ -1163,6 +1165,7 @@ impl App {
                     return true;
                 }
                 if *awaiting_target {
+                    let waited = now - *start;
                     let Held::Card(id) = *what else {
                         self.board.hold = Hold::None;
                         return true;
@@ -1205,17 +1208,19 @@ impl App {
                                 (r, l.view, in_col && in_view)
                             })
                     };
-                    let Some((r, view, visible)) = ready else {
+                    if ready.is_none() && waited < TARGET_WAIT_SECS {
                         tx.wake_after(Duration::from_millis(16));
                         return false;
-                    };
-                    if !visible {
+                    }
+                    // A place out of view, or one that is never drawn, such as in a Lens column that
+                    // shows only ticks, has nothing to glide to.
+                    let Some((r, view, true)) = ready else {
                         self.board.hold = Hold::None;
                         if self.board.pending_reveal.is_some() {
                             tx.wake_after(Duration::ZERO);
                         }
                         return true;
-                    }
+                    };
                     let dest = [r[0] - view[0], r[1] - view[1]];
                     if let Hold::Settling { to, start, awaiting_target, .. } = &mut self.board.hold {
                         *to = dest;

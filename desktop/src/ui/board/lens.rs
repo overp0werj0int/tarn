@@ -24,7 +24,7 @@ use super::super::icons;
 use super::super::map as ui_map;
 use super::super::preview::Tone;
 use super::super::styles;
-use super::super::tokens::{Zone, border, radius, size, space};
+use super::super::tokens::{Zone, border, motion, radius, size, space};
 use crate::app::App;
 use crate::blocks::Task;
 use crate::board::{self, Card, Column, SlotParent, Swimlane};
@@ -775,7 +775,7 @@ fn lens_distant_rail(
         rich.marks = find_marks(c, &rich.text, f, col_data.heading);
     }
     let lh = if name_st.line_height > 0.0 { name_st.line_height } else { name_st.size * 1.3 };
-    let len = (rune::text::measure(&rich.text, &rich.spans, name_st, None).0.ceil() + 2.0).min(LENS_RAIL_NAME_MAX);
+    let len = (rich.measure(name_st, None).0.ceil() + 2.0).min(LENS_RAIL_NAME_MAX);
     let rotated_name = rich
         .el(name_st, c.dim, None)
         .focusable(false)
@@ -1109,7 +1109,8 @@ fn lens_rich_card(
     let sc_dp = rc.scope();
     let sc_sp = rc.scope();
     let sc_dr = rc.scope();
-    el().key(host_key)
+    motion::arrive().on(el())
+        .key(host_key)
         .w_full()
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_p, |s| s.board_click(cid, false, false, tx)))
@@ -1325,11 +1326,10 @@ fn lens_neighbor_card(
     }
 
     let title_w = (LENS_NEIGHBOR_W - 2.0 * space::PX_10 - 2.0 * space::PX_8 - 12.0 - space::PX_6).max(60.0);
-    let anywhere = rune::text::RichLayoutOptions::new().wrap_anywhere();
     let full_h = if rich.text.is_empty() {
         st.line_height
     } else {
-        rune::text::measure_with(&rich.text, &rich.spans, st, Some(title_w), anywhere).1.max(st.line_height)
+        rich.measure(st, Some(title_w)).1.max(st.line_height)
     };
     let max_h = (st.line_height * 2.0).ceil();
     let has_marks = !rich.marks.is_empty();
@@ -1402,7 +1402,8 @@ fn lens_neighbor_card(
     } else {
         format!("board-card-host:{cid}")
     });
-    el().key(host_key)
+    motion::arrive().on(el())
+        .key(host_key)
         .w_full()
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut App, tx: &mut Tx| {
@@ -1472,6 +1473,7 @@ fn lens_swimlanes_row(
     // 1. Sticky top stage headers matching the exact 3 zoom widths.
     let mut headers_row = row()
         .key(rc.key("board-lane-headers"))
+            .transition(super::super::swap())
         .w(lm.row_inner_w)
         .gap(LENS_GAP)
         .items_stretch()
@@ -1664,6 +1666,8 @@ fn lens_swimlanes_row(
     let sc_lanes_h = rc.scope();
     let mut lanes_stack = col()
         .key(rc.key("board-lanes-stack"))
+        // Its lanes come in with the view that swaps in, not each unfolding on its own.
+        .mount_whole()
         .w(lm.row_inner_w)
         .pt(space::PX_4)
         .pb(space::PX_12)
@@ -2067,6 +2071,7 @@ fn lens_swimlanes_row(
     let lanes_scroll = bind_col_scroll(
         col()
             .key(rc.key("board-lanes-scroll"))
+            .transition(super::super::swap())
             .w(lm.row_inner_w)
             .grow(1.0)
             .shrink()

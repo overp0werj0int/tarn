@@ -34,6 +34,20 @@ fn from_core_color(c: tarn_core::writer::Color) -> Color {
 }
 
 impl Ink {
+    /// For reading a line's marks, where nothing is drawn.
+    pub const CLEAR: Ink = Ink {
+        text: Color::TRANSPARENT,
+        strong: Color::TRANSPARENT,
+        dim: Color::TRANSPARENT,
+        faint: Color::TRANSPARENT,
+        ghost: Color::TRANSPARENT,
+        mark: Color::TRANSPARENT,
+        link: Color::TRANSPARENT,
+        code: Color::TRANSPARENT,
+        code_bg: Color::TRANSPARENT,
+        wash: Color::TRANSPARENT,
+    };
+
     pub fn new(c: &Roles) -> Ink {
         Ink {
             text: c.text,
@@ -71,6 +85,7 @@ pub struct Styled {
     pub spans: Vec<Span>,
     pub strikes: Vec<(usize, usize, Color)>,
     pub code_spans: Vec<(usize, usize)>,
+    pub tags: Vec<(usize, usize)>,
     pub inline_tokens: Vec<tarn_core::writer::InlineToken>,
     pub hang: (usize, usize),
 }
@@ -109,6 +124,7 @@ fn from_core_styled(s: tarn_core::writer::Styled) -> Styled {
         spans: s.spans.into_iter().map(to_rune_span).collect(),
         strikes: s.strikes.into_iter().map(|(a, b, c)| (a, b, from_core_color(c))).collect(),
         code_spans: s.code_spans,
+        tags: s.tags,
         inline_tokens: s.inline_tokens,
         hang: s.hang,
     }
@@ -119,6 +135,7 @@ fn to_core_styled(s: &Styled) -> tarn_core::writer::Styled {
         spans: s.spans.iter().map(from_rune_span).collect(),
         strikes: s.strikes.iter().map(|&(a, b, c)| (a, b, to_core_color(c))).collect(),
         code_spans: s.code_spans.clone(),
+        tags: s.tags.clone(),
         inline_tokens: s.inline_tokens.clone(),
         hang: s.hang,
     }
@@ -216,4 +233,14 @@ pub fn line_layouts(
         at = end + 1;
     }
     out
+}
+
+/// Where typing starts on `text`'s first line: after a heading's, list item's or quote's mark,
+/// or the line's indent.
+pub fn text_start(text: &str) -> usize {
+    let first = text.split('\n').next().unwrap_or("");
+    match crate::md::list_line(first) {
+        Some(l) => l.task.as_ref().map_or(l.after, |t| t.end).min(first.len()),
+        None => atx(first).map(|(_, start, _)| start).or_else(|| quote(first)).unwrap_or(first.len() - first.trim_start().len()),
+    }
 }

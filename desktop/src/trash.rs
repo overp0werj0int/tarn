@@ -267,6 +267,7 @@ impl App {
 
     /// Opens or focuses the Trash special folder tab (`TabKind::Trash`).
     pub fn open_trash(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.refuse_in_note_mode() || self.vault.is_none() {
             return;
         }

@@ -1,0 +1,15 @@
+Left closes a completion list that typing opened, and coming back with Right does not open it again, so Up moves the caret to the line above (WR-228).
+note: Note.md
+state: {"mode": "source", "left_open": false, "right_open": false}
+events: tap:editor@0.3 key:Home+cmd@0.4 key:Down@0.45 key:End@0.5 type:_#des@0.7 key:Left@1.2 key:Right@1.4 key:Up@1.6 key:Home@1.8 type:X@2.0 key:s+cmd@2.4
+expect: rect:ac-pop: None
+--- before
+above it
+two
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+Xabove it
+two #des

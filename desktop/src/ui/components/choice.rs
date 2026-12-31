@@ -12,7 +12,7 @@ use crate::roles::Roles;
 use crate::theme::Pal;
 use crate::ui::focus;
 use crate::ui::icons::CHECK;
-use crate::ui::tokens::{Zone, border, radius, size, space};
+use crate::ui::tokens::{Zone, border, motion, radius, size, space};
 
 /// Uniform border stroke width for every checkbox box (1 pt hairline = 1 px at 1x, 2 px at 2x DPI).
 pub const CHECKBOX_STROKE_W: f32 = 1.0;
@@ -66,7 +66,7 @@ pub fn choice_card(
     if !selected {
         card = card.hover(Highlight::active_fill(p));
     }
-    card.selection_outset(p, Zone::Chrome)
+    motion::pressable(card, motion::PRESS_SCALE_CARD).selection_outset(p, Zone::Chrome)
 }
 
 /// Opaque theme-aware tonal card surface for compact grid pickers (`Layer::Layouts`): lifts
@@ -107,7 +107,7 @@ pub fn tonal_choice_card(
     } else {
         card = card.hover(Highlight::active_fill_on(p, idle));
     }
-    card.selection_outset(p, Zone::Chrome)
+    motion::pressable(card, motion::PRESS_SCALE_CARD).selection_outset(p, Zone::Chrome)
 }
 
 /// Compact `28 pt` selectable pill (`radius::CONTROL`, `space::PAD_INPUT_X`), used for radio
@@ -137,7 +137,7 @@ pub fn choice_pill(
     } else {
         base = base.hover(Highlight::active_fill(p));
     }
-    let base = base.selection_outset(p, Zone::Chrome);
+    let base = motion::pressable(base, motion::PRESS_SCALE).selection_outset(p, Zone::Chrome);
     if is_radio {
         base.choice(selected, run)
     } else {

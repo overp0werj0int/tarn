@@ -923,6 +923,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
     ]
     check({v[0] for v in views} == VERIFIED_LAYOUTS, "views list must match VERIFIED_LAYOUTS")
 
+    SLID = 0.6  # A panel is off the page 0.4 s after its key, or after the frames a click takes.
     for view_id, state, open_ev, has_outline, plain_b, plain_o, plain_z, init_ol in views:
         t0 = 0.45 if open_ev else 0.15
         prefix = f"{open_ev} " if open_ev else ""
@@ -931,7 +932,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
         r_btn, _ = run_probe(
             f"{prefix}tap:toggle-left@{t0:.2f}",
             ["rect:sidebar", "rect:outline"],
-            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
             fast=fast,
             bin_path=bin_path,
         )
@@ -941,7 +942,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
             r_ol, _ = run_probe(
                 f"{prefix}tap:toggle-right@{t0:.2f}",
                 ["rect:outline"],
-                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
                 fast=fast,
                 bin_path=bin_path,
             )
@@ -951,7 +952,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
         r_zen, _ = run_probe(
             f"{prefix}tap:focus@{t0:.2f}",
             ["rect:focus-hint", "rect:sidebar", "rect:outline"],
-            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
             fast=fast,
             bin_path=bin_path,
         )
@@ -962,7 +963,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
         r_kb, _ = run_probe(
             f"{prefix}key:b+shift+cmd@{t0:.2f} key:o+cmd@{t0 + 0.25:.2f}",
             ["rect:sidebar", "rect:outline"],
-            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.55:.2f}"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.25 + SLID:.2f}"],
             fast=fast,
             bin_path=bin_path,
         )
@@ -976,7 +977,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
         r_kzen, _ = run_probe(
             f"{prefix}key:.+cmd@{t0:.2f}",
             ["rect:focus-hint"],
-            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+            ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
             fast=fast,
             bin_path=bin_path,
         )
@@ -987,7 +988,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
             r_pb, _ = run_probe(
                 f"{prefix}type:b@{t0:.2f}",
                 ["rect:sidebar"],
-                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
                 fast=fast,
                 bin_path=bin_path,
             )
@@ -995,7 +996,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
             r_cb, _ = run_probe(
                 f"{prefix}key:b+cmd@{t0:.2f}",
                 ["rect:sidebar"],
-                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
                 fast=fast,
                 bin_path=bin_path,
             )
@@ -1004,7 +1005,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
             r_po, _ = run_probe(
                 f"{prefix}type:o@{t0:.2f}",
                 ["rect:outline"],
-                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
                 fast=fast,
                 bin_path=bin_path,
             )
@@ -1014,7 +1015,7 @@ def fsm_workspace_chrome_all_views(tmp, fast=False, bin_path=None):
             r_pz, _ = run_probe(
                 f"{prefix}type:z@{t0:.2f}",
                 ["rect:focus-hint"],
-                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + 0.35:.2f}"],
+                ["--folder", folder, "--open", "Note.md", "--state", state, "--at", f"{t0 + SLID:.2f}"],
                 fast=fast,
                 bin_path=bin_path,
             )

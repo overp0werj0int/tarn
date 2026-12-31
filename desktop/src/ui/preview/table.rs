@@ -15,7 +15,7 @@ use crate::layer::{ExpandedTable, MenuOf};
 use crate::page::{self, line, r};
 use crate::roles::Roles;
 use crate::ui::V;
-use crate::ui::components::{Control, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, mini_button};
+use crate::ui::components::{Control, IconButtonSize, MINI_CARD_FOOTER_H, MINI_CARD_HEADER_H, MINI_CARD_PAD, MiniCard, mini_button};
 use crate::ui::icons;
 use crate::ui::layer::Card;
 use crate::ui::styles::{self, sans};
@@ -91,7 +91,7 @@ impl<'t> Grid<'t> {
             let head = rune::text::advance(&g.heads[i], head_style);
             let word = g.heads[i].split_whitespace().map(|w| rune::text::advance(w, head_style)).fold(0.0, f32::max);
             // omarky pads each cell's measure by 2 % and a point, and each column by 2 points.
-            let widest = g.body.iter().map(|rw| rune::text::content_widths(&rw[i].text, &rw[i].spans, g.style_of(i)).1 * 1.02 + 1.0).fold(head, f32::max);
+            let widest = g.body.iter().map(|rw| rw[i].measure(g.style_of(i), None).0 * 1.02 + 1.0).fold(head, f32::max);
             natural[i] = (widest.min(r(34.0 * avg)) + 2.0 * px + 2.0).ceil();
             min[i] = natural[i].min((word + 2.0 * px + 2.0).max(10.0 * avg + 2.0 * px)).ceil();
         }
@@ -120,12 +120,10 @@ impl<'t> Grid<'t> {
     /// The header's height, then each body row's, as the frame lays them out.
     pub(in crate::ui) fn heights(&self) -> Vec<f32> {
         let anywhere = || RichLayoutOptions::new().wrap_anywhere();
-        let cell_h = |text: &str, spans: &[rune::Span], style: TextStyle, w: f32| {
-            let t = if text.is_empty() { " " } else { text };
-            rune::text::measure_with(t, spans, style, Some((w - 2.0 * self.px).max(0.0)), anywhere()).1
-        };
-        let head = self.widths.iter().enumerate().map(|(i, &w)| cell_h(&self.heads[i], &[], self.head_style, w)).fold(0.0, f32::max);
-        let rows = self.body.iter().map(|rw| rw.iter().enumerate().map(|(i, c)| cell_h(&c.text, &c.spans, self.style_of(i), self.widths[i])).fold(0.0, f32::max));
+        let room = |w: f32| Some((w - 2.0 * self.px).max(0.0));
+        let head_h = |text: &str, w: f32| rune::text::measure_with(if text.is_empty() { " " } else { text }, &[], self.head_style, room(w), anywhere()).1;
+        let head = self.widths.iter().enumerate().map(|(i, &w)| head_h(&self.heads[i], w)).fold(0.0, f32::max);
+        let rows = self.body.iter().map(|rw| rw.iter().enumerate().map(|(i, c)| c.measure(self.style_of(i), room(self.widths[i])).1).fold(0.0, f32::max));
         std::iter::once(head).chain(rows).map(|h| h + 2.0 * self.py).collect()
     }
 
@@ -281,6 +279,11 @@ fn framed_grid(
     FramedTable { el: frame, width }
 }
 
+/// How tall `table` draws `t` where the frame has no scroll cap.
+pub(super) fn height(cx: &Cx, t: &Table, tone: Tone) -> f32 {
+    Grid::new(cx, t, tone, cx.look.width - 2.0).heights().iter().sum::<f32>() + 2.0
+}
+
 pub(super) fn table(cx: &Cx, t: &Table, tone: Tone, at: usize) -> El {
     let b = cx.look.b;
     let g = Grid::new(cx, t, tone, cx.look.width - 2.0);
@@ -411,7 +414,7 @@ pub(in crate::ui) fn expanded_card(v: V, et: &ExpandedTable) -> Card {
     let copy_btn = mini_button(v.p, "table-modal-copy", copy_glyph, copy_tip, copy_tint)
         .expanded(menu_open)
         .control(move |s: &mut App, tx| {
-            let r = anchor.get();
+            let r = IconButtonSize::Sm.rest_rect(anchor.get());
             let pos = if r[2] > 0.0 && r[3] > 0.0 {
                 (r[0], r[1] + r[3] + space::PX_4)
             } else {

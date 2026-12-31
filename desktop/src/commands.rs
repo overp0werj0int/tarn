@@ -233,6 +233,7 @@ pub fn commands(s: &App, dark: bool) -> Vec<Cmd> {
     if has_tab {
         v.push(cmd("Close tab", "app.close-tab", CmdIcon::Close, &["dismiss", "exit tab"], |s, tx| {
             if let Some(a) = s.active.clone() {
+                crate::motion::land_if_keyed(tx);
                 s.close_tab(&a);
                 s.keys_to_note(tx);
             }

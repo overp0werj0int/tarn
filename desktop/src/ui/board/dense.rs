@@ -29,7 +29,7 @@ use super::super::icons;
 use super::super::map as ui_map;
 use super::super::preview::{Pic, Tone};
 use super::super::styles;
-use super::super::tokens::{Zone, border, radius, size, space};
+use super::super::tokens::{Zone, border, motion, radius, size, space};
 use crate::app::App;
 use crate::blocks::Task;
 use crate::board::{self, Card, CardMark, Column, SlotParent, Swimlane};
@@ -240,6 +240,7 @@ fn dense_rail_el(
     let mut face = if compact_header {
         row()
             .key(rc.key(&format!("board-folded-col:{hid}")))
+            .mount_whole().transition(Transition::none())
             .w_full()
             .h(48.0)
             .center()
@@ -280,7 +281,7 @@ fn dense_rail_el(
             rich.marks = find_marks(c, &rich.text, f, col_data.heading);
         }
         let lh = st.line_height.max(st.size * 1.25);
-        let len = (rune::text::measure(&rich.text, &rich.spans, st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
+        let len = (rich.measure(st, None).0.ceil() + 2.0).min(RAIL_NAME_MAX);
         let vname = rich
             .el(st, c.strong, None)
             .focusable(false)
@@ -290,6 +291,7 @@ fn dense_rail_el(
             .rotate(std::f32::consts::FRAC_PI_2);
         col()
             .key(rc.key(&format!("board-folded-col:{hid}")))
+            .mount_whole().transition(Transition::none())
             .w_full()
             .py(space::PX_8)
             .gap(space::PX_8)
@@ -557,7 +559,8 @@ fn dense_card_compact(
     let sc_dp = rc.scope();
     let sc_sp = rc.scope();
     let sc_dr = rc.scope();
-    el().key(host_key)
+    motion::arrive().on(el())
+        .key(host_key)
         .w_full()
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut App, tx: &mut Tx| s.in_view(&sc_p, |s| s.board_click(cid, false, false, tx)))
@@ -1286,6 +1289,7 @@ fn dense_swimlanes_row(
     // 1. Sticky top header row (`board-lane-headers`): 144 pt blank corner cell + column headers.
     let mut headers_row = row()
         .key(rc.key("board-lane-headers"))
+            .transition(super::super::swap())
         .w(row_inner_w)
         .items_stretch()
         .gap(0.0)
@@ -1381,6 +1385,8 @@ fn dense_swimlanes_row(
     let sc_lanes_h = rc.scope();
     let mut lanes_stack = col()
         .key(rc.key("board-lanes-stack"))
+        // Its lanes come in with the view that swaps in, not each unfolding on its own.
+        .mount_whole()
         .w(row_inner_w)
         .pt(space::PX_2)
         .pb(outer_pad)
@@ -1718,6 +1724,7 @@ fn dense_swimlanes_row(
     let lanes_scroll = bind_col_scroll(
         col()
             .key(rc.key("board-lanes-scroll"))
+            .transition(super::super::swap())
             .w(row_inner_w)
             .grow(1.0)
             .shrink()

@@ -1,0 +1,19 @@
+`E` on a section opens the whole of it in the Edit view, with its heading and list drawn (SHEET-051).
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: key:e+shift@0.5
+expect: focus: sheet-editor (no ring)
+expect: rect:sheet-wysiwym: [{any}, {any}, {any}, {any}]
+expect: text:sheet-editor: '# Plan'
+--- before
+# Plan
+
+- One
+  - Two **b**
+    more
+
+    ```sh
+    echo hi
+    ```
+  - Three
+
+Last.

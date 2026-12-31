@@ -17,6 +17,7 @@ use crate::app::{App, Mode};
 use crate::blocks::{Block, Kind};
 use crate::md;
 use crate::sheet::line_bytes;
+use crate::writer;
 
 /// Flattens `blocks` into the source-ordered leaf editable line ranges used by `Mode::Edit`
 /// (WYSIWYM). Top-level and nested lists decompose into each item's individual child blocks so
@@ -61,8 +62,60 @@ fn collect_editable_ranges(blocks: &[Block], out: &mut Vec<Range<usize>>) {
 pub enum CaretPos {
     Start,
     End,
+    /// After the first line's list, heading or quote mark.
+    TextStart,
     EndOfFirstLine,
     LocalByte(usize),
+}
+
+/// Whether a block is drawn as one run of its own text, so that a place on it is a place in the
+/// source: not a table, code or front matter, nor a quote of several paragraphs.
+fn drawn_as_prose(text: &str) -> bool {
+    let first = text.trim_start();
+    !is_fenced_block(text)
+        && !first.starts_with(['|', '<'])
+        && !(first.starts_with("---") && text.contains('\n'))
+        && (writer::quote(first).is_none()
+            || !text.split('\n').any(|ln| {
+                let body = writer::quote(ln).map_or(ln, |at| &ln[at..]).trim();
+                body.is_empty() || body.starts_with("[!") || body.starts_with('>') || md::list_line(body).is_some()
+            }))
+}
+
+/// The byte of a block's source `text` that is drawn `drawn` bytes into its text, with the marks
+/// Edit mode hides left out (`ui::wysiwym`).
+fn source_at(text: &str, drawn: usize) -> usize {
+    let mut st = writer::State::default();
+    let (mut at, mut left) = (0, drawn);
+    for (i, ln) in text.split('\n').enumerate() {
+        let (styled, next) = writer::line(ln, i == 0, st, 16.0, &writer::Ink::CLEAR, &|_| true);
+        st = next;
+        let indent = ln.len() - ln.trim_start().len();
+        let task = md::list_line(ln).and_then(|l| l.task).map_or(0, |t| t.end);
+        let mut b = styled.hang.1.max(task).max(indent).min(ln.len());
+        // A line's trailing spaces are not drawn.
+        let end = ln.trim_end().len().max(b);
+        while b < end {
+            // An opening or closing mark is hidden; a code span has a two-byte space in its place.
+            let mark = styled.inline_tokens.iter().find_map(|t| {
+                let m = [t.open, t.close].into_iter().find(|m| m.0 <= b && b < m.1)?;
+                Some((m.1, if t.is_code { 2 } else { 0 }))
+            });
+            let ch = ln[b..].chars().next().map_or(1, char::len_utf8);
+            let (to, w) = mark.unwrap_or((b + ch, ch));
+            if left < w {
+                return at + b;
+            }
+            left -= w;
+            b = to;
+        }
+        if left == 0 {
+            return at + end;
+        }
+        left -= 1;
+        at += ln.len() + 1;
+    }
+    text.len()
 }
 
 /// The single active inline-edited Markdown block in `Mode::Edit`.
@@ -98,6 +151,11 @@ pub struct WysiwymState {
     /// Mode active immediately before entering `Mode::Edit` for each note, so pressing `Esc`
     /// returns to that prior mode instead of unconditionally jumping to Preview.
     pub return_mode: HashMap<String, Mode>,
+    /// The column Up and Down keep to from block to block, as a window x.
+    pub goal_x: Option<f32>,
+    /// First line of the block just made active, until its caret lands where the drawn text was
+    /// pointed at (`App::wysiwym_aim`).
+    aim: Option<usize>,
 }
 
 /// Computes a UTF-8-safe minimal diff `(start, old_end, new_end)` between `old` and `new`
@@ -126,6 +184,7 @@ pub(crate) fn utf8_diff(old: &str, new: &str) -> (usize, usize, usize) {
 fn clamp_caret(text: &str, pos: CaretPos) -> usize {
     match pos {
         CaretPos::Start => 0,
+        CaretPos::TextStart => writer::text_start(text),
         CaretPos::End => text.len(),
         CaretPos::EndOfFirstLine => text.find('\n').unwrap_or(text.len()),
         CaretPos::LocalByte(mut b) => {
@@ -155,7 +214,7 @@ pub(crate) fn caret_on_last_line(text: &str, focus: usize) -> bool {
 }
 
 /// Returns true when the active block text starts with an unclosed or fenced code block.
-fn is_fenced_block(text: &str) -> bool {
+pub(crate) fn is_fenced_block(text: &str) -> bool {
     let first = text.lines().next().unwrap_or("").trim_start();
     first.starts_with("```") || first.starts_with("~~~")
 }
@@ -342,6 +401,53 @@ impl App {
             None => CaretPos::EndOfFirstLine,
         };
         (lines, caret)
+    }
+
+    /// Makes the block at byte `at` of the text the active one, with the caret there.
+    pub(crate) fn wysiwym_place(&mut self, at: usize) {
+        let Some(rel) = self.active.clone() else { return };
+        let text = self.active_text().to_string();
+        let at = at.min(text.len());
+        let line = md::line_col(&text, at).0;
+        let (mut lines, _) = self.wysiwym_pick_block_for_line(line, Some(at), false);
+        // A caret on a blank line under the block types into the block: a new task's first body
+        // line reads as part of its title's paragraph from its first letter.
+        lines.end = lines.end.max(line + 1);
+        let start = line_bytes(&text, &lines).start;
+        self.wysiwym_set_active_block(&rel, &text, lines, CaretPos::LocalByte(at.saturating_sub(start)));
+    }
+
+    /// Ctrl+A with the block already selected: the whole text as one block, all of it selected.
+    pub(crate) fn wysiwym_select_text(&mut self) -> bool {
+        let Some(rel) = self.active.clone() else { return false };
+        let Some(ab) = self.wysiwym.active.as_ref() else { return false };
+        let e = &ab.edit;
+        if (e.anchor.min(e.focus), e.anchor.max(e.focus)) != (0, e.text.len()) || self.wysiwym_holds_text() {
+            return false;
+        }
+        self.wysiwym_commit_active();
+        let text = self.active_text().to_string();
+        self.wysiwym_set_active_block(&rel, &text, 0..line_count_of_slice(&text), CaretPos::End);
+        if let Some(ab) = self.wysiwym.active.as_mut() {
+            ab.edit.set_selection(0, ab.edit.text.len());
+        }
+        true
+    }
+
+    /// Whether the active block is the whole of a text of several blocks.
+    fn wysiwym_holds_text(&self) -> bool {
+        self.wysiwym.active.as_ref().is_some_and(|ab| ab.edit.text == ab.synced_text)
+            && editable_ranges(&self.doc().blocks).len() > 1
+    }
+
+    /// Once nothing is selected, a block that `wysiwym_select_text` made gives way to the one
+    /// under the caret.
+    pub(crate) fn wysiwym_settle(&mut self) {
+        let caret = self.wysiwym_caret_global().filter(|(a, f)| a == f && self.wysiwym_holds_text());
+        if let Some((_, at)) = caret {
+            self.wysiwym_commit_active();
+            self.wysiwym_place(at);
+        }
     }
 
     fn wysiwym_set_active_block(&mut self, rel: &str, text: &str, lines: Range<usize>, caret: CaretPos) {
@@ -551,7 +657,7 @@ impl App {
             self.canvas_adjust_lifted_edit_range(delta);
         }
 
-        if changed {
+        if changed && !self.set_draft(&rel, &new_note_text) {
             if self.unlocked.contains_key(&rel) {
                 self.store_unlocked(&rel, new_note_text.clone());
             } else if !self.note_locked(&rel) {
@@ -584,13 +690,14 @@ impl App {
             self.wysiwym.remembered_byte.insert(r.clone(), gf);
             self.wysiwym.remembered_text.insert(r, snap);
         }
-        self.ac_after_edit();
+        self.ac_after_edit(true);
         self.quiet_record_typing(tx);
     }
 
     /// Moves live editing to the previous (`down == false`) or next (`down == true`) rendered block.
     /// Returns `true` when focus transitioned to a neighbouring block.
-    pub fn wysiwym_step_block(&mut self, down: bool, tx: &mut Tx) -> bool {
+    /// With `column` the caret keeps its column (Up and Down), else it goes to the near end.
+    pub fn wysiwym_step_block(&mut self, down: bool, column: bool, tx: &mut Tx) -> bool {
         if !self.editing_wysiwym() {
             return false;
         }
@@ -630,13 +737,7 @@ impl App {
                 }
                 cur_idx - 1
             };
-            let next_lines = allowed[next_idx].clone();
-            let caret = if down { CaretPos::Start } else { CaretPos::End };
-            let Some(rel) = self.active.clone() else { return true };
-            let text = self.active_text().to_string();
-            self.wysiwym_set_active_block(&rel, &text, next_lines, caret);
-            self.ac_reset();
-            self.focus_editor(tx);
+            self.wysiwym_step_to(allowed[next_idx].clone(), down, column, tx);
             return true;
         }
         let cur_idx = ranges
@@ -655,14 +756,58 @@ impl App {
             }
             cur_idx - 1
         };
-        let next_lines = ranges[next_idx].clone();
-        let caret = if down { CaretPos::Start } else { CaretPos::End };
-        let Some(rel) = self.active.clone() else { return false };
+        self.wysiwym_step_to(ranges[next_idx].clone(), down, column, tx);
+        true
+    }
+
+    fn wysiwym_step_to(&mut self, lines: Range<usize>, down: bool, column: bool, tx: &mut Tx) {
+        let Some(rel) = self.active.clone() else { return };
+        let from = tx.input_caret(&self.vk("editor")).filter(|_| column);
+        let goal = self.wysiwym.goal_x;
         let text = self.active_text().to_string();
-        self.wysiwym_set_active_block(&rel, &text, next_lines, caret);
+        let line = lines.start;
+        let caret = if down { CaretPos::TextStart } else { CaretPos::End };
+        self.wysiwym_set_active_block(&rel, &text, lines, caret);
         self.ac_reset();
         self.focus_editor(tx);
-        true
+        let Some([x, y, _, h]) = from else { return };
+        let x = goal.unwrap_or(x);
+        self.wysiwym.goal_x = Some(x);
+        // The next block's near line is at most a heading's gap away.
+        let step = (h * 0.4).max(4.0);
+        let ys = (0..24).map(|i| if down { y + h + step * i as f32 } else { y - step * i as f32 });
+        self.wysiwym_aim(line, x, ys, tx);
+    }
+
+    /// Puts the caret of the block just made active, whose first line is `line`, where the block
+    /// as still drawn has text at window `x` and the first of `ys` that meets any. The answers
+    /// come before the block is drawn as a field, so the caret never shows anywhere else.
+    pub(crate) fn wysiwym_aim(&mut self, line: usize, x: f32, ys: impl Iterator<Item = f32>, tx: &mut Tx) {
+        let prose = self.wysiwym.active.as_ref().is_some_and(|ab| ab.lines.start == line && drawn_as_prose(&ab.edit.text));
+        if !prose {
+            return;
+        }
+        self.wysiwym.aim = Some(line);
+        let drawn = self.vk(&format!("wysiwym-block:{line}"));
+        let scope = self.current_view_scope();
+        for y in ys {
+            let scope = scope.clone();
+            tx.text_at_in(drawn.clone(), x, y, false, move |s: &mut App, hit, _| {
+                if let Some(hit) = hit {
+                    s.in_view(&scope, |s| s.wysiwym_land(line, hit.offset()));
+                }
+            });
+        }
+    }
+
+    fn wysiwym_land(&mut self, line: usize, drawn: usize) {
+        if self.wysiwym.aim.take_if(|l| *l == line).is_none() {
+            return;
+        }
+        if let Some(ab) = self.wysiwym.active.as_mut().filter(|ab| ab.lines.start == line) {
+            let at = source_at(&ab.edit.text, drawn);
+            ab.edit.set_selection(at, at);
+        }
     }
 
     /// Typora-style `Enter` inside the active block:

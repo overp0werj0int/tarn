@@ -13,7 +13,7 @@ use super::super::lists;
 use super::super::styles::nav;
 use super::super::icons::{CANVAS, CHEVRON_DOWN, CLOSE, IMAGE};
 use super::super::components::{Highlight, IconButton, IconButtonSize, active_bar, name_tip, note_status_icons};
-use super::super::tokens::{Elevation, Zone, border};
+use super::super::tokens::{Elevation, Zone, border, motion};
 use super::ICON;
 use super::parts::{COL, GAP, ICON_IN, OUT_TEXT, RADIUS, ROW_TEXT, TAB_TITLE_LH, TWO_ROWS_H, caption_style};
 use super::tree::last_part;
@@ -27,7 +27,7 @@ pub(super) const SINGLE_TAB_H: f32 = 32.0;
 /// Two-line tab row height (active tab with sections, or subfolder/duplicate-name tab).
 const TAB_H: f32 = TWO_ROWS_H;
 /// The spring the tabs a lifted tab passes step aside on.
-const STEP: Spring = Spring::new(0.18, 0.0);
+const STEP: Spring = Spring::new(motion::LAYOUT_GLIDE_SPRING, 0.0);
 /// An outline entry's height: its 11.5 pt line and the room above and below it (SB-08, SB-30).
 const ENTRY_H: f32 = 24.0;
 /// The outline's guide line, in from the card's inner edge: on the icon axis, under the tree's
@@ -272,7 +272,7 @@ fn tab(v: V, t: &Shelved, on: bool, sections: usize, out: bool, show_dir: bool, 
                         .key(format!("tab-chev:{chev_id}"))
                         .color(c.dim)
                         .rotate(turn)
-                        .rotate_motion(Spring::new(0.12, 0.0))
+                        .rotate_motion(motion::drawer_spring())
                         .label(tip_text)
                         .help(tip_text),
                 );

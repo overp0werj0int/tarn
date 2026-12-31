@@ -1,0 +1,35 @@
+Typing in a card's Edit view changes only the words typed: a save writes the rest of the card back byte for byte, its marks, body indent and blank lines included (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 key:Home+cmd@0.8 key:End@1.0 type:!@1.2 key:Enter+cmd@1.6
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor!
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card

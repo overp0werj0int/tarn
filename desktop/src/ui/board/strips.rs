@@ -26,7 +26,7 @@ use super::super::icons;
 use super::super::map as ui_map;
 use super::super::preview::Tone;
 use super::super::styles;
-use super::super::tokens::{Zone, border, radius, size, space};
+use super::super::tokens::{Zone, border, motion, radius, size, space};
 use crate::app::App;
 use crate::blocks::{Doc, Task};
 use crate::board::{self, Card, CardMark, Column, SlotParent, Swimlane};
@@ -958,7 +958,8 @@ fn strip_row_with_subtasks(
     let sc_dp = rc.scope();
     let sc_sp = rc.scope();
     let sc_dr = rc.scope();
-    let strip_host = el()
+    let strip_host = motion::arrive()
+        .on(el())
         .key(host_key)
         .w_full()
         .cursor(Cursor::Pointer)

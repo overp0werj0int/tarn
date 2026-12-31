@@ -1,7 +1,7 @@
-The menu's Edit branch in sheet opens the Edit Sheet on the node and everything under it.
+The menu's Edit branch in sheet opens the Edit Sheet on the node and everything under it, which Ctrl+E shows as source.
 note: Menu.md
 file: attachments/wide.png fixtures/wide.png
-events: key:m+cmd@0.3 rtap:map-node:3@0.8 tap:menu-edit-branch@1.2
+events: key:m+cmd@0.3 rtap:map-node:3@0.8 tap:menu-edit-branch@1.2 key:e+cmd@1.6
 expect: focus: sheet-editor (no ring)
 expect: text:sheet-editor: '## Budget\n\n- Rent\n\n```sh\necho hi\n```\n\n![A wide checkerboard](attachments/wide.png)'
 --- before

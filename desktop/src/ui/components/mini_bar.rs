@@ -8,7 +8,7 @@ use rune::{Color, El, Icon, row};
 
 use super::icon_button::{IconButton, IconButtonSize};
 use crate::theme::Pal;
-use crate::ui::tokens::{Elevation, Zone, border, radius, size, space};
+use crate::ui::tokens::{Elevation, Zone, border, motion, radius, size, space};
 
 pub const MINI_BTN: f32 = size::MINI_BTN;
 pub const MINI_BAR_H: f32 = size::MINI_BAR_H;
@@ -110,7 +110,7 @@ pub fn mini_button_at(p: &Pal, key: &str, glyph: &'static Icon, help: &str, tint
     if let Some((rest, hot)) = tint {
         b = b.tint(rest, hot);
     }
-    b.el()
+    motion::pressable(b.el(), motion::PRESS_SCALE_ICON)
 }
 
 /// Uniform `24 × 24` icon-only button for a floating mini-bar, with tooltip.
@@ -127,6 +127,13 @@ pub struct SelectionBarPlacement {
     pub x: f32,
     pub y: f32,
     pub flipped_below: bool,
+}
+
+impl SelectionBarPlacement {
+    /// The bar grows from its edge nearest the selection's start.
+    pub fn presence(&self) -> motion::Presence {
+        motion::popup(motion::InputSource::Pointer, [0.0, if self.flipped_below { 0.0 } else { 1.0 }])
+    }
 }
 
 /// Computes window coordinates for a `mini_bar` (`28 pt` tall, `bar_w` wide) anchored `6 pt`

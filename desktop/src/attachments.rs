@@ -1412,7 +1412,7 @@ impl App {
             Some(TabKind::Trash)
         } else if crate::canvas::is_canvas(a) && self.canvases().contains_key(a) {
             Some(TabKind::Canvas(a.to_string()))
-        } else if self.files().contains_key(a) {
+        } else if self.files().contains_key(a) || self.draft_text(a).is_some() {
             Some(TabKind::Note(a.to_string()))
         } else {
             None
@@ -1484,6 +1484,7 @@ impl App {
 
     /// Opens or focuses the live Attachments Gallery Tab (`TabKind::Attachments`).
     pub fn open_attachments(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.refuse_in_note_mode() || self.vault.is_none() {
             return;
         }

@@ -48,7 +48,7 @@ fn layer(v: V, open: &Open, out: &mut Vec<El>) {
         Layer::Help(_) => Some(super::reader::help_sheet(v)),
         Layer::Sheet(sh) => Some(super::sheet::sheet(sv, sh)),
         Layer::Drawer(_) => super::drawer(v, source),
-        Layer::Menu(m) => Some(super::menu::menu(v, m, source)),
+        Layer::Menu(m) => Some(super::menu::menu(v, m)),
         Layer::Lightbox(lb) => Some(super::map::lightbox(sv, lb)),
         Layer::Table(et) => Some(super::preview::table::expanded_card(sv, et)),
         Layer::Mermaid(em) => Some(super::preview::mermaid::expanded_card(sv, em)),
@@ -71,10 +71,11 @@ fn layer(v: V, open: &Open, out: &mut Vec<El>) {
     let (key, paint) = plane(kind);
     match card.plane {
         Some(plane) => {
-            // Crisp modal entrance/exit fade on pointer opens (`modal_spring()`); instant
-            // (`Transition::none()`) on keyboard opens (`Ctrl+K`, `Ctrl+,`, `?`, `t`) and reduced motion.
-            let fade = motion::modal_fade(source);
-            out.push(plane.key(key).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).paint_order(paint).fill(v.p.scrim).transition(fade).child(el));
+            // The dim is a layer of its own: it only fades, in step with the dialog growing over
+            // it. Inside the plane it would shrink with it and bare the window's edges.
+            let fill = |e: El| e.pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).paint_order(paint);
+            out.push(motion::scrim(source).on(fill(rune::el().key(format!("{key}-dim"))).fill(v.p.scrim).inert()));
+            out.push(motion::dialog(source).on(fill(plane.key(key)).child(el)));
         }
         None => {
             if matches!(kind, Kind::Drawer(_)) {

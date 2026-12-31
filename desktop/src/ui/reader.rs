@@ -12,7 +12,7 @@ use super::components::{
 };
 use super::layer::Card;
 use super::styles::{self, caption, sans};
-use super::tokens::{radius, size, space};
+use super::tokens::{motion, radius, size, space};
 use super::icons::{CHEVRON_DOWN, CHEVRON_RIGHT, CHEVRON_UP, CLOSE, GEAR, SEARCH};
 use crate::app::App;
 use crate::keymap::Ctx;
@@ -234,7 +234,8 @@ pub fn find_bar(v: V) -> El {
                 ),
         );
     }
-    bar.child(stack)
+    // It drops from the corner of the title bar's Find button; `Ctrl+F` shows it at once.
+    motion::popup(motion::InputSource::Pointer, [1.0, 0.0]).on(bar.child(stack))
 }
 
 /// Keys in the find field: Enter, Shift+Enter, Esc and Ctrl+F (KEY items 77 to 80). Esc

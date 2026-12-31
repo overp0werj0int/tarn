@@ -1,0 +1,14 @@
+In Edit mode a #tag off the caret is the app's TagBadge, and in the block with the caret it is its source #tag, with the block's height kept (WR-230).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: key:Down@0.4
+at: 1.0
+expect: text:editor: 'Second #two line.'
+expect: text:tag-0: 'one'
+expect: rect:tag-0: [{any}, {any}, {any}, 20.0]
+expect: rect:tag-1: None
+--- before
+First #one line.
+
+Second #two line.
+
+Third line.

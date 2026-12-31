@@ -1,0 +1,29 @@
+A nested item opened from the map edits without the indent its lines share, and a save puts the indent back on every line (SHEET-051).
+state: {"mode": "map", "left_open": false, "right_open": false}
+events: rtap:map-node:4@0.6 tap:menu-edit-branch@1.0 type:!@1.5 key:e+cmd@1.8 key:Enter+cmd@2.3
+--- before
+# Plan
+
+- One
+  - Two **b**
+    more
+
+    ```sh
+    echo hi
+    ```
+  - Three
+
+Last.
+--- after
+# Plan
+
+- One
+  - !Two **b**
+    more
+
+    ```sh
+    echo hi
+    ```
+  - Three
+
+Last.

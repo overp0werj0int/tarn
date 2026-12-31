@@ -104,6 +104,8 @@ pub struct Styled {
     pub strikes: Vec<(usize, usize, Color)>,
     /// Inline code spans `` `...` `` (inclusive of backticks) on this line, in byte offsets.
     pub code_spans: Vec<(usize, usize)>,
+    /// `#tag`s on this line (WR-221), `#` included, in byte offsets.
+    pub tags: Vec<(usize, usize)>,
     /// Inline formatted tokens with concealable syntax marks (`Mode::Edit`).
     pub inline_tokens: Vec<InlineToken>,
     /// The line's hanging mark (WR-16, WR-19, WR-22, WR-25): its bytes `.0..hang.1` hang in the
@@ -715,6 +717,7 @@ fn inline(ln: &str, from: usize, to: usize, e: f32, ink: &Ink, resolves: &dyn Fn
         let (a, z) = (from + r.start, from + r.end);
         if t == md::Tok::Tag && free(&taken, a, z) {
             out.spans.push(colored(a, z, ink.mark));
+            out.tags.push((a, z));
             take(&mut taken, a, z);
         }
     }
@@ -853,6 +856,7 @@ pub fn fade(s: &Styled, len: usize, ghost: Color) -> Styled {
         spans,
         strikes: s.strikes.iter().map(|&(a, b, _)| (a, b, ghost)).collect(),
         code_spans: s.code_spans.clone(),
+        tags: s.tags.clone(),
         inline_tokens: s.inline_tokens.clone(),
         hang: s.hang,
     }

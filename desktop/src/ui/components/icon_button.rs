@@ -42,6 +42,17 @@ impl IconButtonSize {
     pub const fn radius(self) -> f32 {
         radius::CONTROL
     }
+
+    /// Where a button of this size rests, from its drawn rect. A press handler reads that rect
+    /// while the button is still sunk, and a menu hung from it would sit off by the difference.
+    /// An empty rect, from a button not drawn yet, stays empty.
+    pub fn rest_rect(self, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+        if w <= 0.0 || h <= 0.0 {
+            return [x, y, w, h];
+        }
+        let side = self.target();
+        [x + (w - side) / 2.0, y + (h - side) / 2.0, side, side]
+    }
 }
 
 /// Active-state visual treatment and accessibility role.
@@ -320,7 +331,7 @@ impl<'a> IconButton<'a> {
 
         let key = self.key.clone();
         let base = if self.focus_stop && interactive { focus::stop(row()) } else { row() };
-        let mut e = base.key(key.clone()).center().radius(rad).label(a11y);
+        let mut e = base.key(key.clone()).center().radius(rad).label(a11y).transition(rune::Transition::none());
         if !self.help.is_empty() {
             e = e.help(self.help.clone());
         }
@@ -348,7 +359,7 @@ impl<'a> IconButton<'a> {
                 e = e.border(1.0 * k, edge.alpha(0.45)).border_layout();
             }
             let g = self.render_glyph(rest_ink.alpha(state::DISABLED_CONTENT), None);
-            return (e.disabled(true).child(g), false);
+            return (e.disabled(true).child(g.mount_whole()), false);
         }
 
         let sel_bg = self.zone.selected(p);
@@ -415,10 +426,12 @@ impl<'a> IconButton<'a> {
         if self.keeps_selection {
             e = e.keeps_text_selection();
         }
-        e = e.child(icon_el);
+        // Whole with the button, which carries any entrance of its own.
+        e = e.child(icon_el.mount_whole());
         if let Some(n) = self.count {
             e = e.child(
                 text(n.to_string())
+                    .mount_whole()
                     .font(nav(styles::scale::SMALL, false).features(styles::INTER_FEATURES_TNUM))
                     .color(count_ink),
             );
@@ -428,7 +441,7 @@ impl<'a> IconButton<'a> {
 
     pub fn on_press(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
         let (e, interactive) = self.build_shell(true);
-        if interactive { e.control(run) } else { e }
+        if interactive { motion::pressable(e, motion::PRESS_SCALE_ICON).control(run) } else { e }
     }
 
     /// Pointer-only activation (no Tab stop / `focusable(true)`), for hover-revealed inline row
@@ -437,7 +450,7 @@ impl<'a> IconButton<'a> {
     /// a nested outline inside its enclosing focused row.
     pub fn on_press_pointer(self, run: impl Fn(&mut App, &mut Tx) + 'static) -> El {
         let (e, interactive) = self.build_shell(false);
-        if interactive { e.no_focus_ring().on_press(run) } else { e }
+        if interactive { motion::pressable(e, motion::PRESS_SCALE_ICON).no_focus_ring().on_press(run) } else { e }
     }
 
     pub fn el(self) -> El {

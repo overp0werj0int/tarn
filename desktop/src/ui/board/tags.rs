@@ -335,7 +335,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
         foot = foot.child(super::super::components::key_hint(p, "Alt+Up/Alt+Down", "Reorder", p.mute));
     }
 
-    popup_frame(
+    let menu = popup_frame(
         col()
             .key(key)
             .w(menu_w)
@@ -350,6 +350,7 @@ pub(in crate::ui) fn tags_menu(v: V, key: &str, at: (f32, f32)) -> El {
             .child(foot),
         p,
     )
-    .absolute(left, top)
+    .absolute(left, top);
+    motion::popup(s.menu_opened_by(), [1.0, 0.0]).on(menu)
 }
 

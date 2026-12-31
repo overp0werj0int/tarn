@@ -187,7 +187,7 @@ pub(crate) fn render(v: V, spec: &NoteViewSpec) -> El {
                             return true;
                         }
                     }
-                    crate::note_view::ViewId::Primary => {}
+                    crate::note_view::ViewId::Primary | crate::note_view::ViewId::Sheet => {}
                 }
             }
             // Never leak plain/shifted keys (e.g. `n`, `t`, `Delete`, `Backspace`) to `canvas-stage`

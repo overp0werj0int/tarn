@@ -1,0 +1,14 @@
+Esc closes the completion list and it stays closed while the same tag is typed on, so the next Enter is a new line (WR-228).
+note: Note.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:editor@0.3 key:End+cmd@0.5 type:_#des@0.7 key:Escape@1.2 type:ig@1.5 key:Enter@1.9 type:next@2.1 key:s+cmd@2.5
+expect: rect:ac-pop: None
+--- before
+one
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+one #desig
+next

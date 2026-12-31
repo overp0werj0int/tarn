@@ -1,0 +1,29 @@
+Ctrl+A in a card's Edit view selects the block, and again the whole card, which typing then replaces (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 key:a+cmd@0.8 key:a+cmd@0.9 type:-_[_]_New_card@1.1 key:Enter+cmd@1.8
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] New card
+
+- [ ] Another card

@@ -10,7 +10,7 @@ use super::{Control, Selectable, label};
 use crate::app::App;
 use crate::theme::Pal;
 use crate::ui::styles;
-use crate::ui::tokens::{Zone, border, radius, space};
+use crate::ui::tokens::{Zone, border, motion, radius, space};
 
 /// Clickable bordered action card with optional leading icon, title, muted description, and
 /// trailing arrow cue.
@@ -49,5 +49,5 @@ pub fn action_card(
                 .child(text(desc.into()).font(styles::desc()).color(p.mute).wrap()),
         )
         .child(label("→", styles::sans(styles::scale::PALETTE_INPUT, styles::weight::REGULAR), p.mute));
-    card.hover(p.hover).selection(p, Zone::Chrome).control(run)
+    motion::pressable(card, motion::PRESS_SCALE_CARD).hover(p.hover).selection(p, Zone::Chrome).control(run)
 }

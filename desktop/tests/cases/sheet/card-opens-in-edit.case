@@ -1,0 +1,23 @@
+`e` on a card opens it in the Edit view, where only the block with the caret is a field and the rest of the card is drawn, and the footer names the key to its Markdown source (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:Down@0.2 key:Up@0.3 key:e@0.5
+expect: focus: sheet-editor (no ring)
+expect: text:sheet-editor: '  > Said so'
+expect: rect:sheet-wysiwym: [{any}, {any}, {any}, {any}]
+expect: text:sheet-footer: '⌃ ⏎ Save ⌃ E Source'
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card

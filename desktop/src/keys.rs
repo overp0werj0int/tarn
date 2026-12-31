@@ -565,6 +565,9 @@ fn layer_key(s: &mut App, kind: Kind, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return false;
     }
+    if kind == Kind::Sheet && s.sheet_mode_key(ev, tx) {
+        return true;
+    }
     if kind == Kind::Lightbox && ev.mods == rune::Mods::default() {
         match ev.key {
             rune::Key::Left => {
@@ -754,6 +757,7 @@ pub fn handler(id: &str) -> Option<Run> {
     // The closed note's editor goes away with it: the note shown now gets the keys.
     fn close_tab(s: &mut App, tx: &mut Tx) {
         if let Some(a) = s.active.clone() {
+            crate::motion::land_if_keyed(tx);
             s.close_tab(&a);
             s.keys_to_note(tx);
         }

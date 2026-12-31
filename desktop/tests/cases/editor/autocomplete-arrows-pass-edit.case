@@ -1,0 +1,23 @@
+Moving the caret with the arrows through a URL, a tag and a half-typed link that are already in the text never opens the completion list, so the arrows go on line by line and Enter and Tab stay the editor's (WR-228).
+note: Note.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:editor@0.3 key:Home+cmd@0.6 key:Down@0.8 key:End@1.0 key:Down@1.2 key:Down@1.4 key:Down@1.6 key:Down@1.8 key:End@2.0 type:X@2.2 key:s+cmd@2.6
+expect: rect:ac-pop: None
+--- before
+one
+see https://tarn.example
+tag #des
+to [x](https://tarn.example)
+[[Re
+last
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+one
+see https://tarn.example
+tag #des
+to [x](https://tarn.example)
+[[Re
+lastX

@@ -2263,6 +2263,7 @@ impl App {
 
     /// Opens an existing `.canvas` file in a workspace tab.
     pub fn open_canvas(&mut self, rel: &str, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.refuse_in_note_mode() || !self.canvases().contains_key(rel) {
             return;
         }
@@ -2646,7 +2647,7 @@ impl App {
                 }
                 tx.focus("canvas-stage", false);
             }
-            ViewId::Primary => {}
+            ViewId::Primary | ViewId::Sheet => {}
         }
     }
 

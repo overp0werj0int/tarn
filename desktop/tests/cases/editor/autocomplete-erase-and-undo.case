@@ -1,0 +1,13 @@
+The completion list goes when nothing matches and comes back as Backspace takes the typo away; undo closes it (WR-228).
+note: Note.md
+state: {"mode": "source", "left_open": false, "right_open": false}
+events: tap:editor@0.3 key:Home+cmd@0.4 key:End@0.5 type:_[[Refqq@0.7 key:Backspace@1.3 key:Backspace@1.5 key:Tab@1.8 type:_#des@2.0 key:z+cmd@2.6
+expect: rect:ac-pop: None
+--- before
+one
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+one [[Refs]]

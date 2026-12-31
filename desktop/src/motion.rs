@@ -12,6 +12,31 @@ static ON: AtomicBool = AtomicBool::new(false);
 /// Layout-glide spring duration (seconds) shared by board drag settle, fold/unfold, and UI springs.
 pub const LAYOUT_GLIDE_SPRING_SECS: f32 = 0.18;
 
+/// One key step of a scrolled page, sheet or column (160 ms): held keys keep retargeting it.
+pub const SCROLL_STEP: rune::Spring = rune::Spring::new(0.16, 0.0);
+
+/// A jump across a page: Home, End, a heading, a find match, a restored place (240 ms).
+pub const SCROLL_JUMP: rune::Spring = rune::Spring::new(0.24, 0.0);
+
+/// A side panel sliding in or out (400 ms) on the curve of an iOS sheet: most of the way in the
+/// first frames, then a long soft landing. Turned back halfway, it returns from where it is.
+pub const PANEL_SLIDE: rune::Anim = rune::Curve::tween_proportional(0.4, rune::Easing::cubic(0.32, 0.72, 0.0, 1.0));
+
+/// This change opens or closes a side panel, from a key or the pointer alike. The page, the title
+/// bar and all that moves with them take the panel's own curve, so their shared edge stays shut.
+pub fn slide_panels(tx: &mut rune::Tx) {
+    tx.motion_curve(PANEL_SLIDE);
+}
+
+/// A change of page, tab or mode lands at once when the keyboard asked for it (`P-MOT-01`):
+/// those keys are pressed many times a day, and the eye already knows what comes. Pointer changes
+/// keep their motion.
+pub fn land_if_keyed(tx: &mut rune::Tx) {
+    if tx.by_keys() {
+        tx.instant();
+    }
+}
+
 /// Seconds before an armed destructive action (`Delete` / `Esc`) disarms automatically.
 pub const ARMED_LAPSE_SECS: u64 = 2;
 

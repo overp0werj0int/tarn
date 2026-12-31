@@ -40,8 +40,8 @@ Notes on reading this file:
 - **KEY-10** [adapted: 0003] [verify: unit, script] app.search-notes (global): `Ctrl+Shift+F`. Puts the keyboard in the sidebar's search field (SB-11).
 - **KEY-11** [adapted: 0003] [verify: unit, script] app.toggle-sidebar (global): `Ctrl+Shift+B`. Shows or hides the sidebar in every mode. Preview and Map also bind `b`, `B` and `Ctrl+B` (KEY-162, KEY-176).
 - **KEY-12** [adapted: 0003] [verify: unit, script] app.toggle-outline (global): `Ctrl+O`. Shows or hides Tarn's outline panel on the right in every mode. Preview and Map also bind `o` and `O` (KEY-30, KEY-140).
-- **KEY-13** [adapted: 0003] [verify: unit, script] app.mode-source (global): `Ctrl+E`. Switches to Source (edit) mode idempotently, keeping the reading place.
-- **KEY-261** [tarn] [verify: -] app.mode-edit (global): `Ctrl+Shift+E`. Switches to Edit (Typora-style WYSIWYM live editing) mode idempotently, keeping the reading place.
+- **KEY-13** [adapted: 0003] [verify: unit, script] app.mode-source (global): `Ctrl+E`. Switches to Source (edit) mode idempotently, keeping the reading place. In the edit sheet it switches the sheet between its Edit view and Markdown source (SHEET-051).
+- **KEY-261** [tarn] [verify: -] app.mode-edit (global): `Ctrl+Shift+E`. Switches to Edit (Typora-style WYSIWYM live editing) mode idempotently, keeping the reading place. In the edit sheet it goes to the sheet's Edit view (SHEET-051).
 - **KEY-160** [adapted: 0003] [verify: unit, script] app.mode-preview (global): `Ctrl+P`. Switches to Preview (reader) mode idempotently, keeping the place. Preview and Map also bind `p` (KEY-163, KEY-177).
 - **KEY-102** [adapted: 0014] [verify: unit, script] app.mode-map (global): `Ctrl+M`. Switches to Map mode idempotently, keeping the place (overrides macOS Minimize). Preview and Map also bind `m` (KEY-164, KEY-178).
 - **KEY-195** [dropped] [verify: -] app.mode-board (global): unbound. Removed; use k (KEY-243, KEY-244, KEY-245) in Preview, Map or Board, or the title bar and command palette.
@@ -295,7 +295,7 @@ Inline formatting actions (`KEY-50` to `KEY-54`, `KEY-170`) also act in `mapedit
 - **KEY-203** [adapted: 0015] [verify: unit, script] board.move-left (board): `Alt+Left`. Moves the selected card to the end of the previous column, or moves the selected column left (BRD-026).
 - **KEY-204** [adapted: 0015] [verify: unit, script] board.move-right (board): `Alt+Right`. Moves the selected card to the end of the next column, or moves the selected column right (BRD-026).
 - **KEY-205** [adapted: 0015] [verify: unit, script] board.toggle-task (board): `x`. Toggles the task checkbox on the selected task card (BRD-027).
-- **KEY-206** [adapted: 0015] [verify: unit, script] board.edit (board): `Enter`, `e` or `F2`. Opens the card or column mini window directly in Edit mode (BRD-027).
+- **KEY-206** [adapted: 0015] [verify: unit, script] board.edit (board): `Enter`, `e` or `F2`. Opens the card or column mini window directly in Edit mode, in the Edit view (BRD-027, SHEET-051).
 - **KEY-218** [adapted: 0015] [verify: unit, script] board.open (board): `Space`. Opens the card or column mini window in Preview mode (BRD-027).
 - **KEY-235** [adapted: 0015] [verify: unit, script] board.new-task (board): `c`. Opens the new-card composer at the end of the active column (BRD-032); on a board with no columns it starts the first column (BRD-006).
 - **KEY-236** [adapted: 0015] [verify: unit, script] board.move-to-column (board): `M`. Opens a quick-move column picker popup for the selected card with `1`..`9` shortcuts (BRD-028).

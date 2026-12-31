@@ -43,7 +43,7 @@ pub(super) fn settings(v: V) -> Card {
                     })
                     .hover_group()
                     .role("tab")
-                    .control(move |s: &mut App, _: &mut Tx| s.set_settings_sec(id))
+                    .control(move |s: &mut App, tx: &mut Tx| s.set_settings_sec(id, tx))
                     .focus_selected(on)
                     .child(
                         label(

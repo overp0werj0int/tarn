@@ -139,7 +139,7 @@ fn slot_transition(reduced: bool) -> Transition {
     if reduced {
         Transition::none()
     } else {
-        let s = motion::modal_spring();
+        let s = motion::slot_spring();
         Transition::opacity().springs(SpringPair::new(s, s))
     }
 }

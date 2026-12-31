@@ -2,7 +2,7 @@ The toast after a delete fades in while the nodes glide: 50 ms after Delete it i
 note: Plan.md
 at: 1.35
 events: key:m+cmd@0.3 key:Right@0.8 key:Delete@1.3
-expect: opacity:toast-row: 0.40700000524520874
+expect: opacity:toast-row: 0.9340000152587891
 --- before
 # Plan
 

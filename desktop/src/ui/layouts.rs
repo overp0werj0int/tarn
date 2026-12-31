@@ -472,7 +472,18 @@ pub(in crate::ui) fn layouts(v: V, pane: LayoutsPane, source: motion::InputSourc
         });
     }
 
-    Card { el: card.transition(motion::modal_fade(source)), plane: None }
+    // It grows from the button it hangs under: the one half of the title bar's control, or the
+    // canvas card's edge.
+    let from = match (&target, show_modes) {
+        (PickerTarget::Note { .. }, true) if v.s.mode_button_left > 0.0 => [0.0, 0.0],
+        (PickerTarget::Note { .. }, _) => [1.0, 0.0],
+        (PickerTarget::CanvasCard { .. }, _) => match v.s.canvas.picker_anchor {
+            Some(crate::canvas_app::CanvasPickerAnchor::RightEdge(_)) => [1.0, 0.0],
+            Some(crate::canvas_app::CanvasPickerAnchor::LeftEdge(_)) => [0.0, 0.0],
+            None => [0.5, 0.0],
+        },
+    };
+    Card { el: motion::popup(source, from).on(card), plane: None }
 }
 
 fn tile(v: V, c: &Roles, item: LayoutTile, idx: usize) -> El {

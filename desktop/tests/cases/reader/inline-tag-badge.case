@@ -1,0 +1,18 @@
+A #tag inside Preview's prose, a heading, a list and a table is the app's own 20 pt TagBadge set in the line (PAGE-76, BLK-101), and pressing it searches the tag.
+state: {"mode": "preview", "left_open": false, "right_open": false}
+events: tap:tag-0@0.4
+at: 1.2
+expect: text:tag-0: 'design'
+expect: rect:tag-0: [{any}, {any}, {any}, 20.0]
+expect: rect:tag-1: [{any}, {any}, {any}, 20.0]
+expect: text:search: '#design'
+--- before
+# Tags #design in a heading
+
+Words before #research and after, (#ui) too.
+
+- an item with #todo inside
+
+| Name | Tags |
+|---|---|
+| Row | #alpha beside |

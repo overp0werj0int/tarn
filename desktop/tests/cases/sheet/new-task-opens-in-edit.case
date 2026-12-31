@@ -1,0 +1,21 @@
+A new task opened from the composer starts in the Edit view after its checkbox, and its title and body save as one card (SHEET-051, BRD-032).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:c@0.4 type:Plan_**it**@0.6 key:Enter+shift@1.0 type:first_line@1.8 key:Enter+cmd@2.4
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Old
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Old
+- [ ] Plan **it**
+  first line

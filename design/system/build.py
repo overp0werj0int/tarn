@@ -207,7 +207,7 @@ def components():
         '<span class="q-pfoot"><span class="q-kbd q-kbd-c">⎋</span> closes</span></span>',
         [("Frame", "dialog_frame (radius 12 DIALOG, Elevation::Dialog); borderless header, body, footer"),
          ("Hover areas", "Whole header AND whole footer share one hover_group_shared; body is excluded so reading/typing stays quiet"),
-         ("Actions", "Single top-right mini_bar revealed on motion::zen_spring() (pinned visible while discard is armed or on error/conflict)"),
+         ("Actions", "Single top-right mini_bar revealed on motion::hover_reveal() (pinned visible while discard is armed or on error/conflict)"),
          ("Buttons", "All actions are icon-only mini_buttons (24 × 24, 12 pt icon, plain action tooltip); no text Buttons, no standalone close ×"),
          ("Order", "× (Close / Cancel / Discard) is always the rightmost icon (e.g. [✓] [×], [✎] [×], [←] [→] [↗] [✎] [×])"),
          ("Used by", "Edit sheet, Kanban card preview/edit mini-window, Help sheet, Map image lightbox")]))
@@ -273,7 +273,7 @@ def components():
         '<span class="q-prog"><span>3/5</span><i><b style="width:60%"></b></i></span>'
         '<span class="q-tag" style="color:var(--q-err);background:color-mix(in srgb,var(--q-err) 12%,transparent)">Error line</span>',
         [("TagBadge::tag", "Fixed 20 pt (TAG_PILL_H) unified rounded pill across static, clickable, and removable forms (radius::PILL, 0.5 pt border::HAIRLINE border, concentric 6 pt deterministic 6-hue color dot [green, orange, magenta, cyan, yellow, blue] contrast-lifted >= 3.2:1 via tag_hue_color, optically centered 11 pt Inter Variable with pl 6 / pr 8 and pb 2 lowercase lift, zero # symbols, zero tag icons); measured via tag_pill_measure_w for +N overflow"),
-         ("Unified across", "Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker removable chips, Sidebar tag search rows, Preview tag lines & frontmatter, Map inline tags (TagBadge::inline) — with Preview Typeset layout as the sole editorial Latin Modern small-caps exception; non-tag TagBadge::new (radius::INNER) serves mode/capability/status chips"),
+         ("Unified across", "Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker removable chips, Sidebar tag search rows, Preview tag lines & frontmatter, #tags inside Preview, Edit, Map and Board text (TagBadge::slot, set with El::inline) — with Preview Typeset layout as the sole editorial Latin Modern small-caps exception; non-tag TagBadge::new (radius::INNER) serves mode/capability/status chips"),
          ("Stage & rail glyphs", "stage_pips, rail_ticks (Sm 12x2 / Md 16x3), and card_hairline_border (circular progress indicators live in components/progress_circle.rs)"),
          ("Progress rails", "segmented_progress_rail (Sm 72 / Md 96 × 2 pt), full-width segmented_progress_rail_full (Dense WIP rails), fixed-width compact_progress_bar (COMPACT_PROGRESS_W = 114 pt: 34 pt right-aligned tabular count + 8 pt gap + 72 pt Sm rail), progress_summary, and subtask_progress (<= 5 progress_dot circles)"),
          ("Extras", "count_pill / count_pill_on (tabular), status_dot, drag_stack_badge, note_status_icons (lock/conflict), error_line (>= 5.0:1)")]))
@@ -399,14 +399,14 @@ def components():
         [("Frame", "radius 12 (DIALOG), page colour, contrast-lifted border on dark, Elevation::Dialog"), ("Width", "lock 400, trash 460, palette 600, Settings 780, margin 24 (DIALOG_MARGIN) per side"),
          ("Used by", "Settings, Lock, Trash, PickerModal (Palette, Tag Picker), MiniCard (Help, Edit sheet, Card mini-window, Lightbox)"),
          ("Scrim", "the page colour darkened 85%, at 40% over a light page and 60% over a dark one"), ("Title", "Inter Variable 17 / 590"),
-         ("Open and close", "fades with spring 0.08; Esc closes; a click on the scrim closes; every dialog sets initial focus and returns it on close"),
+         ("Open and close", "grows from 97 % about its middle in 0.2 s with its scrim and shrinks back in 0.14; instant from the keyboard; Esc closes; a click on the scrim closes; every dialog sets initial focus and returns it on close"),
          ("Keys", "Tab stays inside; the window's shortcuts work only over Settings and the lock dialog")]))
     c.append(comp("titlebar", "Title bar", "ui/titlebar.rs",
         f'<span class="q-titlebar"><span class="q-ibtn" style="width:24px;height:24px">{G14}</span><span class="q-crumb">Journal / <b>Field notes</b>.md</span>'
         f'<span class="q-seg q-modes"><span class="is-on">Preview</span><span>Source</span><span>Map</span></span><span class="q-ibtn" style="width:24px;height:24px">{G14}</span></span>',
         [("Height", "40 (TITLEBAR_H) inside main on p.bg (aligned MAIN_TOP + 1 down when framed beside docked sidebars)"), ("Buttons", "IconButtonSize::Sm 24 × 24 (CONTROL_BAR), radius 6 (CONTROL), icons 14"), ("Corner", "padding 8 (14 where the window dots show)"),
          ("Crumb", "folder in faint, name in ink2, '.md' in faint; click to rename; Single file uses Button::pill(Sm)"), ("Mode buttons", "IconButton ToggleKind::Switch"),
-         ("Pointer", "a press keeps the note's focus and selection"), ("Zen", "hidden; a pill 32 tall, radius 8 (FIELD), shows when the pointer nears the top (spring 0.25)")]))
+         ("Pointer", "a press keeps the note's focus and selection"), ("Zen", "hidden; a pill 32 tall, radius 8 (FIELD), shows when the pointer nears the top (0.12 s)")]))
     c.append(comp("page.type", "The note page", "page.rs; ui/preview.rs; docs/reader-writer/behavior/page-and-typography.md",
         '<span class="q-page"><span class="q-h1">Heading one</span><span class="q-h2">Heading two</span><span class="q-h3">Heading three</span>'
         '<span class="q-p">Body text at size B with a 1.6 line. A <span class="q-tag">#tag</span> and <span class="q-code">inline code</span>.</span>'

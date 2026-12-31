@@ -1,0 +1,24 @@
+In a card's editor Ctrl+E shows the whole card as Markdown source, and Ctrl+E again goes back to the Edit view (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 key:e+cmd@1.0 key:e+cmd@1.5
+at: 1.3
+expect: focus: sheet-editor (no ring)
+expect: text:sheet-editor: '- [ ] Ship the **new** editor\n  See [the plan](https://example.com) here.\n\n  - [ ] First step\n  - [x] Second step\n\n  > Said so'
+expect: rect:sheet-wysiwym: None
+expect: text:sheet-footer: '⌃ ⏎ Save ⌃ ⇧ E Edit'
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card

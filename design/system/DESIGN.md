@@ -135,24 +135,59 @@ with the shared triple-dots indicator (`overflow_dots_row` / `overflow_dots_badg
 
 ## Motion
 
-Named constants in `tokens::motion`: hover fades in 0.1 s, controls a hover reveals (block
-actions, code and table bars, map cards) fade in over 0.12, dialogs fade with spring 0.08,
-board drag tilt uses spring 0.12, in-place swaps and drawers use spring 0.16, tabs slide and
-board layouts glide over 0.18, zen bar reveals over 0.25.
+The values follow Emil Kowalski's animation guidelines. Named constants in `tokens::motion`:
+
+| What moves | In | Out | Shape |
+|---|---|---|---|
+| Hover colour | 0.1 s `ease` | same | colour only |
+| Controls a hover reveals (`hover_reveal`) | 0.12 s `ease` | same | fade |
+| Press (`pressable`) | 0.1 s | 0.16 s | scale to 97 %, icon buttons 95 %, cards 98.5 % |
+| Tooltip | 0.125 s | 0.08 s | fade and scale from 97 %, no wait within 0.3 s of the last one |
+| Menu, popover, find bar, selection bar (`popup`) | 0.15 s | 0.1 s | fade and scale from 97 %, from what opened it |
+| Dialog and its scrim (`dialog`, `scrim`) | 0.2 s | 0.14 s | fade and scale from 97 % about the middle, scrim fades in step |
+| Toast, notice (`toast`) | 0.16 s | 0.14 s | fade and an 8 pt rise |
+| Row or card joining a list (`arrive`) | 0.16 s | at once | fade |
+| Sidebar, outline, zen, drawers | 400 ms on `cubic(0.32, 0.72, 0, 1)` | same | slide from their edge, no fade; a docked panel from a key too |
+| In-place mode swaps | spring 0.16 | same | fade from 40 % |
+| Tabs, board and list layout | spring 0.18 | same | slide or glide |
+| Chrome stepping aside while typing | spring 0.25 | same | fade |
+
+Rules that go with them:
+
+- **Everything that mounts says how.** An element with no transition of its own takes Rune's 0.3 s
+  fade, slower than anything in the table. Give it a `Presence` with `.on(el)`, and
+  `Presence::none()` (or `mount_whole()`) when it belongs to something already moving.
+  `inv_motion_settles_and_keys_land_at_once` in `desktop/tests/invariants.py` catches a leftover.
+- **Leaving is faster than arriving, along the same path.** Something that leaves a list goes at
+  once, so its neighbours close over an empty place.
+- **One thing moves at a time.** A container moves and its contents ride along whole. The page does
+  not fade when a panel beside it opens.
+- **A panel that slides stays opaque**, going out as well as coming in.
+- **A reversal turns back from where it is.** The curves are springs or proportional tweens, so a
+  second click mid-flight never restarts from the end.
+- **What a key does lands at once**, not only overlays: folders, tabs, modes
+  and find call `motion::land_if_keyed(tx)`. The selection outline still glides, since it shows
+  where the selection went.
+- **Side panels slide from a key too**, since the whole page moves over and the eye has to follow
+  it. The toggle calls `motion::slide_panels(tx)`, which puts the page and title bar on the
+  panel's own curve, and the panel is built with `tokens::motion::panel`. Any code that opens or
+  closes one does the same, or a gap opens between the panel and the page.
+
 Under reduced motion everything jumps. Rune shortens only long curves then, so every
 `hover_motion` takes its curves from `motion::hover` (or `hover_fade` / `hover_reveal`), which
 gives `Anim::INSTANT` under reduced motion; `hover_motion_respects_reduced_motion` enforces it. A toast stays 1.6 s, Undo stays 6 s (with an inline no-hole draining `UndoRow` hairline under `Undo` for 4 s, `motion::INLINE_UNDO_SECS`), and armed destructive
 buttons lapse after 2 s in the edit sheet.
 
 - **Keyboard-instant overlays (`P-MOT-01`)**: overlay motion helpers in `tokens::motion`
-  (`overlay_fade`, `modal_fade`, `overlay_slide`, `overlay_slide_pair`) take an explicit
+  (`popup`, `dialog`, `scrim`, `overlay_fade`, `overlay_slide_pair`) take an explicit
   `InputSource::{Pointer, Keyboard}` parameter rather than duplicating conditionals per screen.
   - Keyboard-triggered opens (`Ctrl+K`, `Ctrl+O`, `Shift+F10` / Menu key, quick-move `M`,
     `Ctrl+,`, `?`, `t`, `L`, narrow-window drawer shortcuts, palette `←`/`→` mode switches) and
     `Esc` / keyboard dismissals resolve to `Transition::none()` for immediate crispness. The whole
     layer shows on the frame of the key, card and contents included, not only its scrim:
-    `App::open_layer` makes a keyboard open's change instant (`Tx::instant`).
-  - Pointer-triggered popovers, menus, drawers, and modal dialogs keep `modal_spring()` /
+    `App::open_layer` makes a keyboard open's change instant (`Tx::instant`). A parent that drops
+    a child on `Esc` uses `motion::drop_at_once`, since the child's own exit curve wins otherwise.
+  - Pointer-triggered popovers, menus, drawers, and modal dialogs keep `popup` / `dialog` /
     `slide_reversible` / `slide_pair` feedback (preserving all directional-continuity structural
     gates).
 
@@ -192,7 +227,7 @@ buttons lapse after 2 s in the edit sheet.
 | `components/segmented.rs` | `SegmentedSize::{Sm(24), Md(28)}`, `segmented`, `segmented_sm`, `settings_seg`, `settings_seg_literal`, `Seg`, `seg` | Unified segmented controls with a raised `Elevation::Segment` pill on a `p.side` track (Help mode tabs at `Sm`; Settings at `Md`) and a clipped active-ink sweep gliding on `TAB_SLIDE_SPRING` for pointer clicks and snapping instantaneously on keyboard switches (`P-MOT-01`, `P-MOT-04`) and reduced motion. |
 | `components/stepper.rs` | `stepper` | Numeric `− / value / +` stepper composed from `IconButton::text(Sm)` on a `p.side` track (Settings font size). |
 | `components/kbd.rs` | `Keycap` (`KeycapVariant::{Ghost, Surface}`, `.ghost()`, `.surface()`, `.active(bool)`), `KeycapGroup`, `kbd`, `kbd_spacer`, `kbd_measure_w`, `key_hint`, `normalize_label` | All `<kbd>` keycaps (borderless, backgroundless ghost caps with `0 pt` intra-chord gap by default, plus optional `Surface` framed variant) and `key + caption` hints across Ctrl-K Palette, Tag Picker, Keyboard Help, Settings → Shortcuts, menus, sidebar, sheets, lightbox, layouts, toasts, and autocomplete. |
-| `components/badge.rs` | `TAG_PILL_H` (20 pt), `TagBadge`, `TagBadge::tag`, `TagTone::{Accent, Neutral, Tinted, Tag}`, `TagBadge::inline`, `tag_badge`, `tag_pill`, `tag_pill_measure_w`, `tag_hue_color`, `stage_pips`, `RailTick`, `RailTicksSize::{Sm(12×2), Md(16×3)}`, `rail_ticks`, `card_hairline_border`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `segmented_progress_rail_full`, `COMPACT_PROGRESS_W` (114 pt), `compact_progress_bar`, `compact_progress_bar_with_key`, `progress_summary`, `subtask_progress`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified tag display across the entire application via `TagBadge::tag` / `tag_pill` (Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker, Sidebar tag search rows, Preview tag lines & frontmatter, Map inline tags via `TagBadge::inline` — with Preview `Typeset` layout as the sole editorial Latin Modern small-caps exception): fixed `20 pt` (`TAG_PILL_H`) rounded pills (`radius::PILL`, uniform across static, clickable, and removable forms), `0.5 pt` (`border::HAIRLINE`) border, concentric `6 pt` deterministic 6-hue color dot (`[green, orange, magenta, cyan, yellow, blue]`, contrast-lifted `>= 3.2:1` via `tag_hue_color`), optically vertically centered `11 pt` Inter Variable (`pl 6 / pr 8`, `gap 4`, `pb 2` lowercase lift; removable uses concentric `16 × 16` `×` with `pr 1.5` and balanced `2 + 3 pt` inner spacing), zero `#` symbols, zero tag icons, and `tag_pill_measure_w` for `+N` overflow fitting; non-tag `TagBadge::new` (`TAG_PILL_H = 20 pt`, `radius::INNER`, `14%` dark / `12%` light wash, `4.8:1` ink, optically centered `12 pt` Inter Variable) for mode/capability/status chips; `stage_pips`, folded-column & distant-stage task tick stacks (`rail_ticks`: `Sm` `12 × 2 pt` in Dense `32 pt` rails, `Md` `16 × 3 pt` in Columns `40 pt` and Lens `52 pt` rails), `card_hairline_border`, tabular counts, `2 pt` segmented hairline progress rails (`segmented_progress_rail`, full-width `segmented_progress_rail_full`, and fixed-width `114 pt` `compact_progress_bar` = `34 pt` right-aligned tabular count + `8 pt` gap + `72 pt` `Sm` rail), drag stack pill, lock/conflict icons, and WCAG error lines. |
+| `components/badge.rs` | `TAG_PILL_H` (20 pt), `TagBadge`, `TagBadge::tag`, `TagTone::{Accent, Neutral, Tinted, Tag}`, `TagBadge::slot`, `tag_badge`, `tag_pill`, `tag_pill_measure_w`, `tag_hue_color`, `stage_pips`, `RailTick`, `RailTicksSize::{Sm(12×2), Md(16×3)}`, `rail_ticks`, `card_hairline_border`, `count_pill`, `count_pill_on`, `status_dot`, `progress_dot`, `ProgressRailSize::{Sm(72), Md(96)}`, `segmented_progress_rail`, `segmented_progress_rail_full`, `COMPACT_PROGRESS_W` (114 pt), `compact_progress_bar`, `compact_progress_bar_with_key`, `progress_summary`, `subtask_progress`, `drag_stack_badge`, `note_status_icons`, `error_line` | Unified tag display across the entire application via `TagBadge::tag` / `tag_pill` (Board cards, Swimlane headers, Board solo/tags menus, Card Mini-Editor, Tag Picker, Sidebar tag search rows, Preview tag lines & frontmatter, #tags inside Preview, Edit, Map and Board text via `TagBadge::slot` — with Preview `Typeset` layout as the sole editorial Latin Modern small-caps exception): fixed `20 pt` (`TAG_PILL_H`) rounded pills (`radius::PILL`, uniform across static, clickable, and removable forms), `0.5 pt` (`border::HAIRLINE`) border, concentric `6 pt` deterministic 6-hue color dot (`[green, orange, magenta, cyan, yellow, blue]`, contrast-lifted `>= 3.2:1` via `tag_hue_color`), optically vertically centered `11 pt` Inter Variable (`pl 6 / pr 8`, `gap 4`, `pb 2` lowercase lift; removable uses concentric `16 × 16` `×` with `pr 1.5` and balanced `2 + 3 pt` inner spacing), zero `#` symbols, zero tag icons, and `tag_pill_measure_w` for `+N` overflow fitting; non-tag `TagBadge::new` (`TAG_PILL_H = 20 pt`, `radius::INNER`, `14%` dark / `12%` light wash, `4.8:1` ink, optically centered `12 pt` Inter Variable) for mode/capability/status chips; `stage_pips`, folded-column & distant-stage task tick stacks (`rail_ticks`: `Sm` `12 × 2 pt` in Dense `32 pt` rails, `Md` `16 × 3 pt` in Columns `40 pt` and Lens `52 pt` rails), `card_hairline_border`, tabular counts, `2 pt` segmented hairline progress rails (`segmented_progress_rail`, full-width `segmented_progress_rail_full`, and fixed-width `114 pt` `compact_progress_bar` = `34 pt` right-aligned tabular count + `8 pt` gap + `72 pt` `Sm` rail), drag stack pill, lock/conflict icons, and WCAG error lines. |
 | `components/menu.rs` | `menu_list`, `menu_surface`, `menu_row_frame`, `menu_rows`, `menu_rows_width`, `menu_row`, `menu_item`, `menu_sep`, `picker_head`, `confirm_popover`, `submenu_pos`, `MenuCheck`, `MenuEntry`, `MenuItem`, `MenuSubmenu`, `MENU_PAD`, `MENU_ROW_PX`, `MENU_TRAILING_SLOT`, `MENU_CHEVRON_SLOT` | All popup menus (`menuitem`, `menuitemradio`, `menuitemcheckbox`, `MenuCheck::Active` raised-fill radio rows without redundant trailing checkmarks, submenu chevrons right-aligned to the same `12 pt` column as ghost keycaps unless a menu mixes keycaps and checkmarks on the same row, trigger-aligned submenus with `ArrowRight`/`ArrowLeft` and hover-intent triangle grace, and `vh - 32` `scroll_fade` vertical scroll), structured menus (`MenuOf::OpenTabs` via `menu_surface` + `menu_row_frame`), embedded mode rows (`Layer::Layouts`), quick-move pickers, Palette mode dropdown, and anchored confirmation popovers. |
 | `components/picker_modal.rs` | `PickerModal`, `PICKER_TOP_FRAC`, `PICKER_FOOTER_H`, `PICKER_SCROLL_FADE` | Top-anchored (11% offset) modal picker frame with `56 pt` `SearchField::header`, `8 pt`-padded listbox with native scroll fade, and `52 pt` `key_hint` footer aligning all 4 corners to `16 × 16 pt` (Command Palette and Tag Picker). |
 | `components/empty_state.rs` | `EmptyState`, `EmptyStateSize::{Sm, Md}` | Unified empty states (`Sm` compact caption for Help/Settings/Tag Picker; `Md` 32 × 32 icon tile + title + subtitle + CTA for Sidebar & Main empty vault and the board with no columns). |
@@ -329,7 +364,7 @@ through `ui/components/mini_card.rs` (`MiniCard`):
 - Three borderless bands inside `dialog_frame`: **header** (hover area), **body** (not a hover area,
   so reading and typing keep chrome invisible), and **footer** (hover area).
 - Header and footer share one `hover_group_shared` group; hovering anywhere in either band (or the
-  bar itself) reveals a single top-right `mini_bar` on `motion::zen_spring()`. The bar stays pinned
+  bar itself) reveals a single top-right `mini_bar` on `motion::hover_reveal()`. The bar stays pinned
   visible when discard is armed or an error/conflict line is shown.
 - All actions in the mini-bar are icon-only `mini_button`s (`24 × 24`, `12 pt` icons, plain action
   tooltips) — never text `Button`s and never a permanently visible standalone close `×`.

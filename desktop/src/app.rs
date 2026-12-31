@@ -1221,6 +1221,9 @@ impl App {
 
     /// Note `rel`'s plain text: None when it is gone, or locked and not unlocked.
     pub fn note_text(&self, rel: &str) -> Option<&str> {
+        if let Some((text, _)) = self.draft_text(rel) {
+            return Some(text);
+        }
         if let Some(u) = self.unlocked.get(rel) {
             return Some(&u.text);
         }
@@ -1235,6 +1238,9 @@ impl App {
         let Some(a) = self.note_of(view) else {
             return TextKeyRef { vault_id, path: "", ver: 0, unlocked: false, len: 0 };
         };
+        if let Some((text, ver)) = self.draft_text(a) {
+            return TextKeyRef { vault_id, path: a, ver, unlocked: false, len: text.len() };
+        }
         if let Some(u) = self.unlocked.get(a) {
             return TextKeyRef { vault_id, path: a, ver: u.ver, unlocked: true, len: u.text.len() };
         }
@@ -1425,7 +1431,7 @@ impl App {
         changed |= self.poll_attachments(tx);
         changed |= self.poll_sync(t, tx);
         changed |= self.images.poll();
-        changed |= self.expire_reader(t);
+        changed |= self.expire_reader(t, tx);
         self.reveal_tab(tx);
         self.reveal_tree(tx);
         changed |= self.poll_reveal(tx);
@@ -2183,6 +2189,14 @@ impl App {
     /// Changes a note's text from outside a single editor's keystroke (a task box, link rewrite,
     /// board/map edit, conflict apply, etc.), routing through `sync_note_text_across_views` (`F1`).
     pub fn set_text(&mut self, rel: &str, text: String) {
+        if self.set_draft(rel, &text) {
+            if let Some(e) = self.edits.get_mut(rel)
+                && e.text != text
+            {
+                e.replace_text(text);
+            }
+            return;
+        }
         if self.unlocked.contains_key(rel) {
             self.store_unlocked(rel, text.clone());
             if self.active_view == crate::note_view::ViewId::Primary {
@@ -2806,6 +2820,14 @@ impl App {
         self.open_vault(path, tx);
     }
 
+    /// Empties the welcome screen's recent folders. The folders and their notes stay on disk.
+    pub fn forget_all_vaults(&mut self, tx: &mut Tx) {
+        self.persist.vaults.clear();
+        self.persist_later();
+        self.refresh_detected_vaults();
+        tx.focus("create", tx.by_keys());
+    }
+
     pub fn forget_vault(&mut self, path: &Path, tx: &mut Tx) {
         let idx = self.persist.vaults.iter().position(|v| v.path == path);
         self.persist.vaults.retain(|v| v.path != path);
@@ -2904,6 +2926,12 @@ impl App {
         let typewriter = self.settings().typewriter_scroll;
         self.reader.reveal.on_editor_edit(writing_with_foot, typewriter);
         let Some(a) = self.active.clone() else { return };
+        if self.draft_text(&a).is_some() {
+            if let Some(text) = self.edits.get(&a).map(|e| e.text.clone()) {
+                self.set_draft(&a, &text);
+            }
+            return;
+        }
         if self.unlocked.contains_key(&a) {
             let changed = self.edits.get(&a).is_some_and(|e| self.unlocked.get(&a).is_some_and(|u| u.text != e.text));
             if changed && let Some(text) = self.edits.get(&a).map(|e| e.text.clone()) {
@@ -3034,6 +3062,7 @@ impl App {
     }
 
     pub fn open_file(&mut self, path: &str, sel: Option<Sel>, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.files().get(path).is_none() {
             return;
         }
@@ -3527,7 +3556,8 @@ impl App {
         }
     }
 
-    pub fn toggle_folder(&mut self, p: &str) {
+    pub fn toggle_folder(&mut self, p: &str, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if !self.expanded.remove(p) {
             self.expanded.insert(p.to_string());
             if p == crate::folders::TRASH_DIR {
@@ -3863,7 +3893,14 @@ impl App {
         let Some(a) = self.active.clone() else { return };
         if let Some((r, with)) = crate::blocks::toggle_task_splice(self.active_text(), line, done) {
             let old_len = (self.mode == Mode::Preview).then(|| self.doc().blocks.len());
+            // In the Edit view the tick is an undo step of its own after the block's typing: the
+            // block goes, with its history, and comes back at the caret.
+            if self.editing_wysiwym() {
+                self.wysiwym_commit_active();
+                self.wysiwym.active = None;
+            }
             self.splice_note(&a, r, with);
+            self.wysiwym_ensure_active();
             if let Some(n) = old_len {
                 self.carry_preview_row_keys(n);
             }
@@ -4058,6 +4095,7 @@ impl App {
     }
 
     pub(crate) fn show_mode_inner(&mut self, to: Mode, record: bool, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if !self.has_active_note() || self.mode == to {
             return;
         }
@@ -4228,6 +4266,7 @@ impl App {
         if !self.layout_supports_zen() {
             return;
         }
+        crate::motion::slide_panels(tx);
         self.focus = !self.focus;
         if !self.quiet_typing_enabled() {
             self.quiet_typing.wake(false);
@@ -4242,6 +4281,7 @@ impl App {
     /// The sidebar button and keys: the docked sidebar's setting, or in a narrow window the
     /// sidebar's drawer.
     pub fn toggle_left(&mut self, tx: &mut Tx) {
+        crate::motion::slide_panels(tx);
         self.search_opened_sidebar = false;
         if self.view_w.get() >= SIDEBAR_DOCK_W {
             self.persist.left_open = !self.persist.left_open;
@@ -4258,6 +4298,9 @@ impl App {
 
     /// Shows the sidebar for search, a tag or a new folder: docked, or as the drawer.
     pub(crate) fn show_left(&mut self, tx: &mut Tx) {
+        if self.focus || !self.sidebar_open() {
+            crate::motion::slide_panels(tx);
+        }
         self.focus = false;
         self.wake_quiet_typing(true);
         if self.view_w.get() >= SIDEBAR_DOCK_W {
@@ -4274,6 +4317,7 @@ impl App {
         if !layout.spec().supports_outline {
             return;
         }
+        crate::motion::slide_panels(tx);
         if self.view_w.get() >= OUTLINE_DOCK_W {
             match layout {
                 crate::layout::Layout::Folder(crate::layout::FolderLayout::Attachments) => {
@@ -4376,10 +4420,11 @@ impl App {
         self.open_layer(crate::layer::Layer::Settings, tx);
     }
 
-    pub fn set_settings_sec(&mut self, sec: Sec) {
+    pub fn set_settings_sec(&mut self, sec: Sec, tx: &mut Tx) {
         if self.set_sec == sec {
             return;
         }
+        crate::motion::land_if_keyed(tx);
         let pos = |target: Sec| SECS.iter().position(|(id, _)| *id == target).unwrap_or(0);
         self.set_slide = if pos(sec) > pos(self.set_sec) { 1 } else { -1 };
         self.set_gen += 1;
@@ -4505,6 +4550,7 @@ impl App {
 
     /// Toggles the collapsible sidebar note search field from the header magnifier button.
     pub fn toggle_search(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if self.note_mode() {
             return;
         }
@@ -4873,6 +4919,7 @@ impl App {
         if self.search_opened_sidebar {
             self.search_opened_sidebar = false;
             if self.view_w.get() >= SIDEBAR_DOCK_W {
+                crate::motion::slide_panels(tx);
                 self.persist.left_open = false;
             }
         }
@@ -4982,6 +5029,7 @@ impl App {
             return false;
         }
         if self.focus {
+            crate::motion::slide_panels(tx);
             self.focus = false;
             return true;
         }

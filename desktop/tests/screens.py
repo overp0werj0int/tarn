@@ -108,7 +108,7 @@ shot(g, "board-help", "Shortcuts sheet", "key:F1@0.3", "help-card", at=1.2)
 shot(g, "board-narrow", "Board in a narrow window", expect="board-canvas !sidebar", size="640x820")
 shot(g, "board-card-menu-subtasks", "Card menu of a card with subtasks", "rtap:board-card:{card:Realtime~sync}@0.3", "menu-board-open")
 shot(g, "board-find-none", "Find with no match", "key:f+cmd@0.3 type:zzzz@0.6", "find-bar", at=1.6)
-shot(g, "board-sheet-editor-menu", "Context menu inside the card editor", "key:e@0.3 rtap:600,434@1.0", "card-sheet-editor edit-menu", at=1.8)
+shot(g, "board-sheet-editor-menu", "Context menu inside the card editor", "key:e@0.3 rtap:sheet-editor@1.0", "card-sheet-editor edit-menu", at=1.8)
 
 for name, card in (("table", "Launch~email"), ("diagram", "Beta~survey"), ("image", "Activation~funnel"), ("quote", "Onboarding~in")):
     shot(g, "board-card-sheet-" + name, "Mini window of a card holding only a " + name,

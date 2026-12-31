@@ -18,7 +18,7 @@ use rune::{Color, El, Shadow, el};
 
 use crate::roles::Roles;
 use crate::theme::Pal;
-use crate::ui::tokens::{Zone, border, radius};
+use crate::ui::tokens::{Zone, border, motion, radius};
 
 /// Default corner radius of a spatial selection overlay (`MAP-055`, aligned with `radius::CONTROL`).
 pub const GLASS_R: f32 = radius::CONTROL;
@@ -410,6 +410,8 @@ impl<'a> Highlight<'a> {
             .size(w, h)
             .radius(rad)
             .border(self.style.stroke_w * self.rim_scale, self.style.stroke)
+            .motion(motion::layout_glide_spring())
+            .transition(rune::Transition::none())
             .inert();
         if let Some(mut sh) = self.style.glow {
             sh.blur *= self.rim_scale;

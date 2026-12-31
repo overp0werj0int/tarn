@@ -1,0 +1,19 @@
+In Edit mode a click on a drawn checkbox ticks it, and typing goes on in the block with the caret (WR-229).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: type:x@0.3 tap:293,181@0.6 type:y@0.9 key:s+cmd@1.2
+--- before
+Intro
+
+- [ ] One
+  - [ ] First
+  - [x] Second
+
+End.
+--- after
+Introxy
+
+- [x] One
+  - [ ] First
+  - [x] Second
+
+End.

@@ -89,6 +89,7 @@ pub fn corner(v: V) -> El {
         v,
         row()
             .key("left-zone")
+            .motion(motion::drawer_spring())
             .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
             .pin(Some(v.shell_frame().corner_left()), Some(v.shell_frame().bar_top()), None, None)
             .w(corner_w)
@@ -141,6 +142,7 @@ fn bar(v: V) -> El {
     // shadows render cleanly without vertical clipping.
     let mut title = row()
         .key("title")
+        .child_exit(rune::Transition::none())
         .grow(1.0)
         .min_w(0.0)
         .h(BAR_H)
@@ -158,6 +160,7 @@ fn bar(v: V) -> El {
         v,
         row()
             .key("right-zone")
+            .child_exit(rune::Transition::none())
             .h(BAR_H)
             .pl(6.0)
             .pr(8.0)
@@ -174,6 +177,7 @@ fn bar(v: V) -> El {
     super::quiet_chrome(
         row()
             .key("titlebar")
+            .motion(slide)
             .modal_exempt(matches!(v.s.layer().map(|l| l.kind()), Some(crate::layer::Kind::Drawer(_))))
             .h(BAR_H)
             .w_full()
@@ -308,6 +312,7 @@ fn layout_switcher(v: V, layout: Layout) -> Option<El> {
                 return Some(
                     row()
                         .key("mode-layout-pill")
+                        .mount_whole().transition(rune::Transition::none())
                         .h(size::CONTROL_BAR)
                         .center_y()
                         .radius(radius::PILL)
@@ -571,7 +576,7 @@ fn focus_bar(v: V) -> El {
     let s = v.s;
     let edge = super::tokens::space::FLOAT_EDGE;
     let bar_h = super::tokens::size::CONTROL_DIALOG;
-    let hover = super::tokens::motion::hover(super::tokens::motion::zen_spring());
+    let hover = super::tokens::motion::hover_reveal();
     let receded = s.chrome_receded();
     let pill_shown = if receded { 0.0 } else { 1.0 };
 

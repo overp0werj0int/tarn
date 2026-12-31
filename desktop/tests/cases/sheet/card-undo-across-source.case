@@ -1,0 +1,37 @@
+Undo in a card's source takes back what was typed in its Edit view before the switch, so nothing is left to save (SHEET-051).
+state: {"mode": "board", "left_open": false, "right_open": false}
+events: key:e@0.5 type:_twice@0.8 key:e+cmd@1.2 key:z+cmd@1.6
+expect: text:sheet-editor: '- [ ] Ship the **new** editor\n  See [the plan](https://example.com) here.\n\n  - [ ] First step\n  - [x] Second step\n\n  > Said so'
+expect: rect:sheet-dirty: None
+--- before
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card
+--- after
+---
+kanban-plugin: board
+---
+
+## Todo
+
+- [ ] Ship the **new** editor
+  See [the plan](https://example.com) here.
+
+  - [ ] First step
+  - [x] Second step
+
+  > Said so
+
+- [ ] Another card

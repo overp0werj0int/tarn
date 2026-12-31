@@ -33,7 +33,8 @@ pub(in crate::ui) fn layout_metrics(cx: &Cx, l: &List, tone: Tone) -> (f32, f32,
 
 /// Builds the positioned marker element (bullet, ordered numeral, or clickable task checkbox)
 /// for list item `it` inside list `l`. Shared by Preview (`list`) and WYSIWYM (`ui::wysiwym`).
-pub(in crate::ui) fn item_marker(cx: &Cx, l: &List, it: &Item, tone: Tone) -> El {
+/// With `ticks` a click on the checkbox ticks it.
+pub(in crate::ui) fn item_marker(cx: &Cx, l: &List, it: &Item, tone: Tone, ticks: bool) -> El {
     let look = cx.look;
     let c = &look.c;
     let t = tone.size;
@@ -112,7 +113,7 @@ pub(in crate::ui) fn item_marker(cx: &Cx, l: &List, it: &Item, tone: Tone) -> El
                 .role("checkbox")
                 .checked(done)
                 .label(lbl);
-            if cx.selectable {
+            if ticks {
                 let sc = cx.v.scope();
                 hit = crate::ui::components::Highlight::chrome(cx.v.p, crate::ui::tokens::Zone::Page).apply(
                     crate::ui::focus::stop(hit)
@@ -168,7 +169,7 @@ pub(super) fn list(cx: &Cx, l: &List, tone: Tone) -> El {
             }
         }
         let done = it.task == Task::Done;
-        let marker = item_marker(cx, l, it, tone);
+        let marker = item_marker(cx, l, it, tone, cx.selectable);
         // A done item's text is dim (BLK-31).
         let inner = if done { Tone { color: c.dim, ..tone } } else { tone };
         let inner_look = super::Look { width: (look.width - indent).max(40.0), ..*look };

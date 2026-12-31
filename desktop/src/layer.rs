@@ -496,6 +496,11 @@ impl App {
         })
     }
 
+    /// What opened the menu: a press, or the keyboard.
+    pub fn menu_opened_by(&self) -> crate::motion::InputSource {
+        self.open_entries().find(|o| matches!(o.layer, Layer::Menu(_))).map_or_else(Default::default, |o| o.opened_by)
+    }
+
     /// Mutable access to the open menu.
     pub fn menu_mut(&mut self) -> Option<&mut Menu> {
         self.layers.iter_mut().find_map(|o| match &mut o.layer {

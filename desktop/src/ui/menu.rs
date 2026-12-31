@@ -24,7 +24,6 @@ use super::components::{
 };
 use super::icons;
 use super::layer::Card;
-use super::tokens::motion;
 use crate::app::App;
 use crate::folders::MenuOn;
 use crate::keymap;
@@ -39,9 +38,8 @@ fn submenu_item(key: &'static str, ic: &'static Icon, label: impl Into<Cow<'stat
     }
 }
 
-/// The open menu's card, gated by `source`: keyboard opens (`Shift+F10`, `M`, Menu key) appear
-/// instantly (`Transition::none()`); pointer clicks keep `modal_spring()` feedback (`P-MOT-01`).
-pub(super) fn menu(v: V, m: &Menu, source: motion::InputSource) -> Card {
+/// The open menu's card. `menu_surface` grows it from the point it was opened at (`P-MOT-01`).
+pub(super) fn menu(v: V, m: &Menu) -> Card {
     let key = m.of.key();
     let scoped_spec = m.view_scope.to_spec();
     let mv = match &scoped_spec {
@@ -82,7 +80,7 @@ pub(super) fn menu(v: V, m: &Menu, source: motion::InputSource) -> Card {
             confirm_canvas_move_block(v, key, lifted_id, target_id, m.at)
         }
     };
-    Card { el: el.transition(motion::modal_fade(source)), plane: None }
+    Card { el, plane: None }
 }
 
 /// Delegates to canonical [`super::components::menu_list`].

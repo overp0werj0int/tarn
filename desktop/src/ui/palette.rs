@@ -680,6 +680,7 @@ fn on_pal_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             p.mode_gen = p.mode_gen.wrapping_add(1);
             p.idx = 0;
         }
+        tx.instant();
         tx.scroll_to_instant("pal-scroll", 0.0, 0.0);
         return true;
     }

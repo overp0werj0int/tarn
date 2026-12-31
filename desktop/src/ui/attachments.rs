@@ -65,7 +65,7 @@ pub(super) fn layout_tools(v: V, r: El) -> El {
         .keeps_text_selection()
         .no_window_drag()
         .on_press(move |s: &mut App, tx| {
-            let r = filter_anchor.get();
+            let r = IconButtonSize::Sm.rest_rect(filter_anchor.get());
             let pos = if r[2] > 0.0 && r[3] > 0.0 {
                 (r[0] + r[2] - FILTER_MENU_W, r[1] + r[3] + space::PX_4)
             } else {
@@ -87,7 +87,7 @@ pub(super) fn layout_tools(v: V, r: El) -> El {
         .keeps_text_selection()
         .no_window_drag()
         .on_press(move |s: &mut App, tx| {
-            let r = sort_anchor.get();
+            let r = IconButtonSize::Sm.rest_rect(sort_anchor.get());
             let pos = if r[2] > 0.0 && r[3] > 0.0 {
                 (r[0] + r[2] - SORT_MENU_W, r[1] + r[3] + space::PX_4)
             } else {

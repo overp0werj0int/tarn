@@ -1,0 +1,15 @@
+Enter is a new line when the tag typed is already one of the notes' tags, though a longer one is offered, and after a bare URL, which may be new; Down then Enter takes the row chosen (WR-228).
+note: Note.md
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:editor@0.3 key:End+cmd@0.5 type:_#design@0.7 key:Enter@1.3 type:https://tarn.example@1.5 key:Enter@2.6 type:https://tarn.ex@2.8 key:Down@3.7 key:Enter@3.9 key:s+cmd@4.3
+expect: rect:ac-pop: None
+--- before
+one
+--- file Refs.md
+# Refs
+
+#design #design-system https://tarn.example/docs https://tarn.example/a
+--- after
+one #design
+https://tarn.example
+https://tarn.example/a

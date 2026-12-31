@@ -85,7 +85,7 @@ pub(super) fn tree_arrows(el: El, branch: Branch, parent: Option<String>) -> El 
             return false;
         }
         match (&ev.key, &branch) {
-            (Key::Right, Branch::Folder { path, open: false, .. }) | (Key::Left, Branch::Folder { path, open: true, .. }) => s.toggle_folder(path),
+            (Key::Right, Branch::Folder { path, open: false, .. }) | (Key::Left, Branch::Folder { path, open: true, .. }) => s.toggle_folder(path, tx),
             (Key::Right, Branch::Folder { first: Some(k), .. }) => tx.focus(k.clone(), true),
             (Key::Left, _) => {
                 if let Some(k) = &parent {

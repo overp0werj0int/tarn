@@ -1,0 +1,19 @@
+In Edit mode the checkbox beside the caret ticks as well, and the caret stays in the task (WR-229).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: tap:wysiwym-block:2@0.3 tap:293,181@0.6 type:!@0.9 key:s+cmd@1.2
+--- before
+Intro
+
+- [ ] One
+  - [ ] First
+  - [x] Second
+
+End.
+--- after
+Intro
+
+- [x] One!
+  - [ ] First
+  - [x] Second
+
+End.

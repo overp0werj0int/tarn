@@ -124,10 +124,63 @@ pub struct WriterState {
     lines_count: RefCell<Option<(TextKey, usize)>>,
     headings: RefCell<Option<CachedHeadings>>,
     backlinks: RefCell<Option<CachedBacklinks>>,
-    /// Highlighted row in the inline autocomplete popover (`[[` / `#` / URL).
-    pub ac_idx: usize,
-    /// `(target, note_path, trigger_start)` dismissed with Esc until the caret leaves that trigger.
-    pub ac_dismissed: Option<(writer::AcTarget, String, usize)>,
+    /// The inline autocomplete popover (`[[` / `#` / URL), from the edit that opened it.
+    ac: Option<AcSession>,
+    /// What the last key in the editor makes of the edit it causes, for [`App::ac_after_edit`].
+    ac_key: Option<AcEdit>,
+}
+
+impl WriterState {
+    /// Swaps the autocomplete session with `other`'s.
+    pub(crate) fn share_ac(&mut self, other: &mut WriterState) {
+        std::mem::swap(&mut self.ac, &mut other.ac);
+        std::mem::swap(&mut self.ac_key, &mut other.ac_key);
+    }
+}
+
+/// One trigger the popover has shown for (WR-228). Text and caret alone cannot say whether to show
+/// it: a caret that only passes an old link must keep its arrows, Enter and Tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AcSession {
+    target: writer::AcTarget,
+    rel: String,
+    /// Where the trigger starts in the editor's text.
+    start: usize,
+    list: AcList,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AcList {
+    /// Showing, for as long as the caret stays where typing left it, at `caret`.
+    Open {
+        caret: usize,
+        idx: usize,
+        /// The keyboard has moved in the list, so Enter means its row.
+        moved: bool,
+    },
+    /// Closed with Esc, or by taking a suggestion, until an edit leaves this trigger.
+    Shut,
+}
+
+/// How an edit bears on the popover.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AcEdit {
+    /// Typed text opens it.
+    Type,
+    /// Backspace and Delete keep an open one following the caret, and open none.
+    Erase,
+    /// Undo, cut, paste, a new line and commands close it.
+    Other,
+}
+
+/// What the popover shows.
+pub struct AcView {
+    pub trig: writer::AcTrigger,
+    pub items: Vec<AcItem>,
+    pub idx: usize,
+    pub total: usize,
+    /// Enter takes the row at `idx`. Tab always does.
+    pub enter: bool,
 }
 
 pub use crate::writer::AcItem;
@@ -244,7 +297,7 @@ impl App {
         let MenuOf::Edit(field) = &menu.of else { return false };
         let base = crate::focus::strip_view_prefix(field);
         let edit = if base == crate::sheet::EDITOR {
-            self.sheet().map(|s| &s.edit)
+            self.sheet_field_ref()
         } else if base == crate::map_app::FIELD {
             match &menu.view_scope {
                 crate::note_view::ViewScope::Primary => self.map.inline.as_ref().map(|e| &e.edit),
@@ -593,7 +646,7 @@ impl App {
     /// active WYSIWYM block in `Mode::Edit`, else the open note's Source editor.
     pub(crate) fn target_edit(&mut self) -> &mut TextEdit {
         if self.sheet_editing() {
-            return self.sheet_edit().expect("the sheet is open");
+            return self.sheet_field();
         }
         if self.mode == Mode::Edit {
             return self.wysiwym_cur_edit();
@@ -605,6 +658,7 @@ impl App {
     /// until it saves.
     pub(crate) fn target_changed(&mut self, tx: &mut Tx) {
         if self.sheet_editing() {
+            self.sheet_field_changed(tx);
             tx.focus(crate::sheet::EDITOR, false);
         } else if self.mode == Mode::Edit {
             self.wysiwym_sync_from_edit(tx);
@@ -631,7 +685,7 @@ impl App {
             } else {
                 self.focus_editor(tx);
             }
-            self.ac_after_edit();
+            self.ac_after_edit(false);
             return;
         }
         let e = self.target_edit();
@@ -641,7 +695,7 @@ impl App {
             e.set_selection(ed.sel.0, ed.sel.1);
         });
         self.target_changed(tx);
-        self.ac_after_edit();
+        self.ac_after_edit(false);
     }
 
     fn sel(&mut self) -> (String, usize, usize) {
@@ -652,7 +706,7 @@ impl App {
     /// True when the active editing surface's caret lies inside a GFM table.
     pub fn target_in_table(&self) -> bool {
         let edit = if self.sheet_editing() {
-            self.sheet().map(|sh| &sh.edit)
+            self.sheet_field_ref()
         } else if self.mode == Mode::Edit && self.has_active_note() && !self.active_locked() {
             self.wysiwym_active_edit()
         } else if self.mode == Mode::Source && self.has_active_note() && !self.active_locked() {
@@ -861,6 +915,7 @@ impl App {
             return true;
         }
         if self.focus {
+            crate::motion::slide_panels(tx);
             self.focus = false;
             return true;
         }
@@ -1019,6 +1074,7 @@ impl App {
 
     /// Toggles the Source/Edit-mode Replace row inside an open Find bar.
     pub fn toggle_replace(&mut self, tx: &mut Tx) {
+        crate::motion::land_if_keyed(tx);
         if !matches!(self.mode, Mode::Source | Mode::Edit) || self.active.is_none() || self.active_locked() {
             return;
         }
@@ -1131,7 +1187,7 @@ impl App {
     /// active autocomplete popover, if any.
     pub fn ac_target(&self) -> Option<writer::AcTarget> {
         let target = self.active_ac_surface()?;
-        self.ac_state_for(target).map(|_| target)
+        self.ac_view(target).map(|_| target)
     }
 
     /// Which eligible editor surface is currently open and focused for inline autocomplete.
@@ -1154,68 +1210,124 @@ impl App {
         None
     }
 
-    /// Active inline autocomplete state `(trigger, suggestions, selected_index, total_count)` for
-    /// whichever editor surface (`Source`, `Sheet`, or `MapInline`) is active.
-    pub fn ac_state(&self) -> Option<(writer::AcTrigger, Vec<AcItem>, usize, usize)> {
-        let target = self.active_ac_surface()?;
-        self.ac_state_for(target)
-    }
-
-    /// Active inline autocomplete state scoped to `target`.
-    pub fn ac_state_for(&self, target: writer::AcTarget) -> Option<(writer::AcTrigger, Vec<AcItem>, usize, usize)> {
-        if self.active_ac_surface() != Some(target) {
-            return None;
-        }
-        let (rel, edit, base_extra) = match target {
+    /// The note and the text field autocomplete works on in `target`.
+    fn ac_field(&self, target: writer::AcTarget) -> Option<(&str, &rune::TextEdit)> {
+        match target {
             writer::AcTarget::Source => {
                 let active = self.active.as_deref()?;
                 if self.mode == Mode::Edit {
-                    let ab = self.wysiwym.active.as_ref()?;
-                    if ab.rel != active {
-                        return None;
-                    }
-                    let r = crate::sheet::line_bytes(self.active_text(), &ab.lines);
-                    (active, &ab.edit, Some((self.active_text(), Some(r))))
+                    let ab = self.wysiwym.active.as_ref().filter(|ab| ab.rel == active)?;
+                    Some((active, &ab.edit))
                 } else {
-                    let edit = self.edits.get(active)?;
-                    (active, edit, None)
+                    Some((active, self.edits.get(active)?))
                 }
             }
+            writer::AcTarget::Sheet => self.sheet().map(|sh| sh.rel.as_str()).zip(self.sheet_field_ref()),
+            writer::AcTarget::MapInline => self.map.inline.as_ref().map(|e| (e.rel.as_str(), &e.edit)),
+            writer::AcTarget::BoardComposer => self.board.composer.as_ref().map(|cm| (cm.rel.as_str(), &cm.edit)),
+        }
+    }
+
+    /// The note's text around `target`'s field, and the bytes of it the field stands for, so
+    /// suggestions come from the rest of the note too.
+    fn ac_around(&self, target: writer::AcTarget) -> Option<(&str, Option<Range<usize>>)> {
+        match target {
+            writer::AcTarget::Source if self.mode == Mode::Edit => {
+                let ab = self.wysiwym.active.as_ref()?;
+                let text = self.active_text();
+                Some((text, Some(crate::sheet::line_bytes(text, &ab.lines))))
+            }
+            writer::AcTarget::Source => None,
             writer::AcTarget::Sheet => {
                 let sh = self.sheet()?;
-                let r = crate::sheet::line_bytes(&sh.base, &sh.pick.lines);
-                (sh.rel.as_str(), &sh.edit, Some((sh.base.as_str(), Some(r))))
+                Some((sh.base.as_str(), Some(crate::sheet::line_bytes(&sh.base, &sh.pick.lines))))
             }
             writer::AcTarget::MapInline => {
-                let (rel, edit, base, own_bytes) = self.map_inline_edit_context()?;
-                (rel, edit, Some((base, own_bytes)))
+                let (_, _, base, own) = self.map_inline_edit_context()?;
+                Some((base, own))
             }
-            writer::AcTarget::BoardComposer => {
-                let cm = self.board.composer.as_ref()?;
-                (cm.rel.as_str(), &cm.edit, Some((self.active_text(), None)))
-            }
-        };
-        if !edit.focused || edit.anchor != edit.focus {
+            writer::AcTarget::BoardComposer => Some((self.active_text(), None)),
+        }
+    }
+
+    /// The trigger the open popover is for, while the caret is still where typing left it.
+    fn ac_open(&self) -> Option<(&AcSession, writer::AcTrigger)> {
+        let ses = self.wstate.ac.as_ref()?;
+        let AcList::Open { caret, .. } = ses.list else { return None };
+        if self.active_ac_surface() != Some(ses.target) {
             return None;
         }
-        let trig = writer::ac_trigger(&edit.text, edit.focus.min(edit.text.len()))?;
-        if self.wstate.ac_dismissed.as_ref().is_some_and(|(t, p, st)| *t == target && p == rel && *st == trig.start) {
+        let (rel, edit) = self.ac_field(ses.target)?;
+        if rel != ses.rel || !edit.focused || edit.anchor != edit.focus || edit.focus != caret {
             return None;
         }
+        let trig = writer::ac_trigger(&edit.text, caret.min(edit.text.len()))?;
+        (trig.start == ses.start).then_some((ses, trig))
+    }
+
+    /// The autocomplete popover on `target`, when it shows there.
+    pub fn ac_view(&self, target: writer::AcTarget) -> Option<AcView> {
+        let (ses, trig) = self.ac_open().filter(|(ses, _)| ses.target == target)?;
+        let AcList::Open { idx, moved, .. } = ses.list else { return None };
+        let (rel, edit) = self.ac_field(target)?;
+        let around = self.ac_around(target);
         let (items, total) = match trig.kind {
             writer::AcKind::Wiki => self.ac_wiki_items(&trig.query),
-            writer::AcKind::Tag => self.ac_tag_items(&trig.query, rel, &edit.text, trig.start..trig.end, base_extra),
-            writer::AcKind::Url => self.ac_url_items(&trig.query, rel, &edit.text, trig.start..trig.end, base_extra),
+            writer::AcKind::Tag => self.ac_tag_items(&trig.query, rel, &edit.text, trig.start..trig.end, around),
+            writer::AcKind::Url => self.ac_url_items(&trig.query, rel, &edit.text, trig.start..trig.end, around),
         };
         if items.is_empty() {
             return None;
         }
-        let idx = self.wstate.ac_idx.min(items.len() - 1);
-        Some((trig, items, idx, total))
+        let typed = &edit.text[trig.start..trig.end];
+        let enter = moved
+            || match trig.kind {
+                writer::AcKind::Wiki => true,
+                // A tag that is already one of the notes' tags is finished.
+                writer::AcKind::Tag => !items.iter().any(|it| it.insert.eq_ignore_ascii_case(typed)),
+                // Any bare address may be finished. One inside `](` still wants its `)`.
+                writer::AcKind::Url => edit.text[..trig.start].ends_with("]("),
+            };
+        let idx = idx.min(items.len() - 1);
+        Some(AcView { trig, items, idx, total, enter })
     }
 
     pub fn ac_active(&self) -> bool {
-        self.ac_state().is_some()
+        self.active_ac_surface().is_some_and(|target| self.ac_view(target).is_some())
+    }
+
+    /// A key in a field with autocomplete, before the field's own keys (WR-228). True when the
+    /// popover took it. Any other key that moves the caret closes the popover and goes on.
+    pub fn ac_key(&mut self, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
+        use rune::Key;
+        let m = ev.mods;
+        let plain = m == rune::Mods::default();
+        let shift_only = m == rune::Mods { shift: true, ..Default::default() };
+        self.wstate.ac_key = match ev.key {
+            // With Alt it is still text: AltGr types `[` on many layouts, and may come as Ctrl+Alt.
+            Key::Text(_) if !m.logo && (m.alt || !(m.ctrl || m.cmd)) => Some(AcEdit::Type),
+            Key::Backspace | Key::Delete => Some(AcEdit::Erase),
+            // These leave the text alone, so they say nothing about the next edit.
+            Key::Up | Key::Down | Key::Left | Key::Right | Key::Home | Key::End | Key::PageUp | Key::PageDown => None,
+            _ => Some(AcEdit::Other),
+        };
+        let enter = match self.active_ac_surface().and_then(|target| self.ac_view(target)) {
+            Some(view) => view.enter,
+            None => return false,
+        };
+        match ev.key {
+            Key::Down if plain => self.ac_step(true),
+            Key::Up if plain => self.ac_step(false),
+            Key::Tab if shift_only => self.ac_step(false),
+            Key::Tab if plain => self.ac_accept(None, tx),
+            Key::Enter if plain && enter => self.ac_accept(None, tx),
+            Key::Text(_) | Key::Backspace | Key::Delete => false,
+            Key::Up | Key::Down | Key::Left | Key::Right | Key::Home | Key::End | Key::PageUp | Key::PageDown | Key::Enter | Key::Tab => {
+                self.ac_reset();
+                false
+            }
+            _ => false,
+        }
     }
 
     fn ac_wiki_items(&self, q: &str) -> (Vec<AcItem>, usize) {
@@ -1468,99 +1580,73 @@ impl App {
         (items, total)
     }
 
-    pub fn ac_reset(&mut self) {
-        self.wstate.ac_idx = 0;
-        self.wstate.ac_dismissed = None;
+    /// The next edit is a paste, whichever way it was asked for.
+    pub fn ac_pasting(&mut self) {
+        self.wstate.ac_key = Some(AcEdit::Other);
     }
 
-    pub fn ac_after_edit(&mut self) {
-        self.wstate.ac_idx = 0;
-        let Some(target) = self.active_ac_surface() else {
-            self.wstate.ac_dismissed = None;
-            return;
-        };
-        let (rel, text, focus) = match target {
-            writer::AcTarget::Source => {
-                let Some(a) = self.active.as_deref() else {
-                    self.wstate.ac_dismissed = None;
-                    return;
-                };
-                let Some(e) = self.edits.get(a) else {
-                    self.wstate.ac_dismissed = None;
-                    return;
-                };
-                (a, e.text.as_str(), e.focus.min(e.text.len()))
-            }
-            writer::AcTarget::Sheet => {
-                let Some(sh) = self.sheet() else {
-                    self.wstate.ac_dismissed = None;
-                    return;
-                };
-                (sh.rel.as_str(), sh.edit.text.as_str(), sh.edit.focus.min(sh.edit.text.len()))
-            }
-            writer::AcTarget::MapInline => {
-                let Some(e) = self.map.inline.as_ref() else {
-                    self.wstate.ac_dismissed = None;
-                    return;
-                };
-                (e.rel.as_str(), e.edit.text.as_str(), e.edit.focus.min(e.edit.text.len()))
-            }
-            writer::AcTarget::BoardComposer => {
-                let Some(cm) = self.board.composer.as_ref() else {
-                    self.wstate.ac_dismissed = None;
-                    return;
-                };
-                (cm.rel.as_str(), cm.edit.text.as_str(), cm.edit.focus.min(cm.edit.text.len()))
-            }
-        };
-        let keep = writer::ac_trigger(text, focus).is_some_and(|trig| {
-            self.wstate.ac_dismissed.as_ref().is_some_and(|(t, p, st)| *t == target && p == rel && *st == trig.start)
-        });
-        if !keep {
-            self.wstate.ac_dismissed = None;
+    /// Forgets the popover: another block, field or note is being edited.
+    pub fn ac_reset(&mut self) {
+        self.wstate.ac = None;
+    }
+
+    /// Closes a popover the caret has left, by a click or a jump as well as by a key, so coming
+    /// back to the same place does not open it again.
+    pub(crate) fn poll_ac(&mut self) {
+        if matches!(&self.wstate.ac, Some(AcSession { list: AcList::Open { .. }, .. })) && self.ac_open().is_none() {
+            self.wstate.ac = None;
         }
     }
 
-    pub fn ac_step(&mut self, down: bool) -> bool {
-        let Some((_, items, cur, _)) = self.ac_state() else { return false };
-        let n = items.len();
-        self.wstate.ac_idx = if down { (cur + 1) % n } else { (cur + n - 1) % n };
+    /// After an edit in a field with autocomplete. `native` is an edit the field made itself, which
+    /// comes with no key when an input method commits text; the app's own edits, such as a
+    /// formatting button's, count as typing only when a typed key led to them.
+    pub fn ac_after_edit(&mut self, native: bool) {
+        let how = self.wstate.ac_key.take().unwrap_or(if native { AcEdit::Type } else { AcEdit::Other });
+        let was = self.wstate.ac.take();
+        let Some(target) = self.active_ac_surface() else { return };
+        let Some((rel, edit)) = self.ac_field(target) else { return };
+        let caret = edit.focus.min(edit.text.len());
+        let Some(start) = writer::ac_trigger(&edit.text, caret).map(|trig| trig.start) else { return };
+        let same = was.as_ref().filter(|ses| ses.target == target && ses.rel == rel && ses.start == start);
+        let list = match (same.map(|ses| &ses.list), how) {
+            (Some(AcList::Shut), _) => AcList::Shut,
+            (_, AcEdit::Type) | (Some(AcList::Open { .. }), AcEdit::Erase) => AcList::Open { caret, idx: 0, moved: false },
+            _ => return,
+        };
+        self.wstate.ac = Some(AcSession { target, rel: rel.to_string(), start, list });
+    }
+
+    /// Moves to the next or previous row, around the ends.
+    fn ac_step(&mut self, down: bool) -> bool {
+        let Some(view) = self.active_ac_surface().and_then(|target| self.ac_view(target)) else { return false };
+        let n = view.items.len();
+        self.ac_point(if down { (view.idx + 1) % n } else { (view.idx + n - 1) % n }, true);
         true
     }
 
+    /// Puts the highlight on row `i`: from the keyboard, or under the pointer.
+    pub fn ac_point(&mut self, i: usize, by_key: bool) {
+        if let Some(AcSession { list: AcList::Open { idx, moved, .. }, .. }) = &mut self.wstate.ac {
+            *idx = i;
+            *moved |= by_key;
+        }
+    }
+
+    /// Esc: closes the popover and keeps it closed for this trigger.
     pub fn ac_dismiss(&mut self) -> bool {
-        let Some(target) = self.active_ac_surface() else { return false };
-        let Some((trig, _, _, _)) = self.ac_state_for(target) else { return false };
-        let rel = match target {
-            writer::AcTarget::Source => self.active.clone(),
-            writer::AcTarget::Sheet => self.sheet().map(|sh| sh.rel.clone()),
-            writer::AcTarget::MapInline => self.map.inline.as_ref().map(|e| e.rel.clone()),
-            writer::AcTarget::BoardComposer => self.board.composer.as_ref().map(|cm| cm.rel.clone()),
-        };
-        self.wstate.ac_dismissed = rel.map(|a| (target, a, trig.start));
-        true
+        let showing = self.ac_active();
+        if let (true, Some(ses)) = (showing, &mut self.wstate.ac) {
+            ses.list = AcList::Shut;
+        }
+        showing
     }
 
     pub fn ac_accept(&mut self, index: Option<usize>, tx: &mut Tx) -> bool {
         let Some(target) = self.active_ac_surface() else { return false };
-        let Some((trig, items, cur, _)) = self.ac_state_for(target) else { return false };
-        let item = &items[index.unwrap_or(cur).min(items.len() - 1)];
-        let (rel, text) = match target {
-            writer::AcTarget::Source if self.mode == Mode::Edit => (
-                self.active.clone(),
-                self.wysiwym_active_edit().map_or_else(String::new, |e| e.text.clone()),
-            ),
-            writer::AcTarget::Source => (self.active.clone(), self.active_text().to_string()),
-            writer::AcTarget::Sheet => (self.sheet().map(|sh| sh.rel.clone()), self.sheet().map_or_else(String::new, |sh| sh.edit.text.clone())),
-            writer::AcTarget::MapInline => (
-                self.map.inline.as_ref().map(|e| e.rel.clone()),
-                self.map.inline.as_ref().map_or_else(String::new, |e| e.edit.text.clone()),
-            ),
-            writer::AcTarget::BoardComposer => (
-                self.board.composer.as_ref().map(|cm| cm.rel.clone()),
-                self.board.composer.as_ref().map_or_else(String::new, |cm| cm.edit.text.clone()),
-            ),
-        };
+        let Some(AcView { trig, items, idx, .. }) = self.ac_view(target) else { return false };
+        let Some(text) = self.ac_field(target).map(|(_, edit)| edit.text.clone()) else { return false };
+        let item = &items[index.unwrap_or(idx).min(items.len() - 1)];
         let mut end = trig.end;
         let mut insert = item.insert.clone();
         if trig.kind == writer::AcKind::Wiki && text.get(end..).is_some_and(|rest| rest.starts_with("]]")) {
@@ -1575,7 +1661,7 @@ impl App {
         let edit_opt = match target {
             writer::AcTarget::Source if self.mode == Mode::Edit => Some(self.wysiwym_cur_edit()),
             writer::AcTarget::Source => self.cur_edit_opt(),
-            writer::AcTarget::Sheet => self.sheet_edit(),
+            writer::AcTarget::Sheet => Some(self.sheet_field()),
             writer::AcTarget::MapInline => self.map.inline.as_mut().map(|e| &mut e.edit),
             writer::AcTarget::BoardComposer => self.board.composer.as_mut().map(|cm| &mut cm.edit),
         };
@@ -1586,12 +1672,11 @@ impl App {
                 e.set_selection(caret, caret);
             });
         }
-        self.wstate.ac_idx = 0;
-        self.wstate.ac_dismissed = if matches!(trig.kind, writer::AcKind::Tag | writer::AcKind::Url) {
-            rel.map(|a| (target, a, trig.start))
-        } else {
-            None
-        };
+        if let Some(ses) = &mut self.wstate.ac {
+            ses.list = AcList::Shut;
+        }
+        // The key that took it was not typing.
+        self.wstate.ac_key = None;
         match target {
             writer::AcTarget::Source if self.mode == Mode::Edit => {
                 self.wysiwym_sync_from_edit(tx);
@@ -1605,6 +1690,7 @@ impl App {
                 if let Some(sh) = self.sheet_mut() {
                     sh.armed = None;
                 }
+                self.sheet_field_changed(tx);
                 tx.focus(crate::sheet::EDITOR, false);
             }
             writer::AcTarget::MapInline => {
@@ -1627,8 +1713,8 @@ impl App {
         };
         let next = match target {
             writer::AcTarget::Sheet => {
-                let Some(sh) = self.sheet() else { return false };
-                writer::next_completion_slot(&sh.edit.text, sh.edit.anchor, sh.edit.focus, backwards, mode)
+                let Some(e) = self.sheet_field_ref() else { return false };
+                writer::next_completion_slot(&e.text, e.anchor, e.focus, backwards, mode)
             }
             writer::AcTarget::MapInline => {
                 let Some(e) = self.map.inline.as_ref() else { return false };
@@ -1639,9 +1725,7 @@ impl App {
         let Some((start, end)) = next else { return false };
         match target {
             writer::AcTarget::Sheet => {
-                if let Some(sh) = self.sheet_mut() {
-                    sh.edit.set_selection(start, end);
-                }
+                self.sheet_field().set_selection(start, end);
                 tx.focus(crate::sheet::EDITOR, false);
             }
             writer::AcTarget::MapInline => {
@@ -1652,7 +1736,7 @@ impl App {
             }
             writer::AcTarget::Source | writer::AcTarget::BoardComposer => {}
         }
-        self.ac_after_edit();
+        self.ac_reset();
         true
     }
 
@@ -1717,6 +1801,7 @@ impl App {
     /// mouse presses or drag selections.
     pub(crate) fn poll_writer(&mut self, t: f64, tx: &mut Tx) {
         let follow = std::mem::take(&mut self.wstate.follow);
+        self.poll_ac();
         if self.writing() {
             let focus_pos = if self.mode == Mode::Edit {
                 self.wysiwym_caret_global().map(|(_, f)| f)

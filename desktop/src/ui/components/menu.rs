@@ -576,8 +576,9 @@ pub fn menu_surface(
     if overflows {
         panel_el = panel_el.max_h(max_h);
     }
-    if let Some((x, y)) = placed {
-        panel_el = panel_el.absolute(x, y);
+    if let (Some((x, y)), Some(at)) = (placed, at) {
+        let from = motion::anchor_in(at, [x, y, w, h]);
+        panel_el = motion::popup(v.s.menu_opened_by(), from).on(panel_el.absolute(x, y));
     }
 
     MenuSurface { el: panel_el, origin, h }
@@ -655,7 +656,7 @@ fn render_menu_surface(
     if !is_submenu && m.any_submenu {
         panel_el = panel_el.on_layout_tx(|s: &mut App, rect, tx| s.menu_record_parent_rect(rect, tx));
         if v.s.menu().is_some_and(|menu| menu.sub_instant_exit) {
-            panel_el = panel_el.child_exit(motion::modal_fade(motion::InputSource::Keyboard));
+            panel_el = motion::drop_at_once(panel_el);
         }
     }
 
@@ -672,10 +673,12 @@ fn render_menu_surface(
         let sub_el = render_menu_surface(v, &sub.key, None, sub.min_w, None, 0.0, sub_trimmed, true)
             .absolute(sub_x - live_parent[0], sub_y - live_parent[1])
             .paint_order(2)
-            .transition(motion::modal_fade(sub_source))
             .on_layout_tx(|s: &mut App, rect, tx| s.menu_record_sub_rect(rect, tx))
             .on_hover_change(|s: &mut App, inside, tx| s.menu_submenu_hover(inside, tx));
-        panel_el = panel_el.child(sub_el);
+        // It grows out of the row that opened it, whichever side it fell on.
+        let row_edge = if sub_x < live_parent[0] { trigger_rect[0] } else { trigger_rect[0] + trigger_rect[2] };
+        let from = motion::anchor_in((row_edge, trigger_rect[1] + trigger_rect[3] / 2.0), [sub_x, sub_y, sub_m.w, sub_m.h]);
+        panel_el = panel_el.child(motion::popup(sub_source, from).on(sub_el));
     }
 
     if is_submenu || !digit_runs.is_empty() {

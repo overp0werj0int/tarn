@@ -58,6 +58,7 @@ pub(super) fn swimlanes_board_row(
     // keeps the headers' height and hangs down over the lanes, so this row paints over them.
     let mut headers_row = row()
         .key(rc.key("board-lane-headers"))
+            .transition(super::super::swap())
         .w(row_inner_w)
         .gap(col_gap)
         .pb(space::PX_8)
@@ -138,6 +139,8 @@ pub(super) fn swimlanes_board_row(
     let sc_lanes_h = rc.scope();
     let mut lanes_stack = col()
         .key(rc.key("board-lanes-stack"))
+        // Its lanes come in with the view that swaps in, not each unfolding on its own.
+        .mount_whole()
         .w(row_inner_w)
         .gap(space::PX_4)
         .pt(space::PX_4)
@@ -447,6 +450,7 @@ pub(super) fn swimlanes_board_row(
     let lanes_scroll = bind_col_scroll(
         col()
             .key(rc.key("board-lanes-scroll"))
+            .transition(super::super::swap())
             .w(row_inner_w)
             .grow(1.0)
             .shrink()

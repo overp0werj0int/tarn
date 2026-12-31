@@ -1,0 +1,25 @@
+In Edit mode a quote's `>` marks are hidden, and typing between its paragraphs, Enter in it and a new code line keep the source's marks (WR-230).
+state: {"mode": "edit", "left_open": false, "right_open": false}
+events: key:Home+cmd@0.2 key:Down@0.4 key:End@0.5 key:Enter@0.7 type:hi@0.8 key:Down@1.0 key:Down@1.1 key:Down@1.3 key:Down@1.5 key:End@1.6 key:Enter@1.7 type:b@1.8 key:s+cmd@2.0
+--- before
+Top.
+
+> one
+>
+> two
+
+```js
+let a
+```
+--- after
+Top.
+
+> one
+> hi
+>
+> two
+
+```js
+let a
+b
+```

@@ -105,7 +105,7 @@ pub fn name_tip(path: &str) -> String {
 
 /// Hairline vertical separator between button groups in toolbars and bars (`0.5 pt`).
 pub fn bar_sep(p: &Pal, key: impl Into<String>, h: f32) -> El {
-    super::divider::Divider::vertical(p, Some(h)).key(key).solid().el()
+    super::divider::Divider::vertical(p, Some(h)).key(key).solid().el().mount_whole().transition(rune::Transition::none())
 }
 
 /// The width `dots` takes: none where the system or the window manager draws window buttons
