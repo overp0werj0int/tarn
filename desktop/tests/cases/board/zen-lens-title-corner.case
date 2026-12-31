@@ -1,0 +1,33 @@
+In Zen mode a Lens board's title is as far from the top as its centred content is from the side, to the capitals of its text (BRD-007).
+state: {"mode": "board", "left_open": false, "right_open": false}
+size: 1220x800
+events: key:.+cmd@0.3
+at: 1.5
+expect: rect:board-title: ~[74.0, 69.0, 169.0, 26.0] +-2.0
+--- before
+---
+kanban-plugin: board
+kanban-layout: lens
+---
+
+# Tarn project board
+
+## Todo
+
+- [ ] Card in Todo
+
+## Doing
+
+- [ ] Card in Doing
+
+## Review
+
+- [ ] Card in Review
+
+## Later
+
+- [ ] Card in Later
+
+## Done
+
+- [ ] Card in Done

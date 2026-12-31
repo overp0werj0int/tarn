@@ -1,5 +1,41 @@
 use super::*;
 
+/// The furthest a board's header goes from the top, on a window too wide to match its side.
+const TOP_MAX: f32 = 80.0;
+const TITLE_ROW_H: f32 = 32.0;
+
+/// The room over a board's header, or over its columns without one, so its ink is as far from the
+/// pane's top edge as from its sides (BRD-007). `max_w` caps the centred content, and `ink` is how
+/// far under the room the ink starts. The title bar's height counts as room where the board has one.
+pub(super) fn board_top_pad(rc: &RenderCtx, max_w: Option<f32>, outer_pad: f32, ink: f32) -> f32 {
+    let view_w = match rc.v.board().layout.borrow().view[2] {
+        w if w > 0.0 => w,
+        _ => rc.v.vw,
+    };
+    let side = max_w.map_or(outer_pad, |w| ((view_w - w) * 0.5).max(outer_pad)).min(TOP_MAX.max(outer_pad));
+    if rc.v.is_primary() && !rc.v.focus() {
+        (side - super::super::titlebar::BAR_H - ink).max(outer_pad).ceil()
+    } else {
+        (side - ink).max(0.0).ceil()
+    }
+}
+
+/// The widest the board's content goes in the layouts that centre it.
+pub(super) fn board_max_w(rc: &RenderCtx, model: &board::Board, outer_pad: f32) -> Option<f32> {
+    match rc.v.s.board_layout_of(rc.v.view) {
+        board::Layout::Strips => Some(strips_max_w(rc.cx.look.b)),
+        board::Layout::Lens if model.has_headings() => Some(super::lens::lens_header_max_w(rc, model, outer_pad)),
+        _ => None,
+    }
+}
+
+/// From the top of a row `h` tall to the capitals of the text of `size` centred in it. Inter's
+/// capitals stand in the middle of their line.
+fn caps_in(h: f32, size: f32) -> f32 {
+    const CAP: f32 = 0.7275;
+    (h - CAP * size) * 0.5
+}
+
 /// Collapsible H1 board title displayed at the top of the Kanban canvas, paired with the quiet
 /// progress summary on the right. For boards without an H1 heading, displays the quiet summary
 /// alone when the board has tasks.
@@ -11,14 +47,11 @@ pub(super) fn board_header_el(
     col_gap: f32,
     outer_pad: f32,
 ) -> Option<El> {
-    let layout = rc.v.s.board_layout_of(rc.v.view);
-    let header_cap = match layout {
-        board::Layout::Strips => Some(strips_max_w(rc.cx.look.b)),
-        board::Layout::Lens if model.has_headings() => Some(super::lens::lens_header_max_w(rc, model, outer_pad)),
-        _ => None,
-    };
+    let header_cap = board_max_w(rc, model, outer_pad);
     let controls = board_controls_el(rc, model);
     let Some(h_node) = model.header else {
+        let count = styles::small();
+        let count_h = rune::text::measure("0", &[], count, None).1;
         return controls.map(|ctrl| {
             let mut inner = row().w_full().center_y().child(el().grow(1.0)).child(ctrl);
             if let Some(mw) = header_cap {
@@ -28,7 +61,7 @@ pub(super) fn board_header_el(
                 .w_full()
                 .items_center()
                 .px(outer_pad)
-                .pt(outer_pad)
+                .pt(board_top_pad(rc, header_cap, outer_pad, caps_in(count_h, count.size)))
                 .pb(space::PX_8)
                 .child(inner)
         });
@@ -62,10 +95,13 @@ pub(super) fn board_header_el(
         .shrink()
         .min_w(0.0);
 
+    let title_h = rune::text::measure("0", &[], title_st, None).1 + if has_preamble { 2.0 * space::PX_2 } else { 0.0 };
+    let top_pad = board_top_pad(rc, header_cap, outer_pad, caps_in(title_h.max(TITLE_ROW_H), title_st.size));
+
     let mut title_row = row()
         .key(rc.key("board-title-row"))
         .self_start()
-        .min_h(32.0)
+        .min_h(TITLE_ROW_H)
         .max_w(max_body_w)
         .gap(space::PX_6)
         .center_y()
@@ -181,7 +217,7 @@ pub(super) fn board_header_el(
             .key(rc.key("board-header"))
             .w_full()
             .items_center()
-            .pt(outer_pad)
+            .pt(top_pad)
             .px(outer_pad)
             .pb(space::PX_8)
             .child_exit(Transition::none())

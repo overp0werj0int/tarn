@@ -4,9 +4,9 @@ events: key:Right@0.2 key:Left@0.5
 at: 1.0
 expect: label:mode-menu-btn: 'Display mode: Board'
 expect: label:layout-menu-btn: 'Layout: Lens'
-expect: rect:board-row: [0.0, 96.0, 1280.0, 704.0]
+expect: rect:board-row: [0.0, 112.0, 1280.0, 688.0]
 expect: rect:board-lane-headers: None
-expect: rect:board-selection: ~[147.0, 160.0, 322.0, 74.0] +-8.0
+expect: rect:board-selection: ~[147.0, 181.0, 322.0, 74.0] +-8.0
 --- before
 ---
 kanban-plugin: board

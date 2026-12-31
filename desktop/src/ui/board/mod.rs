@@ -332,7 +332,7 @@ pub(super) fn board(v: V) -> El {
     let top_pad = if header_el.is_some() {
         space::PX_8
     } else {
-        outer_pad
+        header::board_top_pad(&rc, header::board_max_w(&rc, &model, outer_pad), outer_pad, 0.0)
     };
 
     let cols_row = if board_layout == board::Layout::Dense {
