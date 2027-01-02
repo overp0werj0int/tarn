@@ -453,7 +453,7 @@ fn theme_grid(v: V, dark: bool) -> El {
     let picked = s.theme_id(dark);
     let accent = s.settings().accent.clone();
     let mut items: Vec<(&'static str, &'static str)> = theme::THEMES.iter().filter(|t| t.dark == dark).map(|t| (t.id, t.name)).collect();
-    // The Omarchy theme is one theme, so it sits in the list of its own mode.
+    // The Omarchy theme is in one mode at a time, so it sits in that mode's list.
     if theme::omarchy().is_some_and(|o| o.dark == dark) {
         items.push(("omarchy", "Omarchy"));
     }
@@ -496,16 +496,7 @@ fn theme_grid(v: V, dark: bool) -> El {
                 .child(picture)
                 .child(label(name, if on { styles::control_medium() } else { styles::control() }, if on { p.ink } else { p.ink2 }).truncate());
             let card = super::components::choice_card(p, format!("theme-{slot}-{id}"), name, on, Some(card_border), move |s: &mut App, _: &mut Tx| {
-                let set = s.settings_mut();
-                if dark {
-                    set.dark_theme = Some(id.into());
-                } else {
-                    set.light_theme = Some(id.into());
-                }
-                // A pick in the other mode's list switches to that mode, so the change shows.
-                if set.theme != "system" {
-                    set.theme = if dark { "dark".into() } else { "light".into() };
-                }
+                s.pick_theme(id, dark);
             })
             .size(cw, THEME_CARD_H)
             .padding(space::PX_8)

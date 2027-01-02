@@ -19,8 +19,9 @@ error. Every built-in theme, including Paper and Ink, derives its remaining tone
 ink at 6%, active is ink at 9%, the soft fill is the page 12% toward the accent, the code fill
 is the page 4.5% toward ink. Dark themes use 10%, 5%, 8% and 20%. There are 14 built-in themes,
 a fifteenth that follows the Omarchy desktop theme, and ten accents. Settings lists the Omarchy
-theme once, under the mode its `colors.toml` declares, and an Omarchy accent that reads as the
-text colour gives way to the theme's blue (PAGE-43).
+theme once, under the mode its `colors.toml` declares. Picked there under Match system, it is
+followed in both modes, as one Omarchy theme can come in both, until a built-in theme is picked.
+An Omarchy accent that reads as the text colour gives way to the theme's blue (PAGE-43).
 
 Colour is used by role, never by hex. `tokens::Zone` (`Chrome`, `Panel`, `Page`) supplies
 zone-matched hover fills, selected fills, and contrast-lifted icon inks (at least 3.2:1 on

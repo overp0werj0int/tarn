@@ -54,6 +54,7 @@ pub struct Settings {
     /// light, dark or system.
     pub theme: String,
     /// The theme for light mode. None picks Paper, or Omarchy's theme under "Match system".
+    /// `omarchy` in either mode follows Omarchy's theme in both (`App::theme_id`).
     pub light_theme: Option<String>,
     /// The theme for dark mode. None picks Ink, or Omarchy's theme under "Match system".
     pub dark_theme: Option<String>,

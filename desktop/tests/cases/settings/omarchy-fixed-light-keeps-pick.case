@@ -1,0 +1,13 @@
+Light mode, not Match system, keeps the light list's pick whatever Omarchy does.
+note: Home.md
+state: {"settings": {"theme": "light", "light_theme": "white", "dark_theme": "omarchy"}}
+scene: settings
+events: hover:10,10@0.1
+expect: color:theme: #1f1e1cff
+--- before
+# Home
+--- file ~/.local/state/omarchy/current/theme/colors.toml
+mode = "light"
+accent = "#35602c"
+background = "#a6bd3c"
+foreground = "#0b2210"

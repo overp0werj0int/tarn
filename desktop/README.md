@@ -67,7 +67,7 @@ The script puts the binary in `~/.local/bin/tarn`, the icon in `~/.local/share/i
 - Reaches every control from the keyboard. Tab reaches the search field, "+" (New note), the Open and folder labels (Enter or Space folds the list under one), the tags, trash, sync status and settings buttons, and the formatting toolbar (one stop, Left and Right inside it). `F6` and `Shift+F6` move between the sidebar, the note and the outline. Down in the search field moves into the results. While a control in a side panel or the toolbar has focus, no key reaches the note behind it, and when that control goes away the keyboard goes back to the note.
 - Opens one thing over the page at a time: a menu, a drawer, a dialog or the palette. It holds the keyboard while it is open, and when it closes the keyboard goes back where it was.
 - Lets you pick the accent colour from 9 swatches, or type a `#rrggbb` value. An accent that is too dark to read on a dark theme gets lighter for text.
-- On Omarchy, offers the current Omarchy theme in both lists and follows theme switches while Tarn runs. Without a pick, "Match system" uses the Omarchy theme.
+- On Omarchy, offers the current Omarchy theme in the list of its mode and follows theme switches while Tarn runs. Under "Match system", a pick of Omarchy holds in light and dark mode, and a mode without a pick uses the Omarchy theme.
 
 ### Window
 

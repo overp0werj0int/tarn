@@ -1307,19 +1307,33 @@ impl App {
         }
     }
 
-    /// The theme picked for dark or light mode. Without a pick it is Paper or Ink, or the
-    /// Omarchy theme under "Match system" when its mode matches.
+    /// The theme for dark or light mode: its pick, else Paper or Ink. Under "Match system" the
+    /// Omarchy theme takes the mode it is in when that mode has no pick, or when Omarchy is the
+    /// pick of either mode: one Omarchy theme can come in both, and Settings lists it in one.
     pub fn theme_id(&self, dark: bool) -> String {
         let set = self.settings();
-        if let Some(id) = if dark { &set.dark_theme } else { &set.light_theme } {
-            return id.clone();
+        let pick = if dark { &set.dark_theme } else { &set.light_theme };
+        let follows = pick.is_none() || [&set.light_theme, &set.dark_theme].into_iter().flatten().any(|id| id == "omarchy");
+        if follows && set.theme == "system" && crate::theme::omarchy().is_some_and(|o| o.dark == dark) {
+            return "omarchy".into();
         }
-        if set.theme == "system" && crate::theme::omarchy().is_some_and(|o| o.dark == dark) {
-            "omarchy".into()
-        } else if dark {
-            "ink".into()
+        pick.clone().unwrap_or_else(|| if dark { "ink" } else { "paper" }.into())
+    }
+
+    /// Picks a theme in the list of dark or light mode. A built-in one ends an Omarchy pick in the
+    /// other mode under "Match system", which would otherwise still win in this mode. That mode
+    /// then has no pick, and so follows Omarchy on its own.
+    pub fn pick_theme(&mut self, id: &str, dark: bool) {
+        let set = self.settings_mut();
+        let (pick, other) = if dark { (&mut set.dark_theme, &mut set.light_theme) } else { (&mut set.light_theme, &mut set.dark_theme) };
+        *pick = Some(id.into());
+        if set.theme == "system" {
+            if id != "omarchy" && other.as_deref() == Some("omarchy") {
+                *other = None;
+            }
         } else {
-            "paper".into()
+            // A pick in the other mode's list switches to that mode, so the change shows.
+            set.theme = if dark { "dark" } else { "light" }.into();
         }
     }
 
